@@ -1,10 +1,13 @@
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, Text, useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { ContactsProvider } from '@/contacts/ContactsContext';
+import { DATABASE_NAME, migrate } from '@/contacts/db';
 import { dark, light } from '@/theme/colors';
 
 SplashScreen.preventAutoHideAsync();
@@ -64,7 +67,11 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <AuthProvider>
-        <RootStack />
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+          <ContactsProvider>
+            <RootStack />
+          </ContactsProvider>
+        </SQLiteProvider>
       </AuthProvider>
       <StatusBar style="auto" />
     </ThemeProvider>
