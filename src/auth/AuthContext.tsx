@@ -1,0 +1,188 @@
+import {
+  AuthRequest,
+  exchangeCodeAsync,
+  fetchUserInfoAsync,
+  makeRedirectUri,
+  refreshAsync,
+  resolveDiscoveryAsync,
+  revokeAsync,
+  TokenResponse,
+  type DiscoveryDocument,
+} from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { authConfig, mockAuth } from './config';
+import { deleteItem, getItem, setItem } from './storage';
+import { decodeJwtClaims, userFromClaims, type User } from './user';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const TOKENS_KEY = 'tally.auth.tokens';
+const USER_KEY = 'tally.auth.user';
+
+export const redirectUri = makeRedirectUri({ scheme: 'tally', path: 'oauth/callback' });
+
+type Status = 'loading' | 'signedOut' | 'signedIn';
+
+type AuthContextValue = {
+  status: Status;
+  user: User | null;
+  error: string | null;
+  busy: boolean;
+  login: () => Promise<void>;
+  logout: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+let discoveryPromise: Promise<DiscoveryDocument> | null = null;
+function getDiscovery() {
+  discoveryPromise ??= resolveDiscoveryAsync(authConfig.issuer).catch((e) => {
+    discoveryPromise = null;
+    throw e;
+  });
+  return discoveryPromise;
+}
+
+async function persist(tokens: TokenResponse, user: User) {
+  // The id_token is only needed at sign-in and can exceed SecureStore's size guidance, so drop it.
+  const { idToken: _idToken, ...config } = tokens.getRequestConfig();
+  await Promise.all([setItem(TOKENS_KEY, JSON.stringify(config)), setItem(USER_KEY, JSON.stringify(user))]);
+}
+
+async function clear() {
+  await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY)]);
+}
+
+async function loadUser(tokens: TokenResponse, discovery: DiscoveryDocument): Promise<User> {
+  if (discovery.userInfoEndpoint) {
+    try {
+      return userFromClaims(await fetchUserInfoAsync(tokens, discovery));
+    } catch {
+      // Fall through to the id_token claims.
+    }
+  }
+  const claims = tokens.idToken ? decodeJwtClaims(tokens.idToken) : null;
+  return userFromClaims(claims ?? {});
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [user, setUser] = useState<User | null>(null);
+  const [tokens, setTokens] = useState<TokenResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Restore a previous session, refreshing the access token if it has expired.
+  useEffect(() => {
+    (async () => {
+      try {
+        const [rawTokens, rawUser] = await Promise.all([getItem(TOKENS_KEY), getItem(USER_KEY)]);
+        if (!rawTokens || !rawUser) {
+          setStatus('signedOut');
+          return;
+        }
+        let restored = new TokenResponse(JSON.parse(rawTokens));
+        const storedUser = JSON.parse(rawUser) as User;
+        if (!mockAuth && restored.shouldRefresh()) {
+          if (!restored.refreshToken) throw new Error('Session expired');
+          const discovery = await getDiscovery();
+          const refreshed = await refreshAsync(
+            { clientId: authConfig.clientId, refreshToken: restored.refreshToken },
+            discovery,
+          );
+          // Some servers don't rotate refresh tokens; keep the old one if none was returned.
+          refreshed.refreshToken ??= restored.refreshToken;
+          restored = refreshed;
+          await persist(restored, storedUser);
+        }
+        setTokens(restored);
+        setUser(storedUser);
+        setStatus('signedIn');
+      } catch {
+        await clear();
+        setStatus('signedOut');
+      }
+    })();
+  }, []);
+
+  const login = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      if (mockAuth) {
+        const mockUser: User = { name: 'Alex Morgan', givenName: 'Alex', email: 'alex.morgan@example.com' };
+        const mockTokens = new TokenResponse({ accessToken: 'mock', expiresIn: 60 * 60 * 24 * 365 });
+        await persist(mockTokens, mockUser);
+        setTokens(mockTokens);
+        setUser(mockUser);
+        setStatus('signedIn');
+        return;
+      }
+
+      const discovery = await getDiscovery();
+      const request = new AuthRequest({
+        clientId: authConfig.clientId,
+        scopes: authConfig.scopes,
+        redirectUri,
+        usePKCE: true,
+      });
+      const result = await request.promptAsync(discovery);
+      if (result.type === 'error') {
+        throw new Error(result.params.error_description ?? result.error?.message ?? 'Sign-in failed');
+      }
+      if (result.type !== 'success') return; // Cancelled or dismissed by the user.
+
+      const newTokens = await exchangeCodeAsync(
+        {
+          clientId: authConfig.clientId,
+          code: result.params.code,
+          redirectUri,
+          extraParams: request.codeVerifier ? { code_verifier: request.codeVerifier } : undefined,
+        },
+        discovery,
+      );
+      const newUser = await loadUser(newTokens, discovery);
+      await persist(newTokens, newUser);
+      setTokens(newTokens);
+      setUser(newUser);
+      setStatus('signedIn');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Sign-in failed');
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    const current = tokens;
+    setTokens(null);
+    setUser(null);
+    setStatus('signedOut');
+    await clear();
+    if (mockAuth || !current) return;
+    try {
+      const discovery = await getDiscovery();
+      if (discovery.revocationEndpoint) {
+        const token = current.refreshToken ?? current.accessToken;
+        await revokeAsync({ clientId: authConfig.clientId, token }, discovery);
+      }
+    } catch {
+      // Best effort: the local session is already gone.
+    }
+  }, [tokens]);
+
+  const value = useMemo(
+    () => ({ status, user, error, busy, login, logout }),
+    [status, user, error, busy, login, logout],
+  );
+
+  return <AuthContext value={value}>{children}</AuthContext>;
+}
+
+export function useAuth() {
+  const ctx = use(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+}
