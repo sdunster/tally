@@ -6,7 +6,7 @@ This first version sets up the base:
 
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity.
-- **Contacts**: mocked members you can search, then call, SMS or email.
+- **Contacts**: the member directory (about 12,000 people), stored on the device so browsing and search work offline. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **More**: a 3-column grid of upcoming tools (placeholders for now).
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -48,7 +48,17 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build.
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale.
+
+## Contacts and offline sync
+
+Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`):
+
+- **Search** uses an FTS5 full-text index over name, preferred name, unit, role, member number, email and mobile number. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
+- **Sync** pulls a cursor-based change feed from SESLogin (`expo.extra.contacts.syncUrl` in `app.json`) on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive.
+- **Sign-out** deletes the local copy.
+
+The SESLogin endpoint isn't built yet. Its contract is in [`docs/contacts-sync-api.md`](docs/contacts-sync-api.md). Until it exists, a real sign-in shows "Couldn’t download contacts"; use `EXPO_PUBLIC_MOCK_AUTH=1` to try the feature.
 
 ## Project layout
 
@@ -63,9 +73,11 @@ src/app/                 Expo Router routes
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
+src/contacts/            Local contacts database, search and SESLogin sync
 src/components/          Shared UI (Avatar, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, contacts and mini-app data
+src/mocks/               Mock feed, mini-app data and a mock contacts sync server
 src/theme/               Light/dark palettes
+docs/                    Specs for the SESLogin APIs Tally needs
 ```
 
 ## Checks

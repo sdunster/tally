@@ -1,0 +1,76 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { CursorExpiredError, type FetchPage } from './api';
+import { applyPage, deleteOlderGenerations, getState, setState, writeTransaction } from './db';
+
+export type SyncProgress = { received: number; total?: number };
+
+// Pulls changes from the server into the local database, one page per transaction so an
+// interrupted sync resumes where it stopped.
+//
+// Each row carries the "generation" of the full sync that last wrote it. A full sync (no
+// cursor yet, or the server expired ours) writes generation N+1 and, once its last page
+// is in, deletes every row still at N or below: those weren't on the server any more.
+// Incremental syncs keep the current generation and apply tombstones directly.
+export async function syncContacts(
+  db: SQLiteDatabase,
+  fetchPage: FetchPage,
+  {
+    pageSize,
+    signal,
+    onPage,
+  }: { pageSize: number; signal?: AbortSignal; onPage?: (progress: SyncProgress) => void },
+): Promise<void> {
+  let cursor = await getState(db, 'cursor');
+  let generation = Number((await getState(db, 'generation')) ?? 0);
+  const storedFull = await getState(db, 'fullGeneration');
+  let fullGeneration = storedFull != null ? Number(storedFull) : cursor == null ? generation + 1 : null;
+  let restarted = false;
+  let received = 0;
+
+  for (;;) {
+    let page;
+    try {
+      page = await fetchPage({ cursor, limit: pageSize, signal });
+    } catch (e) {
+      if (e instanceof CursorExpiredError && !restarted) {
+        restarted = true;
+        cursor = null;
+        fullGeneration = generation + 1;
+        continue;
+      }
+      throw e;
+    }
+    // Signing out clears the database; don't write a late page back into it.
+    if (signal?.aborted) throw new Error('Sync cancelled');
+    if (page.hasMore && page.nextCursor === cursor) throw new Error('Contacts sync made no progress');
+
+    const finished = !page.hasMore;
+    const writeGeneration = fullGeneration ?? generation;
+    const nextGeneration = finished && fullGeneration != null ? fullGeneration : generation;
+    const nextFull = finished ? null : fullGeneration;
+
+    await writeTransaction(db, async (txn) => {
+      await applyPage(txn, page.contacts, writeGeneration);
+      if (finished && fullGeneration != null) await deleteOlderGenerations(txn, fullGeneration);
+      await setState(txn, {
+        cursor: page.nextCursor,
+        generation: nextGeneration,
+        fullGeneration: nextFull,
+        ...(finished ? { lastSyncedAt: Date.now() } : {}),
+      });
+    });
+
+    cursor = page.nextCursor;
+    generation = nextGeneration;
+    fullGeneration = nextFull;
+    received += page.contacts.length;
+    onPage?.({ received, total: page.total });
+    if (finished) return;
+  }
+}
+
+export async function lastSyncedAt(db: SQLiteDatabase): Promise<number | null> {
+  const value = await getState(db, 'lastSyncedAt');
+  return value ? Number(value) : null;
+}
