@@ -43,7 +43,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true
@@ -56,6 +57,9 @@
       },
       "contacts": {
         "syncUrl": "https://test.seslogin.com/api/v1/contacts/sync"
+      },
+      "api": {
+        "graphqlUrl": "https://test.seslogin.com/graphql"
       }
     }
   }

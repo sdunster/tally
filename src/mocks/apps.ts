@@ -8,7 +8,7 @@ export type MiniApp = {
   color: string;
 };
 
-// Placeholders for the tools Tally will grow into. None are implemented yet.
+// The tools Tally will grow into. Tasks and Settings work; the rest are placeholders.
 export const apps: MiniApp[] = [
   { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
   { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },
@@ -19,7 +19,7 @@ export const apps: MiniApp[] = [
   { id: 'ropes', name: 'Rope Log', icon: 'git-commit', color: '#8E44AD' },
   { id: 'vehicles', name: 'Vehicles', icon: 'car', color: '#1C7ED6' },
   { id: 'borrow', name: 'Borrowing', icon: 'swap-horizontal', color: '#0CA678' },
-  { id: 'todo', name: 'Todo List', icon: 'checkbox', color: '#37B24D' },
+  { id: 'tasks', name: 'Tasks', icon: 'checkbox', color: '#37B24D' },
   { id: 'oncall', name: 'On Call', icon: 'call', color: '#E8590C' },
   { id: 'training', name: 'Training', icon: 'school', color: '#5C7CFA' },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
