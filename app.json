@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Tally",
+    "slug": "tally",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "tally",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "au.org.tally.app"
+    },
+    "android": {
+      "package": "au.org.tally.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F47B20",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#101114"
+          }
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "auth": {
+        "issuer": "https://seslogin.com",
+        "clientId": "TALLY_CLIENT_ID",
+        "scopes": ["openid", "profile", "email", "seslogin", "offline_access"]
+      }
+    }
+  }
+}
