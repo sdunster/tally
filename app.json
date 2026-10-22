@@ -41,16 +41,17 @@
           }
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
       "auth": {
-        "issuer": "https://seslogin.com",
-        "clientId": "TALLY_CLIENT_ID",
-        "scopes": ["openid", "profile", "email", "seslogin", "offline_access"]
+        "issuer": "https://test.seslogin.com",
+        "clientId": "tally",
+        "scopes": ["seslogin"]
       }
     }
   }
