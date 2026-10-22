@@ -10,7 +10,7 @@ import {
   type DiscoveryDocument,
 } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { authConfig, mockAuth } from './config';
 import { deleteItem, getItem, setItem } from './storage';
@@ -32,6 +32,9 @@ type AuthContextValue = {
   busy: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  // A current access token for calling SESLogin APIs, refreshed first if it has expired
+  // (or always, with `forceRefresh`). Null when signed out.
+  getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,6 +82,15 @@ async function clear() {
   await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY)]);
 }
 
+async function refreshTokens(tokens: TokenResponse): Promise<TokenResponse> {
+  if (!tokens.refreshToken) throw new Error('Session expired');
+  const discovery = await getDiscovery();
+  const refreshed = await refreshAsync({ clientId: authConfig.clientId, refreshToken: tokens.refreshToken }, discovery);
+  // Some servers don't rotate refresh tokens; keep the old one if none was returned.
+  refreshed.refreshToken ??= tokens.refreshToken;
+  return refreshed;
+}
+
 async function loadUser(tokens: TokenResponse, discovery: DiscoveryDocument): Promise<User> {
   if (discovery.userInfoEndpoint) {
     try {
@@ -93,10 +105,23 @@ async function loadUser(tokens: TokenResponse, discovery: DiscoveryDocument): Pr
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
-  const [user, setUser] = useState<User | null>(null);
-  const [tokens, setTokens] = useState<TokenResponse | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
+  const [tokens, setTokensState] = useState<TokenResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Mirrors of the state above for getAccessToken, which must see the latest values
+  // (even from children's effects in the same commit) without changing identity.
+  const tokensRef = useRef<TokenResponse | null>(null);
+  const userRef = useRef<User | null>(null);
+  const refreshing = useRef<Promise<TokenResponse> | null>(null);
+  const setTokens = useCallback((t: TokenResponse | null) => {
+    tokensRef.current = t;
+    setTokensState(t);
+  }, []);
+  const setUser = useCallback((u: User | null) => {
+    userRef.current = u;
+    setUserState(u);
+  }, []);
 
   // Restore a previous session, refreshing the access token if it has expired.
   useEffect(() => {
@@ -110,15 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let restored = new TokenResponse(JSON.parse(rawTokens));
         const storedUser = JSON.parse(rawUser) as User;
         if (!mockAuth && restored.shouldRefresh()) {
-          if (!restored.refreshToken) throw new Error('Session expired');
-          const discovery = await getDiscovery();
-          const refreshed = await refreshAsync(
-            { clientId: authConfig.clientId, refreshToken: restored.refreshToken },
-            discovery,
-          );
-          // Some servers don't rotate refresh tokens; keep the old one if none was returned.
-          refreshed.refreshToken ??= restored.refreshToken;
-          restored = refreshed;
+          restored = await refreshTokens(restored);
           await persist(restored, storedUser);
         }
         setTokens(restored);
@@ -129,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('signedOut');
       }
     })();
-  }, []);
+  }, [setTokens, setUser]);
 
   const login = useCallback(async () => {
     setError(null);
@@ -177,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [setTokens, setUser]);
 
   const logout = useCallback(async () => {
     const current = tokens;
@@ -195,11 +212,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best effort: the local session is already gone.
     }
-  }, [tokens]);
+  }, [tokens, setTokens, setUser]);
+
+  const getAccessToken = useCallback(async (forceRefresh = false) => {
+    const current = tokensRef.current;
+    if (!current) return null;
+    if (mockAuth || (!forceRefresh && !current.shouldRefresh())) return current.accessToken;
+    // Share one refresh between concurrent callers so a rotated refresh token is only used once.
+    refreshing.current ??= (async () => {
+      const refreshed = await refreshTokens(current);
+      if (tokensRef.current === current && userRef.current) {
+        await persist(refreshed, userRef.current);
+        setTokens(refreshed);
+      }
+      return refreshed;
+    })().finally(() => {
+      refreshing.current = null;
+    });
+    return (await refreshing.current).accessToken;
+  }, [setTokens]);
 
   const value = useMemo(
-    () => ({ status, user, error, busy, login, logout }),
-    [status, user, error, busy, login, logout],
+    () => ({ status, user, error, busy, login, logout, getAccessToken }),
+    [status, user, error, busy, login, logout, getAccessToken],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;
