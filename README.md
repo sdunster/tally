@@ -28,17 +28,17 @@ OAuth settings live in `app.json` under `expo.extra.auth`:
 
 ```json
 "auth": {
-  "issuer": "https://seslogin.com",
-  "clientId": "TALLY_CLIENT_ID",
-  "scopes": ["openid", "profile", "email", "seslogin", "offline_access"]
+  "issuer": "https://test.seslogin.com",
+  "clientId": "tally",
+  "scopes": ["seslogin"]
 }
 ```
 
 1. Register a **public** client (no secret) for Tally on SESLogin with the redirect URI `tally://oauth/callback`.
-2. Replace `TALLY_CLIENT_ID` with the issued client ID.
+2. The client ID is `tally`; change it here if SESLogin issues a different one.
 3. Adjust `scopes` to match what SESLogin supports.
 
-Endpoints come from the issuer's `/.well-known/openid-configuration`. After sign-in, the member's name comes from the `userinfo` endpoint when there is one, otherwise from the `id_token` claims. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
+Endpoints come from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the member's name comes from the `userinfo` endpoint when there is one, otherwise from the `id_token` claims. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
 
 ### Trying the UI without SESLogin
 

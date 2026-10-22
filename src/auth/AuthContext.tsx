@@ -36,9 +36,33 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// SESLogin publishes OAuth server metadata (RFC 8414) rather than OpenID discovery,
+// so try that first and fall back to /.well-known/openid-configuration.
+async function fetchDiscovery(issuer: string): Promise<DiscoveryDocument> {
+  try {
+    const res = await fetch(`${issuer}/.well-known/oauth-authorization-server`);
+    if (res.ok) {
+      const meta = await res.json();
+      if (meta.authorization_endpoint && meta.token_endpoint) {
+        return {
+          authorizationEndpoint: meta.authorization_endpoint,
+          tokenEndpoint: meta.token_endpoint,
+          revocationEndpoint: meta.revocation_endpoint,
+          userInfoEndpoint: meta.userinfo_endpoint,
+          endSessionEndpoint: meta.end_session_endpoint,
+          registrationEndpoint: meta.registration_endpoint,
+        };
+      }
+    }
+  } catch {
+    // Fall through to OpenID discovery.
+  }
+  return resolveDiscoveryAsync(issuer);
+}
+
 let discoveryPromise: Promise<DiscoveryDocument> | null = null;
 function getDiscovery() {
-  discoveryPromise ??= resolveDiscoveryAsync(authConfig.issuer).catch((e) => {
+  discoveryPromise ??= fetchDiscovery(authConfig.issuer).catch((e) => {
     discoveryPromise = null;
     throw e;
   });
