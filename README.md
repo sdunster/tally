@@ -8,7 +8,8 @@ This first version sets up the base:
 - **Feed**: a welcome card plus a mocked feed of unit and service activity.
 - **Contacts**: the member directory (about 12,000 people), stored on the device so browsing and search work offline. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks** (from More): a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
-- **More**: a 3-column grid of unit tools. Tasks and Settings work; the rest are placeholders.
+- **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
+- **More**: a 3-column grid of unit tools. Tasks, Notes and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -49,7 +50,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, and Tasks runs against an in-memory copy of the SESLogin API (`src/mocks/tasks.ts`) with a few sample tasks.
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, and Tasks and Notes run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`) with a few sample tasks and notes.
 
 ## Contacts and offline sync
 
@@ -77,6 +78,17 @@ Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and
 
 When running SESLogin locally (`make dev-local` serves GraphQL at the root, not `/graphql`), point Tally at it with `EXPO_PUBLIC_GRAPHQL_URL=http://localhost:8000/`.
 
+## Notes
+
+Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Notes" section).
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a note, and manage the unit's folders.
+- **Units and folders:** tap the unit name at the top to switch unit, or to narrow the list to one folder. Every note belongs to its unit and shows under **All notes**. A folder is an optional extra way to group notes. **Manage folders** adds, renames and deletes folders. Deleting a folder doesn't delete its notes. Tally remembers which unit and folder you last looked at.
+- **Search:** the search bar filters the notes shown by title, ignoring case.
+- **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
+- **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
+- SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (the default) and a local SESLogin.
+
 ## Project layout
 
 ```
@@ -86,15 +98,16 @@ src/app/                 Expo Router routes
   (tabs)/_layout.tsx     Native tab bar: Feed, Contacts, More
   (tabs)/(feed)/         Feed tab (own stack for its header)
   (tabs)/(contacts)/     Contacts tab
-  (tabs)/(more)/         More tab, plus Tasks (tasks, task, task-select, task-lists)
+  (tabs)/(more)/         More tab, plus Tasks (tasks, task, task-select, task-lists) and Notes (notes, note, note-select, note-folders)
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
 src/contacts/            Local contacts database, search and SESLogin sync
 src/api/                 Minimal typed GraphQL client for SESLogin
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
+src/notes/               Notes: API operations, selected unit/folder, title search
 src/components/          Shared UI (Avatar, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and a mock Tasks API
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks and Notes APIs
 src/theme/               Light/dark palettes
 docs/                    Specs for the SESLogin APIs Tally needs
 ```
