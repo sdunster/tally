@@ -9,10 +9,14 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "au.org.tally.app"
+      "bundleIdentifier": "au.org.tally.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Tally shows where you are on your unit’s map."
+      }
     },
     "android": {
       "package": "au.org.tally.app",
+      "permissions": ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
       "adaptiveIcon": {
         "backgroundColor": "#F47B20",
         "foregroundImage": "./assets/android-icon-foreground.png",

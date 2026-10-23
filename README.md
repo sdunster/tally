@@ -12,7 +12,8 @@ This first version sets up the base:
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
-- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment and Settings work; the rest are placeholders.
+- **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
+- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Unit Map and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -53,7 +54,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call and Equipment run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`) with a few sample tasks, notes, roles and equipment, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment and the Unit Map run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/map.ts`) with a few sample tasks, notes, roles, equipment and pins, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -115,6 +116,21 @@ Equipment is a register of a unit's gear, shared by everyone at the unit. Like N
 - **Editing:** **Edit** changes the type, name and description, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
 - SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (the default) and a local SESLogin.
 
+## Unit Map
+
+The Unit Map is a map of places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a pin, and manage the unit's layers.
+- **Units and layers:** the bar at the top of the map shows the unit and how many pins are showing; tap it to switch unit, or to narrow the map to one of the unit's layers. Every pin belongs to its unit and shows under **All pins**. A layer, such as Hazards or Resources, is an optional extra way to group pins, and each layer's pins have their own colour. **Manage layers** adds, renames and deletes layers. Deleting a layer doesn't delete its pins. Tally remembers which unit and layer you last looked at. When they change, the map moves to fit their pins.
+- **Pins** have a position, a one-line title, an optional address (free text; Tally doesn't look it up) and an optional longer note.
+- **Tapping a pin** shows its details with **Edit**, **Directions** (opens Apple Maps or Google Maps) and delete.
+- **Adding a pin:** **+** opens a new pin where the map is centred, on the layer being shown. Tap the small map to move the pin to the right spot, then fill in the title. Editing a pin works the same way.
+- **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
+- SESLogin only has the Map tables in its test environment so far, so the Unit Map works against `test.seslogin.com` (the default) and a local SESLogin.
+
+The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Unit Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key in `app.json` (`expo.android.config.googleMaps.apiKey`) before its map will show. The web preview has no map: it lists the pins instead.
+
 ## Sign in and out
 
 The Sign in tab (between Feed and Contacts) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
@@ -158,8 +174,9 @@ src/app/                 Expo Router routes
   (tabs)/(signin)/       Sign in tab, plus the sign-out steps (signout-forgot, signout-category, signout-confirm)
   (tabs)/(contacts)/     Contacts tab (search, with the unit's on-call roles at the top)
   (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
-  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select)
-                         and Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select)
+  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select),
+                         Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select)
+                         and the Unit Map (map, map-pin, map-select, map-layers)
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
@@ -168,10 +185,11 @@ src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
+src/map/                 Unit Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment and sign-in APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Map and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
