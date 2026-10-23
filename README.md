@@ -7,8 +7,8 @@ This first version sets up the base:
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity.
 - **Contacts**: the member directory (about 12,000 people), stored on the device so browsing and search work offline. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
-- **Tasks** (from More): a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
-- **More**: a 3-column grid of unit tools. Tasks and Settings work; the rest are placeholders.
+- **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
+- **More**: a 3-column grid of unit tools. Settings works; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -83,10 +83,11 @@ When running SESLogin locally (`make dev-local` serves GraphQL at the root, not 
 src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
-  (tabs)/_layout.tsx     Native tab bar: Feed, Contacts, More
+  (tabs)/_layout.tsx     Native tab bar: Feed, Contacts, Tasks, More
   (tabs)/(feed)/         Feed tab (own stack for its header)
   (tabs)/(contacts)/     Contacts tab
-  (tabs)/(more)/         More tab, plus Tasks (tasks, task, task-select, task-lists)
+  (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
+  (tabs)/(more)/         More tab
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims

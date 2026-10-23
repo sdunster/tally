@@ -27,6 +27,8 @@ export async function syncContacts(
   let fullGeneration = storedFull != null ? Number(storedFull) : cursor == null ? generation + 1 : null;
   let restarted = false;
   let received = 0;
+  // The server sends `total` on a full sync's first page only.
+  let total: number | undefined;
 
   for (;;) {
     let page;
@@ -37,6 +39,8 @@ export async function syncContacts(
         restarted = true;
         cursor = null;
         fullGeneration = generation + 1;
+        received = 0;
+        total = undefined;
         continue;
       }
       throw e;
@@ -65,7 +69,8 @@ export async function syncContacts(
     generation = nextGeneration;
     fullGeneration = nextFull;
     received += page.contacts.length;
-    onPage?.({ received, total: page.total });
+    total = page.total ?? total;
+    onPage?.({ received, total });
     if (finished) return;
   }
 }
