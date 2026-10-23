@@ -25,6 +25,10 @@ export default function More() {
       router.push('/oncall');
       return;
     }
+    if (app.id === 'equipment') {
+      router.push('/equipment');
+      return;
+    }
     Alert.alert(app.name, 'Coming soon to Tally.');
   };
 
@@ -44,10 +48,7 @@ export default function More() {
           style={({ pressed }) => [styles.cell, { opacity: pressed ? 0.6 : 1 }]}
         >
           <View
-            style={[
-              styles.icon,
-              { width: tile, height: tile, borderRadius: tile * 0.26, backgroundColor: item.color },
-            ]}
+            style={[styles.icon, { width: tile, height: tile, borderRadius: tile * 0.26, backgroundColor: item.color }]}
           >
             <Ionicons name={item.icon} size={tile * 0.46} color="#FFFFFF" />
           </View>

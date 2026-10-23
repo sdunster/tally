@@ -1,0 +1,214 @@
+import { GraphQLRequestError } from '@/api/graphql';
+import type {
+  Equipment,
+  EquipmentApi,
+  EquipmentLocation,
+  EquipmentLogEntry,
+  EquipmentStatus,
+  EquipmentType,
+  EquipmentWithLog,
+} from '@/equipment/types';
+
+// An in-memory stand-in for SESLogin's Equipment API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// It follows the same rules as the server (see SESLogin's api/README.md "Equipment"),
+// so the screens can be tried without one. State lasts until the app reloads.
+
+const ME = 'alex.morgan@example.com';
+
+const locations: EquipmentLocation[] = [
+  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
+];
+
+let nextId = 1;
+const id = () => `mock-equipment-${nextId++}`;
+
+type Row = Equipment & { log: EquipmentLogEntry[] };
+const rows: Row[] = [];
+
+const now = () => Math.floor(Date.now() / 1000);
+
+function entry(
+  kind: EquipmentLogEntry['kind'],
+  previousStatus: EquipmentStatus | null,
+  status: EquipmentStatus,
+  comment: string,
+  createdAt: number,
+  createdBy: string,
+): EquipmentLogEntry {
+  return { id: id(), kind, previousStatus, status, comment, createdAt, createdBy };
+}
+
+function seed(
+  locationId: string,
+  type: EquipmentType,
+  name: string,
+  description: string,
+  history: { kind: EquipmentLogEntry['kind']; status: EquipmentStatus; comment: string; daysAgo: number }[],
+) {
+  const at = (days: number) => now() - Math.round(days * 86400);
+  const log: EquipmentLogEntry[] = [];
+  let status: EquipmentStatus | null = null;
+  let statusChangedAt = 0;
+  let lastCheckedAt: number | null = null;
+  for (const h of history) {
+    const when = at(h.daysAgo);
+    if (h.kind === 'CHECK') {
+      log.unshift(entry('CHECK', null, status ?? h.status, h.comment, when, 'sam.lee@example.com'));
+      lastCheckedAt = when;
+    } else {
+      log.unshift(entry('STATUS_CHANGE', status, h.status, h.comment, when, 'sam.lee@example.com'));
+      status = h.status;
+      statusChangedAt = when;
+    }
+  }
+  const createdAt = at(history[0].daysAgo);
+  rows.push({
+    id: id(),
+    locationId,
+    type,
+    name,
+    description,
+    status: status ?? 'IN_SERVICE',
+    statusChangedAt,
+    lastCheckedAt,
+    version: 1,
+    createdBy: 'sam.lee@example.com',
+    updatedBy: null,
+    createdAt,
+    updatedAt: createdAt,
+    log,
+  });
+}
+
+seed('hornsby', 'VEHICLE', 'HORN 15', 'Isuzu NPS 4WD storm truck. Keys in the key safe.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 400 },
+  { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Flat rear tyre', daysAgo: 12 },
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: 'Tyre replaced', daysAgo: 9 },
+  { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Fuel full, lights OK', daysAgo: 2 },
+]);
+seed('hornsby', 'TRAILER', 'Lighting trailer', 'Generator and two light towers.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 300 },
+  { kind: 'STATUS_CHANGE', status: 'BORROWED', comment: 'Lent to Ku-ring-gai for the weekend', daysAgo: 1 },
+]);
+seed('hornsby', 'VESSEL', 'Flood rescue boat 1', '', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 500 },
+  { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Outboard due for service', daysAgo: 20 },
+]);
+seed('hornsby', 'RADIO', 'Handheld radio 4', 'GRN handheld, charger in the comms room.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 200 },
+  { kind: 'STATUS_CHANGE', status: 'MISSING', comment: 'Not returned after the Saturday job', daysAgo: 3 },
+]);
+seed('hornsby', 'BAG', 'First aid kit A', '', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 100 },
+  { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Restocked bandages', daysAgo: 30 },
+]);
+seed('hornsby', 'TOOL', 'Chainsaw 2', 'Stihl MS 250.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 150 },
+]);
+seed('ku-ring-gai', 'BOX', 'Roof kit', 'Tarps, ropes and sandbags.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 60 },
+]);
+
+const delay = () => new Promise((r) => setTimeout(r, 150));
+
+function find(equipmentId: string): Row {
+  const row = rows.find((r) => r.id === equipmentId);
+  if (!row) throw new GraphQLRequestError(`Equipment with ID ${equipmentId} missing`, 'NOT_FOUND');
+  return row;
+}
+
+function checkName(name: string): string {
+  const n = name.trim();
+  if (!n) throw new GraphQLRequestError('Equipment needs a name', 'BAD_REQUEST');
+  return n;
+}
+
+function present(r: Row): Equipment {
+  const { log: _log, ...rest } = r;
+  return { ...rest };
+}
+
+function withLog(r: Row): EquipmentWithLog {
+  return { ...r, log: [...r.log] };
+}
+
+export const mockEquipmentApi: EquipmentApi = {
+  async locations() {
+    await delay();
+    return locations;
+  },
+  async list(locationId) {
+    await delay();
+    return rows
+      .filter((r) => r.locationId === locationId)
+      .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+      .map(present);
+  },
+  async get(equipmentId) {
+    await delay();
+    const row = rows.find((r) => r.id === equipmentId);
+    return row ? withLog(row) : null;
+  },
+  async create(locationId, input, status, comment) {
+    await delay();
+    const at = now();
+    const row: Row = {
+      id: id(),
+      locationId,
+      type: input.type,
+      name: checkName(input.name),
+      description: input.description.trim(),
+      status,
+      statusChangedAt: at,
+      lastCheckedAt: null,
+      version: 1,
+      createdBy: ME,
+      updatedBy: null,
+      createdAt: at,
+      updatedAt: at,
+      log: [entry('STATUS_CHANGE', null, status, comment.trim(), at, ME)],
+    };
+    rows.push(row);
+    return present(row);
+  },
+  async update(equipmentId, expectedVersion, input) {
+    await delay();
+    const row = find(equipmentId);
+    if (row.version !== expectedVersion) {
+      throw new GraphQLRequestError('This equipment was changed by someone else. Refresh and try again.', 'CONFLICT');
+    }
+    Object.assign(row, {
+      type: input.type,
+      name: checkName(input.name),
+      description: input.description.trim(),
+      version: row.version + 1,
+      updatedBy: ME,
+      updatedAt: now(),
+    });
+    return present(row);
+  },
+  async remove(equipmentId) {
+    await delay();
+    rows.splice(rows.indexOf(find(equipmentId)), 1);
+  },
+  async changeStatus(equipmentId, status, comment) {
+    await delay();
+    const row = find(equipmentId);
+    if (!comment.trim()) throw new GraphQLRequestError('Say why the status is changing', 'BAD_REQUEST');
+    if (row.status === status) throw new GraphQLRequestError('The equipment already has that status', 'BAD_REQUEST');
+    const at = now();
+    row.log.unshift(entry('STATUS_CHANGE', row.status, status, comment.trim(), at, ME));
+    row.status = status;
+    row.statusChangedAt = at;
+    return withLog(row);
+  },
+  async check(equipmentId, comment) {
+    await delay();
+    const row = find(equipmentId);
+    const at = now();
+    row.log.unshift(entry('CHECK', null, row.status, comment.trim(), at, ME));
+    row.lastCheckedAt = at;
+    return withLog(row);
+  },
+};

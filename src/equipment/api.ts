@@ -1,0 +1,93 @@
+import type { GraphQLRequest } from '@/api/graphql';
+
+import type { Equipment, EquipmentApi, EquipmentLocation, EquipmentWithLog } from './types';
+
+const EQUIPMENT = `
+  id type name description status statusChangedAt lastCheckedAt locationId version
+  createdBy updatedBy createdAt updatedAt
+`;
+
+const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
+
+// SESLogin's Equipment API (`Location.equipment`, `changeEquipmentStatus`, …). See its
+// api/README.md "Equipment".
+export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
+  return {
+    async locations() {
+      const data = await request<{ user: { locations: EquipmentLocation[] } }>(
+        'query TallyLocations { user { locations { id name } } }',
+      );
+      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    async list(locationId) {
+      const data = await request<{ location: { equipment: Equipment[] } }>(
+        `query TallyEquipmentList($locationId: ID!) { location(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
+        { locationId },
+      );
+      return data.location.equipment;
+    },
+
+    async get(id) {
+      const data = await request<{ equipment: EquipmentWithLog | null }>(
+        `query TallyEquipment($id: ID!) { equipment(id: $id) { ${WITH_LOG} } }`,
+        { id },
+      );
+      return data.equipment;
+    },
+
+    async create(locationId, input, status, comment) {
+      const data = await request<{ createEquipment: Equipment }>(
+        `mutation TallyCreateEquipment(
+          $locationId: ID!, $type: EquipmentType!, $name: String!, $description: String,
+          $status: EquipmentStatus!, $comment: String
+        ) {
+          createEquipment(
+            locationId: $locationId, type: $type, name: $name, description: $description,
+            status: $status, comment: $comment
+          ) { ${EQUIPMENT} }
+        }`,
+        { locationId, ...input, status, comment },
+      );
+      return data.createEquipment;
+    },
+
+    async update(id, expectedVersion, input) {
+      const data = await request<{ updateEquipment: Equipment }>(
+        `mutation TallyUpdateEquipment(
+          $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!
+        ) {
+          updateEquipment(
+            id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description
+          ) { ${EQUIPMENT} }
+        }`,
+        { id, expectedVersion, ...input },
+      );
+      return data.updateEquipment;
+    },
+
+    async remove(id) {
+      await request('mutation TallyDeleteEquipment($id: ID!) { deleteEquipment(id: $id) }', { id });
+    },
+
+    async changeStatus(id, status, comment) {
+      const data = await request<{ changeEquipmentStatus: EquipmentWithLog }>(
+        `mutation TallyChangeEquipmentStatus($id: ID!, $status: EquipmentStatus!, $comment: String!) {
+          changeEquipmentStatus(id: $id, status: $status, comment: $comment) { ${WITH_LOG} }
+        }`,
+        { id, status, comment },
+      );
+      return data.changeEquipmentStatus;
+    },
+
+    async check(id, comment) {
+      const data = await request<{ checkEquipment: EquipmentWithLog }>(
+        `mutation TallyCheckEquipment($id: ID!, $comment: String) {
+          checkEquipment(id: $id, comment: $comment) { ${WITH_LOG} }
+        }`,
+        { id, comment },
+      );
+      return data.checkEquipment;
+    },
+  };
+}
