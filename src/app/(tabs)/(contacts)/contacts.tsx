@@ -1,61 +1,30 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  RefreshControl,
-  SectionList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { memo, useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { ContactActions } from '@/components/ContactActions';
 import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import type { ContactRow as Row } from '@/contacts/db';
 import { displayName } from '@/contacts/types';
 import { useContactSearch } from '@/contacts/useContactSearch';
+import { RoleCard } from '@/oncall/components/RoleCard';
+import { useOnCall } from '@/oncall/OnCallContext';
+import type { OnCallRole } from '@/oncall/types';
+import { useRoleContacts } from '@/oncall/useRoleContacts';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
-async function open(url: string) {
-  try {
-    await Linking.openURL(url);
-  } catch {
-    Alert.alert('Not available', 'This device can’t open that link.');
-  }
-}
-
-function ActionButton({
-  icon,
-  label,
-  onPress,
+const ContactRow = memo(function ContactRow({
+  contact,
+  onCall,
   c,
 }: {
-  icon: ComponentProps<typeof Ionicons>['name'];
-  label: string;
-  onPress: () => void;
+  contact: Row;
+  onCall: string | undefined;
   c: Palette;
 }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      style={({ pressed }) => [styles.action, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}
-    >
-      <Ionicons name={icon} size={18} color={c.accent} />
-    </Pressable>
-  );
-}
-
-const ContactRow = memo(function ContactRow({ contact, c }: { contact: Row; c: Palette }) {
   const name = displayName(contact);
-  const tel = contact.mobile?.replace(/[^\d+]/g, '');
   const sub = [contact.role, contact.unit].filter(Boolean).join(' · ');
   return (
     <View style={[styles.row, { backgroundColor: c.surface }]}>
@@ -64,24 +33,39 @@ const ContactRow = memo(function ContactRow({ contact, c }: { contact: Row; c: P
         <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
           {name}
         </Text>
+        {onCall ? (
+          <Text style={[styles.sub, { color: c.accent }]} numberOfLines={1}>
+            {onCall}
+          </Text>
+        ) : null}
         {sub ? (
           <Text style={[styles.sub, { color: c.textMuted }]} numberOfLines={1}>
             {sub}
           </Text>
         ) : null}
       </View>
-      {tel ? (
-        <>
-          <ActionButton icon="call" label={`Call ${name}`} onPress={() => open(`tel:${tel}`)} c={c} />
-          <ActionButton icon="chatbubble" label={`Message ${name}`} onPress={() => open(`sms:${tel}`)} c={c} />
-        </>
-      ) : null}
-      {contact.email ? (
-        <ActionButton icon="mail" label={`Email ${name}`} onPress={() => open(`mailto:${contact.email}`)} c={c} />
-      ) : null}
+      <ContactActions name={name} mobile={contact.mobile} email={contact.email} c={c} />
     </View>
   );
 });
+
+// "On call: Duty Officer, Duty Incident Controller (secondary)" for everyone in a role.
+function onCallLabels(roles: OnCallRole[] | null): Map<string, string> {
+  const held = new Map<string, string[]>();
+  const add = (id: string, label: string) => held.set(id, [...(held.get(id) ?? []), label]);
+  for (const role of roles ?? []) {
+    if (role.primary) add(role.primary.id, role.name);
+    for (const p of role.secondaries) add(p.id, `${role.name} (secondary)`);
+  }
+  return new Map([...held].map(([id, labels]) => [id, `On call: ${labels.join(', ')}`]));
+}
+
+// Roles whose name contains every word of the search, ignoring case.
+function rolesMatching(roles: OnCallRole[] | null, query: string): OnCallRole[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return roles ?? [];
+  return (roles ?? []).filter((r) => words.every((w) => r.name.toLowerCase().includes(w)));
+}
 
 function formatAgo(at: number): string {
   const minutes = Math.round((Date.now() - at) / 60000);
@@ -122,26 +106,33 @@ export default function Contacts() {
   const [query, setQuery] = useState('');
   const { status, syncNow } = useContactsSync();
   const { rows, loading, loadMore } = useContactSearch(query);
+  const { location, roles, refresh: refreshOnCall } = useOnCall();
+  const roleContacts = useRoleContacts(roles);
   const [refreshing, setRefreshing] = useState(false);
 
+  const searching = query.trim().length > 0;
   const sections = useMemo(() => sectionsFor(rows), [rows]);
+  const labels = useMemo(() => onCallLabels(roles), [roles]);
+  const shownRoles = useMemo(() => rolesMatching(roles, query), [roles, query]);
   const info = statusText(status);
 
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await syncNow();
+      await Promise.all([syncNow(), refreshOnCall()]);
     } finally {
       setRefreshing(false);
     }
   };
 
+  // The full list of members is only reached through search.
   let empty: ReactNode = null;
-  if (!loading) {
-    if (query.trim()) empty = `No members match “${query}”.`;
-    else if (status.syncing) empty = <ActivityIndicator color={c.textMuted} />;
-    else if (status.error) empty = 'Pull down to try again.';
-    else empty = 'No contacts yet.';
+  if (!searching) {
+    if (status.syncing && !status.count) empty = <ActivityIndicator color={c.textMuted} />;
+    else if (status.error && !status.count) empty = 'Pull down to try again.';
+    else empty = 'Search to find a member.';
+  } else if (!shownRoles.length) {
+    empty = loading ? <ActivityIndicator color={c.textMuted} /> : `No members match “${query.trim()}”.`;
   }
 
   return (
@@ -175,17 +166,29 @@ export default function Contacts() {
             />
           </View>
           {info ? <Text style={[styles.status, { color: c.textMuted }]}>{info}</Text> : null}
+          {location && shownRoles.length ? (
+            <View style={styles.onCall}>
+              <Text style={[styles.section, styles.onCallTitle, { color: c.textMuted }]}>
+                On call · {location.name}
+              </Text>
+              {shownRoles.map((role) => (
+                <RoleCard key={role.id} role={role} contacts={roleContacts} c={c} />
+              ))}
+            </View>
+          ) : null}
         </>
       }
       ListEmptyComponent={
-        typeof empty === 'string' ? <Text style={[styles.empty, { color: c.textMuted }]}>{empty}</Text> : (
+        typeof empty === 'string' ? (
+          <Text style={[styles.empty, { color: c.textMuted }]}>{empty}</Text>
+        ) : (
           <View style={styles.emptyBox}>{empty}</View>
         )
       }
       renderSectionHeader={({ section }) => (
         <Text style={[styles.section, { color: c.textMuted }]}>{section.title}</Text>
       )}
-      renderItem={({ item }) => <ContactRow contact={item} c={c} />}
+      renderItem={({ item }) => <ContactRow contact={item} onCall={labels.get(item.id)} c={c} />}
       ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: c.border }]} />}
       contentContainerStyle={styles.list}
     />
@@ -212,7 +215,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1 },
   name: { fontSize: 16, fontWeight: '600' },
   sub: { fontSize: 13, marginTop: 2 },
-  action: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  onCall: { paddingHorizontal: 16, gap: 10 },
+  onCallTitle: { paddingHorizontal: 0, paddingBottom: 0 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
   empty: { textAlign: 'center', marginTop: 40, fontSize: 15 },
   emptyBox: { marginTop: 40, alignItems: 'center' },

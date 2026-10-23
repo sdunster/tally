@@ -21,6 +21,10 @@ export default function More() {
       router.push('/notes');
       return;
     }
+    if (app.id === 'oncall') {
+      router.push('/oncall');
+      return;
+    }
     Alert.alert(app.name, 'Coming soon to Tally.');
   };
 
