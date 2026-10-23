@@ -61,7 +61,10 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   const setOpenPeriod = useCallback((period: SignInPeriod | null) => {
     // A refetch that started before this change would bring back the old state.
     request.current++;
-    setStatus((s) => (s ? { ...s, openPeriod: period } : s));
+    // Signing out also drops the member's own row from "Who's here".
+    setStatus((s) =>
+      s ? { ...s, openPeriod: period, whosHere: period ? s.whosHere : s.whosHere.filter((e) => !e.isMe) } : s,
+    );
   }, []);
 
   const loadCategories = useCallback(() => {
