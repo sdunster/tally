@@ -11,7 +11,8 @@ This first version sets up the base:
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
-- **More**: a 3-column grid of unit tools. Notes, On Call and Settings work; the rest are placeholders.
+- **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
+- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -52,7 +53,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes and On Call run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`) with a few sample tasks, notes and roles, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call and Equipment run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`) with a few sample tasks, notes, roles and equipment, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -103,6 +104,17 @@ On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Cont
 - **Saving:** if someone else saved the same role after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (the default) and a local SESLogin.
 
+## Equipment
+
+Equipment is a register of a unit's gear, shared by everyone at the unit. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Equipment" section).
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete equipment, change its status and log a check.
+- **The list:** one flat list per unit, by name, showing each item's type, status and when it was last checked. Tap the unit name at the top to switch unit; Tally remembers the last one. The search bar filters by name or description, ignoring case.
+- **Equipment** has a type (vehicle, trailer, vessel, radio, device, bag, box or tool; SESLogin may add more, and Tally shows one it doesn't know by name), a one-line name, a plain-text description and a status: in service, out of service, missing or borrowed.
+- **The log:** tap an item to see its status and its log, newest first. **Change status** asks for the new status and a comment saying why, both required; the change and the comment go in the log. **I've checked it** adds a log entry saying you checked it, with an optional comment, and doesn't change the status. Adding equipment logs the status it starts in, with an optional comment.
+- **Editing:** **Edit** changes the type, name and description, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
+- SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (the default) and a local SESLogin.
+
 ## Sign in and out
 
 The Sign in tab (between Feed and Contacts) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
@@ -146,7 +158,8 @@ src/app/                 Expo Router routes
   (tabs)/(signin)/       Sign in tab, plus the sign-out steps (signout-forgot, signout-category, signout-confirm)
   (tabs)/(contacts)/     Contacts tab (search, with the unit's on-call roles at the top)
   (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
-  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders) and On Call (oncall, oncall-role, oncall-select)
+  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select)
+                         and Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select)
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
@@ -156,8 +169,9 @@ src/signin/              Sign in: API operations, category rules, times, bundled
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
+src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call and sign-in APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
