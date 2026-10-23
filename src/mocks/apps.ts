@@ -8,7 +8,7 @@ export type MiniApp = {
   color: string;
 };
 
-// The tools Tally will grow into. Notes, On Call and Settings work; the rest are placeholders.
+// The tools Tally will grow into. Notes, On Call, Equipment and Settings work; the rest are placeholders.
 export const apps: MiniApp[] = [
   { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
   { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },
