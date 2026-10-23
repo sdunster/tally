@@ -113,7 +113,7 @@ export default function SignIn() {
       {header}
       {error ? <Text style={[styles.banner, { color: c.danger }]}>{error}</Text> : null}
       {status === null ? (
-        <View style={styles.center}>
+        <View style={styles.main}>
           <Ionicons name="link-outline" size={48} color={c.textMuted} />
           <Text style={[styles.title, { color: c.text }]}>No member linked</Text>
           <Text style={[styles.message, { color: c.textMuted }]}>
@@ -121,7 +121,7 @@ export default function SignIn() {
           </Text>
         </View>
       ) : open ? (
-        <View style={styles.center}>
+        <View style={styles.main}>
           <Text style={[styles.message, { color: c.textMuted }]}>
             Signed in at {status.location.name} since {formatSince(open.startTime)}
           </Text>
@@ -135,7 +135,7 @@ export default function SignIn() {
           <BigButton label="Sign out" icon="log-out-outline" onPress={signOut} busy={busy} color={c.danger} />
         </View>
       ) : (
-        <View style={styles.center}>
+        <View style={styles.main}>
           <Ionicons name="location-outline" size={40} color={c.accent} />
           <Text style={[styles.title, { color: c.text }]}>{status.location.name}</Text>
           <Text style={[styles.message, { color: c.textMuted }]}>
@@ -183,8 +183,10 @@ function BigButton({
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, padding: 16 },
+  content: { padding: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
+  // Sits at the top, with "Who's here" straight after it.
+  main: { alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 24 },
   banner: { textAlign: 'center', fontSize: 14, marginBottom: 8 },
   title: { fontSize: 22, fontWeight: '600', textAlign: 'center' },
   message: { fontSize: 16, textAlign: 'center' },
@@ -197,7 +199,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     minHeight: 72,
     borderRadius: 18,
-    marginTop: 16,
+    marginTop: 8,
   },
   buttonText: { color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
 });
