@@ -1,6 +1,6 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import { nowSeconds } from '@/signin/time';
-import type { QuickPick, SignInApi, SignInCategory, SignInPeriod } from '@/signin/types';
+import type { QuickPick, SignInApi, SignInCategory, SignInPeriod, WhosHereEntry } from '@/signin/types';
 
 // An in-memory stand-in for SESLogin's self sign-in API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It applies the same checks as the server, so the screens can be tried without one.
@@ -61,6 +61,25 @@ const categories: SignInCategory[] = [
   category('Old uncategorised activity', 'Old activity', null, 'other'),
 ];
 
+// The others signed in at the unit, started relative to now so every colour shows.
+const MINUTE = 60;
+const others = [
+  { id: 'period-x1', name: 'Jordan Lee', guest: false, ago: 14 * 3600 + 20 * MINUTE },
+  { id: 'period-x2', name: 'Priya Nair', guest: false, ago: 9 * 3600 + 5 * MINUTE },
+  { id: 'period-x3', name: 'Sam Whitfield', guest: false, ago: 7 * 3600 + 30 * MINUTE },
+  { id: 'period-x4', name: 'Chris (Fire and Rescue NSW)', guest: true, ago: 4 * 3600 + 10 * MINUTE },
+  { id: 'period-x5', name: 'Mia Tran', guest: false, ago: 90 * MINUTE },
+  { id: 'period-x6', name: 'Dana (visitor)', guest: true, ago: 12 * MINUTE },
+].map(({ ago, ...rest }) => ({ ...rest, startTime: nowSeconds() - ago, isMe: false }));
+
+// Everyone signed in, oldest first, with the member's own entry (isMe) when they are in.
+function whosHere(): WhosHereEntry[] {
+  const me: WhosHereEntry[] = open
+    ? [{ id: open.id, name: 'Alex Morgan', guest: false, startTime: open.startTime, isMe: true }]
+    : [];
+  return [...others, ...me].sort((a, b) => a.startTime - b.startTime);
+}
+
 const byName = (name: string) => categories.find((c) => c.name === name)!;
 
 const quickPick: QuickPick = {
@@ -81,7 +100,7 @@ function bad(message: string, code = 'BAD_REQUEST'): never {
 
 export const mockSignInApi: SignInApi = {
   async status() {
-    return unlinked ? null : { ...status, openPeriod: open && { ...open } };
+    return unlinked ? null : { ...status, openPeriod: open && { ...open }, whosHere: whosHere() };
   },
 
   async quickPick() {

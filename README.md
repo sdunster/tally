@@ -96,6 +96,7 @@ The Sign in tab (between Feed and Contacts) lets a member sign in and out at the
 
 - **Signed out:** shows the unit and one large **Sign in** button. Signing in twice is harmless; SESLogin returns the entry that is already open.
 - **Signed in:** shows "Signed in at <unit> since <time>" and a live HH:MM:SS timer. The timer counts from the start time SESLogin holds, not from when the app noticed. Tally checks again when the tab is shown, when the app returns to the foreground and on pull-to-refresh. Times are in the device's time zone.
+- **Who's here:** below the sign-in card, everyone signed in at your unit, oldest first, with a count. Guests are tagged "Guest" and your own row says "(you)". Each row shows how long they have been signed in ("45m", "3h 05m", "1d 2h"), coloured as on the kiosk: green up to 6 hours, then yellow, orange and red up to 12, dark red beyond. It shows whenever your account is linked to a member, signed in or not. It comes from the same `selfSignInStatus` query (`whosHere`), so it refreshes with the status (tab shown, app returns to the foreground, pull-to-refresh), every minute while the tab is open, and after you sign in or out. If that query fails, the card stays as it was and the error shows above it.
 - **Sign out** takes three steps, with the kiosk's rules:
   1. Pick a category. There is a search box (short name, name and group, ignoring case and accents), a **Recent** section from the member's and the unit's recent sign-outs (up to 6), then the categories in sections by group. If any category has a group only those are offered, as on the kiosk; if none do (SESLogin hasn't filled the groups in yet) every enabled category is listed by name with no icons.
   2. Check the start and end times and the category. The end must be after the start and can't be in the future. An entry over 12 hours asks "is that right?" before it is sent. If the entry has been open more than 12 hours, Tally first asks "Did you forget to sign out?": "Yeah, I forgot" ends it an hour after the start, "No, this is a long entry" ends it now.
@@ -114,7 +115,7 @@ node scripts/import-category-icons.mjs /path/to/seslogin
 
 ### Trying it without SESLogin
 
-`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit, starting signed out, with about 25 categories in three groups, a recent list, and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
+`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit, starting signed out, with about 25 categories in three groups, a recent list, six other people signed in at the unit (two guests, one for over 12 hours; your own row appears and disappears as you sign in and out), and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
 
 ```bash
 EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start   # signed in 13 hours ago, for "Did you forget to sign out?"
