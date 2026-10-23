@@ -5,6 +5,7 @@ A mobile app for NSW SES volunteers. Tally will become a home for unit tools: qu
 This first version sets up the base:
 
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
+- **Sign in**: sign in and out at your unit from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity.
 - **Contacts**: the member directory (about 12,000 people), stored on the device so browsing and search work offline. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
@@ -50,7 +51,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, and Tasks and Notes run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`) with a few sample tasks and notes.
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks and Notes run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`) with a few sample tasks and notes, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -89,14 +90,46 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (the default) and a local SESLogin.
 
+## Sign in and out
+
+The Sign in tab (between Feed and Contacts) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
+
+- **Signed out:** shows the unit and one large **Sign in** button. Signing in twice is harmless; SESLogin returns the entry that is already open.
+- **Signed in:** shows "Signed in at <unit> since <time>" and a live HH:MM:SS timer. The timer counts from the start time SESLogin holds, not from when the app noticed. Tally checks again when the tab is shown, when the app returns to the foreground and on pull-to-refresh. Times are in the device's time zone.
+- **Sign out** takes three steps, with the kiosk's rules:
+  1. Pick a category. There is a search box (short name, name and group, ignoring case and accents), a **Recent** section from the member's and the unit's recent sign-outs (up to 6), then the categories in sections by group. If any category has a group only those are offered, as on the kiosk; if none do (SESLogin hasn't filled the groups in yet) every enabled category is listed by name with no icons.
+  2. Check the start and end times and the category. The end must be after the start and can't be in the future. An entry over 12 hours asks "is that right?" before it is sent. If the entry has been open more than 12 hours, Tally first asks "Did you forget to sign out?": "Yeah, I forgot" ends it an hour after the start, "No, this is a long entry" ends it now.
+  3. Confirm. If the entry was changed elsewhere in the meantime (a `CONFLICT`), Tally shows SESLogin's message and refreshes. Other errors are shown and you stay on the screen.
+- **Categories** are fetched once per app session. The recent list is only asked for when the picker opens, because it costs SESLogin extra reads.
+
+### Category icons
+
+The 72 category icons are SESLogin's SVGs, bundled in the app and drawn with `react-native-svg` (`src/signin/icons.ts` maps each icon name to its markup). The SVGs are navy (`#1f3d79`) with an orange accent; in dark mode Tally swaps the navy for the text colour. An unknown icon name shows a plain tag icon. When SESLogin adds or changes icons, regenerate the file from a SESLogin checkout and commit it:
+
+```bash
+node scripts/import-category-icons.mjs /path/to/seslogin
+```
+
+`react-native-svg` has native code, so after pulling this change you need a new development build (`npx expo run:ios`, or an EAS development build). An existing build will fail on the Sign in tab.
+
+### Trying it without SESLogin
+
+`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit, starting signed out, with about 25 categories in three groups, a recent list, and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
+
+```bash
+EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start   # signed in 13 hours ago, for "Did you forget to sign out?"
+EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start               # an account with no linked member
+```
+
 ## Project layout
 
 ```
 src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
-  (tabs)/_layout.tsx     Native tab bar: Feed, Contacts, Tasks, More
+  (tabs)/_layout.tsx     Native tab bar: Feed, Sign in, Contacts, Tasks, More
   (tabs)/(feed)/         Feed tab (own stack for its header)
+  (tabs)/(signin)/       Sign in tab, plus the sign-out steps (signout-forgot, signout-category, signout-confirm)
   (tabs)/(contacts)/     Contacts tab
   (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
   (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders)
@@ -105,11 +138,13 @@ src/app/                 Expo Router routes
 src/auth/                OAuth flow, token storage, user claims
 src/contacts/            Local contacts database, search and SESLogin sync
 src/api/                 Minimal typed GraphQL client for SESLogin
+src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/components/          Shared UI (Avatar, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks and Notes APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes and sign-in APIs
 src/theme/               Light/dark palettes
+scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
 ```
 
