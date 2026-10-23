@@ -297,3 +297,14 @@ export async function searchContacts(
   const rows = await db.getAllAsync<Row>(sql, params);
   return rows.map(fromRow);
 }
+
+// The contacts with these IDs that are stored locally, by ID.
+export async function getContactsByIds(db: SQLiteDatabase, ids: string[]): Promise<Map<string, ContactRow>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await db.getAllAsync<Row>(
+    `SELECT ${COLUMNS} FROM contacts WHERE id IN (${unique.map(() => '?').join(', ')})`,
+    unique,
+  );
+  return new Map(rows.map((r) => [r.id, fromRow(r)]));
+}

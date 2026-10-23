@@ -5,6 +5,7 @@ import { useContactsSync } from './ContactsContext';
 import { searchContacts, type ContactRow } from './db';
 
 const PAGE_SIZE = 100;
+const NO_ROWS: ContactRow[] = [];
 // Wait for a pause in typing so a fast typist doesn't queue a query per keystroke.
 const DEBOUNCE_MS = 120;
 
@@ -18,21 +19,26 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 // Contacts matching `query`, in name order, read from the local database a page at a
-// time. Re-runs when the query changes or a sync commits new data.
+// time. Re-runs when the query changes or a sync commits new data. A blank query
+// matches nobody: the full list is only reached through search.
 export function useContactSearch(input: string) {
   // Clearing the box should feel instant; only typing is debounced.
   const debounced = useDebounced(input, DEBOUNCE_MS);
   const query = input.trim() ? debounced : input;
+  const blank = !query.trim();
   const db = useSQLiteContext();
   const { version } = useContactsSync();
   const [rows, setRows] = useState<ContactRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  // The query `rows` are for. Until it catches up, the old rows stay on screen and the
+  // search counts as loading.
+  const [rowsQuery, setRowsQuery] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const loaded = useRef(0);
   const lastQuery = useRef(query);
   const request = useRef(0);
 
   useEffect(() => {
+    if (blank) return;
     const id = ++request.current;
     // Keep as many rows as were already showing when only the data changed, so the
     // list doesn't jump back to the top while a sync is filling it.
@@ -49,12 +55,12 @@ export function useContactSearch(input: string) {
         if (id === request.current) setRows([]);
       })
       .finally(() => {
-        if (id === request.current) setLoading(false);
+        if (id === request.current) setRowsQuery(query);
       });
-  }, [db, query, version]);
+  }, [db, query, blank, version]);
 
   const loadMore = useCallback(() => {
-    if (!hasMore || rows.length === 0) return;
+    if (blank || !hasMore || rows.length === 0) return;
     const id = ++request.current;
     searchContacts(db, query, { limit: PAGE_SIZE, after: rows[rows.length - 1] })
       .then((more) => {
@@ -65,7 +71,8 @@ export function useContactSearch(input: string) {
         setHasMore(more.length === PAGE_SIZE);
       })
       .catch(() => {});
-  }, [db, query, rows, hasMore]);
+  }, [db, query, blank, rows, hasMore]);
 
-  return { rows, loading, hasMore, loadMore };
+  if (blank) return { rows: NO_ROWS, loading: false, hasMore: false, loadMore };
+  return { rows, loading: rowsQuery !== query, hasMore, loadMore };
 }
