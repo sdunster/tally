@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockMapApi } from '@/mocks/map';
+import { useFilteredUnits } from '@/units/UnitsContext';
 
 import { createMapApi } from './api';
 import type { MapApi, MapLayer, MapLocation } from './types';
@@ -40,7 +41,9 @@ export function MapProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockMapApi : createMapApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [locations, setLocations] = useState<MapLocation[] | null>(null);
+  const [allLocations, setLocations] = useState<MapLocation[] | null>(null);
+  // Only the units chosen in Profile.
+  const locations = useFilteredUnits(allLocations);
   const [loadedLayers, setLoadedLayers] = useState<{ locationId: string; layers: MapLayer[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState<string | null>(null);

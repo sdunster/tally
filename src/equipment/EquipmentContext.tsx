@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockEquipmentApi } from '@/mocks/equipment';
+import { useFilteredUnits } from '@/units/UnitsContext';
 
 import { createEquipmentApi } from './api';
 import type { EquipmentApi, EquipmentLocation } from './types';
@@ -33,7 +34,9 @@ export function EquipmentProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockEquipmentApi : createEquipmentApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [locations, setLocations] = useState<EquipmentLocation[] | null>(null);
+  const [allLocations, setLocations] = useState<EquipmentLocation[] | null>(null);
+  // Only the units chosen in Profile.
+  const locations = useFilteredUnits(allLocations);
   // undefined until the remembered unit has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);

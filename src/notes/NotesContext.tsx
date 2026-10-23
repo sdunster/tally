@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockNotesApi } from '@/mocks/notes';
+import { useFilteredUnits } from '@/units/UnitsContext';
 
 import { createNotesApi } from './api';
 import type { NoteFolder, NoteLocation, NotesApi } from './types';
@@ -40,7 +41,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockNotesApi : createNotesApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [locations, setLocations] = useState<NoteLocation[] | null>(null);
+  const [allLocations, setLocations] = useState<NoteLocation[] | null>(null);
+  // Only the units chosen in Profile.
+  const locations = useFilteredUnits(allLocations);
   const [loadedFolders, setLoadedFolders] = useState<{ locationId: string; folders: NoteFolder[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState<string | null>(null);

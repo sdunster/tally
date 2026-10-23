@@ -14,7 +14,7 @@ This first version sets up the base:
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
 - **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Unit Map and Settings work; the rest are placeholders.
-- **Profile**: opened from the avatar in any header; shows your name and lets you log out.
+- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
 Built with [Expo](https://expo.dev) SDK 58, Expo Router (native tabs) and TypeScript. iOS is the primary target for now, but nothing is iOS-only.
@@ -131,6 +131,15 @@ The Unit Map is a map of places shared by everyone at a unit: staging areas, haz
 
 The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Unit Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key in `app.json` (`expo.android.config.googleMaps.apiKey`) before its map will show. The web preview has no map: it lists the pins instead.
 
+## Choosing units
+
+Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `user { locations }`:
+
+- **All units** is on to begin with. Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
+- **Tasks, Notes, On Call, Equipment and the Unit Map** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Sign in** always uses your home unit, and contact search covers every member, so neither is filtered.
+- The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out.
+
 ## Sign in and out
 
 The Sign in tab (between Feed and Contacts) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
@@ -177,7 +186,7 @@ src/app/                 Expo Router routes
   (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select)
                          and the Unit Map (map, map-pin, map-select, map-layers)
-  profile.tsx            Profile modal with logout
+  profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
 src/contacts/            Local contacts database, search and SESLogin sync
@@ -188,8 +197,9 @@ src/notes/               Notes: API operations, selected unit/folder, title sear
 src/map/                 Unit Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
+src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Map and sign-in APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Map, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
