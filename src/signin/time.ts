@@ -49,7 +49,11 @@ export function formatElapsed(totalSeconds: number): string {
 // Keep the thresholds in step with `signInColorClass` in SESLogin's
 // web/src/kiosk/lib/signInColor.ts. Green and, in dark mode, the final red come from the
 // palette so they stay readable (the kiosk uses red-500 there).
-export function signInColor(elapsedSeconds: number, palette: Pick<Palette, 'success' | 'danger'>, dark: boolean): string {
+export function signInColor(
+  elapsedSeconds: number,
+  palette: Pick<Palette, 'success' | 'danger'>,
+  dark: boolean,
+): string {
   const hours = elapsedSeconds / 3600;
   if (hours <= 6) return palette.success;
   if (hours <= 8) return '#ffcc11';

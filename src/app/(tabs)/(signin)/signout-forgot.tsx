@@ -20,9 +20,7 @@ export default function SignOutForgot() {
   return (
     <View style={[styles.container, { backgroundColor: c.background }]}>
       <Text style={[styles.title, { color: c.text }]}>Did you forget to sign out?</Text>
-      <Text style={[styles.message, { color: c.textMuted }]}>
-        You’ve been signed in for more than 12 hours.
-      </Text>
+      <Text style={[styles.message, { color: c.textMuted }]}>You’ve been signed in for more than 12 hours.</Text>
       <Pressable
         onPress={() => answer(true)}
         accessibilityRole="button"

@@ -238,7 +238,12 @@ export default function EditOnCallRole() {
         {primary ? (
           <PersonLine person={primary} label="Primary" c={c}>
             <SmallButton label="Change" onPress={() => setPicking('primary')} c={c} />
-            <Pressable onPress={removePrimary} accessibilityRole="button" accessibilityLabel="Remove primary" hitSlop={6}>
+            <Pressable
+              onPress={removePrimary}
+              accessibilityRole="button"
+              accessibilityLabel="Remove primary"
+              hitSlop={6}
+            >
               <Ionicons name="close-circle" size={22} color={c.textMuted} />
             </Pressable>
           </PersonLine>
@@ -305,7 +310,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  descriptionInput: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 100, textAlignVertical: 'top' },
+  descriptionInput: {
+    fontSize: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
   input: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
   person: {

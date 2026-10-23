@@ -28,7 +28,9 @@ function WelcomeCard({ c }: { c: Palette }) {
       <Text style={styles.welcomeTitle}>Welcome, {user?.givenName ?? user?.name ?? 'there'}</Text>
       <Text style={styles.welcomeBody}>
         Here’s what’s happening at {UNIT_NAME}
-        {actions ? `. You have ${actions} item${actions > 1 ? 's' : ''} that need${actions > 1 ? '' : 's'} attention.` : '.'}
+        {actions
+          ? `. You have ${actions} item${actions > 1 ? 's' : ''} that need${actions > 1 ? '' : 's'} attention.`
+          : '.'}
       </Text>
     </View>
   );

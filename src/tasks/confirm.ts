@@ -3,7 +3,13 @@ import { Alert, Platform } from 'react-native';
 // Ask before doing something that can't be undone. Alert.alert has no buttons on web,
 // so the web preview uses the browser's own dialog instead; either way the question
 // is always asked.
-export function confirm(title: string, message: string | undefined, action: string, onConfirm: () => void, destructive = false) {
+export function confirm(
+  title: string,
+  message: string | undefined,
+  action: string,
+  onConfirm: () => void,
+  destructive = false,
+) {
   if (Platform.OS === 'web') {
     if (globalThis.confirm?.(message ? `${title}\n\n${message}` : title)) onConfirm();
     return;
