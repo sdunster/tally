@@ -15,6 +15,12 @@ export default function MoreLayout() {
           options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
         />
         <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+        <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
+        <Stack.Screen name="oncall-role" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }} />
+        <Stack.Screen
+          name="oncall-select"
+          options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
+        />
       </Stack>
     </NotesProvider>
   );

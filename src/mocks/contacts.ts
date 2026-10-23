@@ -115,3 +115,8 @@ export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
   const hasMore = end < all.length;
   return { contacts, nextCursor: hasMore ? String(end) : DONE, hasMore, total: all.length };
 };
+
+// One generated member, for the other mocks (e.g. who is in a mock on-call role).
+export function mockContact(id: string): Contact | undefined {
+  return allContacts().find((c) => c.id === id);
+}

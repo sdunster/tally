@@ -7,10 +7,11 @@ This first version sets up the base:
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Sign in**: sign in and out at your unit from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity.
-- **Contacts**: the member directory (about 12,000 people), stored on the device so browsing and search work offline. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
+- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
-- **More**: a 3-column grid of unit tools. Notes and Settings work; the rest are placeholders.
+- **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
+- **More**: a 3-column grid of unit tools. Notes, On Call and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -51,7 +52,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks and Notes run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`) with a few sample tasks and notes, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes and On Call run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`) with a few sample tasks, notes and roles, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -59,6 +60,7 @@ Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`):
 
 - **Search** uses an FTS5 full-text index over name, preferred name, unit, role, member number, email and mobile number. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
 - **Sync** pulls a cursor-based change feed from SESLogin (`expo.extra.contacts.syncUrl` in `app.json`) on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive.
+- **Browsing** is by search only: with the search box empty the tab shows who is on call at your unit (see [On Call](#on-call)) instead of all 12,000 members. Anyone in one of the unit's roles is marked "On call: …" in search results.
 - **Sign-out** deletes the local copy.
 
 The SESLogin endpoint isn't built yet. Its contract is in [`docs/contacts-sync-api.md`](docs/contacts-sync-api.md). Until it exists, a real sign-in shows "Couldn’t download contacts"; use `EXPO_PUBLIC_MOCK_AUTH=1` to try the feature.
@@ -89,6 +91,17 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (the default) and a local SESLogin.
+
+## On Call
+
+On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Controller, and who holds each one now. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "On Call" section). Scheduling who is on call each week will come later.
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a role and change who is in it.
+- **Roles** have a name, an optional description and an optional phone number that reaches whoever is on call, such as a duty phone that diverts to them. The role's call and text buttons use that number.
+- **People:** a role with anyone in it has one **primary**, the first to contact, and any number of **secondaries**. Each shows call, text and email buttons for whatever the contacts database has for them, and the role shows when its people last changed. People are chosen by searching the contacts, so a member of another unit can cover a duty. Taking out the primary moves the first secondary up; **Make primary** swaps them.
+- **Units:** tap the unit name at the top to switch unit. Tally remembers the choice and otherwise starts at the unit of the member your account is linked to. The same unit's roles show at the top of Contacts, where a search also narrows them by role name.
+- **Saving:** if someone else saved the same role after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (the default) and a local SESLogin.
 
 ## Sign in and out
 
@@ -128,12 +141,12 @@ EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start              
 src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
-  (tabs)/_layout.tsx     Native tab bar: Feed, Sign in, Contacts, Tasks, More
+  (tabs)/_layout.tsx     Native tab bar: Feed, Sign in, Contacts, Tasks, More; On Call provider shared by Contacts and More
   (tabs)/(feed)/         Feed tab (own stack for its header)
   (tabs)/(signin)/       Sign in tab, plus the sign-out steps (signout-forgot, signout-category, signout-confirm)
-  (tabs)/(contacts)/     Contacts tab
+  (tabs)/(contacts)/     Contacts tab (search, with the unit's on-call roles at the top)
   (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
-  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders)
+  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders) and On Call (oncall, oncall-role, oncall-select)
   profile.tsx            Profile modal with logout
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
@@ -142,8 +155,9 @@ src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
-src/components/          Shared UI (Avatar, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes and sign-in APIs
+src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
+src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

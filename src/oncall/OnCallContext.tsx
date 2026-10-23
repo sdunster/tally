@@ -1,0 +1,153 @@
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { createGraphQLRequest } from '@/api/graphql';
+import { useAuth } from '@/auth/AuthContext';
+import { mockAuth } from '@/auth/config';
+import { getItem, setItem } from '@/auth/storage';
+import { mockOnCallApi } from '@/mocks/oncall';
+
+import { createOnCallApi } from './api';
+import type { OnCallApi, OnCallLocation, OnCallRole } from './types';
+
+const SELECTION_KEY = 'tally.oncall.location';
+
+type Loaded = { locationId: string; roles: OnCallRole[] | null; error: string | null };
+
+type OnCallContextValue = {
+  api: OnCallApi;
+  locations: OnCallLocation[] | null;
+  // The unit On Call (and the Contacts tab) shows.
+  location: OnCallLocation | null;
+  // That unit's roles by name, or null until they've loaded.
+  roles: OnCallRole[] | null;
+  error: string | null;
+  refreshing: boolean;
+  select: (locationId: string) => void;
+  // Re-read the units and the selected unit's roles.
+  refresh: () => Promise<void>;
+  // Call after any change, so every view refetches.
+  changed: () => void;
+};
+
+const OnCallContext = createContext<OnCallContextValue | null>(null);
+
+// Which unit's on-call roles are shown, remembered between launches, plus the API and
+// that unit's roles. Shared by the On Call screens and the Contacts tab, so a change
+// made in one shows in the other.
+export function OnCallProvider({ children }: { children: ReactNode }) {
+  const { getAccessToken } = useAuth();
+  const api = useMemo(
+    () => (mockAuth ? mockOnCallApi : createOnCallApi(createGraphQLRequest(getAccessToken))),
+    [getAccessToken],
+  );
+  const [locations, setLocations] = useState<OnCallLocation[] | null>(null);
+  const [homeLocationId, setHomeLocationId] = useState<string | null>(null);
+  // undefined until the remembered choice has been read.
+  const [selected, setSelected] = useState<string | null | undefined>(undefined);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [locationsError, setLocationsError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef(0);
+
+  const changed = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    getItem(SELECTION_KEY)
+      .then((id) => setSelected(id))
+      .catch(() => setSelected(null));
+  }, []);
+
+  const select = useCallback((locationId: string) => {
+    setSelected(locationId);
+    setItem(SELECTION_KEY, locationId).catch(() => {});
+  }, []);
+
+  const loadLocations = useCallback(
+    () =>
+      api.locations().then(
+        (r) => {
+          setLocationsError(null);
+          setLocations(r.locations);
+          setHomeLocationId(r.homeLocationId);
+        },
+        (e: unknown) => setLocationsError(e instanceof Error ? e.message : 'Couldn’t load your units'),
+      ),
+    [api],
+  );
+
+  useEffect(() => {
+    loadLocations();
+  }, [loadLocations]);
+
+  // The remembered unit, else the linked member's unit, else the first one.
+  const location =
+    selected === undefined || !locations
+      ? null
+      : (locations.find((l) => l.id === selected) ??
+        locations.find((l) => l.id === homeLocationId) ??
+        locations[0] ??
+        null);
+
+  const loadRoles = useCallback(async () => {
+    if (!location) return;
+    const mine = ++request.current;
+    let next: Loaded;
+    try {
+      next = { locationId: location.id, roles: await api.roles(location.id), error: null };
+    } catch (e) {
+      next = { locationId: location.id, roles: null, error: e instanceof Error ? e.message : 'Couldn’t load roles' };
+    }
+    if (mine !== request.current) return;
+    // Keep showing the old roles if a refetch of the same unit fails.
+    setLoaded((prev) =>
+      next.error && prev?.locationId === next.locationId ? { ...prev, error: next.error } : next,
+    );
+  }, [api, location]);
+
+  useEffect(() => {
+    loadRoles();
+  }, [loadRoles, version]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([loadLocations(), loadRoles()]);
+    setRefreshing(false);
+  }, [loadLocations, loadRoles]);
+
+  const current = loaded && loaded.locationId === location?.id ? loaded : null;
+  const roles = current?.roles ?? null;
+  const error = locationsError ?? current?.error ?? null;
+
+  const value = useMemo(
+    () => ({ api, locations, location, roles, error, refreshing, select, refresh, changed }),
+    [api, locations, location, roles, error, refreshing, select, refresh, changed],
+  );
+  return <OnCallContext value={value}>{children}</OnCallContext>;
+}
+
+export function useOnCall() {
+  const ctx = use(OnCallContext);
+  if (!ctx) throw new Error('useOnCall must be used inside OnCallProvider');
+  return ctx;
+}
+
+// "Since 2:05 pm" today, otherwise e.g. "Since Mon 3 Nov" (with the year when it isn't this one).
+export function formatSince(unixSeconds: number, now: Date = new Date()): string {
+  const date = new Date(unixSeconds * 1000);
+  const tz = 'Australia/Sydney';
+  const day = (d: Date) => d.toLocaleDateString('en-AU', { timeZone: tz });
+  if (day(date) === day(now)) {
+    return `Since ${date.toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' })}`;
+  }
+  const sameYear =
+    date.toLocaleDateString('en-AU', { timeZone: tz, year: 'numeric' }) ===
+    now.toLocaleDateString('en-AU', { timeZone: tz, year: 'numeric' });
+  return `Since ${date.toLocaleDateString('en-AU', {
+    timeZone: tz,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  })}`;
+}
