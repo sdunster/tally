@@ -1,0 +1,43 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { useReservationsContext } from './ReservationsContext';
+import type { Reservation } from './types';
+
+type Loaded = { key: string; items: Reservation[] | null; error: string | null };
+
+// The selected unit's upcoming reservations, refetched after any change. `items` is null
+// until the current unit has loaded.
+export function useReservations() {
+  const { api, location, version } = useReservationsContext();
+  const key = location?.id ?? '';
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!location) return;
+    const mine = ++request.current;
+    let next: Loaded;
+    try {
+      next = { key, items: await api.list(location.id), error: null };
+    } catch (e) {
+      next = { key, items: null, error: e instanceof Error ? e.message : 'Couldn’t load reservations' };
+    }
+    if (mine !== request.current) return;
+    // Keep showing the old rows if a refetch of the same unit fails.
+    setLoaded((prev) => (next.error && prev?.key === key ? { ...prev, error: next.error } : next));
+  }, [api, location, key]);
+
+  useEffect(() => {
+    load();
+  }, [load, version]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const current = loaded?.key === key ? loaded : null;
+  return { items: current?.items ?? null, error: current?.error ?? null, refreshing, refresh };
+}

@@ -4,53 +4,65 @@ import { ProfileButton } from '@/components/ProfileButton';
 import { EquipmentProvider } from '@/equipment/EquipmentContext';
 import { MapProvider } from '@/map/MapContext';
 import { NotesProvider } from '@/notes/NotesContext';
+import { ReservationsProvider } from '@/reservations/ReservationsContext';
 
 export default function MoreLayout() {
   return (
     <NotesProvider>
       <EquipmentProvider>
-        <MapProvider>
-          <Stack screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}>
-            <Stack.Screen name="more" options={{ title: 'More' }} />
-            <Stack.Screen name="notes" options={{ title: 'Notes' }} />
-            <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
-            <Stack.Screen
-              name="note-select"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
-            />
-            <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
-            <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
-            <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
-            <Stack.Screen
-              name="map-select"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show map for' }}
-            />
-            <Stack.Screen name="map-layers" options={{ headerLargeTitle: false, title: 'Layers' }} />
-            <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
-            <Stack.Screen
-              name="oncall-role"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }}
-            />
-            <Stack.Screen
-              name="oncall-select"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
-            />
-            <Stack.Screen name="equipment" options={{ title: 'Equipment' }} />
-            <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />
-            <Stack.Screen
-              name="equipment-edit"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Equipment' }}
-            />
-            <Stack.Screen
-              name="equipment-log"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Log' }}
-            />
-            <Stack.Screen
-              name="equipment-select"
-              options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show equipment for' }}
-            />
-          </Stack>
-        </MapProvider>
+        <ReservationsProvider>
+          <MapProvider>
+            <Stack screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}>
+              <Stack.Screen name="more" options={{ title: 'More' }} />
+              <Stack.Screen name="notes" options={{ title: 'Notes' }} />
+              <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
+              <Stack.Screen
+                name="note-select"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
+              />
+              <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+              <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
+              <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
+              <Stack.Screen
+                name="map-select"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show map for' }}
+              />
+              <Stack.Screen name="map-layers" options={{ headerLargeTitle: false, title: 'Layers' }} />
+              <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
+              <Stack.Screen
+                name="oncall-role"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }}
+              />
+              <Stack.Screen
+                name="oncall-select"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
+              />
+              <Stack.Screen name="equipment" options={{ title: 'Equipment' }} />
+              <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />
+              <Stack.Screen
+                name="equipment-edit"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Equipment' }}
+              />
+              <Stack.Screen
+                name="equipment-log"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Log' }}
+              />
+              <Stack.Screen
+                name="equipment-select"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show equipment for' }}
+              />
+              <Stack.Screen name="reservations" options={{ title: 'Reservations' }} />
+              <Stack.Screen
+                name="reservation"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Reservation' }}
+              />
+              <Stack.Screen
+                name="reservation-select"
+                options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show reservations for' }}
+              />
+            </Stack>
+          </MapProvider>
+        </ReservationsProvider>
       </EquipmentProvider>
     </NotesProvider>
   );
