@@ -21,6 +21,10 @@ export default function More() {
       router.push('/tasks');
       return;
     }
+    if (app.id === 'notes') {
+      router.push('/notes');
+      return;
+    }
     Alert.alert(app.name, 'Coming soon to Tally.');
   };
 
