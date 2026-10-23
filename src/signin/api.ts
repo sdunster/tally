@@ -15,6 +15,7 @@ export function createSignInApi(request: GraphQLRequest): SignInApi {
             person { id firstName lastName }
             location { id name }
             openPeriod { ${PERIOD} }
+            whosHere { id name guest startTime isMe }
           }
         }`,
       );

@@ -3,6 +3,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { WhosHere } from '@/signin/components/WhosHere';
 import { showError } from '@/tasks/confirm';
 import { useSignInContext } from '@/signin/SignInContext';
 import { FORGOT_AFTER_SECONDS, formatClock, formatSince, nowSeconds } from '@/signin/time';
@@ -31,8 +32,29 @@ export default function SignIn() {
     return () => sub.remove();
   }, [focused, refresh]);
 
+  // Refresh "Who's here" every minute while the tab is shown and the app is active.
+  useEffect(() => {
+    if (!focused) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      timer ??= setInterval(refresh, 60_000);
+    };
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    if (AppState.currentState === 'active') start();
+    const sub = AppState.addEventListener('change', (state) => (state === 'active' ? start() : stop()));
+    return () => {
+      stop();
+      sub.remove();
+    };
+  }, [focused, refresh]);
+
   const open = status?.openPeriod ?? null;
-  const now = useNow(!!open);
+  const whosHere = status?.whosHere ?? [];
+  // One timer for the sign-in timer and every row of the list.
+  const now = useNow(!!open || whosHere.length > 0);
 
   const pullRefresh = async () => {
     setRefreshing(true);
@@ -44,6 +66,8 @@ export default function SignIn() {
     setBusy(true);
     try {
       setOpenPeriod(await api.signIn());
+      // Brings the member's own row into "Who's here".
+      refresh();
     } catch (e) {
       showError('Couldn’t sign in', e);
     } finally {
@@ -120,6 +144,7 @@ export default function SignIn() {
           <BigButton label="Sign in" icon="log-in-outline" onPress={signIn} busy={busy} color={c.accent} />
         </View>
       )}
+      {status ? <WhosHere entries={whosHere} unit={status.location.name} now={now} /> : null}
     </ScrollView>
   );
 }
