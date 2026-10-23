@@ -1,9 +1,16 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase, SQLiteOpenOptions } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import type { Contact, RemoteContact } from './types';
 
 export const DATABASE_NAME = 'tally.db';
+
+// expo-sqlite before 58.0.9 finalizes every open statement before closing a connection,
+// including the ones FTS5 owns, which SQLite then frees again: a native crash whenever a
+// connection that touched contacts_fts closes (expo/expo#38168). Our own statements are
+// always finalized explicitly, so the sweep isn't needed. Module-level so the
+// SQLiteProvider options stay referentially stable and don't reopen the database.
+export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
 const SCHEMA_VERSION = 1;

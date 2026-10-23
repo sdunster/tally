@@ -7,7 +7,7 @@ import { Pressable, Text, useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
-import { DATABASE_NAME, migrate } from '@/contacts/db';
+import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { dark, light } from '@/theme/colors';
 
 SplashScreen.preventAutoHideAsync();
@@ -67,7 +67,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <AuthProvider>
-        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+        <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
           <ContactsProvider>
             <RootStack />
           </ContactsProvider>
