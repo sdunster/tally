@@ -4,15 +4,7 @@ import type { Ionicons } from '@expo/vector-icons';
 import type { Palette } from '@/theme/colors';
 
 export type FeedKind =
-  | 'qualification'
-  | 'notice'
-  | 'event'
-  | 'vehicle'
-  | 'equipment'
-  | 'oncall'
-  | 'chat'
-  | 'todo'
-  | 'service';
+  'qualification' | 'notice' | 'event' | 'vehicle' | 'equipment' | 'oncall' | 'chat' | 'todo' | 'service';
 
 export type FeedItem = {
   id: string;

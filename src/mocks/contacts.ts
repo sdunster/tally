@@ -29,22 +29,43 @@ const named: [string, string, string, string][] = [
   ['Zara', 'Ahmed', 'Flood Rescue Operator', '0414 567 890'],
 ];
 
+// prettier-ignore
 const FIRST = ['Olivia', 'Noah', 'Charlotte', 'Jack', 'Amelia', 'William', 'Isla', 'Oliver', 'Mia', 'Thomas',
   'Ava', 'James', 'Grace', 'Lucas', 'Chloe', 'Henry', 'Sophie', 'Ethan', 'Zoe', 'Leo', 'Ruby', 'Mason', 'Ella',
   'Lachlan', 'Matilda', 'Cooper', 'Harper', 'Hamish', 'Sienna', 'Mohammed', 'Mei', 'Rahul', 'Ngaire', 'José',
   'Siobhan', 'Thanh', 'Anahera', 'Kirra', 'Darcy', 'Jarrah'];
+// prettier-ignore
 const LAST = ['Smith', 'Jones', 'Williams', 'Brown', 'Wilson', 'Taylor', 'Nguyen', 'Johnson', 'Martin', 'White',
   'Anderson', 'Walker', 'Thompson', 'Ryan', 'Kelly', 'Harris', 'Lee', 'King', 'Campbell', 'Mitchell', 'Clarke',
   'Singh', 'Tran', 'Papadopoulos', 'Russo', 'O’Brien', 'McDonald', 'Van der Berg', 'Müller', 'Chen', 'Kaur',
   'Fitzgerald', 'Murray', 'Gallagher', 'Hughes', 'Patel', 'Dunn', 'Bui', 'Haddad', 'Moretti'];
+// prettier-ignore
 const UNITS = ['Hornsby Unit', 'Ku-ring-gai Unit', 'Ryde Unit', 'Parramatta Unit', 'Penrith Unit', 'Wollongong Unit',
   'Gosford Unit', 'Wyong Unit', 'Lismore City Unit', 'Tamworth Unit', 'Dubbo Unit', 'Wagga Wagga Unit',
   'Albury Unit', 'Bega Unit', 'Broken Hill Unit', 'Coffs Harbour City Unit', 'Maitland City Unit',
   'Blue Mountains East Unit', 'Sutherland Unit', 'Bankstown Unit'];
-const ROLES = ['Member', 'Member', 'Member', 'Member', 'Member', 'Probationary Member', 'Team Leader',
-  'Storm Team Leader', 'Flood Rescue Operator', 'Training Officer', 'Peer Support', 'Logistics Officer'];
+const ROLES = [
+  'Member',
+  'Member',
+  'Member',
+  'Member',
+  'Member',
+  'Probationary Member',
+  'Team Leader',
+  'Storm Team Leader',
+  'Flood Rescue Operator',
+  'Training Officer',
+  'Peer Support',
+  'Logistics Officer',
+];
 
-const NICKNAMES: Record<string, string> = { William: 'Will', Thomas: 'Tom', James: 'Jim', Matilda: 'Tilly', Charlotte: 'Charlie' };
+const NICKNAMES: Record<string, string> = {
+  William: 'Will',
+  Thomas: 'Tom',
+  James: 'Jim',
+  Matilda: 'Tilly',
+  Charlotte: 'Charlie',
+};
 
 const TOTAL = 12_000;
 
@@ -57,7 +78,11 @@ function rng(seed: number) {
 }
 
 function email(first: string, last: string, n: number) {
-  const clean = (s: string) => s.normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+  const clean = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[^A-Za-z]/g, '')
+      .toLowerCase();
   return `${clean(first)}.${clean(last)}${n}@example.ses.nsw.gov.au`;
 }
 
@@ -65,7 +90,7 @@ let cache: (Contact & { updatedAt: number })[] | null = null;
 function allContacts() {
   if (cache) return cache;
   const rand = rng(42);
-  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
+  const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const list: (Contact & { updatedAt: number })[] = named.map(([firstName, lastName, role, mobile], i) => ({
     id: `m${i + 1}`,
     firstName,

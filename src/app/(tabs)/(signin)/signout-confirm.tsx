@@ -113,14 +113,16 @@ export default function SignOutConfirm() {
         onPress={() => router.push({ pathname: '/signout-category', params: { change: '1' } })}
         accessibilityRole="button"
         accessibilityLabel={`Category: ${categoryLabel(category)}. Change`}
-        style={({ pressed }) => [styles.card, styles.category, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [
+          styles.card,
+          styles.category,
+          { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 },
+        ]}
       >
         <CategoryIcon name={category.icon} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.categoryName, { color: c.text }]}>{categoryLabel(category)}</Text>
-          {category.groupName ? (
-            <Text style={{ color: c.textMuted, fontSize: 13 }}>{category.groupName}</Text>
-          ) : null}
+          {category.groupName ? <Text style={{ color: c.textMuted, fontSize: 13 }}>{category.groupName}</Text> : null}
         </View>
         <Text style={{ color: c.accent, fontSize: 16 }}>Change</Text>
       </Pressable>

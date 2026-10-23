@@ -103,9 +103,7 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     }
     if (mine !== request.current) return;
     // Keep showing the old roles if a refetch of the same unit fails.
-    setLoaded((prev) =>
-      next.error && prev?.locationId === next.locationId ? { ...prev, error: next.error } : next,
-    );
+    setLoaded((prev) => (next.error && prev?.locationId === next.locationId ? { ...prev, error: next.error } : next));
   }, [api, location]);
 
   useEffect(() => {

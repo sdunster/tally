@@ -11,13 +11,7 @@ export function TallyLogo({ size = 120 }: { size?: number }) {
           <View key={i} style={[styles.mark, { width: stroke, height, borderRadius: stroke / 2 }]} />
         ))}
       </View>
-      <View
-        style={[
-          styles.mark,
-          styles.slash,
-          { width: stroke, height: height * 1.35, borderRadius: stroke / 2 },
-        ]}
-      />
+      <View style={[styles.mark, styles.slash, { width: stroke, height: height * 1.35, borderRadius: stroke / 2 }]} />
     </View>
   );
 }

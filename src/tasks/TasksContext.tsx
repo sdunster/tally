@@ -37,7 +37,10 @@ const TasksContext = createContext<TasksContextValue | null>(null);
 // Which unit and list Tasks is showing, remembered between launches, plus the API.
 export function TasksProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
-  const api = useMemo(() => (mockAuth ? mockTasksApi : createTasksApi(createGraphQLRequest(getAccessToken))), [getAccessToken]);
+  const api = useMemo(
+    () => (mockAuth ? mockTasksApi : createTasksApi(createGraphQLRequest(getAccessToken))),
+    [getAccessToken],
+  );
   const [allLocations, setLocations] = useState<TaskLocation[] | null>(null);
   // Only the units chosen in Profile.
   const locations = useFilteredUnits(allLocations);
@@ -82,8 +85,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   }, [loadLocations]);
 
   // The remembered unit, or the first one if it's gone (or nothing was remembered).
-  const location =
-    locations?.find((l) => l.id === selection?.locationId) ?? (selection && locations?.[0]) ?? null;
+  const location = locations?.find((l) => l.id === selection?.locationId) ?? (selection && locations?.[0]) ?? null;
 
   useEffect(() => {
     if (!location) return;
@@ -98,7 +100,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   }, [api, location, version]);
   const lists = loadedLists && loadedLists.locationId === location?.id ? loadedLists.lists : NO_LISTS;
 
-  const list = (location && selection?.locationId === location.id && lists.find((l) => l.id === selection.listId)) || null;
+  const list =
+    (location && selection?.locationId === location.id && lists.find((l) => l.id === selection.listId)) || null;
 
   const value = useMemo(
     () => ({ api, locations, lists, location, list, error, select, reload, version, changed }),

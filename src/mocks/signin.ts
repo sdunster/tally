@@ -22,7 +22,13 @@ let open: SignInPeriod | null =
 let nextPeriod = 2;
 
 let nextId = 1;
-function category(name: string, shortName: string, groupName: string | null, icon: string, enabled = true): SignInCategory {
+function category(
+  name: string,
+  shortName: string,
+  groupName: string | null,
+  icon: string,
+  enabled = true,
+): SignInCategory {
   return { id: `cat-${nextId++}`, name, shortName, groupName, icon, enabled };
 }
 

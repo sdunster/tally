@@ -63,7 +63,9 @@ export function ContactActions({
           <ActionButton icon="chatbubble" label={`Message ${name}`} onPress={() => openUrl(`sms:${tel}`)} c={c} />
         </>
       ) : null}
-      {email ? <ActionButton icon="mail" label={`Email ${name}`} onPress={() => openUrl(`mailto:${email}`)} c={c} /> : null}
+      {email ? (
+        <ActionButton icon="mail" label={`Email ${name}`} onPress={() => openUrl(`mailto:${email}`)} c={c} />
+      ) : null}
     </View>
   );
 }

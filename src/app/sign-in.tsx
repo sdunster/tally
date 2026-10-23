@@ -27,10 +27,7 @@ export default function SignIn() {
           onPress={login}
           disabled={busy}
           accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: c.accent, opacity: pressed || busy ? 0.7 : 1 },
-          ]}
+          style={({ pressed }) => [styles.button, { backgroundColor: c.accent, opacity: pressed || busy ? 0.7 : 1 }]}
         >
           {busy ? (
             <ActivityIndicator color={c.accentText} />

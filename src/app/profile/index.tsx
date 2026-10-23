@@ -81,9 +81,7 @@ export default function Profile() {
         </Pressable>
       </View>
 
-      <Text style={[styles.version, { color: c.textMuted }]}>
-        Tally {Constants.expoConfig?.version ?? ''}
-      </Text>
+      <Text style={[styles.version, { color: c.textMuted }]}>Tally {Constants.expoConfig?.version ?? ''}</Text>
     </ScrollView>
   );
 }

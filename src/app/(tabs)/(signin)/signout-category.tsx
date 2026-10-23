@@ -3,13 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import {
-  categoryLabel,
-  matchesQuery,
-  recentCategories,
-  sectionsFor,
-  selectableCategories,
-} from '@/signin/categories';
+import { categoryLabel, matchesQuery, recentCategories, sectionsFor, selectableCategories } from '@/signin/categories';
 import { CategoryIcon } from '@/signin/components/CategoryIcon';
 import { useSignInContext } from '@/signin/SignInContext';
 import type { QuickPick, SignInCategory } from '@/signin/types';
@@ -52,7 +46,12 @@ export default function SignOutCategory() {
     const out: Section[] = [];
     const recent = recentCategories(quickPick, categories).filter((cat) => matchesQuery(cat, query));
     if (recent.length > 0) out.push({ title: RECENT, data: recent, recent: true });
-    out.push(...sectionsFor(categories.filter((cat) => matchesQuery(cat, query)), flat));
+    out.push(
+      ...sectionsFor(
+        categories.filter((cat) => matchesQuery(cat, query)),
+        flat,
+      ),
+    );
     return out;
   }, [categories, flat, quickPick, query]);
 
@@ -85,10 +84,14 @@ export default function SignOutCategory() {
         error ? (
           <View style={styles.center}>
             <Text style={{ color: c.danger, textAlign: 'center' }}>{error}</Text>
-            <Pressable onPress={() => {
+            <Pressable
+              onPress={() => {
                 setError(null);
                 setAttempt((n) => n + 1);
-              }} accessibilityRole="button" hitSlop={8}>
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
               <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>Try again</Text>
             </Pressable>
           </View>
@@ -161,7 +164,14 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 12, padding: 24 },
   empty: { textAlign: 'center', fontSize: 15, marginTop: 32 },
   sectionTitle: { fontSize: 13, fontWeight: '500', marginTop: 12, marginBottom: 6, marginHorizontal: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 52 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 52,
+  },
   firstItem: { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   lastItem: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   itemText: { flex: 1, fontSize: 16 },
