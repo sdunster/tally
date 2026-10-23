@@ -1,0 +1,271 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
+import { MapCanvas } from '@/map/MapCanvas';
+import { useMapContext } from '@/map/MapContext';
+import type { MapPin } from '@/map/types';
+import { useUserLocation } from '@/map/userLocation';
+import { formatEdited } from '@/notes/useNotes';
+import { confirm, showError } from '@/tasks/confirm';
+import type { Palette } from '@/theme/colors';
+import { usePalette } from '@/theme/useTheme';
+
+const MAX_TITLE = 200;
+const MAX_ADDRESS = 500;
+const MAX_NOTE = 20000;
+// Close enough in to put a pin on the right building.
+const PLACING_ZOOM = 16;
+
+function Section({ title, children, c }: { title?: string; children: React.ReactNode; c: Palette }) {
+  return (
+    <View style={styles.section}>
+      {title ? <Text style={[styles.sectionTitle, { color: c.textMuted }]}>{title}</Text> : null}
+      <View style={[styles.card, { backgroundColor: c.surface }]}>{children}</View>
+    </View>
+  );
+}
+
+function startingPosition(latitude?: string, longitude?: string): LatLng {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  return latitude && longitude && Number.isFinite(lat) && Number.isFinite(lng)
+    ? { latitude: lat, longitude: lng }
+    : DEFAULT_CAMERA;
+}
+
+// Add a pin (`latitude` / `longitude` say where it starts) or edit one (`id`).
+export default function EditMapPin() {
+  const c = usePalette();
+  const params = useLocalSearchParams<{ id?: string; latitude?: string; longitude?: string }>();
+  const id = params.id;
+  const { api, location, layers, layer: selectedLayer, changed } = useMapContext();
+  const showsUserLocation = useUserLocation();
+  const [existing, setExisting] = useState<MapPin | null>(null);
+  const [loading, setLoading] = useState(!!id);
+  const [saving, setSaving] = useState(false);
+
+  const [position, setPosition] = useState<LatLng>(() => startingPosition(params.latitude, params.longitude));
+  const [title, setTitle] = useState('');
+  const [address, setAddress] = useState('');
+  const [note, setNote] = useState('');
+  const [layerId, setLayerId] = useState<string | null>(id ? null : (selectedLayer?.id ?? null));
+
+  useEffect(() => {
+    if (!id) return;
+    api
+      .mapPin(id)
+      .then((pin) => {
+        if (!pin) throw new Error('This pin has been deleted.');
+        setExisting(pin);
+        setPosition({ latitude: pin.latitude, longitude: pin.longitude });
+        setTitle(pin.title);
+        setAddress(pin.address);
+        setNote(pin.note);
+        setLayerId(pin.layer?.id ?? null);
+      })
+      .catch((e) => {
+        showError('Couldn’t open the pin', e);
+        router.back();
+      })
+      .finally(() => setLoading(false));
+  }, [api, id]);
+
+  const canSave = title.trim().length > 0 && !saving && !loading;
+
+  const save = async () => {
+    if (!canSave || !location) return;
+    setSaving(true);
+    const input = { ...position, title: title.trim(), address: address.trim(), note, layerId };
+    try {
+      if (existing) await api.updateMapPin(existing.id, existing.version, input);
+      else await api.createMapPin(location.id, input);
+      changed();
+      router.back();
+    } catch (e) {
+      // On a CONFLICT the message says someone else saved first; the edits stay on
+      // screen so they can be copied before refreshing.
+      showError('Couldn’t save the pin', e);
+      setSaving(false);
+    }
+  };
+
+  const remove = () => {
+    if (!existing) return;
+    confirm(
+      `Delete “${existing.title}”?`,
+      'It will be removed from the map for everyone at the unit.',
+      'Delete',
+      async () => {
+        try {
+          await api.deleteMapPin(existing.id);
+          changed();
+          router.back();
+        } catch (e) {
+          showError('Couldn’t delete the pin', e);
+        }
+      },
+      true,
+    );
+  };
+
+  const screen = (
+    <Stack.Screen
+      options={{
+        title: id ? 'Edit pin' : 'New pin',
+        headerLeft: () => (
+          <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>
+          </Pressable>
+        ),
+        headerRight: () => (
+          <Pressable onPress={save} disabled={!canSave} accessibilityRole="button" hitSlop={8}>
+            {saving ? (
+              <ActivityIndicator color={c.accent} />
+            ) : (
+              <Text style={{ color: canSave ? c.accent : c.textMuted, fontSize: 17, fontWeight: '600' }}>Save</Text>
+            )}
+          </Pressable>
+        ),
+      }}
+    />
+  );
+
+  if (loading) {
+    return (
+      <View style={[styles.center, { backgroundColor: c.background }]}>
+        {screen}
+        <ActivityIndicator color={c.accent} />
+      </View>
+    );
+  }
+
+  const byline = existing
+    ? [
+        existing.createdBy ? `Added by ${existing.createdBy}` : null,
+        existing.updatedAt > existing.createdAt
+          ? `${formatEdited(existing.updatedAt)}${existing.updatedBy ? ` by ${existing.updatedBy}` : ''}`
+          : null,
+      ].filter(Boolean)
+    : [];
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
+      {screen}
+      <Section title="LOCATION" c={c}>
+        <MapCanvas
+          style={styles.map}
+          initialCamera={{ ...position, zoom: PLACING_ZOOM }}
+          markers={[{ id: 'pin', title: title.trim() || 'New pin', color: c.accent, ...position }]}
+          onMapPress={setPosition}
+          showsUserLocation={showsUserLocation}
+        />
+        <Text style={[styles.hint, styles.position, { color: c.textMuted }]}>
+          Tap the map to move the pin. {formatPosition(position)}
+        </Text>
+      </Section>
+
+      <Section c={c}>
+        <TextInput
+          value={title}
+          onChangeText={(t) => setTitle(t.replace(/[\r\n]+/g, ' '))}
+          placeholder="Title"
+          placeholderTextColor={c.textMuted}
+          maxLength={MAX_TITLE}
+          autoFocus={!id}
+          returnKeyType="next"
+          submitBehavior="blurAndSubmit"
+          accessibilityLabel="Title"
+          style={[styles.titleInput, { color: c.text, borderColor: c.border }]}
+        />
+        <TextInput
+          value={address}
+          onChangeText={setAddress}
+          placeholder="Address (optional)"
+          placeholderTextColor={c.textMuted}
+          maxLength={MAX_ADDRESS}
+          multiline
+          accessibilityLabel="Address"
+          style={[styles.addressInput, { color: c.text, borderColor: c.border }]}
+        />
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="Notes about this place…"
+          placeholderTextColor={c.textMuted}
+          multiline
+          maxLength={MAX_NOTE}
+          accessibilityLabel="Notes"
+          style={[styles.noteInput, { color: c.text }]}
+        />
+      </Section>
+
+      <Section title="LAYER" c={c}>
+        <View style={styles.chips}>
+          {[{ id: null as string | null, name: 'None' }, ...layers].map((l) => {
+            const selected = l.id === layerId;
+            return (
+              <Pressable
+                key={l.id ?? 'none'}
+                onPress={() => setLayerId(l.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={[styles.chip, { backgroundColor: selected ? c.accent : c.surfaceAlt }]}
+              >
+                <Text style={{ color: selected ? c.accentText : c.text, fontWeight: '500' }}>{l.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[styles.hint, { color: c.textMuted }]}>
+          Every pin shows on the map for {location?.name ?? 'the unit'}. A layer is an extra way to group them.
+        </Text>
+      </Section>
+
+      {existing ? (
+        <Pressable
+          onPress={remove}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.delete, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete pin</Text>
+        </Pressable>
+      ) : null}
+      {byline.length > 0 ? <Text style={[styles.footer, { color: c.textMuted }]}>{byline.join('\n')}</Text> : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 20, paddingBottom: 48 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  section: { gap: 6 },
+  sectionTitle: { fontSize: 13, fontWeight: '500', marginLeft: 12 },
+  card: { borderRadius: 12, overflow: 'hidden' },
+  map: { height: 220 },
+  position: { paddingTop: 10 },
+  titleInput: {
+    fontSize: 17,
+    fontWeight: '600',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  addressInput: {
+    fontSize: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  noteInput: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 160, textAlignVertical: 'top' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
+  hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
+  delete: { alignItems: 'center', padding: 14, borderRadius: 12 },
+  footer: { textAlign: 'center', fontSize: 13, lineHeight: 18 },
+});

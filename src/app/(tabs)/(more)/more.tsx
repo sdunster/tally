@@ -29,6 +29,10 @@ export default function More() {
       router.push('/equipment');
       return;
     }
+    if (app.id === 'map') {
+      router.push('/map');
+      return;
+    }
     Alert.alert(app.name, 'Coming soon to Tally.');
   };
 
