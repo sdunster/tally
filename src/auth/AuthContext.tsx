@@ -214,23 +214,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [tokens, setTokens, setUser]);
 
-  const getAccessToken = useCallback(async (forceRefresh = false) => {
-    const current = tokensRef.current;
-    if (!current) return null;
-    if (mockAuth || (!forceRefresh && !current.shouldRefresh())) return current.accessToken;
-    // Share one refresh between concurrent callers so a rotated refresh token is only used once.
-    refreshing.current ??= (async () => {
-      const refreshed = await refreshTokens(current);
-      if (tokensRef.current === current && userRef.current) {
-        await persist(refreshed, userRef.current);
-        setTokens(refreshed);
-      }
-      return refreshed;
-    })().finally(() => {
-      refreshing.current = null;
-    });
-    return (await refreshing.current).accessToken;
-  }, [setTokens]);
+  const getAccessToken = useCallback(
+    async (forceRefresh = false) => {
+      const current = tokensRef.current;
+      if (!current) return null;
+      if (mockAuth || (!forceRefresh && !current.shouldRefresh())) return current.accessToken;
+      // Share one refresh between concurrent callers so a rotated refresh token is only used once.
+      refreshing.current ??= (async () => {
+        const refreshed = await refreshTokens(current);
+        if (tokensRef.current === current && userRef.current) {
+          await persist(refreshed, userRef.current);
+          setTokens(refreshed);
+        }
+        return refreshed;
+      })().finally(() => {
+        refreshing.current = null;
+      });
+      return (await refreshing.current).accessToken;
+    },
+    [setTokens],
+  );
 
   const value = useMemo(
     () => ({ status, user, error, busy, login, logout, getAccessToken }),

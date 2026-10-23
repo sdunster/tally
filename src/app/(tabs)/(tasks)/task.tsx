@@ -1,15 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
@@ -110,15 +101,21 @@ export default function EditTask() {
 
   const remove = () => {
     if (!existing) return;
-    confirm(`Delete “${existing.title}”?`, 'It will be removed for everyone at the unit.', 'Delete', async () => {
-      try {
-        await api.deleteTask(existing.id);
-        changed();
-        router.back();
-      } catch (e) {
-        showError('Couldn’t delete the task', e);
-      }
-    }, true);
+    confirm(
+      `Delete “${existing.title}”?`,
+      'It will be removed for everyone at the unit.',
+      'Delete',
+      async () => {
+        try {
+          await api.deleteTask(existing.id);
+          changed();
+          router.back();
+        } catch (e) {
+          showError('Couldn’t delete the task', e);
+        }
+      },
+      true,
+    );
   };
 
   const screen = (
@@ -193,10 +190,7 @@ export default function EditTask() {
                 onPress={() => setListId(l.id)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                style={[
-                  styles.chip,
-                  { backgroundColor: selected ? c.accent : c.surfaceAlt },
-                ]}
+                style={[styles.chip, { backgroundColor: selected ? c.accent : c.surfaceAlt }]}
               >
                 <Text style={{ color: selected ? c.accentText : c.text, fontWeight: '500' }}>{l.name}</Text>
               </Pressable>
@@ -286,7 +280,13 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 13, fontWeight: '500', marginLeft: 12 },
   card: { borderRadius: 12, overflow: 'hidden' },
   titleInput: { fontSize: 17, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  descriptionInput: { fontSize: 15, paddingHorizontal: 14, paddingVertical: 12, minHeight: 88, textAlignVertical: 'top' },
+  descriptionInput: {
+    fontSize: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 88,
+    textAlignVertical: 'top',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },

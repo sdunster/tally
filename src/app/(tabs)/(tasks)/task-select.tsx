@@ -18,9 +18,9 @@ export default function SelectTasks() {
   useEffect(() => {
     if (!locations) return;
     let cancelled = false;
-    Promise.all(
-      locations.map(async (l) => [l.id, await api.taskLists(l.id).catch(() => [])] as const),
-    ).then((entries) => !cancelled && setListsByLocation(Object.fromEntries(entries)));
+    Promise.all(locations.map(async (l) => [l.id, await api.taskLists(l.id).catch(() => [])] as const)).then(
+      (entries) => !cancelled && setListsByLocation(Object.fromEntries(entries)),
+    );
     return () => {
       cancelled = true;
     };

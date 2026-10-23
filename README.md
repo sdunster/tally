@@ -203,11 +203,25 @@ src/mocks/               Mock feed, mini-app data, a mock contacts sync server a
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
+.github/workflows/       CI
 ```
 
 ## Checks
 
 ```bash
+npm run format        # format everything with Prettier (format:check only checks)
+npm run lint          # ESLint (Expo's config), which also fails on unformatted code; lint:fix fixes what it can
 npm run typecheck
-npm run lint
+npm test              # Jest (jest-expo); test:watch reruns on change
 ```
+
+CI (`.github/workflows/ci.yml`) runs all four on every pull request and push to `main`, with lint warnings treated as errors, and bundles the app for web, iOS and Android with `npx expo export` to catch anything that only breaks Metro.
+
+`npm install` sets up a pre-commit hook (husky and lint-staged) that formats and lint-fixes the files you commit, and the checked-in VS Code settings format on save with the Prettier extension. `src/signin/icons.ts` is generated, so Prettier skips it.
+
+### Tests
+
+Tests live in a `__tests__` folder beside the code they cover (never in `src/app/`, where every file is a route), named `*.test.ts` or `*.test.tsx`. There are two kinds so far:
+
+- plain logic, such as `src/signin/__tests__/time.test.ts` and `src/tasks/__tests__/dates.test.ts`
+- components rendered with React Native Testing Library, such as `src/equipment/__tests__/StatusBadge.test.tsx`: `await render(...)`, then query with `screen`

@@ -34,7 +34,10 @@ const UnitsContext = createContext<UnitsContextValue | null>(null);
 // a list of the whole state. Cleared on sign-out.
 export function UnitsProvider({ children }: { children: ReactNode }) {
   const { status, getAccessToken } = useAuth();
-  const api = useMemo(() => (mockAuth ? mockUnitsApi : createUnitsApi(createGraphQLRequest(getAccessToken))), [getAccessToken]);
+  const api = useMemo(
+    () => (mockAuth ? mockUnitsApi : createUnitsApi(createGraphQLRequest(getAccessToken))),
+    [getAccessToken],
+  );
   const [units, setUnits] = useState<Unit[] | null>(null);
   const [homeUnitId, setHomeUnitId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -20,10 +20,10 @@ Tally syncs on sign-in, when the app returns to the foreground, every 15 minutes
 
 ## Request
 
-| Parameter | Notes |
-|---|---|
-| `cursor` | Optional, opaque string from a previous response's `nextCursor`. Absent = full sync. |
-| `limit` | Optional page size. Tally sends 1000. Suggested default 1000, max 2000. The server may return fewer. |
+| Parameter | Notes                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `cursor`  | Optional, opaque string from a previous response's `nextCursor`. Absent = full sync.                 |
+| `limit`   | Optional page size. Tally sends 1000. Suggested default 1000, max 2000. The server may return fewer. |
 
 Auth: a bearer access token issued to the `tally` OAuth client (public client, PKCE). On `401` Tally refreshes its token once and retries, then gives up until the next sync.
 
@@ -53,34 +53,34 @@ Auth: a bearer access token issued to the `tally` OAuth client (public client, P
 }
 ```
 
-| Field | Notes |
-|---|---|
-| `contacts` | Upserts and tombstones, in change order. May be empty. |
-| `contacts[].id` | Stable, opaque, never reused. One entry per person (see open questions on people in several units). |
-| `firstName`, `lastName` | Required strings. |
-| `preferredName` | Optional; shown instead of the first name when set. |
-| `memberNumber` | Optional string. Searchable. |
-| `locationId`, `unit` | The person's unit: SESLogin location id and display name. |
-| `role` | Optional position title, such as "Unit Commander". Shown under the name and searchable. |
-| `mobile` | Optional. E.164 (`+61412345678`) preferred; Tally strips formatting and indexes both `04…` and `614…` forms. Omit or null when the member hasn't agreed to share it. |
-| `email` | Optional. |
-| `updatedAt` | Unix seconds of the last change to this contact. Informational only; ordering comes from the cursor, not this. |
-| `{ "id", "deleted": true }` | Tombstone: remove this contact. Tally ignores tombstones for ids it doesn't have, so it is fine to send them during a full sync. |
-| `nextCursor` | Always present, even when `hasMore` is false. |
-| `hasMore` | `true` → Tally immediately requests the next page with `nextCursor`. `false` → caught up. |
-| `total` | Optional, full syncs only: roughly how many contacts the full sync will deliver. Used for the progress bar ("3,000 of 12,000"). |
+| Field                       | Notes                                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contacts`                  | Upserts and tombstones, in change order. May be empty.                                                                                                               |
+| `contacts[].id`             | Stable, opaque, never reused. One entry per person (see open questions on people in several units).                                                                  |
+| `firstName`, `lastName`     | Required strings.                                                                                                                                                    |
+| `preferredName`             | Optional; shown instead of the first name when set.                                                                                                                  |
+| `memberNumber`              | Optional string. Searchable.                                                                                                                                         |
+| `locationId`, `unit`        | The person's unit: SESLogin location id and display name.                                                                                                            |
+| `role`                      | Optional position title, such as "Unit Commander". Shown under the name and searchable.                                                                              |
+| `mobile`                    | Optional. E.164 (`+61412345678`) preferred; Tally strips formatting and indexes both `04…` and `614…` forms. Omit or null when the member hasn't agreed to share it. |
+| `email`                     | Optional.                                                                                                                                                            |
+| `updatedAt`                 | Unix seconds of the last change to this contact. Informational only; ordering comes from the cursor, not this.                                                       |
+| `{ "id", "deleted": true }` | Tombstone: remove this contact. Tally ignores tombstones for ids it doesn't have, so it is fine to send them during a full sync.                                     |
+| `nextCursor`                | Always present, even when `hasMore` is false.                                                                                                                        |
+| `hasMore`                   | `true` → Tally immediately requests the next page with `nextCursor`. `false` → caught up.                                                                            |
+| `total`                     | Optional, full syncs only: roughly how many contacts the full sync will deliver. Used for the progress bar ("3,000 of 12,000").                                      |
 
 Unknown extra fields are ignored, so fields can be added later without breaking older app builds.
 
 ## Errors
 
-| Status | When | Tally does |
-|---|---|---|
-| `401` | Missing, expired or revoked token | Refresh the token once and retry |
-| `403` | Signed in but not allowed to see the directory | Shows the error; keeps whatever it has locally |
+| Status                             | When                                                                                                                               | Tally does                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `401`                              | Missing, expired or revoked token                                                                                                  | Refresh the token once and retry                                                                    |
+| `403`                              | Signed in but not allowed to see the directory                                                                                     | Shows the error; keeps whatever it has locally                                                      |
 | `410` `{"error":"cursor_expired"}` | Cursor older than the retained change history, malformed, from another environment, or the caller's visibility changed (see below) | Discards the cursor and does a full sync. Rows not re-sent are removed once the full sync finishes. |
-| `429` + `Retry-After` | Rate limited | Fails this attempt; retries at the next trigger (at least a minute later) |
-| `5xx` | Anything else | Same as 429 |
+| `429` + `Retry-After`              | Rate limited                                                                                                                       | Fails this attempt; retries at the next trigger (at least a minute later)                           |
+| `5xx`                              | Anything else                                                                                                                      | Same as 429                                                                                         |
 
 Responses should be gzip-compressed (`Content-Encoding: gzip`). A full sync is roughly 3 MB of JSON before compression.
 

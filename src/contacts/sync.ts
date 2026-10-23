@@ -15,11 +15,7 @@ export type SyncProgress = { received: number; total?: number };
 export async function syncContacts(
   db: SQLiteDatabase,
   fetchPage: FetchPage,
-  {
-    pageSize,
-    signal,
-    onPage,
-  }: { pageSize: number; signal?: AbortSignal; onPage?: (progress: SyncProgress) => void },
+  { pageSize, signal, onPage }: { pageSize: number; signal?: AbortSignal; onPage?: (progress: SyncProgress) => void },
 ): Promise<void> {
   let cursor = await getState(db, 'cursor');
   let generation = Number((await getState(db, 'generation')) ?? 0);

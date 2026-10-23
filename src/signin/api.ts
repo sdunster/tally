@@ -44,9 +44,7 @@ export function createSignInApi(request: GraphQLRequest): SignInApi {
     },
 
     async signIn() {
-      const data = await request<{ selfSignIn: SignInPeriod }>(
-        `mutation TallySignIn { selfSignIn { ${PERIOD} } }`,
-      );
+      const data = await request<{ selfSignIn: SignInPeriod }>(`mutation TallySignIn { selfSignIn { ${PERIOD} } }`);
       return data.selfSignIn;
     },
 

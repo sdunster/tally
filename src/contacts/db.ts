@@ -97,10 +97,7 @@ export async function writeTransaction(db: SQLiteDatabase, task: (txn: SQLiteDat
 }
 
 function fold(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 function digits(s: string): string {
