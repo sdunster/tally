@@ -1,14 +1,15 @@
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Pressable, Text, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { dark, light } from '@/theme/colors';
+import { UnitsProvider } from '@/units/UnitsContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,19 +28,7 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="profile"
-          options={{
-            presentation: 'modal',
-            headerShown: true,
-            title: 'Profile',
-            headerRight: () => (
-              <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
-                <Text style={{ color: light.accent, fontSize: 17, fontWeight: '600' }}>Done</Text>
-              </Pressable>
-            ),
-          }}
-        />
+        <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
@@ -69,7 +58,9 @@ export default function RootLayout() {
       <AuthProvider>
         <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
           <ContactsProvider>
-            <RootStack />
+            <UnitsProvider>
+              <RootStack />
+            </UnitsProvider>
           </ContactsProvider>
         </SQLiteProvider>
       </AuthProvider>
