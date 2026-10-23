@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockOnCallApi } from '@/mocks/oncall';
+import { useFilteredUnits } from '@/units/UnitsContext';
 
 import { createOnCallApi } from './api';
 import type { OnCallApi, OnCallLocation, OnCallRole } from './types';
@@ -40,7 +41,9 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockOnCallApi : createOnCallApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [locations, setLocations] = useState<OnCallLocation[] | null>(null);
+  const [allLocations, setLocations] = useState<OnCallLocation[] | null>(null);
+  // Only the units chosen in Profile.
+  const locations = useFilteredUnits(allLocations);
   const [homeLocationId, setHomeLocationId] = useState<string | null>(null);
   // undefined until the remembered choice has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);

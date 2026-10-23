@@ -1,13 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { usePalette } from '@/theme/useTheme';
+import { useUnits } from '@/units/UnitsContext';
 
 export default function Profile() {
   const c = usePalette();
   const { user, logout } = useAuth();
+  const { units, filterUnits } = useUnits();
+  const shownUnits = filterUnits(units);
 
   const confirmLogout = () => {
     if (Platform.OS === 'web') {
@@ -39,6 +44,33 @@ export default function Profile() {
         </View>
       </View>
 
+      {units && units.length > 1 ? (
+        <View style={styles.section}>
+          <View style={[styles.group, { backgroundColor: c.surface }]}>
+            <Pressable
+              onPress={() => router.push('/profile/units')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.rowLabel, { color: c.text }]}>Units</Text>
+              <View style={styles.rowEnd}>
+                <Text style={[styles.rowValue, { color: c.textMuted }]} numberOfLines={1}>
+                  {!shownUnits || shownUnits.length === units.length
+                    ? `All ${units.length}`
+                    : shownUnits.length === 1
+                      ? shownUnits[0].name
+                      : `${shownUnits.length} of ${units.length}`}
+                </Text>
+                <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+              </View>
+            </Pressable>
+          </View>
+          <Text style={[styles.footnote, { color: c.textMuted }]}>
+            The units Tasks, Notes, On Call, Equipment and the Unit Map show.
+          </Text>
+        </View>
+      ) : null}
+
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable
           onPress={confirmLogout}
@@ -64,6 +96,9 @@ const styles = StyleSheet.create({
   group: { borderRadius: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   rowLabel: { fontSize: 16 },
-  rowValue: { fontSize: 16 },
+  rowValue: { fontSize: 16, flexShrink: 1 },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, marginLeft: 16 },
+  section: { gap: 6 },
+  footnote: { fontSize: 13, paddingHorizontal: 16 },
   version: { textAlign: 'center', fontSize: 13 },
 });

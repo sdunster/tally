@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockTasksApi } from '@/mocks/tasks';
+import { useFilteredUnits } from '@/units/UnitsContext';
 
 import { createTasksApi } from './api';
 import type { TaskList, TaskLocation, TasksApi } from './types';
@@ -37,7 +38,9 @@ const TasksContext = createContext<TasksContextValue | null>(null);
 export function TasksProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
   const api = useMemo(() => (mockAuth ? mockTasksApi : createTasksApi(createGraphQLRequest(getAccessToken))), [getAccessToken]);
-  const [locations, setLocations] = useState<TaskLocation[] | null>(null);
+  const [allLocations, setLocations] = useState<TaskLocation[] | null>(null);
+  // Only the units chosen in Profile.
+  const locations = useFilteredUnits(allLocations);
   const [loadedLists, setLoadedLists] = useState<{ locationId: string; lists: TaskList[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState<string | null>(null);
