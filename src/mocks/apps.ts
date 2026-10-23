@@ -19,6 +19,13 @@ export const apps: MiniApp[] = [
   { id: 'notices', name: 'Notices', icon: 'megaphone', color: '#D9480F' },
   { id: 'map', name: 'Unit Map', icon: 'map', color: '#2E9E4F', href: '/map' },
   { id: 'equipment', name: 'Equipment', icon: 'construct', color: '#6B6B73', href: '/equipment' },
+  {
+    id: 'reservations',
+    name: 'Reservations',
+    icon: 'calendar-number',
+    color: '#0B7285',
+    href: '/reservations',
+  },
   { id: 'ropes', name: 'Rope Log', icon: 'git-commit', color: '#8E44AD' },
   { id: 'vehicles', name: 'Vehicles', icon: 'car', color: '#1C7ED6' },
   { id: 'borrow', name: 'Borrowing', icon: 'swap-horizontal', color: '#0CA678' },

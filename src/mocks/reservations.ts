@@ -1,0 +1,206 @@
+import { GraphQLRequestError } from '@/api/graphql';
+import type {
+  ReservableEquipment,
+  Reservation,
+  ReservationInput,
+  ReservationLocation,
+  ReservationsApi,
+} from '@/reservations/types';
+
+import { mockEquipmentApi } from './equipment';
+
+// An in-memory stand-in for SESLogin's equipment reservations API, used with
+// EXPO_PUBLIC_MOCK_AUTH=1. It reserves the mock Equipment API's equipment and follows the
+// same rules as the server (see SESLogin's api/README.md "Equipment reservations"),
+// including reporting overlaps without refusing them. State lasts until the app reloads.
+
+const ME = 'Alex Morgan';
+const ME_EMAIL = 'alex.morgan@example.com';
+
+let nextId = 1;
+const id = () => `mock-reservation-${nextId++}`;
+
+// Who each reservation is for: you, or free text.
+type Row = Omit<Reservation, 'equipment' | 'reservedFor' | 'reservedForViewer'> & { mine: boolean };
+const rows: Row[] = [];
+
+const now = () => Math.floor(Date.now() / 1000);
+const delay = () => new Promise((r) => setTimeout(r, 150));
+
+let seeded: Promise<void> | null = null;
+
+// A few reservations of Hornsby's equipment, relative to now, with one overlap.
+function seed(): Promise<void> {
+  seeded ??= mockEquipmentApi.list('hornsby').then((equipment) => {
+    const named = (name: string) => equipment.find((e) => e.name === name)?.id;
+    const hour = 3600;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const day = (days: number, hours: number) => Math.floor(today.getTime() / 1000) + days * 86400 + hours * hour;
+    const add = (
+      names: string[],
+      startTime: number,
+      endTime: number,
+      reservedForText: string | null,
+      description: string,
+    ) => {
+      const ids = names.map(named).filter((x): x is string => !!x);
+      const at = now() - 86400;
+      rows.push({
+        id: id(),
+        locationId: 'hornsby',
+        startTime,
+        endTime,
+        equipmentIds: ids,
+        reservedForText,
+        mine: reservedForText === null,
+        description,
+        version: 1,
+        createdBy: 'sam.lee@example.com',
+        updatedBy: null,
+        createdAt: at,
+        updatedAt: at,
+      });
+    };
+    add(['HORN 15'], now() - hour, now() + 2 * hour, 'Sam Lee', 'Driver training around the local area.');
+    add(['HORN 15', 'Lighting trailer'], day(1, 18), day(1, 22), null, 'Community night at the hall.');
+    add(['Lighting trailer'], day(1, 20), day(2, 2), 'Ku-ring-gai Unit', 'Borrowing the trailer for a search.');
+    add(['Flood rescue boat 1'], day(3, 8), day(3, 16), 'Marine Rescue Brooklyn', 'Joint exercise on the river.');
+    add(['HORN 15'], day(6, 9), day(6, 12), 'Detailing / clean', '');
+  });
+  return seeded;
+}
+
+function clashes(a: Pick<Row, 'id' | 'startTime' | 'endTime' | 'equipmentIds'>, b: Row) {
+  return (
+    a.id !== b.id &&
+    a.startTime < b.endTime &&
+    b.startTime < a.endTime &&
+    a.equipmentIds.some((e) => b.equipmentIds.includes(e))
+  );
+}
+
+async function present(r: Row): Promise<Reservation> {
+  const { mine, ...rest } = r;
+  const equipment = (await mockEquipmentApi.list(r.locationId)).filter((e) => r.equipmentIds.includes(e.id));
+  return {
+    ...rest,
+    equipment: equipment.map(({ id: eid, type, name, status }) => ({ id: eid, type, name, status })),
+    reservedFor: mine ? ME : (r.reservedForText ?? ''),
+    reservedForViewer: mine,
+  };
+}
+
+function find(reservationId: string): Row {
+  const row = rows.find((r) => r.id === reservationId);
+  if (!row) throw new GraphQLRequestError(`Equipment reservation with ID ${reservationId} missing`, 'NOT_FOUND');
+  return row;
+}
+
+function check(input: ReservationInput, mustEnd: boolean) {
+  if (input.equipmentIds.length === 0) {
+    throw new GraphQLRequestError('Choose at least one piece of equipment', 'BAD_REQUEST');
+  }
+  if (input.endTime <= input.startTime) {
+    throw new GraphQLRequestError('A reservation must end after it starts', 'BAD_REQUEST');
+  }
+  if (mustEnd && input.endTime <= now()) {
+    throw new GraphQLRequestError('A reservation must end in the future', 'BAD_REQUEST');
+  }
+}
+
+export const mockReservationsApi: ReservationsApi = {
+  locations(): Promise<ReservationLocation[]> {
+    return mockEquipmentApi.locations();
+  },
+  async list(locationId) {
+    await seed();
+    await delay();
+    const t = now();
+    const list = rows
+      .filter((r) => r.locationId === locationId && r.endTime > t)
+      .sort((a, b) => a.startTime - b.startTime || a.endTime - b.endTime);
+    return Promise.all(list.map(present));
+  },
+  async equipment(locationId): Promise<ReservableEquipment[]> {
+    const list = await mockEquipmentApi.list(locationId);
+    return list.map(({ id: eid, type, name, status }) => ({ id: eid, type, name, status }));
+  },
+  async get(reservationId) {
+    await seed();
+    await delay();
+    const row = rows.find((r) => r.id === reservationId);
+    return row ? present(row) : null;
+  },
+  async conflicts(locationId, equipmentIds, startTime, endTime, excludeId) {
+    await seed();
+    await delay();
+    const probe = { id: excludeId ?? '', startTime, endTime, equipmentIds };
+    const found = rows
+      .filter((r) => r.locationId === locationId && clashes(probe, r))
+      .sort((a, b) => a.startTime - b.startTime);
+    return Promise.all(
+      found.map(async (r) => {
+        const full = await present(r);
+        return {
+          id: full.id,
+          startTime: full.startTime,
+          endTime: full.endTime,
+          reservedFor: full.reservedFor,
+          equipment: full.equipment.map(({ id: eid, name }) => ({ id: eid, name })),
+        };
+      }),
+    );
+  },
+  async create(locationId, input) {
+    await seed();
+    await delay();
+    check(input, true);
+    const text = input.reservedFor?.trim() ?? '';
+    const at = now();
+    const row: Row = {
+      id: id(),
+      locationId,
+      startTime: input.startTime,
+      endTime: input.endTime,
+      equipmentIds: [...new Set(input.equipmentIds)],
+      reservedForText: text || null,
+      mine: !text,
+      description: input.description.trim(),
+      version: 1,
+      createdBy: ME_EMAIL,
+      updatedBy: null,
+      createdAt: at,
+      updatedAt: at,
+    };
+    rows.push(row);
+    return present(row);
+  },
+  async update(reservationId, expectedVersion, input) {
+    await delay();
+    const row = find(reservationId);
+    if (row.version !== expectedVersion) {
+      throw new GraphQLRequestError('This reservation was changed by someone else. Refresh and try again.', 'CONFLICT');
+    }
+    check(input, input.startTime !== row.startTime || input.endTime !== row.endTime);
+    if (input.reservedFor !== undefined) {
+      const text = input.reservedFor.trim();
+      row.reservedForText = text || null;
+      row.mine = !text;
+    }
+    Object.assign(row, {
+      startTime: input.startTime,
+      endTime: input.endTime,
+      equipmentIds: [...new Set(input.equipmentIds)],
+      description: input.description.trim(),
+      version: row.version + 1,
+      updatedBy: ME_EMAIL,
+      updatedAt: now(),
+    });
+    return present(row);
+  },
+  async remove(reservationId) {
+    await delay();
+    rows.splice(rows.indexOf(find(reservationId)), 1);
+  },
+};
