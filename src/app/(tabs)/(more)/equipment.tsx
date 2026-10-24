@@ -15,7 +15,8 @@ import {
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo, type Equipment } from '@/equipment/types';
-import { formatWhen, matches, useEquipment } from '@/equipment/useEquipment';
+import { formatWhen } from '@/equipment/time';
+import { matches, useEquipment } from '@/equipment/useEquipment';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 

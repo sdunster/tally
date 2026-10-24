@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge, statusColor } from '@/equipment/StatusBadge';
 import { statusLabel, typeInfo, type EquipmentLogEntry, type EquipmentWithLog } from '@/equipment/types';
-import { formatLogTime, formatWhen } from '@/equipment/useEquipment';
+import { formatLogTime, formatWhen } from '@/equipment/time';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 

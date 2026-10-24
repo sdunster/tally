@@ -53,6 +53,10 @@ export default function MoreLayout() {
                   options={{ presentation: 'modal', headerLargeTitle: false, title: 'Log' }}
                 />
                 <Stack.Screen
+                  name="equipment-task"
+                  options={{ presentation: 'modal', headerLargeTitle: false, title: 'Add a task' }}
+                />
+                <Stack.Screen
                   name="equipment-select"
                   options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show equipment for' }}
                 />

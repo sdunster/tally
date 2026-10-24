@@ -4,7 +4,14 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { statusColor } from '@/equipment/StatusBadge';
-import { EQUIPMENT_STATUSES, statusLabel, type Equipment, type EquipmentStatus } from '@/equipment/types';
+import {
+  EQUIPMENT_STATUSES,
+  NEEDS_FIXING,
+  statusHint,
+  statusLabel,
+  type Equipment,
+  type EquipmentStatus,
+} from '@/equipment/types';
 import { showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
 
@@ -45,7 +52,12 @@ export default function LogEquipment() {
       if (statusMode && status) await api.changeStatus(item.id, status, comment.trim());
       else await api.check(item.id, comment.trim());
       changed();
-      router.back();
+      // Something now needs fixing: offer to add a task for it, in place of this screen.
+      if (statusMode && status && NEEDS_FIXING.includes(status)) {
+        router.replace({ pathname: '/equipment-task', params: { id: item.id } });
+      } else {
+        router.back();
+      }
     } catch (e) {
       // On a CONFLICT someone else changed the status first; the comment stays on
       // screen so it isn't lost.
@@ -121,6 +133,7 @@ export default function LogEquipment() {
                 );
               })}
             </View>
+            {status ? <Text style={[styles.hint, { color: c.textMuted }]}>{statusHint(status)}</Text> : null}
           </View>
         </View>
       ) : null}
@@ -156,5 +169,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, overflow: 'hidden' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1.5 },
+  hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
   input: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 120, textAlignVertical: 'top' },
 });

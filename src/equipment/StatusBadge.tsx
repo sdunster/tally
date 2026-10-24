@@ -8,6 +8,8 @@ export function statusColor(status: EquipmentStatus, c: Palette): string {
   switch (status) {
     case 'IN_SERVICE':
       return c.success;
+    case 'HAS_ISSUE':
+      return c.caution;
     case 'OUT_OF_SERVICE':
       return c.danger;
     case 'MISSING':

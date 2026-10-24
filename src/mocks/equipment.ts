@@ -105,6 +105,7 @@ seed('hornsby', 'BAG', 'First aid kit A', '', [
 ]);
 seed('hornsby', 'TOOL', 'Chainsaw 2', 'Stihl MS 250.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 150 },
+  { kind: 'STATUS_CHANGE', status: 'HAS_ISSUE', comment: 'Chain is blunt, still cuts', daysAgo: 4 },
 ]);
 seed('ku-ring-gai', 'BOX', 'Roof kit', 'Tarps, ropes and sandbags.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 60 },
