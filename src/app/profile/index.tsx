@@ -5,6 +5,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
+import { stopSharingForSignOut } from '@/locate/sharer';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
 
@@ -14,14 +15,20 @@ export default function Profile() {
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
 
+  // Stop any location share first, while there is still a token to stop it with.
+  const signOut = async () => {
+    await stopSharingForSignOut();
+    await logout();
+  };
+
   const confirmLogout = () => {
     if (Platform.OS === 'web') {
-      logout();
+      signOut();
       return;
     }
     Alert.alert('Log out of Tally?', undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: logout },
+      { text: 'Log out', style: 'destructive', onPress: signOut },
     ]);
   };
 

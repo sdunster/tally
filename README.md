@@ -15,7 +15,8 @@ This first version sets up the base:
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
-- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Reservations, Calendar, Unit Map and Settings work; the rest are placeholders.
+- **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
+- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -56,7 +57,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment, Reservations, the Calendar and the Unit Map run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one) and pins, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -158,16 +159,33 @@ The Unit Map is a map of places shared by everyone at a unit: staging areas, haz
 - **Adding a pin:** **+** opens a new pin where the map is centred, on the layer being shown. Tap the small map to move the pin to the right spot, then fill in the title. Editing a pin works the same way.
 - **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
+- **Members sharing their location** with the unit (see [Locate](#locate)) show as purple circles with their initials, with a shaded circle for how accurate the position is; tap one for its details and directions. The bar at the top counts them, and the map refreshes them every 30 seconds.
 - SESLogin only has the Map tables in its test environment so far, so the Unit Map works against `test.seslogin.com` (the default) and a local SESLogin.
 
 The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Unit Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key in `app.json` (`expo.android.config.googleMaps.apiKey`) before its map will show. The web preview has no map: it lists the pins instead.
+
+## Locate
+
+Locate lets a member share where they are with their unit's members for a while, say on the way to a job or out on a search. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Locate" section).
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. You share with one unit at a time; the screen says so before you start ("Your location will be shared with members of …"). It starts on the unit you last shared with, else your home unit; tap the unit to change it.
+- **For how long:** 5 minutes, 15 minutes, 30 minutes or 1 hour. Starting another share replaces the one you have.
+- **How often:** every minute, 2 minutes or 5 minutes, each marked with its battery cost (higher, moderate, lower). On Android the phone only gets a fix that often. iOS keeps the GPS on for the whole share, so there the interval mostly changes how often Tally sends it.
+- **What others see:** you on the Unit Map, as a purple circle with your initials and a shaded circle showing how accurate the position is, until 7 minutes after your last update. That covers a missed update or two; after that you drop off the map. Tapping you (or your row in Locate) shows when you last updated (and how long ago), how accurate it is, how often you update, until when you're sharing, and your speed, direction and altitude when the phone reported them. Someone who has missed an update is marked late; someone who has stopped but still shows is grey.
+- **While sharing:** Locate shows who you're sharing with, how long is left, and when Tally last sent your position, with **Stop sharing**. Stopping takes you off the map straight away. Locate also lists everyone sharing at the unit; tap one to see them on the map. The Unit Map's bar counts how many are sharing.
+- **In the background:** in a development or store build, Tally keeps sending with the app in the background, using a background location task (`expo-location` with `expo-task-manager`). It only needs "while using" location permission, because you start it yourself: iOS shows the blue location indicator, and Android shows a "Sharing your location" notification. Expo Go can't run background tasks, so there Tally sends only while it's open, and catches up when you come back to it; Locate says to keep Tally open. Force-quitting Tally stops sending (you fade off the map 7 minutes later); opening it again before the share ends picks it up again.
+- **When it stops:** Tally shows a system notification, "Stopped sharing your location". The one for the time running out is scheduled when you start, so it appears on time even if Tally is suspended. Stopping yourself, signing out, or the share being stopped from another device shows one straight away. Tally asks for notification permission when you first share; saying no only means no notification.
+- **Privacy:** SESLogin only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Starting and stopping go in SESLogin's audit log; positions don't.
+- SESLogin only has the Locate table in its test environment so far, so Locate works against `test.seslogin.com` (the default) and a local SESLogin.
+
+`expo-location`, `expo-task-manager` and `expo-notifications` are all in Expo Go, so nothing here needs a custom native module. A development build needs a new build after pulling this change, for the background location mode (`UIBackgroundModes: location` on iOS, a location foreground service on Android, both set by the `expo-location` config plugin in `app.json`).
 
 ## Choosing units
 
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `user { locations }`:
 
 - **All units** is on to begin with. Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
-- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar and the Unit Map** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** always uses your home unit, and contact search covers every member, so neither is filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out.
 
@@ -218,7 +236,7 @@ src/app/                 Expo Router routes
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
-                         and the Unit Map (map, map-pin, map-select, map-layers)
+                         the Unit Map (map, map-pin, map-select, map-layers) and Locate (locate, locate-select)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
@@ -228,13 +246,14 @@ src/signin/              Sign in: API operations, category rules, times, bundled
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/map/                 Unit Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
+src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, units and sign-in APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

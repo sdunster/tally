@@ -7,7 +7,7 @@ import { usePalette } from '@/theme/useTheme';
 import { formatPosition } from './geo';
 import type { MapCanvasHandle, MapCanvasProps } from './MapCanvas.types';
 
-export type { MapCanvasHandle, MapCanvasProps, MapMarker } from './MapCanvas.types';
+export type { MapCanvasHandle, MapCanvasProps, MapCircle, MapMarker } from './MapCanvas.types';
 
 // react-native-maps has no web view, so the web preview lists the pins instead, and a tap on
 // "the map" uses the starting position.
@@ -39,7 +39,7 @@ export function MapCanvas({
             accessibilityRole="button"
             style={[styles.marker, { backgroundColor: c.surface }]}
           >
-            <Ionicons name={m.icon ?? 'location'} size={18} color={m.color} />
+            <Ionicons name={m.icon ?? (m.label ? 'person' : 'location')} size={18} color={m.color} />
             <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
               {m.title}
             </Text>
