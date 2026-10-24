@@ -27,13 +27,8 @@ export const apps: MiniApp[] = [
     color: '#0B7285',
     href: '/reservations',
   },
-  { id: 'ropes', name: 'Rope Log', icon: 'git-commit', color: '#8E44AD' },
-  { id: 'vehicles', name: 'Vehicles', icon: 'car', color: '#1C7ED6' },
-  { id: 'borrow', name: 'Borrowing', icon: 'swap-horizontal', color: '#0CA678' },
   { id: 'notes', name: 'Notes', icon: 'document-text', color: '#F59F00', href: '/notes' },
   { id: 'oncall', name: 'On Call', icon: 'call', color: '#E8590C', href: '/oncall' },
-  { id: 'training', name: 'Training', icon: 'school', color: '#5C7CFA' },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
-  { id: 'reports', name: 'Reports', icon: 'bar-chart', color: '#AE3EC9' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];
