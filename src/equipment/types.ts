@@ -8,7 +8,7 @@ export type EquipmentLocation = { id: string; name: string };
 // SESLogin will add more types, so a value Tally doesn't know yet is still a string.
 export type EquipmentType = 'VEHICLE' | 'TRAILER' | 'VESSEL' | 'RADIO' | 'DEVICE' | 'BAG' | 'BOX' | 'TOOL';
 
-export type EquipmentStatus = 'IN_SERVICE' | 'OUT_OF_SERVICE' | 'MISSING' | 'BORROWED';
+export type EquipmentStatus = 'IN_SERVICE' | 'HAS_ISSUE' | 'OUT_OF_SERVICE' | 'MISSING' | 'BORROWED';
 
 export type EquipmentLogEntry = {
   id: string;
@@ -77,12 +77,16 @@ export const EQUIPMENT_TYPES: { value: EquipmentType; label: string; icon: IconN
   { value: 'TOOL', label: 'Tool', icon: 'hammer' },
 ];
 
-export const EQUIPMENT_STATUSES: { value: EquipmentStatus; label: string }[] = [
-  { value: 'IN_SERVICE', label: 'In service' },
-  { value: 'OUT_OF_SERVICE', label: 'Out of service' },
-  { value: 'MISSING', label: 'Missing' },
-  { value: 'BORROWED', label: 'Borrowed' },
+export const EQUIPMENT_STATUSES: { value: EquipmentStatus; label: string; hint: string }[] = [
+  { value: 'IN_SERVICE', label: 'In service', hint: 'Ready to use.' },
+  { value: 'HAS_ISSUE', label: 'Has an issue', hint: 'Can still be used, but something needs fixing.' },
+  { value: 'OUT_OF_SERVICE', label: 'Out of service', hint: 'Can’t be used until it’s fixed.' },
+  { value: 'MISSING', label: 'Missing', hint: 'Can’t be found.' },
+  { value: 'BORROWED', label: 'Borrowed', hint: 'Out with someone else.' },
 ];
+
+// Statuses that mean something needs fixing, so Tally offers to add a task for it.
+export const NEEDS_FIXING: EquipmentStatus[] = ['HAS_ISSUE', 'OUT_OF_SERVICE'];
 
 // A type's label and icon, falling back for a type this build doesn't know yet.
 export function typeInfo(type: string): { label: string; icon: IconName } {
@@ -94,4 +98,8 @@ export function typeInfo(type: string): { label: string; icon: IconName } {
 
 export function statusLabel(status: EquipmentStatus): string {
   return EQUIPMENT_STATUSES.find((s) => s.value === status)?.label ?? status;
+}
+
+export function statusHint(status: EquipmentStatus): string {
+  return EQUIPMENT_STATUSES.find((s) => s.value === status)?.hint ?? '';
 }
