@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
-import type { MapPin } from '@/map/types';
+import { MAP_PIN_TYPES, pinTypeInfo, type MapPin, type MapPinType } from '@/map/types';
 import { useUserLocation } from '@/map/userLocation';
 import { formatEdited } from '@/notes/useNotes';
 import { confirm, showError } from '@/tasks/confirm';
@@ -47,6 +48,7 @@ export default function EditMapPin() {
   const [saving, setSaving] = useState(false);
 
   const [position, setPosition] = useState<LatLng>(() => startingPosition(params.latitude, params.longitude));
+  const [type, setType] = useState<MapPinType | null>(null);
   const [title, setTitle] = useState('');
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
@@ -60,6 +62,7 @@ export default function EditMapPin() {
         if (!pin) throw new Error('This pin has been deleted.');
         setExisting(pin);
         setPosition({ latitude: pin.latitude, longitude: pin.longitude });
+        setType(pin.type);
         setTitle(pin.title);
         setAddress(pin.address);
         setNote(pin.note);
@@ -77,7 +80,7 @@ export default function EditMapPin() {
   const save = async () => {
     if (!canSave || !location) return;
     setSaving(true);
-    const input = { ...position, title: title.trim(), address: address.trim(), note, layerId };
+    const input = { ...position, type, title: title.trim(), address: address.trim(), note, layerId };
     try {
       if (existing) await api.updateMapPin(existing.id, existing.version, input);
       else await api.createMapPin(location.id, input);
@@ -161,7 +164,15 @@ export default function EditMapPin() {
         <MapCanvas
           style={styles.map}
           initialCamera={{ ...position, zoom: PLACING_ZOOM }}
-          markers={[{ id: 'pin', title: title.trim() || 'New pin', color: c.accent, ...position }]}
+          markers={[
+            {
+              id: 'pin',
+              title: title.trim() || 'New pin',
+              color: c.accent,
+              icon: pinTypeInfo(type)?.icon,
+              ...position,
+            },
+          ]}
           onMapPress={setPosition}
           showsUserLocation={showsUserLocation}
         />
@@ -203,6 +214,30 @@ export default function EditMapPin() {
           accessibilityLabel="Notes"
           style={[styles.noteInput, { color: c.text }]}
         />
+      </Section>
+
+      <Section title="TYPE" c={c}>
+        <View style={styles.chips}>
+          {[{ value: null as MapPinType | null, label: 'Plain', icon: 'location' as const }, ...MAP_PIN_TYPES].map(
+            (t) => {
+              const selected = t.value === type;
+              const color = selected ? c.accentText : c.text;
+              return (
+                <Pressable
+                  key={t.value ?? 'none'}
+                  onPress={() => setType(t.value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, styles.typeChip, { backgroundColor: selected ? c.accent : c.surfaceAlt }]}
+                >
+                  <Ionicons name={t.icon} size={16} color={color} />
+                  <Text style={{ color, fontWeight: '500' }}>{t.label}</Text>
+                </Pressable>
+              );
+            },
+          )}
+        </View>
+        <Text style={[styles.hint, { color: c.textMuted }]}>The type sets the pin’s icon on the map.</Text>
       </Section>
 
       <Section title="LAYER" c={c}>
@@ -265,6 +300,7 @@ const styles = StyleSheet.create({
   noteInput: { fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 160, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
+  typeChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
   delete: { alignItems: 'center', padding: 14, borderRadius: 12 },
   footer: { textAlign: 'center', fontSize: 13, lineHeight: 18 },

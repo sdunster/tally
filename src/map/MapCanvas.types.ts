@@ -1,8 +1,10 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { Camera, LatLng } from './geo';
+import type { IconName } from './types';
 
-export type MapMarker = LatLng & { id: string; title: string; color: string };
+// A marker with an icon shows it in a circle of its colour; one without is a plain pin.
+export type MapMarker = LatLng & { id: string; title: string; color: string; icon?: IconName };
 
 export type MapCanvasProps = {
   style?: StyleProp<ViewStyle>;

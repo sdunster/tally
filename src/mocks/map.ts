@@ -48,6 +48,7 @@ function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
 seed(
   'hornsby',
   {
+    type: null,
     title: 'Staging area',
     latitude: -33.7046,
     longitude: 151.0993,
@@ -60,6 +61,7 @@ seed(
 seed(
   'hornsby',
   {
+    type: null,
     title: 'Sandbag pick-up',
     latitude: -33.7121,
     longitude: 151.1078,
@@ -72,6 +74,7 @@ seed(
 seed(
   'hornsby',
   {
+    type: 'FLOOD',
     title: 'Causeway floods',
     latitude: -33.6912,
     longitude: 151.0856,
@@ -83,12 +86,54 @@ seed(
 );
 seed(
   'hornsby',
-  { title: 'Helicopter landing spot', latitude: -33.7003, longitude: 151.1131, address: '', note: '', layerId: null },
+  {
+    type: null,
+    title: 'Helicopter landing spot',
+    latitude: -33.7003,
+    longitude: 151.1131,
+    address: '',
+    note: '',
+    layerId: null,
+  },
   300,
 );
 seed(
+  'hornsby',
+  {
+    type: 'ACCESS',
+    title: 'Fire trail gate',
+    latitude: -33.6968,
+    longitude: 151.1185,
+    address: 'End of the ridge road',
+    note: 'Padlocked. The code is in Notes.',
+    layerId: null,
+  },
+  200,
+);
+seed(
+  'hornsby',
+  {
+    type: 'HAZARD',
+    title: 'Unstable embankment',
+    latitude: -33.7089,
+    longitude: 151.0912,
+    address: '',
+    note: 'Slipped in the last storm. Keep vehicles back from the edge.',
+    layerId: 'hazards',
+  },
+  80,
+);
+seed(
   'ku-ring-gai',
-  { title: 'Unit HQ', latitude: -33.7302, longitude: 151.1514, address: '', note: '', layerId: null },
+  {
+    type: 'ENTRY',
+    title: 'Unit HQ',
+    latitude: -33.7302,
+    longitude: 151.1514,
+    address: '',
+    note: 'Use the side gate on the lane.',
+    layerId: null,
+  },
   10,
 );
 

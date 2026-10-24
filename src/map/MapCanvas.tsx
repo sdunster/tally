@@ -1,4 +1,7 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useFonts } from 'expo-font';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
 import type { Camera } from './geo';
@@ -29,6 +32,17 @@ export function MapCanvas({
   showsUserLocation,
 }: MapCanvasProps & { ref?: Ref<MapCanvasHandle> }) {
   const map = useRef<MapView>(null);
+  // A marker with a view inside is redrawn on every frame while tracksViewChanges is on,
+  // which is slow with many. Leave it on until the icon font has loaded and had time to
+  // draw, then freeze the markers; a marker that changes gets a new key, so it is drawn
+  // afresh.
+  const [fontsLoaded] = useFonts(Ionicons.font);
+  const [tracking, setTracking] = useState(true);
+  useEffect(() => {
+    if (!fontsLoaded) return;
+    const timer = setTimeout(() => setTracking(false), 500);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded]);
   // Only the first region: a new initialRegion would not move the map anyway.
   const [initialRegion] = useState(() => toRegion(initialCamera));
 
@@ -51,17 +65,50 @@ export function MapCanvas({
       }}
       onRegionChangeComplete={onCameraMove ? (region) => onCameraMove(toCamera(region)) : undefined}
     >
-      {markers.map((m) => (
-        <Marker
-          key={m.id}
-          identifier={m.id}
-          coordinate={{ latitude: m.latitude, longitude: m.longitude }}
-          title={m.title}
-          pinColor={m.color}
-          stopPropagation
-          onPress={() => onMarkerPress?.(m.id)}
-        />
-      ))}
+      {markers.map((m) =>
+        m.icon ? (
+          <Marker
+            key={`${m.id}:${m.icon}:${m.color}`}
+            identifier={m.id}
+            coordinate={{ latitude: m.latitude, longitude: m.longitude }}
+            title={m.title}
+            tracksViewChanges={tracking}
+            stopPropagation
+            onPress={() => onMarkerPress?.(m.id)}
+          >
+            <View style={[styles.iconMarker, { backgroundColor: m.color }]}>
+              <Ionicons name={m.icon} size={18} color="#fff" />
+            </View>
+          </Marker>
+        ) : (
+          <Marker
+            key={m.id}
+            identifier={m.id}
+            coordinate={{ latitude: m.latitude, longitude: m.longitude }}
+            title={m.title}
+            pinColor={m.color}
+            stopPropagation
+            onPress={() => onMarkerPress?.(m.id)}
+          />
+        ),
+      )}
     </MapView>
   );
 }
+
+const styles = StyleSheet.create({
+  iconMarker: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
+  },
+});
