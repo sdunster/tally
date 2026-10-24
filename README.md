@@ -6,7 +6,7 @@ This first version sets up the base:
 
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Sign in**: sign in and out at your unit from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
-- **Feed**: a welcome card plus a mocked feed of unit and service activity.
+- **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications).
 - **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
@@ -58,7 +58,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -97,6 +97,16 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (the default) and a local SESLogin.
+
+## Notifications
+
+Notifications are messages SESLogin sends you about things in the apps, such as a reservation made for you, being put on an on-call role, or a change to a piece of equipment's status. They are stored in SESLogin and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
+
+- **The bell:** at the top left of the Feed tab. A red badge shows how many are unread (99+ above 99) and disappears at zero. Tapping it opens the Notifications screen.
+- **The list:** newest first, each with its app's icon and colour (the same as the Feed's), title, detail, and how long ago ("5m", "2h", "3d"). Unread ones have a dot and a bolder title. Pull down to refresh; more load as you scroll. A notification from an app Tally doesn't know yet shows with a plain bell.
+- **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
+- **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count SESLogin returns). If a refresh fails, the badge keeps its last value.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Notifications against `src/mocks/notifications.ts`: six sample notifications from the three apps, three of them unread, with marking read updating the badge. Their targets are the first mock equipment, role and reservation, so tapping opens those if the mocks hold them.
 
 ## On Call
 
@@ -247,7 +257,7 @@ src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
   (tabs)/_layout.tsx     Native tab bar: Feed, the apps chosen for the middle slots, More; every app's provider, shared by its tab and More
-  (tabs)/(feed)/         Feed tab (own stack for its header)
+  (tabs)/(feed)/         Feed tab (own stack for its header): the feed and notifications
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
                          Tasks (tasks, task, task-select, task-lists), Notes (notes, note, note-select, note-folders),
@@ -264,6 +274,7 @@ src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
+src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Unit Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
@@ -273,8 +284,8 @@ src/calendar/            Calendar: API operations, selected unit and picked cale
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
-src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
+src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton)
+src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
