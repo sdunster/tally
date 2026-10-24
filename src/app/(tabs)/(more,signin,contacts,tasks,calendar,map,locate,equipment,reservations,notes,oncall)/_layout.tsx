@@ -1,0 +1,93 @@
+import { Stack } from 'expo-router';
+
+import { ProfileButton } from '@/components/ProfileButton';
+
+// Every app's screens, shared by More and by each app's own tab group: an app in the tab
+// bar gets a stack of its own, starting on the screen named after its group, and the same
+// screens open on top of More otherwise. Each group in this folder's name needs an app in
+// src/apps/registry.ts with that id and a screen of the same name.
+//
+// `segment` is the group this copy of the layout is for, such as `(map)`. Expo Router only
+// uses the group's own screen for links into it, so the stack is told where to start too.
+export default function AppsLayout({ segment }: { segment: string }) {
+  return (
+    <Stack
+      initialRouteName={segment.replace(/^\((.*)\)$/, '$1')}
+      screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}
+    >
+      <Stack.Screen name="more" options={{ title: 'More' }} />
+      <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
+      <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
+      <Stack.Screen name="signout-forgot" options={{ headerLargeTitle: false, title: 'Sign out' }} />
+      <Stack.Screen name="signout-category" options={{ headerLargeTitle: false, title: 'What did you do?' }} />
+      <Stack.Screen name="signout-confirm" options={{ headerLargeTitle: false, title: 'Confirm' }} />
+      <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
+      <Stack.Screen name="tasks" options={{ title: 'Tasks' }} />
+      <Stack.Screen name="task" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Task' }} />
+      <Stack.Screen
+        name="task-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show tasks for' }}
+      />
+      <Stack.Screen name="task-lists" options={{ headerLargeTitle: false, title: 'Lists' }} />
+      <Stack.Screen name="notes" options={{ title: 'Notes' }} />
+      <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
+      <Stack.Screen
+        name="note-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
+      />
+      <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+      <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
+      <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
+      <Stack.Screen
+        name="map-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show map for' }}
+      />
+      <Stack.Screen name="map-layers" options={{ headerLargeTitle: false, title: 'Layers' }} />
+      <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
+      <Stack.Screen name="oncall-role" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }} />
+      <Stack.Screen
+        name="oncall-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
+      />
+      <Stack.Screen name="equipment" options={{ title: 'Equipment' }} />
+      <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />
+      <Stack.Screen
+        name="equipment-edit"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Equipment' }}
+      />
+      <Stack.Screen name="equipment-log" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Log' }} />
+      <Stack.Screen
+        name="equipment-task"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Add a task' }}
+      />
+      <Stack.Screen
+        name="equipment-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show equipment for' }}
+      />
+      <Stack.Screen name="reservations" options={{ title: 'Reservations' }} />
+      <Stack.Screen
+        name="reservation"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Reservation' }}
+      />
+      <Stack.Screen
+        name="reservation-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show reservations for' }}
+      />
+      <Stack.Screen name="calendar" options={{ headerLargeTitle: false, title: 'Calendar' }} />
+      <Stack.Screen
+        name="calendar-event"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Event' }}
+      />
+      <Stack.Screen
+        name="calendar-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show calendar for' }}
+      />
+      <Stack.Screen name="calendar-calendars" options={{ headerLargeTitle: false, title: 'Calendars' }} />
+      <Stack.Screen name="locate" options={{ title: 'Locate' }} />
+      <Stack.Screen
+        name="locate-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Share with' }}
+      />
+    </Stack>
+  );
+}

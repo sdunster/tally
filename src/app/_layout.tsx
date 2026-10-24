@@ -10,6 +10,7 @@ import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { LocateProvider } from '@/locate/LocateContext';
 import '@/locate/task';
+import { TabBarProvider } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
 import { UnitsProvider } from '@/units/UnitsContext';
 
@@ -62,7 +63,9 @@ export default function RootLayout() {
           <ContactsProvider>
             <UnitsProvider>
               <LocateProvider>
-                <RootStack />
+                <TabBarProvider>
+                  <RootStack />
+                </TabBarProvider>
               </LocateProvider>
             </UnitsProvider>
           </ContactsProvider>

@@ -13,7 +13,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -69,6 +69,23 @@ export async function migrate(db: SQLiteDatabase) {
       // No FTS5 on this platform.
     }
     version = 1;
+  }
+
+  if (version === 1) {
+    // The tab bar: how often each app is opened, and which app is in each slot.
+    await db.execAsync(`
+      CREATE TABLE app_usage (
+        app TEXT PRIMARY KEY NOT NULL,
+        score REAL NOT NULL,
+        at INTEGER NOT NULL
+      );
+      CREATE TABLE tab_slots (
+        position INTEGER PRIMARY KEY NOT NULL,
+        app TEXT NOT NULL,
+        pinned INTEGER NOT NULL
+      );
+    `);
+    version = 2;
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
