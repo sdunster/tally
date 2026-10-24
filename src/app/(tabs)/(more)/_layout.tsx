@@ -79,6 +79,11 @@ export default function MoreLayout() {
                   options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show calendar for' }}
                 />
                 <Stack.Screen name="calendar-calendars" options={{ headerLargeTitle: false, title: 'Calendars' }} />
+                <Stack.Screen name="locate" options={{ title: 'Locate' }} />
+                <Stack.Screen
+                  name="locate-select"
+                  options={{ presentation: 'modal', headerLargeTitle: false, title: 'Share with' }}
+                />
               </Stack>
             </MapProvider>
           </CalendarProvider>

@@ -9,10 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "au.org.tally.app",
-      "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Tally shows where you are on your unit’s map."
-      }
+      "bundleIdentifier": "au.org.tally.app"
     },
     "android": {
       "package": "au.org.tally.app",
@@ -48,7 +45,24 @@
       ],
       "expo-status-bar",
       "expo-font",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tally shows where you are on your unit’s map, and shares it with your unit’s members when you choose to in Locate.",
+          "locationAlwaysAndWhenInUsePermission": "Tally shows where you are on your unit’s map, and shares it with your unit’s members when you choose to in Locate.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-task-manager",
+      [
+        "expo-notifications",
+        {
+          "color": "#F47B20"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
