@@ -39,7 +39,7 @@ export function MapCanvas({
             accessibilityRole="button"
             style={[styles.marker, { backgroundColor: c.surface }]}
           >
-            <Ionicons name="location" size={18} color={m.color} />
+            <Ionicons name={m.icon ?? 'location'} size={18} color={m.color} />
             <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
               {m.title}
             </Text>
