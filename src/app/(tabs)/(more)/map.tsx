@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cameraFor, DEFAULT_CAMERA, directionsUrl, layerColor, type Camera } from '@/map/geo';
 import { MapCanvas, type MapCanvasHandle } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
-import type { MapPin } from '@/map/types';
+import { pinTypeInfo, type MapPin } from '@/map/types';
 import { useMapPins } from '@/map/useMapPins';
 import { useUserLocation } from '@/map/userLocation';
 import { confirm, showError } from '@/tasks/confirm';
@@ -21,6 +21,8 @@ const IOS_TAB_BAR_HEIGHT = 49;
 // The tapped pin: what it is, and ways to get there, change it or remove it.
 function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => void }) {
   const { api, changed } = useMapContext();
+  const type = pinTypeInfo(pin.type);
+  const meta = [type?.label, pin.layer?.name].filter(Boolean).join('  ·  ');
 
   const remove = () =>
     confirm(
@@ -42,11 +44,12 @@ function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => 
   return (
     <View style={[styles.card, { backgroundColor: c.surface }]}>
       <View style={styles.cardHeader}>
+        {type ? <Ionicons name={type.icon} size={22} color={c.accent} style={styles.cardIcon} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={[styles.cardTitle, { color: c.text }]} numberOfLines={2}>
             {pin.title}
           </Text>
-          {pin.layer ? <Text style={[styles.cardMeta, { color: c.textMuted }]}>{pin.layer.name}</Text> : null}
+          {meta ? <Text style={[styles.cardMeta, { color: c.textMuted }]}>{meta}</Text> : null}
         </View>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}>
           <Ionicons name="close-circle" size={26} color={c.textMuted} />
@@ -120,6 +123,7 @@ export default function UnitMap() {
     latitude: p.latitude,
     longitude: p.longitude,
     color: layerColor(layerIds, p.layer?.id ?? null, c.accent),
+    icon: pinTypeInfo(p.type)?.icon,
   }));
 
   // A new pin starts where the map is looking; it can be moved on the next screen.
@@ -259,6 +263,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  cardIcon: { marginTop: 1 },
   cardTitle: { fontSize: 18, fontWeight: '600' },
   cardMeta: { fontSize: 13, marginTop: 2 },
   cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },

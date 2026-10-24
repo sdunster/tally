@@ -1,5 +1,12 @@
+import type { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+
 // Mirrors SESLogin's Map GraphQL types. Timestamps are Unix seconds; positions are
 // WGS 84 degrees.
+
+// What a pin marks, shown as its icon. SESLogin may add more, so a pin can carry a
+// type this build doesn't know; see pinTypeInfo.
+export type MapPinType = 'ACCESS' | 'ENTRY' | 'FLOOD' | 'HAZARD';
 
 export type MapLocation = { id: string; name: string };
 
@@ -7,6 +14,8 @@ export type MapLayer = { id: string; name: string; locationId: string };
 
 export type MapPin = {
   id: string;
+  // Null for a plain pin.
+  type: MapPinType | null;
   title: string;
   latitude: number;
   longitude: number;
@@ -24,8 +33,9 @@ export type MapPin = {
 };
 
 // The editable fields of a pin. Every field is sent on save, so a null layer takes the
-// pin off its layer.
+// pin off its layer and a null type makes it a plain pin.
 export type MapPinInput = {
+  type: MapPinType | null;
   title: string;
   latitude: number;
   longitude: number;
@@ -47,3 +57,22 @@ export type MapApi = {
   renameMapLayer(id: string, name: string): Promise<MapLayer>;
   deleteMapLayer(id: string): Promise<void>;
 };
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
+
+export const MAP_PIN_TYPES: { value: MapPinType; label: string; icon: IconName }[] = [
+  { value: 'ACCESS', label: 'Access', icon: 'lock-closed' },
+  { value: 'ENTRY', label: 'Entry', icon: 'enter' },
+  { value: 'FLOOD', label: 'Flood', icon: 'water' },
+  { value: 'HAZARD', label: 'Hazard', icon: 'warning' },
+];
+
+// A type's label and icon: null for a plain pin, and a generic icon for a type this
+// build doesn't know yet.
+export function pinTypeInfo(type: string | null): { label: string; icon: IconName } | null {
+  if (!type) return null;
+  const known = MAP_PIN_TYPES.find((t) => t.value === type);
+  if (known) return known;
+  const words = type.toLowerCase().replace(/_/g, ' ');
+  return { label: words.charAt(0).toUpperCase() + words.slice(1), icon: 'flag' };
+}
