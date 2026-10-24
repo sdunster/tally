@@ -94,6 +94,7 @@ export default function MapLayers() {
     <FlatList
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       data={layers}
       keyExtractor={(l) => l.id}

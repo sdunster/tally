@@ -63,6 +63,7 @@ export default function UnitsSettings() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

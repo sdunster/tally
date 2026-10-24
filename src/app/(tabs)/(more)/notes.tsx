@@ -102,6 +102,7 @@ export default function Notes() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.list}
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

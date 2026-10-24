@@ -112,6 +112,7 @@ export default function EquipmentFixTask() {
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.container}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
       {screen}

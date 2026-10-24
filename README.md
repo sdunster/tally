@@ -221,6 +221,12 @@ EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start  
 EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start               # an account with no linked member
 ```
 
+## Keyboard handling
+
+Every scroll view or list that holds a text input sets `automaticallyAdjustKeyboardInsets`, so on iOS the content moves up out from under the keyboard and the fields and buttons near the bottom can still be tapped. New screens with text inputs should do the same. It is a built-in React Native prop, so it works in Expo Go, but it only applies on iOS and does not always scroll a newly focused field into view.
+
+**To revisit when we move to a development build:** switch to [`react-native-keyboard-controller`](https://kirillzyusko.github.io/react-native-keyboard-controller/), the library Expo's keyboard-handling guide recommends. It needs native code, so it does not run in Expo Go. Wrap the app in its `KeyboardProvider` in `src/app/_layout.tsx`, replace these scroll views with a shared `KeyboardAwareScrollView` wrapper in `src/components/` (which scrolls the focused field into view and behaves the same on iOS and Android), consider its `KeyboardToolbar` for longer forms such as Reservations and Calendar events, and drop `automaticallyAdjustKeyboardInsets`.
+
 ## Project layout
 
 ```

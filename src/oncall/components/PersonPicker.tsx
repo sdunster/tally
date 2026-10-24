@@ -64,6 +64,7 @@ export function PersonPicker({
         <FlatList
           data={shown}
           keyExtractor={(r) => r.id}
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           onEndReached={loadMore}

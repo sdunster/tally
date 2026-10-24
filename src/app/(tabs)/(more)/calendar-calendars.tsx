@@ -147,6 +147,7 @@ export default function CalendarCalendars() {
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
       <Stack.Screen options={{ title: location ? `${location.name} calendars` : 'Calendars' }} />
