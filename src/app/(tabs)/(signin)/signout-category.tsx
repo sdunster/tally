@@ -103,6 +103,7 @@ export default function SignOutCategory() {
           sections={sections}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           stickySectionHeadersEnabled={false}

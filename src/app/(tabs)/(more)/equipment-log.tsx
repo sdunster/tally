@@ -101,6 +101,7 @@ export default function LogEquipment() {
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.container}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
       {screen}

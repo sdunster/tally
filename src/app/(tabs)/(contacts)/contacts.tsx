@@ -140,6 +140,7 @@ export default function Contacts() {
       style={{ backgroundColor: c.background }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       sections={sections}
       keyExtractor={(item) => item.id}
