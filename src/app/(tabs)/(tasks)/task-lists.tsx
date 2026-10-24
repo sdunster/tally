@@ -94,6 +94,7 @@ export default function TaskLists() {
     <FlatList
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       data={lists}
       keyExtractor={(l) => l.id}

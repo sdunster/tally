@@ -149,6 +149,7 @@ export default function EditEquipment() {
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.container}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
       {screen}

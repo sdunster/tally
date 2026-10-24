@@ -94,6 +94,7 @@ export default function NoteFolders() {
     <FlatList
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       data={folders}
       keyExtractor={(l) => l.id}
