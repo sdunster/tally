@@ -4,6 +4,7 @@ import { CalendarProvider } from '@/calendar/CalendarContext';
 import { EquipmentProvider } from '@/equipment/EquipmentContext';
 import { MapProvider } from '@/map/MapContext';
 import { NotesProvider } from '@/notes/NotesContext';
+import { NotificationsProvider } from '@/notifications/NotificationsContext';
 import { OnCallProvider } from '@/oncall/OnCallContext';
 import { ReservationsProvider } from '@/reservations/ReservationsContext';
 import { SignInProvider } from '@/signin/SignInContext';
@@ -20,41 +21,43 @@ export default function TabsLayout() {
   return (
     // Every app can be its own tab or opened from More, so their data lives here, shared by
     // both: two stacks showing Notes, say, see the same notes.
-    <SignInProvider>
-      <OnCallProvider>
-        <TasksProvider>
-          <NotesProvider>
-            <EquipmentProvider>
-              <ReservationsProvider>
-                <CalendarProvider>
-                  <MapProvider>
-                    {/* Apps without a trigger here are hidden from the tab bar. */}
-                    <NativeTabs tintColor={c.accent}>
-                      <NativeTabs.Trigger name="(feed)">
-                        <NativeTabs.Trigger.Icon
-                          sf={{ default: 'newspaper', selected: 'newspaper.fill' }}
-                          md="newspaper"
-                        />
-                        <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
-                      </NativeTabs.Trigger>
-                      {tabs.map((app) => (
-                        <NativeTabs.Trigger key={app.id} name={`(${app.id})`}>
-                          <NativeTabs.Trigger.Icon sf={app.tab!.sf} md={app.tab!.md} />
-                          <NativeTabs.Trigger.Label>{app.name}</NativeTabs.Trigger.Label>
+    <NotificationsProvider>
+      <SignInProvider>
+        <OnCallProvider>
+          <TasksProvider>
+            <NotesProvider>
+              <EquipmentProvider>
+                <ReservationsProvider>
+                  <CalendarProvider>
+                    <MapProvider>
+                      {/* Apps without a trigger here are hidden from the tab bar. */}
+                      <NativeTabs tintColor={c.accent}>
+                        <NativeTabs.Trigger name="(feed)">
+                          <NativeTabs.Trigger.Icon
+                            sf={{ default: 'newspaper', selected: 'newspaper.fill' }}
+                            md="newspaper"
+                          />
+                          <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
                         </NativeTabs.Trigger>
-                      ))}
-                      <NativeTabs.Trigger name="(more)">
-                        <NativeTabs.Trigger.Icon sf="square.grid.3x3.fill" md="apps" />
-                        <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
-                      </NativeTabs.Trigger>
-                    </NativeTabs>
-                  </MapProvider>
-                </CalendarProvider>
-              </ReservationsProvider>
-            </EquipmentProvider>
-          </NotesProvider>
-        </TasksProvider>
-      </OnCallProvider>
-    </SignInProvider>
+                        {tabs.map((app) => (
+                          <NativeTabs.Trigger key={app.id} name={`(${app.id})`}>
+                            <NativeTabs.Trigger.Icon sf={app.tab!.sf} md={app.tab!.md} />
+                            <NativeTabs.Trigger.Label>{app.name}</NativeTabs.Trigger.Label>
+                          </NativeTabs.Trigger>
+                        ))}
+                        <NativeTabs.Trigger name="(more)">
+                          <NativeTabs.Trigger.Icon sf="square.grid.3x3.fill" md="apps" />
+                          <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+                        </NativeTabs.Trigger>
+                      </NativeTabs>
+                    </MapProvider>
+                  </CalendarProvider>
+                </ReservationsProvider>
+              </EquipmentProvider>
+            </NotesProvider>
+          </TasksProvider>
+        </OnCallProvider>
+      </SignInProvider>
+    </NotificationsProvider>
   );
 }
