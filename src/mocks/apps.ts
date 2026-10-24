@@ -15,7 +15,7 @@ export type MiniApp = {
 export const apps: MiniApp[] = [
   { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
   { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },
-  { id: 'events', name: 'Events', icon: 'calendar', color: '#2B6CD4' },
+  { id: 'calendar', name: 'Calendar', icon: 'calendar', color: '#2B6CD4', href: '/calendar' },
   { id: 'notices', name: 'Notices', icon: 'megaphone', color: '#D9480F' },
   { id: 'map', name: 'Unit Map', icon: 'map', color: '#2E9E4F', href: '/map' },
   { id: 'equipment', name: 'Equipment', icon: 'construct', color: '#6B6B73', href: '/equipment' },

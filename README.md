@@ -13,8 +13,9 @@ This first version sets up the base:
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
+- **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
-- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Reservations, Unit Map and Settings work; the rest are placeholders.
+- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Reservations, Calendar, Unit Map and Settings work; the rest are placeholders.
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -55,7 +56,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment, Reservations and the Unit Map run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/map.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping) and pins, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, On Call, Equipment, Reservations, the Calendar and the Unit Map run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one) and pins, and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
@@ -130,6 +131,20 @@ Reservations lets anyone at a unit book one or more pieces of the unit's equipme
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
 - SESLogin only has the reservations table in its test environment so far, so Reservations works against `test.seslogin.com` (the default) and a local SESLogin.
 
+## Calendar
+
+The Calendar holds a unit's events: training nights, meetings, open days and so on. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Calendar" section).
+
+- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, change or delete any event, and manage the unit's calendars.
+- **The screen:** a month at a time, Monday first, with a coloured dot on each day for what's on (up to three colours), and the picked day's events below: all-day ones first, then by start time. **‹ ›** move a month, **Today** comes back, and tapping a day shows it. Pull to refresh. Tap the unit name at the top to switch unit; Tally remembers the last one.
+- **Calendars:** a unit can have named calendars (say Training, Community, Unit admin), each with one of ten colours, and every event is in one of them or in none. Events show in their calendar's colour; events in none show in SES orange. **Calendars** (next to the unit name, and **Manage calendars** in the event form) adds, renames, recolours and deletes them. Deleting a calendar keeps its events, in no calendar.
+- **Picking calendars:** the chips under the unit name pick which calendars show; several can be picked. With **All** (nothing picked), everything shows: every event, in a calendar or not, and the unit's equipment reservations. Once any are picked, only those calendars' events show, so events in no calendar only show under All. **Reservations** is a calendar of its own, in the Reservations app's teal, that shows the unit's equipment reservations ([Reservations](#reservations)); pick it alongside others to see both. Tally remembers the picks, and starts again from All when you switch unit.
+- **Events:** **+** adds one on the picked day (from the next hour, for an hour, when that's today; otherwise 9 am). Give it a title, a calendar (preset to the one calendar picked, if just one is), when it starts and ends, and optionally a description. **All day** switches to whole days, a first and last day with no times; those dates mean the same day wherever you are. A timed event that runs past midnight shows on each day it covers, as "From …", "All day" and "Until …".
+- **Repeats:** **Daily** or **Weekly** (on the weekday it starts), either forever or, with **Stop repeating**, up to and including a last day. A repeating event can last at most one repeat (a day, or a week). Timed repeats keep their Sydney time across daylight saving. Changing or deleting a repeating event changes or deletes every time it repeats; there are no one-off exceptions yet.
+- **Changing:** tap an event to change any of it or **Delete event**. If someone else saved the same event after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Tapping a reservation opens it in Reservations.
+- **Times** are shown in the device's time zone, the same as the date and time pickers.
+- SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (the default) and a local SESLogin.
+
 ## Unit Map
 
 The Unit Map is a map of places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
@@ -151,7 +166,7 @@ The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, 
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `user { locations }`:
 
 - **All units** is on to begin with. Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
-- **Tasks, Notes, On Call, Equipment, Reservations and the Unit Map** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar and the Unit Map** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** always uses your home unit, and contact search covers every member, so neither is filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out.
 
@@ -200,7 +215,8 @@ src/app/                 Expo Router routes
   (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
   (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
-                         Reservations (reservations, reservation, reservation-select)
+                         Reservations (reservations, reservation, reservation-select),
+                         Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
                          and the Unit Map (map, map-pin, map-select, map-layers)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
@@ -214,9 +230,10 @@ src/map/                 Unit Map: API operations, selected unit/layer, the map 
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
+src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Map, units and sign-in APIs
+src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
