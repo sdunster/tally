@@ -1,11 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ShareDetails } from '@/locate/components/ShareDetails';
+import { initials } from '@/locate/format';
+import { LOCATE_COLOR, type LocationShare } from '@/locate/types';
+import { useLocationShares } from '@/locate/useLocationShares';
 import { cameraFor, DEFAULT_CAMERA, directionsUrl, layerColor, type Camera } from '@/map/geo';
-import { MapCanvas, type MapCanvasHandle } from '@/map/MapCanvas';
+import { MapCanvas, type MapCanvasHandle, type MapMarker } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
 import { pinTypeInfo, type MapPin } from '@/map/types';
 import { useMapPins } from '@/map/useMapPins';
@@ -96,28 +100,90 @@ function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => 
   );
 }
 
+// Shares are drawn with the pins; their marker IDs are kept apart from pin IDs.
+const SHARE_PREFIX = 'share:';
+
+// A tapped share: who it is, and its details (accuracy, when it updated, how often and
+// until when).
+function ShareCard({ share, c, onClose }: { share: LocationShare; c: Palette; onClose: () => void }) {
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface }]}>
+      <View style={styles.cardHeader}>
+        <Ionicons name="navigate-circle" size={24} color={share.active ? LOCATE_COLOR : c.textMuted} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.cardTitle, { color: c.text }]} numberOfLines={2}>
+            {share.name}
+            {share.isMine ? ' (you)' : ''}
+          </Text>
+          <Text style={[styles.cardMeta, { color: c.textMuted }]}>Sharing their location</Text>
+        </View>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}>
+          <Ionicons name="close-circle" size={26} color={c.textMuted} />
+        </Pressable>
+      </View>
+      <ShareDetails share={share} />
+      <View style={styles.cardActions}>
+        {share.isMine ? null : (
+          <Pressable
+            onPress={() => Linking.openURL(directionsUrl(share)).catch((e) => showError('Couldn’t open directions', e))}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="navigate-outline" size={18} color={c.accentText} />
+            <Text style={[styles.actionText, { color: c.accentText }]}>Directions</Text>
+          </Pressable>
+        )}
+        <Pressable
+          onPress={() => router.push('/locate')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="people-outline" size={18} color={c.text} />
+          <Text style={[styles.actionText, { color: c.text }]}>Locate</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function UnitMap() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const { location, layer, layers, locations, error: contextError, reload } = useMapContext();
   const { pins, key, error, refresh } = useMapPins();
+  const { shares } = useLocationShares(location?.id);
+  // A share to show, when opened from Locate.
+  const { share: focusShare } = useLocalSearchParams<{ share?: string }>();
   const showsUserLocation = useUserLocation();
   const map = useRef<MapCanvasHandle>(null);
   const camera = useRef<Camera>(DEFAULT_CAMERA);
   const fitted = useRef<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Opened from Locate on a share: start with it selected.
+  const [selectedId, setSelectedId] = useState<string | null>(focusShare ? SHARE_PREFIX + focusShare : null);
   const selected = pins?.find((p) => p.id === selectedId) ?? null;
+  const selectedShare = selectedId?.startsWith(SHARE_PREFIX)
+    ? (shares?.find((s) => SHARE_PREFIX + s.id === selectedId) ?? null)
+    : null;
 
-  // Frame the pins whenever a different unit or layer has loaded.
+  // Frame the pins and shares whenever a different unit or layer has loaded, or go to
+  // the share opened from Locate.
   useEffect(() => {
-    if (!pins || fitted.current === key) return;
-    fitted.current = key;
-    setSelectedId(null);
-    if (pins.length > 0) map.current?.setCamera(cameraFor(pins));
-  }, [pins, key]);
+    if (!pins || !shares) return;
+    const focus = focusShare ? shares.find((s) => s.id === focusShare) : undefined;
+    const fitKey = `${key}|${focus?.id ?? ''}`;
+    if (fitted.current === fitKey) return;
+    fitted.current = fitKey;
+    if (focus) {
+      map.current?.setCamera({ latitude: focus.latitude, longitude: focus.longitude, zoom: 15 });
+      return;
+    }
+    // A selection from the last unit or layer matches nothing here, so shows no card.
+    const points = [...pins, ...shares];
+    if (points.length > 0) map.current?.setCamera(cameraFor(points));
+  }, [pins, shares, key, focusShare]);
 
   const layerIds = layers.map((l) => l.id);
-  const markers = (pins ?? []).map((p) => ({
+  const markers: MapMarker[] = (pins ?? []).map((p) => ({
     id: p.id,
     title: p.title,
     latitude: p.latitude,
@@ -125,6 +191,27 @@ export default function UnitMap() {
     color: layerColor(layerIds, p.layer?.id ?? null, c.accent),
     icon: pinTypeInfo(p.type)?.icon,
   }));
+  // Members sharing their location, on top of the pins. One that has stopped sharing
+  // but still shows (for 7 minutes after its last update) is grey.
+  for (const s of shares ?? []) {
+    markers.push({
+      id: SHARE_PREFIX + s.id,
+      title: s.isMine ? `${s.name} (you)` : s.name,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      color: s.active ? LOCATE_COLOR : c.textMuted,
+      label: initials(s.name),
+    });
+  }
+  const circles = (shares ?? [])
+    .filter((s) => s.accuracy !== null && s.accuracy > 0)
+    .map((s) => ({
+      id: SHARE_PREFIX + s.id,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      radius: s.accuracy ?? 0,
+      color: s.active ? LOCATE_COLOR : c.textMuted,
+    }));
 
   // A new pin starts where the map is looking; it can be moved on the next screen.
   const add = () => {
@@ -187,6 +274,7 @@ export default function UnitMap() {
         style={StyleSheet.absoluteFill}
         initialCamera={DEFAULT_CAMERA}
         markers={markers}
+        circles={circles}
         onMarkerPress={setSelectedId}
         onMapPress={() => setSelectedId(null)}
         onCameraMove={(next) => {
@@ -208,6 +296,7 @@ export default function UnitMap() {
           <Text style={[styles.pickerSub, { color: c.textMuted }]} numberOfLines={1}>
             {layer ? layer.name : 'All pins'}
             {pins ? `  ·  ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}` : ''}
+            {shares?.length ? `  ·  ${shares.length} sharing` : ''}
           </Text>
         </View>
         <Ionicons name="chevron-down" size={18} color={c.textMuted} />
@@ -221,6 +310,8 @@ export default function UnitMap() {
       >
         {selected ? (
           <PinCard pin={selected} c={c} onClose={() => setSelectedId(null)} />
+        ) : selectedShare ? (
+          <ShareCard share={selectedShare} c={c} onClose={() => setSelectedId(null)} />
         ) : status ? (
           <View style={[styles.status, { backgroundColor: c.surface }]}>{status}</View>
         ) : null}

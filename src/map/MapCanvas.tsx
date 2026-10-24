@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import { StyleSheet, Text, View } from 'react-native';
+import MapView, { Circle, Marker, type Region } from 'react-native-maps';
 
 import type { Camera } from './geo';
 import type { MapCanvasHandle, MapCanvasProps } from './MapCanvas.types';
 
-export type { MapCanvasHandle, MapCanvasProps, MapMarker } from './MapCanvas.types';
+export type { MapCanvasHandle, MapCanvasProps, MapCircle, MapMarker } from './MapCanvas.types';
 
 // Zoom n shows about 360 / 2^n degrees across; react-native-maps works in regions.
 function toRegion({ latitude, longitude, zoom }: Camera): Region {
@@ -26,6 +26,7 @@ export function MapCanvas({
   style,
   initialCamera,
   markers,
+  circles,
   onMarkerPress,
   onMapPress,
   onCameraMove,
@@ -65,10 +66,20 @@ export function MapCanvas({
       }}
       onRegionChangeComplete={onCameraMove ? (region) => onCameraMove(toCamera(region)) : undefined}
     >
+      {circles?.map((circle) => (
+        <Circle
+          key={circle.id}
+          center={{ latitude: circle.latitude, longitude: circle.longitude }}
+          radius={circle.radius}
+          strokeColor={circle.color}
+          strokeWidth={1}
+          fillColor={`${circle.color}22`}
+        />
+      ))}
       {markers.map((m) =>
-        m.icon ? (
+        m.icon || m.label ? (
           <Marker
-            key={`${m.id}:${m.icon}:${m.color}`}
+            key={`${m.id}:${m.icon ?? m.label}:${m.color}`}
             identifier={m.id}
             coordinate={{ latitude: m.latitude, longitude: m.longitude }}
             title={m.title}
@@ -77,7 +88,11 @@ export function MapCanvas({
             onPress={() => onMarkerPress?.(m.id)}
           >
             <View style={[styles.iconMarker, { backgroundColor: m.color }]}>
-              <Ionicons name={m.icon} size={18} color="#fff" />
+              {m.label ? (
+                <Text style={styles.label}>{m.label}</Text>
+              ) : (
+                <Ionicons name={m.icon} size={18} color="#fff" />
+              )}
             </View>
           </Marker>
         ) : (
@@ -111,4 +126,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
+  label: { color: '#fff', fontSize: 12, fontWeight: '700' },
 });

@@ -8,6 +8,8 @@ import { useColorScheme } from 'react-native';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
+import { LocateProvider } from '@/locate/LocateContext';
+import '@/locate/task';
 import { dark, light } from '@/theme/colors';
 import { UnitsProvider } from '@/units/UnitsContext';
 
@@ -59,7 +61,9 @@ export default function RootLayout() {
         <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
           <ContactsProvider>
             <UnitsProvider>
-              <RootStack />
+              <LocateProvider>
+                <RootStack />
+              </LocateProvider>
             </UnitsProvider>
           </ContactsProvider>
         </SQLiteProvider>
