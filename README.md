@@ -16,7 +16,8 @@ This first version sets up the base:
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
-- **More**: a 3-column grid of unit tools. Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate and Settings work; the rest are placeholders.
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate and Settings work; the rest are placeholders.
+- **Tab bar**: Feed on the left and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -191,7 +192,7 @@ Someone with access to many units, such as a super user who can see every unit i
 
 ## Sign in and out
 
-The Sign in tab (between Feed and Contacts) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
+The Sign in app (a tab by default, and on More) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
 
 - **Signed out:** shows the unit and one large **Sign in** button. Signing in twice is harmless; SESLogin returns the entry that is already open.
 - **Signed in:** shows "Signed in at <unit> since <time>" and a live HH:MM:SS timer. The timer counts from the start time SESLogin holds, not from when the app noticed. Tally checks again when the tab is shown, when the app returns to the foreground and on pull-to-refresh. Times are in the device's time zone.
@@ -221,6 +222,18 @@ EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start  
 EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start               # an account with no linked member
 ```
 
+## Tab bar
+
+Feed is always the first tab and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Unit Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
+
+- **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts and Tasks.
+- **Steady on purpose:** automatic tabs are only reconsidered at launch and when Tally comes back after 4 hours or more in the background, never while you use it. An app takes over an automatic slot only after about 3 recent visits and 1.5 times the use of the app it replaces, one slot at a time, in place, and never the tab you're on.
+- **Manual:** **Edit** on More opens the Tab Bar screen, where you can pin a tab to keep it, choose a different app for it (that pins it) or move it. Changes apply when you leave the screen. **Make All Tabs Automatic** unpins everything. Long-pressing a tile on More adds it to the tab bar (pinned, in place of the least used automatic tab) or removes it, which also forgets its visits so it doesn't come straight back.
+
+Visits and slots are kept in the local database (`app_usage` and `tab_slots` in `tally.db`), on this device only, and cleared on sign-out.
+
+Every tab-able app's screens live in one shared route group, `src/app/(tabs)/(more,signin,contacts,…)/`, so each app gets a stack of its own when it's a tab and opens on top of More when it isn't. The tab bar only declares triggers for the groups in use, which hides the rest. To make another app tab-able, add its id to that folder's name and give it a `screen` and `tab` icons in `src/apps/registry.ts`.
+
 ## Keyboard handling
 
 Every scroll view or list that holds a text input sets `automaticallyAdjustKeyboardInsets`, so on iOS the content moves up out from under the keyboard and the fields and buttons near the bottom can still be tapped. New screens with text inputs should do the same. It is a built-in React Native prop, so it works in Expo Go, but it only applies on iOS and does not always scroll a newly focused field into view.
@@ -233,12 +246,12 @@ Every scroll view or list that holds a text input sets `automaticallyAdjustKeybo
 src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
-  (tabs)/_layout.tsx     Native tab bar: Feed, Sign in, Contacts, Tasks, More; On Call provider shared by Contacts and More
+  (tabs)/_layout.tsx     Native tab bar: Feed, the apps chosen for the middle slots, More; every app's provider, shared by its tab and More
   (tabs)/(feed)/         Feed tab (own stack for its header)
-  (tabs)/(signin)/       Sign in tab, plus the sign-out steps (signout-forgot, signout-category, signout-confirm)
-  (tabs)/(contacts)/     Contacts tab (search, with the unit's on-call roles at the top)
-  (tabs)/(tasks)/        Tasks tab (tasks, task, task-select, task-lists)
-  (tabs)/(more)/         More tab, plus Notes (notes, note, note-select, note-folders), On Call (oncall, oncall-role, oncall-select),
+  (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
+                         Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
+                         Tasks (tasks, task, task-select, task-lists), Notes (notes, note, note-select, note-folders),
+                         On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
@@ -258,8 +271,10 @@ src/equipment/           Equipment: API operations, selected unit, types and sta
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
+src/apps/                Every app on More, and which can be tabs (registry), and its icon
+src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton)
-src/mocks/               Mock feed, mini-app data, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
+src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

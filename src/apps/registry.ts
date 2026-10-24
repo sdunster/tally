@@ -1,0 +1,112 @@
+import type { ComponentProps } from 'react';
+import type { Ionicons } from '@expo/vector-icons';
+import type { Href } from 'expo-router';
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+
+export type MiniApp = {
+  id: string;
+  name: string;
+  icon: ComponentProps<typeof Ionicons>['name'];
+  color: string;
+  // The app's first screen, in the shared route group under src/app/(tabs)/.
+  screen?: string;
+  // Apps that live outside the tabs, such as Settings, open here instead.
+  href?: Href;
+  // Apps that can sit in the tab bar. That group's folder name must list `(<id>)` for each.
+  tab?: { sf: SFSymbol | { default: SFSymbol; selected: SFSymbol }; md: AndroidSymbol };
+};
+
+// The tools Tally will grow into. Apps with a screen or href work; the rest are placeholders.
+export const apps: MiniApp[] = [
+  {
+    id: 'signin',
+    name: 'Sign in',
+    icon: 'time',
+    color: '#2F9E44',
+    screen: 'signin',
+    tab: { sf: { default: 'clock', selected: 'clock.fill' }, md: 'schedule' },
+  },
+  {
+    id: 'contacts',
+    name: 'Contacts',
+    icon: 'people',
+    color: '#1971C2',
+    screen: 'contacts',
+    tab: { sf: { default: 'person.2', selected: 'person.2.fill' }, md: 'contacts' },
+  },
+  {
+    id: 'tasks',
+    name: 'Tasks',
+    icon: 'checkbox',
+    color: '#C2255C',
+    screen: 'tasks',
+    tab: { sf: { default: 'checklist', selected: 'checklist.checked' }, md: 'checklist' },
+  },
+  { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
+  { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },
+  {
+    id: 'calendar',
+    name: 'Calendar',
+    icon: 'calendar',
+    color: '#2B6CD4',
+    screen: 'calendar',
+    tab: { sf: 'calendar', md: 'calendar_month' },
+  },
+  { id: 'notices', name: 'Notices', icon: 'megaphone', color: '#D9480F' },
+  {
+    id: 'map',
+    name: 'Unit Map',
+    icon: 'map',
+    color: '#2E9E4F',
+    screen: 'map',
+    tab: { sf: { default: 'map', selected: 'map.fill' }, md: 'map' },
+  },
+  {
+    id: 'locate',
+    name: 'Locate',
+    icon: 'navigate',
+    color: '#7048E8',
+    screen: 'locate',
+    tab: { sf: { default: 'location', selected: 'location.fill' }, md: 'near_me' },
+  },
+  {
+    id: 'equipment',
+    name: 'Equipment',
+    icon: 'construct',
+    color: '#6B6B73',
+    screen: 'equipment',
+    tab: { sf: { default: 'wrench.and.screwdriver', selected: 'wrench.and.screwdriver.fill' }, md: 'construction' },
+  },
+  {
+    id: 'reservations',
+    name: 'Reservations',
+    icon: 'calendar-number',
+    color: '#0B7285',
+    screen: 'reservations',
+    tab: { sf: 'calendar.badge.clock', md: 'event_available' },
+  },
+  {
+    id: 'notes',
+    name: 'Notes',
+    icon: 'document-text',
+    color: '#F59F00',
+    screen: 'notes',
+    tab: { sf: { default: 'doc.text', selected: 'doc.text.fill' }, md: 'description' },
+  },
+  {
+    id: 'oncall',
+    name: 'On Call',
+    icon: 'call',
+    color: '#E8590C',
+    screen: 'oncall',
+    tab: { sf: { default: 'phone', selected: 'phone.fill' }, md: 'call' },
+  },
+  { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
+  { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
+];
+
+export const tabApps = apps.filter((app) => app.screen && app.tab);
+
+export function findApp(id: string): MiniApp | undefined {
+  return apps.find((app) => app.id === id);
+}
