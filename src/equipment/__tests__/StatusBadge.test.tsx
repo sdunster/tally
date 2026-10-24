@@ -8,6 +8,7 @@ import { statusLabel } from '../types';
 describe('statusColor', () => {
   it('maps statuses to palette colours', () => {
     expect(statusColor('IN_SERVICE', light)).toBe(light.success);
+    expect(statusColor('HAS_ISSUE', light)).toBe(light.caution);
     expect(statusColor('OUT_OF_SERVICE', light)).toBe(light.danger);
   });
 });

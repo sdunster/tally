@@ -8,6 +8,8 @@ import { statusColor } from '@/equipment/StatusBadge';
 import {
   EQUIPMENT_STATUSES,
   EQUIPMENT_TYPES,
+  NEEDS_FIXING,
+  statusHint,
   typeInfo,
   type Equipment,
   type EquipmentStatus,
@@ -72,10 +74,20 @@ export default function EditEquipment() {
     setSaving(true);
     const input = { type, name: name.trim(), description: description.trim() };
     try {
-      if (existing) await api.update(existing.id, existing.version, input);
-      else await api.create(location.id, input, status, comment.trim());
+      if (existing) {
+        await api.update(existing.id, existing.version, input);
+        changed();
+        router.back();
+        return;
+      }
+      const created = await api.create(location.id, input, status, comment.trim());
       changed();
-      router.back();
+      // Added already needing a fix: offer to add a task for it, in place of this screen.
+      if (NEEDS_FIXING.includes(status)) {
+        router.replace({ pathname: '/equipment-task', params: { id: created.id } });
+      } else {
+        router.back();
+      }
     } catch (e) {
       // On a CONFLICT someone else saved first; the edits stay on screen.
       showError('Couldn’t save the equipment', e);
@@ -215,6 +227,7 @@ export default function EditEquipment() {
                 );
               })}
             </View>
+            <Text style={[styles.hint, { color: c.textMuted }]}>{statusHint(status)}</Text>
           </Section>
           <Section title="COMMENT (OPTIONAL)" c={c}>
             <TextInput

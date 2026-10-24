@@ -10,6 +10,8 @@ export type Palette = {
   danger: string;
   success: string;
   warning: string;
+  // Between warning and danger: something is wrong, but not enough to stop work.
+  caution: string;
   info: string;
 };
 
@@ -28,6 +30,7 @@ export const light: Palette = {
   danger: '#D93025',
   success: '#2E9E4F',
   warning: '#C98A00',
+  caution: '#E8590C',
   info: '#2B6CD4',
 };
 
@@ -43,5 +46,6 @@ export const dark: Palette = {
   danger: '#FF6B5E',
   success: '#4CC46F',
   warning: '#F0B429',
+  caution: '#FF8A4C',
   info: '#6EA0FF',
 };
