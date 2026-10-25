@@ -102,6 +102,14 @@ export const apps: MiniApp[] = [
     tab: { sf: { default: 'phone', selected: 'phone.fill' }, md: 'call' },
   },
   { id: 'wifi', name: 'WiFi', icon: 'wifi', color: '#3B5BDB', screen: 'wifi' },
+  {
+    id: 'units',
+    name: 'Units',
+    icon: 'business',
+    color: '#862E9C',
+    screen: 'units',
+    tab: { sf: { default: 'building.2', selected: 'building.2.fill' }, md: 'apartment' },
+  },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];
