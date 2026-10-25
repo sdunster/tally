@@ -220,10 +220,10 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your home unit, plus any your SESLogin user can see:
 
-- **All units** is on to begin with. Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
+- **All units** is on to begin with, except for a super user, who starts with just their home unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
 - **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** always uses your home unit, and contact search covers every member, so neither is filtered.
-- The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out.
+- The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their home unit again at their next sign-in.
 
 ## Sign in and out
 
