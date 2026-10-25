@@ -5,7 +5,7 @@ A mobile app for NSW SES volunteers. Tally will become a home for unit tools: qu
 This first version sets up the base:
 
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
-- **Sign in**: sign in and out at your unit from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
+- **Sign in**: sign in and out at your unit (or another unit you can use) from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
 - **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
@@ -223,13 +223,14 @@ Someone with access to many units, such as a super user who can see every unit i
 
 - **All units** is on to begin with, except for a super user, who starts with just their home unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
 - **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
-- **Sign in** always uses your home unit, and contact search covers every member, so neither is filtered.
+- **Sign in** offers the chosen units in its unit picker too, but always keeps your home unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their home unit again at their next sign-in.
 
 ## Sign in and out
 
-The Sign in app (a tab by default, and on More) lets a member sign in and out at their home unit, the same as typing their member number on the unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
+The Sign in app (a tab by default, and on More) lets a member sign in and out at their home unit, or at another unit they can use, the same as typing their member number on that unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`, with an optional `locationId` for a unit other than home) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
 
+- **Which unit:** a member who can use more than one unit (their home unit plus the units of the SESLogin user signed in alongside them; see [Choosing units](#choosing-units)) gets a unit picker at the top. Tap it to choose where to sign in, as if at that unit's kiosk. Everything on the screen (the sign-in, the timer and Who's here) is for the chosen unit, and Tally remembers the choice. The list follows the units chosen in Profile, but always includes the home unit. Being signed in at one unit doesn't show at another, just as on the kiosks, so you can be signed in at two units at once. Members with only their home unit see no picker.
 - **Signed out:** shows the unit and one large **Sign in** button. Signing in twice is harmless; SESLogin returns the entry that is already open.
 - **Signed in:** shows "Signed in at <unit> since <time>" and a live HH:MM:SS timer. The timer counts from the start time SESLogin holds, not from when the app noticed. Tally checks again when the tab is shown, when the app returns to the foreground and on pull-to-refresh. Times are in the device's time zone.
 - **Who's here:** below the sign-in card, everyone signed in at your unit, oldest first, with a count. Guests are tagged "Guest" and your own row says "(you)". Each row shows how long they have been signed in ("45m", "3h 05m", "1d 2h"), coloured as on the kiosk: green up to 6 hours, then yellow, orange and red up to 12, dark red beyond. It shows whenever your account is linked to a member, signed in or not. It comes from the same `selfSignInStatus` query (`whosHere`), so it refreshes with the status (tab shown, app returns to the foreground, pull-to-refresh), every minute while the tab is open, and after you sign in or out. If that query fails, the card stays as it was and the error shows above it.
@@ -251,7 +252,7 @@ node scripts/import-category-icons.mjs /path/to/seslogin
 
 ### Trying it without SESLogin
 
-`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit, starting signed out, with about 25 categories in three groups, a recent list, six other people signed in at the unit (two guests, one for over 12 hours; your own row appears and disappears as you sign in and out), and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
+`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit who can also sign in at Ku-ring-gai Unit (two people signed in there), starting signed out, with about 25 categories in three groups, a recent list, six other people signed in at the unit (two guests, one for over 12 hours; your own row appears and disappears as you sign in and out), and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
 
 ```bash
 EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start   # signed in 13 hours ago, for "Did you forget to sign out?"

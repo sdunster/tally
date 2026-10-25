@@ -21,7 +21,7 @@ import { usePalette } from '@/theme/useTheme';
 
 export default function SignIn() {
   const c = usePalette();
-  const { api, status, error, refresh, setOpenPeriod, setDraft } = useSignInContext();
+  const { api, units, homeUnitId, locationId, status, error, refresh, setOpenPeriod, setDraft } = useSignInContext();
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -74,7 +74,7 @@ export default function SignIn() {
   const signIn = async () => {
     setBusy(true);
     try {
-      setOpenPeriod(await api.signIn());
+      setOpenPeriod(await api.signIn(locationId ?? null));
       // Brings the member's own row into "Who's here".
       refresh();
     } catch (e) {
@@ -94,10 +94,31 @@ export default function SignIn() {
 
   const header = <Stack.Screen options={{ title: 'Sign in' }} />;
 
+  // Only members who can use more than one unit get a choice.
+  const several = (units?.length ?? 0) > 1;
+  const unitName = (id: string) => units?.find((u) => u.id === id)?.name;
+  const chosenName = status?.location.name ?? unitName(locationId ?? homeUnitId ?? '') ?? '';
+  const picker = several ? (
+    <Pressable
+      onPress={() => router.push('/signin-select')}
+      accessibilityRole="button"
+      accessibilityLabel={`Signing in at ${chosenName}. Change unit`}
+      style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Ionicons name="location" size={18} color={c.accent} />
+      <Text style={[styles.pickerTitle, { color: c.text }]} numberOfLines={1}>
+        {chosenName}
+      </Text>
+      <Ionicons name="chevron-down" size={18} color={c.textMuted} />
+    </Pressable>
+  ) : null;
+
   if (status === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: c.background }]}>
         {header}
+        {/* Lets a member whose chosen unit won't load go back to another. */}
+        {error && picker ? <View style={styles.pickerAlone}>{picker}</View> : null}
         {error ? (
           <>
             <Text style={[styles.message, { color: c.danger }]}>{error}</Text>
@@ -120,6 +141,7 @@ export default function SignIn() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullRefresh} />}
     >
       {header}
+      {status ? picker : null}
       {error ? <Text style={[styles.banner, { color: c.danger }]}>{error}</Text> : null}
       {status === null ? (
         <View style={styles.main}>
@@ -197,6 +219,9 @@ const styles = StyleSheet.create({
   // Sits at the top, with "Who's here" straight after it.
   main: { alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 24 },
   banner: { textAlign: 'center', fontSize: 14, marginBottom: 8 },
+  picker: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, marginBottom: 8 },
+  pickerAlone: { alignSelf: 'stretch' },
+  pickerTitle: { flex: 1, fontSize: 16, fontWeight: '600' },
   title: { fontSize: 22, fontWeight: '600', textAlign: 'center' },
   message: { fontSize: 16, textAlign: 'center' },
   timer: { fontSize: 56, fontWeight: '300', fontVariant: ['tabular-nums'] },
