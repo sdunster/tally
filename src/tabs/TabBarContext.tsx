@@ -5,6 +5,7 @@ import { AppState, Platform, useWindowDimensions } from 'react-native';
 
 import { findApp, tabApps, type MiniApp } from '@/apps/registry';
 import { useAuth } from '@/auth/AuthContext';
+import { HIDE_FEED } from '@/flags';
 
 import { clearTabBar, clearUsage, readTabBar, writeSlots, writeUsage } from './db';
 import { nextSlots, pin, sameSlots, slotCount, visit, type Slot, type Usage } from './slots';
@@ -16,7 +17,7 @@ const RECONSIDER_AFTER_MS = 4 * 60 * 60 * 1000;
 const ELIGIBLE = tabApps.map((app) => app.id);
 
 type TabBarContextValue = {
-  // The apps between Feed and More, or null until loaded.
+  // The apps after Feed and before More, or null until loaded.
   tabs: MiniApp[] | null;
   slots: Slot[];
   // Opens an app: its tab if it has one, otherwise on top of More.
@@ -33,13 +34,13 @@ type TabBarContextValue = {
 
 const TabBarContext = createContext<TabBarContextValue | null>(null);
 
-// Which apps sit in the tab bar between Feed and More: ones the user pinned, and
+// Which apps sit in the tab bar after Feed and before More: ones the user pinned, and
 // otherwise the ones they open most. Kept on the device and cleared on sign-out.
 export function TabBarProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { status } = useAuth();
   const { width } = useWindowDimensions();
-  const count = slotCount(Platform.OS, width);
+  const count = slotCount(Platform.OS, width, !HIDE_FEED);
   const segments = useSegments() as string[];
   const focused = segments[0] === '(tabs)' ? segments[1]?.replace(/^\((.*)\)$/, '$1') : undefined;
 

@@ -1,4 +1,4 @@
-// Chooses the apps in the tab bar's middle slots, between Feed and More. Each slot holds an
+// Chooses the apps in the tab bar's slots, after Feed and before More. Each slot holds an
 // app the user pinned there or one filled automatically from how often apps are opened.
 // Automatic slots change slowly on purpose: tabs that shuffle break muscle memory.
 
@@ -17,13 +17,16 @@ export const MIN_SCORE = 3;
 // ...and has to be used this much more than the app it replaces.
 export const SWAP_RATIO = 1.5;
 
-// The tabs from before the tab bar could change, used until there's usage to go on.
-export const DEFAULT_APPS = ['signin', 'contacts', 'tasks'];
+// A new user's tabs, in order, used until there's usage to go on. With fewer slots, the
+// first ones.
+export const DEFAULT_APPS = ['signin', 'contacts', 'map', 'equipment'];
 
 // Five tabs is the most iOS shows before adding its own "More", and the most Material's
-// bottom navigation allows. Wider iPad and web windows have room for one more.
-export function slotCount(os: string, width: number): number {
-  return os !== 'android' && width >= 768 ? 4 : 3;
+// bottom navigation allows. Wider iPad and web windows have room for one more, and without
+// the Feed tab there's room for another app.
+export function slotCount(os: string, width: number, feed: boolean): number {
+  const count = os !== 'android' && width >= 768 ? 4 : 3;
+  return feed ? count : count + 1;
 }
 
 export function scoreAt(usage: Usage, app: string, now: number): number {

@@ -12,7 +12,7 @@ export function NotificationsButton() {
   const { unreadCount } = useNotifications();
   const badge = badgeLabel(unreadCount);
   return (
-    <Link href="/notifications" asChild>
+    <Link href="/(tabs)/(feed)/notifications" asChild>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={badge ? `Notifications, ${badge} unread` : 'Notifications'}

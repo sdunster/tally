@@ -29,6 +29,7 @@ export default function AppsLayout() {
     <Stack screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}>
       <Stack.Screen name="more" options={{ title: 'More' }} />
       <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
+      <Stack.Screen name="notifications" options={{ headerLargeTitle: false, title: 'Notifications' }} />
       <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
       <Stack.Screen name="signout-forgot" options={{ headerLargeTitle: false, title: 'Sign out' }} />
       <Stack.Screen name="signout-category" options={{ headerLargeTitle: false, title: 'What did you do?' }} />

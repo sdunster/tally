@@ -3,6 +3,8 @@ import type { Ionicons } from '@expo/vector-icons';
 import type { Href } from 'expo-router';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
+import { HIDE_UNBUILT_APPS } from '@/flags';
+
 export type MiniApp = {
   id: string;
   name: string;
@@ -113,6 +115,9 @@ export const apps: MiniApp[] = [
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];
+
+// The apps in More's grid.
+export const moreApps = HIDE_UNBUILT_APPS ? apps.filter((app) => app.screen || app.href) : apps;
 
 export const tabApps = apps.filter((app) => app.screen && app.tab);
 

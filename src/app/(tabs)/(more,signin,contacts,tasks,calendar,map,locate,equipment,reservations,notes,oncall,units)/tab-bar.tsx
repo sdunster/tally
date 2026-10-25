@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/apps/AppIcon';
 import { findApp, tabApps } from '@/apps/registry';
+import { HIDE_FEED } from '@/flags';
 import type { Slot } from '@/tabs/slots';
 import { useTabBar } from '@/tabs/TabBarContext';
 import type { Palette } from '@/theme/colors';
@@ -23,7 +24,7 @@ function FixedRow({ name, icon, c }: { name: string; icon: 'newspaper' | 'apps';
   );
 }
 
-// Choose the apps between Feed and More. Each tab is either kept in place or filled
+// Choose the apps after Feed and before More. Each tab is either kept in place or filled
 // automatically with an app you open often. Changing the tab bar rebuilds it, which would
 // take you back to More, so changes are made to a draft and applied on the way out.
 export default function TabBarSettings() {
@@ -82,7 +83,7 @@ export default function TabBarSettings() {
         }}
       />
       <View style={styles.card}>
-        <FixedRow name="Feed" icon="newspaper" c={c} />
+        {HIDE_FEED ? null : <FixedRow name="Feed" icon="newspaper" c={c} />}
         {draft.map((slot, i) => {
           const app = findApp(slot.app);
           if (!app) return null;
@@ -92,7 +93,7 @@ export default function TabBarSettings() {
               key={slot.app}
               style={[
                 styles.row,
-                styles.divider,
+                (!HIDE_FEED || i > 0) && styles.divider,
                 { backgroundColor: selected ? c.surfaceAlt : c.surface, borderColor: c.border },
               ]}
             >

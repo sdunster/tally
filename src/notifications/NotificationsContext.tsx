@@ -32,9 +32,12 @@ const NotificationsContext = createContext<NotificationsContextValue | null>(nul
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-// The signed-in user's notifications from SESLogin and the unread count on the Feed's bell.
+// The signed-in user's notifications from SESLogin and the unread count on the Feed's bell
+// and in Profile. It sits above every screen, Profile included, so it waits for a sign-in
+// and forgets the last person's notifications at sign-out.
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const { getAccessToken } = useAuth();
+  const { getAccessToken, status } = useAuth();
+  const signedIn = status === 'signedIn';
   const api: NotificationsApi = useMemo(
     () => (mockAuth ? mockNotificationsApi : createNotificationsApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
@@ -65,6 +68,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!signedIn) return;
     refreshCount();
     let timer: ReturnType<typeof setInterval> | null = null;
     const start = () => {
@@ -87,7 +91,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       stop();
       sub.remove();
     };
-  }, [refreshCount]);
+  }, [refreshCount, signedIn]);
+
+  // Forgets the last person's notifications at sign-out, while rendering so the next person
+  // never sees them, and drops any page still on its way.
+  const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  if (wasSignedIn !== signedIn) {
+    setWasSignedIn(signedIn);
+    if (!signedIn) {
+      setNotifications(null);
+      setUnreadCount(0);
+      setHasMore(false);
+      setCursor(null);
+      setError(null);
+    }
+  }
+  useEffect(() => {
+    if (!signedIn) generation.current++;
+  }, [signedIn]);
 
   const refresh = useCallback(async () => {
     const mine = ++generation.current;

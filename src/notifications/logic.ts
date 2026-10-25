@@ -46,7 +46,7 @@ export type NotificationRoute =
 
 // Where tapping a notification goes, or null when it has no target Tally knows. The target
 // screens live in the apps' shared route group, which the Feed stack doesn't have, so they
-// open in the More tab's stack (with More underneath).
+// open in the More tab's stack (with More underneath), where Profile opens Notifications too.
 export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targetId'>): NotificationRoute | null {
   if (!n.targetId) return null;
   switch (n.targetType) {

@@ -11,6 +11,7 @@ import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { LocateProvider } from '@/locate/LocateContext';
 import '@/locate/task';
+import { NotificationsProvider } from '@/notifications/NotificationsContext';
 import { TabBarProvider } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
 import { UnitsProvider } from '@/units/UnitsContext';
@@ -32,6 +33,7 @@ function RootStack() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
       </Stack.Protected>
@@ -68,7 +70,9 @@ export default function RootLayout() {
                 <LocateProvider>
                   <TabBarProvider>
                     <WifiProvider>
-                      <RootStack />
+                      <NotificationsProvider>
+                        <RootStack />
+                      </NotificationsProvider>
                     </WifiProvider>
                   </TabBarProvider>
                 </LocateProvider>
