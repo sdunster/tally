@@ -20,28 +20,28 @@ const TASK_INPUT_VALUES =
 export function createTasksApi(request: GraphQLRequest): TasksApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: TaskLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: TaskLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async taskLists(locationId) {
-      const data = await request<{ location: { taskLists: TaskList[] } }>(
-        `query TallyTaskLists($locationId: ID!) { location(id: $locationId) { taskLists { ${LIST} } } }`,
+      const data = await request<{ tallyLocation: { taskLists: TaskList[] } }>(
+        `query TallyTaskLists($locationId: ID!) { tallyLocation(id: $locationId) { taskLists { ${LIST} } } }`,
         { locationId },
       );
-      return data.location.taskLists;
+      return data.tallyLocation.taskLists;
     },
 
     async tasks(locationId, view: TaskView, listId) {
-      const data = await request<{ location: { tasks: Task[] } }>(
+      const data = await request<{ tallyLocation: { tasks: Task[] } }>(
         `query TallyTasks($locationId: ID!, $view: TaskView!, $listId: ID) {
-          location(id: $locationId) { tasks(view: $view, listId: $listId) { ${TASK} } }
+          tallyLocation(id: $locationId) { tasks(view: $view, listId: $listId) { ${TASK} } }
         }`,
         { locationId, view, listId },
       );
-      return data.location.tasks;
+      return data.tallyLocation.tasks;
     },
 
     async task(id) {

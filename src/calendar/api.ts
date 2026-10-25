@@ -52,36 +52,36 @@ const EVENT_ARGS = `
 export function createCalendarApi(request: GraphQLRequest): CalendarApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: CalendarLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: CalendarLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async calendars(locationId) {
-      const data = await request<{ location: { calendars: Calendar[] } }>(
-        `query TallyCalendars($locationId: ID!) { location(id: $locationId) { calendars { ${CALENDAR} } } }`,
+      const data = await request<{ tallyLocation: { calendars: Calendar[] } }>(
+        `query TallyCalendars($locationId: ID!) { tallyLocation(id: $locationId) { calendars { ${CALENDAR} } } }`,
         { locationId },
       );
-      return data.location.calendars;
+      return data.tallyLocation.calendars;
     },
 
     async occurrences(locationId, from, to) {
-      const data = await request<{ location: { calendarEvents: CalendarOccurrence[] } }>(
+      const data = await request<{ tallyLocation: { calendarEvents: CalendarOccurrence[] } }>(
         `query TallyCalendarEvents($locationId: ID!, $from: Int!, $to: Int!) {
-          location(id: $locationId) {
+          tallyLocation(id: $locationId) {
             calendarEvents(from: $from, to: $to) { startTime endTime startDate endDate event { ${EVENT} } }
           }
         }`,
         { locationId, from, to },
       );
-      return data.location.calendarEvents;
+      return data.tallyLocation.calendarEvents;
     },
 
     async reservations(locationId, from, to) {
-      const data = await request<{ location: { equipmentReservations: CalendarReservation[] } }>(
+      const data = await request<{ tallyLocation: { equipmentReservations: CalendarReservation[] } }>(
         `query TallyCalendarReservations($locationId: ID!, $from: Int!) {
-          location(id: $locationId) {
+          tallyLocation(id: $locationId) {
             equipmentReservations(endingAfter: $from) {
               id startTime endTime reservedFor reservedForViewer equipment { id name }
             }
@@ -90,7 +90,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
         { locationId, from },
       );
       // SESLogin lists everything still to finish; keep those starting in the window.
-      return data.location.equipmentReservations.filter((r) => r.startTime < to);
+      return data.tallyLocation.equipmentReservations.filter((r) => r.startTime < to);
     },
 
     async get(id) {

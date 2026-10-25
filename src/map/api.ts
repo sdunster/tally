@@ -19,28 +19,28 @@ const PIN_INPUT_VALUES =
 export function createMapApi(request: GraphQLRequest): MapApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: MapLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: MapLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async mapLayers(locationId) {
-      const data = await request<{ location: { mapLayers: MapLayer[] } }>(
-        `query TallyMapLayers($locationId: ID!) { location(id: $locationId) { mapLayers { ${LAYER} } } }`,
+      const data = await request<{ tallyLocation: { mapLayers: MapLayer[] } }>(
+        `query TallyMapLayers($locationId: ID!) { tallyLocation(id: $locationId) { mapLayers { ${LAYER} } } }`,
         { locationId },
       );
-      return data.location.mapLayers;
+      return data.tallyLocation.mapLayers;
     },
 
     async mapPins(locationId, layerId) {
-      const data = await request<{ location: { mapPins: MapPin[] } }>(
+      const data = await request<{ tallyLocation: { mapPins: MapPin[] } }>(
         `query TallyMapPins($locationId: ID!, $layerId: ID) {
-          location(id: $locationId) { mapPins(layerId: $layerId) { ${PIN} } }
+          tallyLocation(id: $locationId) { mapPins(layerId: $layerId) { ${PIN} } }
         }`,
         { locationId, layerId },
       );
-      return data.location.mapPins;
+      return data.tallyLocation.mapPins;
     },
 
     async mapPin(id) {
