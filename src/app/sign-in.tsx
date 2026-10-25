@@ -32,7 +32,7 @@ export default function SignIn() {
           {busy ? (
             <ActivityIndicator color={c.accentText} />
           ) : (
-            <Text style={[styles.buttonText, { color: c.accentText }]}>Log in with SESLogin</Text>
+            <Text style={[styles.buttonText, { color: c.accentText }]}>Sign in via SES email code</Text>
           )}
         </Pressable>
       </View>
