@@ -1,5 +1,14 @@
 import { toPosition } from '../sharer';
 
+// Loading the real module sets a notification handler, which jest-expo's native-module
+// mock can't take (its listeners have no `remove`).
+jest.mock('../notifications', () => ({
+  cancelEndNotification: jest.fn(),
+  notifyStopped: jest.fn(),
+  prepareNotifications: jest.fn(),
+  scheduleEndNotification: jest.fn(),
+}));
+
 describe('toPosition', () => {
   it('sends what the phone reported, in seconds', () => {
     expect(

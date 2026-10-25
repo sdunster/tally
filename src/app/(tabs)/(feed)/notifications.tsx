@@ -149,7 +149,7 @@ export default function Notifications() {
         </>
       }
       ListEmptyComponent={<Text style={[styles.empty, { color: c.textMuted }]}>No notifications yet</Text>}
-      ListFooterComponent={loadingMore ? <ActivityIndicator color={c.accent} style={{ margin: 16 }} /> : null}
+      ListFooterComponent={loadingMore ? <ActivityIndicator color={c.accent} style={{ margin: 16 }} /> : undefined}
       renderItem={({ item }) => <NotificationRow item={item} now={now} onPress={() => open(item)} c={c} />}
     />
   );

@@ -1,4 +1,7 @@
 import * as Notifications from 'expo-notifications';
+// Imported by name: ESLint's import/namespace rule can't see this enum as a member of the
+// namespace import (it reads the `declare enum` in the package's types).
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 // The system notification Locate shows when sharing stops. The one for the share
@@ -33,7 +36,7 @@ export function prepareNotifications(): Promise<boolean> {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
           name: 'Location sharing',
-          importance: Notifications.AndroidImportance.DEFAULT,
+          importance: AndroidImportance.DEFAULT,
         });
       }
       const current = await Notifications.getPermissionsAsync();

@@ -5,16 +5,28 @@ import { ProfileButton } from '@/components/ProfileButton';
 // Every app's screens, shared by More and by each app's own tab group: an app in the tab
 // bar gets a stack of its own, starting on the screen named after its group, and the same
 // screens open on top of More otherwise. Each group in this folder's name needs an app in
-// src/apps/registry.ts with that id and a screen of the same name.
+// src/apps/registry.ts with that id and a screen of the same name, and an anchor below.
 //
-// `segment` is the group this copy of the layout is for, such as `(map)`. Expo Router only
-// uses the group's own screen for links into it, so the stack is told where to start too.
-export default function AppsLayout({ segment }: { segment: string }) {
+// The anchors tell each group's stack where to start: More for `(more)`, and the app's own
+// screen for each of the others.
+export const unstable_settings = {
+  anchor: 'more',
+  signin: { anchor: 'signin' },
+  contacts: { anchor: 'contacts' },
+  tasks: { anchor: 'tasks' },
+  calendar: { anchor: 'calendar' },
+  map: { anchor: 'map' },
+  locate: { anchor: 'locate' },
+  equipment: { anchor: 'equipment' },
+  reservations: { anchor: 'reservations' },
+  notes: { anchor: 'notes' },
+  oncall: { anchor: 'oncall' },
+  units: { anchor: 'units' },
+};
+
+export default function AppsLayout() {
   return (
-    <Stack
-      initialRouteName={segment.replace(/^\((.*)\)$/, '$1')}
-      screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}
-    >
+    <Stack screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}>
       <Stack.Screen name="more" options={{ title: 'More' }} />
       <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
       <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
