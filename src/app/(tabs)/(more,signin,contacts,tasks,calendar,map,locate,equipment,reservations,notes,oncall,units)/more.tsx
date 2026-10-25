@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { apps, type MiniApp } from '@/apps/registry';
+import { moreApps, type MiniApp } from '@/apps/registry';
 import { useTabBar } from '@/tabs/TabBarContext';
 import { usePalette } from '@/theme/useTheme';
 
@@ -56,7 +56,7 @@ export default function More() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.grid}
       contentInsetAdjustmentBehavior="automatic"
-      data={apps}
+      data={moreApps}
       numColumns={COLUMNS}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={

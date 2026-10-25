@@ -6,6 +6,8 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { stopSharingForSignOut } from '@/locate/sharer';
+import { badgeLabel } from '@/notifications/logic';
+import { useNotifications } from '@/notifications/NotificationsContext';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
 
@@ -14,6 +16,13 @@ export default function Profile() {
   const { user, logout } = useAuth();
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
+  const unread = badgeLabel(useNotifications().unreadCount);
+
+  // Notifications open in the More tab, among the screens they link to.
+  const openNotifications = () => {
+    router.back();
+    router.navigate('/(tabs)/(more)/notifications');
+  };
 
   // Stop any location share first, while there is still a token to stop it with.
   const signOut = async () => {
@@ -49,6 +58,25 @@ export default function Profile() {
           <Text style={[styles.rowLabel, { color: c.text }]}>Name</Text>
           <Text style={[styles.rowValue, { color: c.textMuted }]}>{user?.name}</Text>
         </View>
+      </View>
+
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <Pressable
+          onPress={openNotifications}
+          accessibilityRole="button"
+          accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: c.text }]}>Notifications</Text>
+          <View style={styles.rowEnd}>
+            {unread ? (
+              <View style={[styles.badge, { backgroundColor: c.danger }]}>
+                <Text style={styles.badgeText}>{unread}</Text>
+              </View>
+            ) : null}
+            <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+          </View>
+        </Pressable>
       </View>
 
       {units && units.length > 1 ? (
@@ -105,5 +133,14 @@ const styles = StyleSheet.create({
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, marginLeft: 16 },
   section: { gap: 6 },
   footnote: { fontSize: 13, paddingHorizontal: 16 },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   version: { textAlign: 'center', fontSize: 13 },
 });

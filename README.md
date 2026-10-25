@@ -6,7 +6,7 @@ This first version sets up the base:
 
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Sign in**: sign in and out at your unit from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
-- **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications).
+- **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
 - **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
@@ -18,8 +18,8 @@ This first version sets up the base:
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
 - **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every unit in the state, searchable by name or code, with each unit's address on a map, code, parent headquarters, phone numbers and email addresses, from SESLogin; see [Units](#units).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate, WiFi, Units and Settings work; the rest are placeholders.
-- **Tab bar**: Feed on the left and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
@@ -103,6 +103,7 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 Notifications are messages SESLogin sends you about things in the apps, such as a reservation made for you, being put on an on-call role, or a change to a piece of equipment's status. They are stored in SESLogin and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
 
 - **The bell:** at the top left of the Feed tab. A red badge shows how many are unread (99+ above 99) and disappears at zero. Tapping it opens the Notifications screen.
+- **Profile › Notifications:** opens the same screen, on the More tab, with the unread count beside it. While the Feed is hidden, the unread count shows on the profile picture at the top right instead of the bell.
 - **The list:** newest first, each with its app's icon and colour (the same as the Feed's), title, detail, and how long ago ("5m", "2h", "3d"). Unread ones have a dot and a bolder title. Pull down to refresh; more load as you scroll. A notification from an app Tally doesn't know yet shows with a plain bell.
 - **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
 - **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count SESLogin returns). If a refresh fails, the badge keeps its last value.
@@ -259,15 +260,22 @@ EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start              
 
 ## Tab bar
 
-Feed is always the first tab and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Unit Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
+Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Unit Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
 
-- **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts and Tasks.
+- **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts, Unit Map and Equipment (the first three when there are only three slots).
 - **Steady on purpose:** automatic tabs are only reconsidered at launch and when Tally comes back after 4 hours or more in the background, never while you use it. An app takes over an automatic slot only after about 3 recent visits and 1.5 times the use of the app it replaces, one slot at a time, in place, and never the tab you're on.
 - **Manual:** **Edit** on More opens the Tab Bar screen, where you can pin a tab to keep it, choose a different app for it (that pins it) or move it. Changes apply when you leave the screen. **Make All Tabs Automatic** unpins everything. Long-pressing a tile on More adds it to the tab bar (pinned, in place of the least used automatic tab) or removes it, which also forgets its visits so it doesn't come straight back.
 
 Visits and slots are kept in the local database (`app_usage` and `tab_slots` in `tally.db`), on this device only, and cleared on sign-out.
 
 Every tab-able app's screens live in one shared route group, `src/app/(tabs)/(more,signin,contacts,…)/`, so each app gets a stack of its own when it's a tab and opens on top of More when it isn't. The tab bar only declares triggers for the groups in use, which hides the rest. To make another app tab-able, add its id to that folder's name and give it a `screen` and `tab` icons in `src/apps/registry.ts`.
+
+## Flags
+
+`src/flags.ts` hides parts of Tally that aren't ready to show:
+
+- **`HIDE_UNBUILT_APPS`** (on): More shows only the apps that work, not the placeholders that say "Coming soon".
+- **`HIDE_FEED`** (on): no Feed tab. Tally opens on the first app tab instead (`src/app/index.tsx` picks it), the tab bar gets the Feed's slot for another app, and Notifications open from Profile.
 
 ## Keyboard and header handling
 

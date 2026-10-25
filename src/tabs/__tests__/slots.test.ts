@@ -8,14 +8,20 @@ const used = (counts: Record<string, number>): Usage =>
 
 describe('slotCount', () => {
   it('leaves room for Feed and More within five tabs on phones', () => {
-    expect(slotCount('ios', 390)).toBe(3);
-    expect(slotCount('android', 412)).toBe(3);
+    expect(slotCount('ios', 390, true)).toBe(3);
+    expect(slotCount('android', 412, true)).toBe(3);
   });
 
   it('adds a slot on wide iPad and web windows, but not Android', () => {
-    expect(slotCount('ios', 1024)).toBe(4);
-    expect(slotCount('web', 1280)).toBe(4);
-    expect(slotCount('android', 1280)).toBe(3);
+    expect(slotCount('ios', 1024, true)).toBe(4);
+    expect(slotCount('web', 1280, true)).toBe(4);
+    expect(slotCount('android', 1280, true)).toBe(3);
+  });
+
+  it('gives the Feed’s slot to another app when the Feed is hidden', () => {
+    expect(slotCount('ios', 390, false)).toBe(4);
+    expect(slotCount('android', 412, false)).toBe(4);
+    expect(slotCount('ios', 1024, false)).toBe(5);
   });
 });
 
@@ -41,8 +47,12 @@ describe('scoreAt', () => {
 describe('nextSlots', () => {
   const base = { eligible: ELIGIBLE, now: NOW, swap: true };
 
-  it('starts with the original three tabs when nothing has been used', () => {
-    expect(nextSlots({ ...base, slots: [], count: 3, usage: {} })).toEqual(auto('signin', 'contacts', 'tasks'));
+  it('starts with the default tabs, in order, when nothing has been used', () => {
+    const eligible = [...ELIGIBLE, 'equipment'];
+    expect(nextSlots({ ...base, eligible, slots: [], count: 4, usage: {} })).toEqual(
+      auto('signin', 'contacts', 'map', 'equipment'),
+    );
+    expect(nextSlots({ ...base, eligible, slots: [], count: 3, usage: {} })).toEqual(auto('signin', 'contacts', 'map'));
   });
 
   it('fills extra slots with the most used apps', () => {
