@@ -101,6 +101,7 @@ export const apps: MiniApp[] = [
     screen: 'oncall',
     tab: { sf: { default: 'phone', selected: 'phone.fill' }, md: 'call' },
   },
+  { id: 'wifi', name: 'WiFi', icon: 'wifi', color: '#3B5BDB', screen: 'wifi' },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];

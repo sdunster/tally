@@ -62,6 +62,12 @@
         {
           "color": "#F47B20"
         }
+      ],
+      [
+        "react-native-wifi-reborn",
+        {
+          "fineLocationPermission": false
+        }
       ]
     ],
     "experiments": {

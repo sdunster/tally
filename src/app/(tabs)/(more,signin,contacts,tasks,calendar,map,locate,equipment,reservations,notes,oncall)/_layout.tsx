@@ -88,6 +88,8 @@ export default function AppsLayout({ segment }: { segment: string }) {
         name="locate-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Share with' }}
       />
+      <Stack.Screen name="wifi" options={{ title: 'WiFi' }} />
+      <Stack.Screen name="wifi-network" options={{ headerLargeTitle: false, title: 'WiFi' }} />
     </Stack>
   );
 }

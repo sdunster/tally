@@ -16,7 +16,8 @@ This first version sets up the base:
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate and Settings work; the rest are placeholders.
+- **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate, WiFi and Settings work; the rest are placeholders.
 - **Tab bar**: Feed on the left and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -191,6 +192,20 @@ Locate lets a member share where they are with their unit's members for a while,
 
 `expo-location`, `expo-task-manager` and `expo-notifications` are all in Expo Go, so nothing here needs a custom native module. A development build needs a new build after pulling this change, for the background location mode (`UIBackgroundModes: location` on iOS, a location foreground service on Android, both set by the `expo-location` config plugin in `app.json`).
 
+## WiFi
+
+WiFi lists networks by title. Tapping one shows its network name (SSID) and password, either of which copies when tapped, a QR code that another phone's camera joins the network from, and **Connect this device**:
+
+- **iOS** asks to join, then joins, and remembers the network like one joined in Settings (`NEHotspotConfiguration`).
+- **Android 10 and later** only let an app _suggest_ a network: it's saved and Android joins it whenever it's in range, after the user allows Tally's suggestions the first time. Older Android joins it directly. Either needs location permission, which Tally asks for. Android can't take a WEP network, or from 10 a hidden one, from an app; those say to use the QR code or Settings.
+- **Web** has no button.
+
+Connecting uses [`react-native-wifi-reborn`](https://github.com/JuanSeBestia/react-native-wifi-reborn), whose config plugin (in `app.json`) adds the iOS Hotspot Configuration and Access WiFi Information entitlements, so it needs a development build, and those capabilities on the App ID (EAS turns them on when it manages the credentials). Copying uses `expo-clipboard`.
+
+The networks hold passwords, so they are **never in this repo or the app bundle**: SESLogin's `wifiNetworks` query gives them only to signed-in users, and SESLogin keeps them out of its repo too (its `WIFI_NETWORKS` secret; see "WiFi networks" in its `api/README.md`). `src/wifi/WifiContext.tsx` downloads them after sign-in and keeps them in the local database (the `wifi` table in `tally.db`) so they show offline. Each list has a version, a hash of its content; Tally sends the one it has at launch, when it comes back to the foreground, when WiFi opens and on pull to refresh, and SESLogin sends the networks again only when they have changed. Sign-out deletes them from the device.
+
+With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (invented).
+
 ## Choosing units
 
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `user { locations }`:
@@ -265,7 +280,8 @@ src/app/                 Expo Router routes
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
-                         the Unit Map (map, map-pin, map-select, map-layers) and Locate (locate, locate-select)
+                         the Unit Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select)
+                         and WiFi (wifi, wifi-network)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, user claims
@@ -281,11 +297,12 @@ src/oncall/              On Call: API operations, selected unit and its roles, r
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
+src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton)
-src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, units and sign-in APIs
+src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
