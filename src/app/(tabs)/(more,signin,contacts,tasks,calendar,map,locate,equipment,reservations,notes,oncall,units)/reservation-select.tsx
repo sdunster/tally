@@ -28,6 +28,7 @@ export default function SelectReservationsUnit() {
         <FlatList
           data={locations}
           contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(l) => l.id}
           renderItem={({ item, index }) => {
             const selected = location?.id === item.id;

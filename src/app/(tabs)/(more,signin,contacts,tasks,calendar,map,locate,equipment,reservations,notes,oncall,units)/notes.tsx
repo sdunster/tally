@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useNotesContext } from '@/notes/NotesContext';
 import type { Note } from '@/notes/types';
 import { formatEdited, titleMatches, useNotes } from '@/notes/useNotes';
@@ -102,7 +103,7 @@ export default function Notes() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.list}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

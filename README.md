@@ -271,11 +271,11 @@ Visits and slots are kept in the local database (`app_usage` and `tab_slots` in 
 
 Every tab-able app's screens live in one shared route group, `src/app/(tabs)/(more,signin,contacts,…)/`, so each app gets a stack of its own when it's a tab and opens on top of More when it isn't. The tab bar only declares triggers for the groups in use, which hides the rest. To make another app tab-able, add its id to that folder's name and give it a `screen` and `tab` icons in `src/apps/registry.ts`.
 
-## Keyboard handling
+## Keyboard and header handling
 
-Every scroll view or list that holds a text input sets `automaticallyAdjustKeyboardInsets`, so on iOS the content moves up out from under the keyboard and the fields and buttons near the bottom can still be tapped. New screens with text inputs should do the same. It is a built-in React Native prop, so it works in Expo Go, but it only applies on iOS and does not always scroll a newly focused field into view.
+Screens with text inputs use [`react-native-keyboard-controller`](https://kirillzyusko.github.io/react-native-keyboard-controller/), the library Expo's keyboard-handling guide recommends (it's in Expo Go from SDK 58). `KeyboardProvider` wraps the app in `src/app/_layout.tsx`, and forms use the shared `KeyboardAwareScrollView` in `src/components/`, which scrolls the focused field into view above the keyboard on iOS and Android alike. A `FlatList` or `SectionList` with inputs gets the same with `renderScrollComponent={renderKeyboardAwareScrollView}`. New screens with text inputs should do the same, rather than set `automaticallyAdjustKeyboardInsets`, which fights the library. Its `KeyboardToolbar` is worth a look for longer forms such as Reservations and Calendar events.
 
-**To revisit when we move to a development build:** switch to [`react-native-keyboard-controller`](https://kirillzyusko.github.io/react-native-keyboard-controller/), the library Expo's keyboard-handling guide recommends. It needs native code, so it does not run in Expo Go. Wrap the app in its `KeyboardProvider` in `src/app/_layout.tsx`, replace these scroll views with a shared `KeyboardAwareScrollView` wrapper in `src/components/` (which scrolls the focused field into view and behaves the same on iOS and Android), consider its `KeyboardToolbar` for longer forms such as Reservations and Calendar events, and drop `automaticallyAdjustKeyboardInsets`.
+From iOS 26, stack headers are see-through and a screen's content runs up under them. Every screen's root scroll view or list needs `contentInsetAdjustmentBehavior="automatic"` so it starts below the header (the shared `KeyboardAwareScrollView` sets it). Anything floating at the top of a screen that doesn't scroll, like the Unit Map's unit picker, has to be placed below `useHeaderHeight()` itself.
 
 ## Project layout
 
@@ -314,7 +314,7 @@ src/units/               The units chosen in Profile, and the filter every featu
 src/directory/           Units (the statewide unit directory): API operations, the loaded directory, search
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
-src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton)
+src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
 src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts

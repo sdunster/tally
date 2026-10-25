@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo } from '@/equipment/types';
@@ -265,12 +266,7 @@ export default function ReservationScreen() {
   ];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
 
       {conflicts.length ? <ConflictWarning conflicts={conflicts} c={c} /> : null}
@@ -398,7 +394,7 @@ export default function ReservationScreen() {
           </Pressable>
         </>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

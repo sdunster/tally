@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { categoryLabel, matchesQuery, recentCategories, sectionsFor, selectableCategories } from '@/signin/categories';
 import { CategoryIcon } from '@/signin/components/CategoryIcon';
 import { useSignInContext } from '@/signin/SignInContext';
@@ -103,7 +104,7 @@ export default function SignOutCategory() {
           sections={sections}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
-          automaticallyAdjustKeyboardInsets
+          renderScrollComponent={renderKeyboardAwareScrollView}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           stickySectionHeadersEnabled={false}

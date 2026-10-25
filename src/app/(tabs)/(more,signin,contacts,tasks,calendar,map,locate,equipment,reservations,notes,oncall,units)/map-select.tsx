@@ -53,6 +53,7 @@ export default function SelectMap() {
         <SectionList
           sections={sections}
           contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(item) => `${item.locationId}:${item.layer?.id ?? 'all'}`}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (

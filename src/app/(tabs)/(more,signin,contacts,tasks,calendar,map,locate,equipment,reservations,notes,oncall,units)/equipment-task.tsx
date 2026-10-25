@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { fixTaskDetails, fixTaskTitle, suggestList } from '@/equipment/fixTask';
 import { statusColor } from '@/equipment/StatusBadge';
@@ -109,12 +110,7 @@ export default function EquipmentFixTask() {
   const unit = locations?.find((l) => l.id === item.locationId)?.name ?? 'the unit';
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <View style={[styles.card, styles.intro, { backgroundColor: c.surface, borderColor: color }]}>
         <Ionicons name="construct" size={22} color={color} />
@@ -199,7 +195,7 @@ export default function EquipmentFixTask() {
       <Text style={[styles.footer, { color: c.textMuted }]}>
         It shows under Tasks for everyone at {unit}. You can change it there later.
       </Text>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

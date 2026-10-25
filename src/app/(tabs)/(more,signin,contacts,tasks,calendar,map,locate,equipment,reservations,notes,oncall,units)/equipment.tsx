@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo, type Equipment } from '@/equipment/types';
@@ -97,7 +98,7 @@ export default function EquipmentList() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.list}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

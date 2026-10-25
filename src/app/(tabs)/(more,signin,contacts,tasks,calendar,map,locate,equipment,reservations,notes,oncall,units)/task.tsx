@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
@@ -150,12 +151,7 @@ export default function EditTask() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <Section c={c}>
         <TextInput
@@ -270,7 +266,7 @@ export default function EditTask() {
       {existing?.createdBy ? (
         <Text style={[styles.footer, { color: c.textMuted }]}>Added by {existing.createdBy}</Text>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

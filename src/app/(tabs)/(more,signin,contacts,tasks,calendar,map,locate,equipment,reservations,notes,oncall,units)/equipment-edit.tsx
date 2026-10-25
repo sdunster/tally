@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { statusColor } from '@/equipment/StatusBadge';
 import {
@@ -146,12 +147,7 @@ export default function EditEquipment() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <Section c={c}>
         <TextInput
@@ -254,7 +250,7 @@ export default function EditEquipment() {
           <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete equipment</Text>
         </Pressable>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

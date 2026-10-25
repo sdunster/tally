@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { displayName } from '@/contacts/types';
 import { useContactSearch } from '@/contacts/useContactSearch';
 import { usePalette } from '@/theme/useTheme';
@@ -64,7 +65,7 @@ export function PersonPicker({
         <FlatList
           data={shown}
           keyExtractor={(r) => r.id}
-          automaticallyAdjustKeyboardInsets
+          renderScrollComponent={renderKeyboardAwareScrollView}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           onEndReached={loadMore}
