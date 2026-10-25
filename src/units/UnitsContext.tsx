@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
@@ -31,7 +31,8 @@ const UnitsContext = createContext<UnitsContextValue | null>(null);
 
 // Which units the user wants to work with, chosen in Profile and remembered on the
 // device. Users with access to many units (super users) use it so every feature isn't
-// a list of the whole state. Cleared on sign-out.
+// a list of the whole state, and a super user starts with just their home unit. Cleared
+// on sign-out.
 export function UnitsProvider({ children }: { children: ReactNode }) {
   const { status, getAccessToken } = useAuth();
   const api = useMemo(
@@ -42,6 +43,15 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   const [homeUnitId, setHomeUnitId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIdsState] = useState<string[] | null | undefined>(undefined);
+  // Nothing has been chosen on this device since sign-in, so the first load picks the
+  // starting choice.
+  const unchosen = useRef(false);
+
+  const setSelectedIds = useCallback((ids: string[] | null) => {
+    unchosen.current = false;
+    setSelectedIdsState(ids);
+    setItem(SELECTION_KEY, JSON.stringify(ids)).catch(() => {});
+  }, []);
 
   const load = useCallback(
     () =>
@@ -50,20 +60,33 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
           setError(null);
           setUnits(r.units);
           setHomeUnitId(r.homeUnitId);
+          if (unchosen.current) {
+            // A super user can access every unit, so start them on their own.
+            const home = r.isSuper ? r.units.find((u) => u.id === r.homeUnitId) : undefined;
+            setSelectedIds(home ? [home.id] : null);
+          }
         },
-        (e: unknown) => setError(e instanceof Error ? e.message : 'Couldn’t load your units'),
+        (e: unknown) => {
+          setError(e instanceof Error ? e.message : 'Couldn’t load your units');
+          // Show all units meanwhile; a successful reload still picks the starting choice.
+          setSelectedIdsState((ids) => (ids === undefined ? null : ids));
+        },
       ),
-    [api],
+    [api, setSelectedIds],
   );
 
   useEffect(() => {
     if (status === 'signedIn') {
+      // "All units" is stored as null, so a missing key means nothing has been chosen.
       getItem(SELECTION_KEY)
-        .then((raw) => setSelectedIdsState(raw ? (JSON.parse(raw) as string[]) : null))
-        .catch(() => setSelectedIdsState(null));
-      load();
+        .then((raw) => {
+          if (raw === null) unchosen.current = true;
+          else setSelectedIdsState(JSON.parse(raw) as string[] | null);
+        })
+        .catch(() => setSelectedIdsState(null))
+        .then(load);
     } else if (status === 'signedOut') {
-      // The next person to sign in on this device starts with all their units.
+      // The next person to sign in on this device starts afresh.
       deleteItem(SELECTION_KEY)
         .catch(() => {})
         .then(() => {
@@ -71,14 +94,10 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
           setHomeUnitId(null);
           setError(null);
           setSelectedIdsState(undefined);
+          unchosen.current = false;
         });
     }
   }, [status, load]);
-
-  const setSelectedIds = useCallback((ids: string[] | null) => {
-    setSelectedIdsState(ids);
-    (ids ? setItem(SELECTION_KEY, JSON.stringify(ids)) : deleteItem(SELECTION_KEY)).catch(() => {});
-  }, []);
 
   const reload = useCallback(async () => {
     setError(null);

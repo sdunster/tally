@@ -12,6 +12,6 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, 200));
 export const mockUnitsApi: UnitsApi = {
   async units() {
     await delay();
-    return { units, homeUnitId: 'hornsby' };
+    return { units, homeUnitId: 'hornsby', isSuper: false };
   },
 };
