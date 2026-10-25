@@ -1,7 +1,6 @@
 import {
   AuthRequest,
   exchangeCodeAsync,
-  fetchUserInfoAsync,
   makeRedirectUri,
   refreshAsync,
   resolveDiscoveryAsync,
@@ -12,9 +11,11 @@ import {
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { apiConfig } from '@/api/config';
+
 import { authConfig, mockAuth } from './config';
 import { deleteItem, getItem, setItem } from './storage';
-import { decodeJwtClaims, userFromClaims, type User } from './user';
+import type { User } from './user';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -39,6 +40,18 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// SESLogin's own sign-in page for members, which Tally opens instead of the
+// advertised authorization endpoint (SESLogin's admin consent screen, which refuses
+// Tally). It lives beside it on the same site.
+const MEMBER_SIGN_IN_PATH = '/tally/sign-in';
+
+function memberSignInEndpoint(authorizationEndpoint: string): string {
+  const url = new URL(authorizationEndpoint);
+  url.pathname = MEMBER_SIGN_IN_PATH;
+  url.search = '';
+  return url.toString();
+}
+
 // SESLogin publishes OAuth server metadata (RFC 8414) rather than OpenID discovery,
 // so try that first and fall back to /.well-known/openid-configuration.
 async function fetchDiscovery(issuer: string): Promise<DiscoveryDocument> {
@@ -48,7 +61,7 @@ async function fetchDiscovery(issuer: string): Promise<DiscoveryDocument> {
       const meta = await res.json();
       if (meta.authorization_endpoint && meta.token_endpoint) {
         return {
-          authorizationEndpoint: meta.authorization_endpoint,
+          authorizationEndpoint: memberSignInEndpoint(meta.authorization_endpoint),
           tokenEndpoint: meta.token_endpoint,
           revocationEndpoint: meta.revocation_endpoint,
           userInfoEndpoint: meta.userinfo_endpoint,
@@ -91,16 +104,34 @@ async function refreshTokens(tokens: TokenResponse): Promise<TokenResponse> {
   return refreshed;
 }
 
-async function loadUser(tokens: TokenResponse, discovery: DiscoveryDocument): Promise<User> {
-  if (discovery.userInfoEndpoint) {
-    try {
-      return userFromClaims(await fetchUserInfoAsync(tokens, discovery));
-    } catch {
-      // Fall through to the id_token claims.
-    }
-  }
-  const claims = tokens.idToken ? decodeJwtClaims(tokens.idToken) : null;
-  return userFromClaims(claims ?? {});
+// Who signed in: SESLogin has no userinfo endpoint or id_token, so ask its GraphQL API
+// for the member (and the email of the SESLogin user signed in alongside, if any).
+async function loadUser(tokens: TokenResponse): Promise<User> {
+  const res = await fetch(apiConfig.graphqlUrl, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokens.accessToken}`,
+    },
+    body: JSON.stringify({
+      query: 'query TallyViewerName { tallyViewer { name userEmail member { id firstName } } }',
+    }),
+  });
+  if (!res.ok) throw new Error(`SESLogin request failed (HTTP ${res.status})`);
+  const body = (await res.json()) as {
+    data?: {
+      tallyViewer: { name: string; userEmail: string | null; member: { id: string; firstName: string } };
+    } | null;
+  };
+  const viewer = body.data?.tallyViewer;
+  if (!viewer) throw new Error('Could not load your member details');
+  return {
+    id: viewer.member.id,
+    name: viewer.name || 'Member',
+    givenName: viewer.member.firstName || undefined,
+    email: viewer.userEmail ?? undefined,
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -184,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         discovery,
       );
-      const newUser = await loadUser(newTokens, discovery);
+      const newUser = await loadUser(newTokens);
       await persist(newTokens, newUser);
       setTokens(newTokens);
       setUser(newUser);

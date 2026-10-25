@@ -21,20 +21,20 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
   return {
     async locations() {
       const data = await request<{
-        user: { locations: OnCallLocation[]; person: { locationId: string } | null };
-      }>('query TallyOnCallLocations { user { locations { id name } person { locationId } } }');
+        tallyViewer: { locations: OnCallLocation[]; homeLocationId: string };
+      }>('query TallyOnCallLocations { tallyViewer { locations { id name } homeLocationId } }');
       return {
-        locations: [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name)),
-        homeLocationId: data.user.person?.locationId ?? null,
+        locations: [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name)),
+        homeLocationId: data.tallyViewer.homeLocationId,
       };
     },
 
     async roles(locationId) {
-      const data = await request<{ location: { onCallRoles: OnCallRole[] } }>(
-        `query TallyOnCallRoles($locationId: ID!) { location(id: $locationId) { onCallRoles { ${ROLE} } } }`,
+      const data = await request<{ tallyLocation: { onCallRoles: OnCallRole[] } }>(
+        `query TallyOnCallRoles($locationId: ID!) { tallyLocation(id: $locationId) { onCallRoles { ${ROLE} } } }`,
         { locationId },
       );
-      return data.location.onCallRoles;
+      return data.tallyLocation.onCallRoles;
     },
 
     async role(id) {

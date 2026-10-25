@@ -15,11 +15,11 @@ const POSITION_TYPE = 'LocationSharePositionInput!';
 export function createLocateApi(request: GraphQLRequest): LocateApi {
   return {
     async locationShares(locationId) {
-      const data = await request<{ location: { locationShares: LocationShare[] } }>(
-        `query TallyLocationShares($locationId: ID!) { location(id: $locationId) { locationShares { ${SHARE} } } }`,
+      const data = await request<{ tallyLocation: { locationShares: LocationShare[] } }>(
+        `query TallyLocationShares($locationId: ID!) { tallyLocation(id: $locationId) { locationShares { ${SHARE} } } }`,
         { locationId },
       );
-      return data.location.locationShares;
+      return data.tallyLocation.locationShares;
     },
 
     async myLocationShare() {

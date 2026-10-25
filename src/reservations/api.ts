@@ -23,28 +23,28 @@ const CONFLICT = 'id startTime endTime reservedFor equipment { id name }';
 export function createReservationsApi(request: GraphQLRequest): ReservationsApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: ReservationLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: ReservationLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async list(locationId) {
-      const data = await request<{ location: { equipmentReservations: Reservation[] } }>(
+      const data = await request<{ tallyLocation: { equipmentReservations: Reservation[] } }>(
         `query TallyReservations($locationId: ID!) {
-          location(id: $locationId) { equipmentReservations { ${RESERVATION} } }
+          tallyLocation(id: $locationId) { equipmentReservations { ${RESERVATION} } }
         }`,
         { locationId },
       );
-      return data.location.equipmentReservations;
+      return data.tallyLocation.equipmentReservations;
     },
 
     async equipment(locationId) {
-      const data = await request<{ location: { equipment: ReservableEquipment[] } }>(
-        `query TallyReservableEquipment($locationId: ID!) { location(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
+      const data = await request<{ tallyLocation: { equipment: ReservableEquipment[] } }>(
+        `query TallyReservableEquipment($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
         { locationId },
       );
-      return data.location.equipment;
+      return data.tallyLocation.equipment;
     },
 
     async get(id) {
@@ -56,11 +56,11 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async conflicts(locationId, equipmentIds, startTime, endTime, excludeId) {
-      const data = await request<{ location: { equipmentReservationConflicts: ReservationConflict[] } }>(
+      const data = await request<{ tallyLocation: { equipmentReservationConflicts: ReservationConflict[] } }>(
         `query TallyReservationConflicts(
           $locationId: ID!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!, $excludeId: ID
         ) {
-          location(id: $locationId) {
+          tallyLocation(id: $locationId) {
             equipmentReservationConflicts(
               equipmentIds: $equipmentIds, startTime: $startTime, endTime: $endTime, excludeId: $excludeId
             ) { ${CONFLICT} }
@@ -68,7 +68,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
         }`,
         { locationId, equipmentIds, startTime, endTime, excludeId: excludeId ?? null },
       );
-      return data.location.equipmentReservationConflicts;
+      return data.tallyLocation.equipmentReservationConflicts;
     },
 
     async create(locationId, input) {

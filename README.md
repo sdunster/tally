@@ -46,11 +46,9 @@ OAuth settings live in `app.json` under `expo.extra.auth`:
 }
 ```
 
-1. Register a **public** client (no secret) for Tally on SESLogin with the redirect URI `tally://oauth/callback`.
-2. The client ID is `tally`; change it here if SESLogin issues a different one.
-3. Adjust `scopes` to match what SESLogin supports.
+SESLogin lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`) and signs people in to it as **members**, not users: anyone whose email SES has can sign in, at SESLogin's `/tally/sign-in` page, with a code emailed to them. Tally opens that page rather than the `authorization_endpoint` the metadata advertises (SESLogin's admin consent screen, which refuses Tally), on the same site. If the email is also a SESLogin user's, that user's units are added to the member's home unit. A SESLogin user with no member can't sign in. See "Tally sign-in" in SESLogin's `api/README.md`.
 
-Endpoints come from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the member's name comes from the `userinfo` endpoint when there is one, otherwise from the `id_token` claims. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
+The token endpoint comes from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the member's name (and the email of the SESLogin user signed in alongside them, if any) comes from SESLogin's `tallyViewer` query. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
 
 ### Trying the UI without SESLogin
 
@@ -203,7 +201,7 @@ WiFi lists networks by title. Tapping one shows its network name (SSID) and pass
 
 Connecting uses [`react-native-wifi-reborn`](https://github.com/JuanSeBestia/react-native-wifi-reborn), whose config plugin (in `app.json`) adds the iOS Hotspot Configuration and Access WiFi Information entitlements, so it needs a development build, and those capabilities on the App ID (EAS turns them on when it manages the credentials). Copying uses `expo-clipboard`.
 
-The networks hold passwords, so they are **never in this repo or the app bundle**: SESLogin's `wifiNetworks` query gives them only to signed-in users, and SESLogin keeps them out of its repo too (its `WIFI_NETWORKS` secret; see "WiFi networks" in its `api/README.md`). `src/wifi/WifiContext.tsx` downloads them after sign-in and keeps them in the local database (the `wifi` table in `tally.db`) so they show offline. Each list has a version, a hash of its content; Tally sends the one it has at launch, when it comes back to the foreground, when WiFi opens and on pull to refresh, and SESLogin sends the networks again only when they have changed. Sign-out deletes them from the device.
+The networks hold passwords, so they are **never in this repo or the app bundle**: SESLogin's `wifiNetworks` query gives them only to signed-in members, and SESLogin keeps them out of its repo too (its `WIFI_NETWORKS` secret; see "WiFi networks" in its `api/README.md`). `src/wifi/WifiContext.tsx` downloads them after sign-in and keeps them in the local database (the `wifi` table in `tally.db`) so they show offline. Each list has a version, a hash of its content; Tally sends the one it has at launch, when it comes back to the foreground, when WiFi opens and on pull to refresh, and SESLogin sends the networks again only when they have changed. Sign-out deletes them from the device.
 
 With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (invented).
 
@@ -220,7 +218,7 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 
 ## Choosing units
 
-Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `user { locations }`:
+Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your home unit, plus any your SESLogin user can see:
 
 - **All units** is on to begin with. Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
 - **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
@@ -296,7 +294,7 @@ src/app/                 Expo Router routes
                          WiFi (wifi, wifi-network) and Units (units, unit)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
-src/auth/                OAuth flow, token storage, user claims
+src/auth/                OAuth flow, token storage, the signed-in member
 src/contacts/            Local contacts database, search and SESLogin sync
 src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field

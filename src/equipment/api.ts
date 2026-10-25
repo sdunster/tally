@@ -14,18 +14,18 @@ const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment creat
 export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: EquipmentLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: EquipmentLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async list(locationId) {
-      const data = await request<{ location: { equipment: Equipment[] } }>(
-        `query TallyEquipmentList($locationId: ID!) { location(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
+      const data = await request<{ tallyLocation: { equipment: Equipment[] } }>(
+        `query TallyEquipmentList($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
         { locationId },
       );
-      return data.location.equipment;
+      return data.tallyLocation.equipment;
     },
 
     async get(id) {
