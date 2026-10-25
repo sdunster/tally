@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { usePalette } from '@/theme/useTheme';
@@ -10,11 +10,20 @@ import { useWifi } from '@/wifi/WifiContext';
 export default function Wifi() {
   const c = usePalette();
   const { networks, error, refreshing, refresh } = useWifi();
+  // The spinner shows only for a pull, not for the check on opening: starting it from code
+  // on iOS can leave the stack's large-title header stretched, a gap above every screen.
+  const [pulled, setPulled] = useState(false);
 
   // Opening WiFi checks for changes; the list downloads again only if there are any.
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const pull = async () => {
+    setPulled(true);
+    await refresh();
+    setPulled(false);
+  };
 
   if (!networks) {
     return (
@@ -31,7 +40,7 @@ export default function Wifi() {
       contentInsetAdjustmentBehavior="automatic"
       data={networks}
       keyExtractor={(n) => n.id}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      refreshControl={<RefreshControl refreshing={pulled && refreshing} onRefresh={pull} />}
       ListEmptyComponent={
         error ? undefined : (
           <Text style={[styles.empty, { color: c.textMuted }]}>No WiFi networks have been set up in SESLogin.</Text>
