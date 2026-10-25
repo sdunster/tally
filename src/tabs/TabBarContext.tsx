@@ -7,7 +7,7 @@ import { findApp, tabApps, type MiniApp } from '@/apps/registry';
 import { useAuth } from '@/auth/AuthContext';
 import { HIDE_FEED } from '@/flags';
 
-import { clearTabBar, clearUsage, readTabBar, writeSlots, writeUsage } from './db';
+import { clearAllUsage, clearTabBar, clearUsage, readTabBar, writeSlots, writeUsage } from './db';
 import { nextSlots, pin, sameSlots, slotCount, visit, type Slot, type Usage } from './slots';
 
 // Automatic slots are only reconsidered at launch and when coming back to the app after
@@ -30,6 +30,10 @@ type TabBarContextValue = {
   setSlots: (slots: Slot[]) => void;
   // Every slot automatic, filled with the most used apps. Not applied until setSlots.
   automaticSlots: () => Slot[];
+  // The tabs a newly signed-in user starts with. Not applied until setSlots.
+  defaultSlots: () => Slot[];
+  // Forgets how often every app was opened, so automatic tabs start learning again.
+  forgetUsage: () => void;
 };
 
 const TabBarContext = createContext<TabBarContextValue | null>(null);
@@ -202,6 +206,17 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
     [count],
   );
 
+  const defaultSlots = useCallback(
+    () => nextSlots({ slots: [], count, eligible: ELIGIBLE, usage: {}, now: Date.now(), swap: false }),
+    [count],
+  );
+
+  const forgetUsage = useCallback(() => {
+    usage.current = {};
+    lastVisit.current = {};
+    clearAllUsage(db).catch(() => {});
+  }, [db]);
+
   const value = useMemo<TabBarContextValue>(
     () => ({
       tabs: slots ? slots.map((slot) => findApp(slot.app)!) : null,
@@ -211,8 +226,10 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
       removeApp,
       setSlots,
       automaticSlots,
+      defaultSlots,
+      forgetUsage,
     }),
-    [slots, openApp, pinApp, removeApp, setSlots, automaticSlots],
+    [slots, openApp, pinApp, removeApp, setSlots, automaticSlots, defaultSlots, forgetUsage],
   );
 
   return <TabBarContext value={value}>{children}</TabBarContext>;

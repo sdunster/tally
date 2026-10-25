@@ -7,6 +7,7 @@ import { AppIcon } from '@/apps/AppIcon';
 import { findApp, tabApps } from '@/apps/registry';
 import { HIDE_FEED } from '@/flags';
 import type { Slot } from '@/tabs/slots';
+import { confirm } from '@/tasks/confirm';
 import { useTabBar } from '@/tabs/TabBarContext';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -29,10 +30,11 @@ function FixedRow({ name, icon, c }: { name: string; icon: 'newspaper' | 'apps';
 // take you back to More, so changes are made to a draft and applied on the way out.
 export default function TabBarSettings() {
   const c = usePalette();
-  const { slots, setSlots, automaticSlots } = useTabBar();
+  const { slots, setSlots, automaticSlots, defaultSlots, forgetUsage } = useTabBar();
   const [draft, setDraftState] = useState<Slot[]>(slots);
   const [choosing, setChoosing] = useState<number | null>(null);
   const changed = useRef<Slot[] | null>(null);
+  const reset = useRef(false);
 
   const setDraft = (next: Slot[]) => {
     changed.current = next;
@@ -41,10 +43,25 @@ export default function TabBarSettings() {
 
   useEffect(
     () => () => {
+      // Usage goes first, so the slots are fitted without it.
+      if (reset.current) forgetUsage();
       if (changed.current) setSlots(changed.current);
     },
-    [setSlots],
+    [setSlots, forgetUsage],
   );
+
+  const resetToDefaults = () =>
+    confirm(
+      'Reset the tab bar?',
+      'Your tabs go back to the ones a new user starts with, and Tally forgets which apps you open most.',
+      'Reset',
+      () => {
+        reset.current = true;
+        setDraft(defaultSlots());
+        setChoosing(null);
+      },
+      true,
+    );
 
   const move = (from: number, to: number) => {
     const next = [...draft];
@@ -191,7 +208,8 @@ export default function TabBarSettings() {
 
       <Pressable
         onPress={() => {
-          setDraft(automaticSlots());
+          // After a reset, usage isn't forgotten until leaving, so don't go by it here.
+          setDraft(reset.current ? defaultSlots() : automaticSlots());
           setChoosing(null);
         }}
         disabled={allAuto}
@@ -202,6 +220,14 @@ export default function TabBarSettings() {
         ]}
       >
         <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Make All Tabs Automatic</Text>
+      </Pressable>
+
+      <Pressable
+        onPress={resetToDefaults}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.button, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Reset to Defaults</Text>
       </Pressable>
     </ScrollView>
   );

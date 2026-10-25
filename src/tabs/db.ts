@@ -38,6 +38,10 @@ export async function clearUsage(db: SQLiteDatabase, app: string) {
   await db.runAsync('DELETE FROM app_usage WHERE app = ?', app);
 }
 
+export async function clearAllUsage(db: SQLiteDatabase) {
+  await db.runAsync('DELETE FROM app_usage');
+}
+
 export async function clearTabBar(db: SQLiteDatabase) {
   await db.execAsync('DELETE FROM tab_slots; DELETE FROM app_usage;');
 }
