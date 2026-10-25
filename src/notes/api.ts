@@ -17,28 +17,28 @@ const NOTE_INPUT_VALUES = 'title: $title, content: $content, folderId: $folderId
 export function createNotesApi(request: GraphQLRequest): NotesApi {
   return {
     async locations() {
-      const data = await request<{ user: { locations: NoteLocation[] } }>(
-        'query TallyLocations { user { locations { id name } } }',
+      const data = await request<{ tallyViewer: { locations: NoteLocation[] } }>(
+        'query TallyLocations { tallyViewer { locations { id name } } }',
       );
-      return [...data.user.locations].sort((a, b) => a.name.localeCompare(b.name));
+      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async noteFolders(locationId) {
-      const data = await request<{ location: { noteFolders: NoteFolder[] } }>(
-        `query TallyNoteFolders($locationId: ID!) { location(id: $locationId) { noteFolders { ${FOLDER} } } }`,
+      const data = await request<{ tallyLocation: { noteFolders: NoteFolder[] } }>(
+        `query TallyNoteFolders($locationId: ID!) { tallyLocation(id: $locationId) { noteFolders { ${FOLDER} } } }`,
         { locationId },
       );
-      return data.location.noteFolders;
+      return data.tallyLocation.noteFolders;
     },
 
     async notes(locationId, folderId) {
-      const data = await request<{ location: { notes: Note[] } }>(
+      const data = await request<{ tallyLocation: { notes: Note[] } }>(
         `query TallyNotes($locationId: ID!, $folderId: ID) {
-          location(id: $locationId) { notes(folderId: $folderId) { ${NOTE} } }
+          tallyLocation(id: $locationId) { notes(folderId: $folderId) { ${NOTE} } }
         }`,
         { locationId, folderId },
       );
-      return data.location.notes;
+      return data.tallyLocation.notes;
     },
 
     async note(id) {
