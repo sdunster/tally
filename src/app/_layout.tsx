@@ -13,6 +13,7 @@ import '@/locate/task';
 import { TabBarProvider } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
 import { UnitsProvider } from '@/units/UnitsContext';
+import { WifiProvider } from '@/wifi/WifiContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -64,7 +65,9 @@ export default function RootLayout() {
             <UnitsProvider>
               <LocateProvider>
                 <TabBarProvider>
-                  <RootStack />
+                  <WifiProvider>
+                    <RootStack />
+                  </WifiProvider>
                 </TabBarProvider>
               </LocateProvider>
             </UnitsProvider>
