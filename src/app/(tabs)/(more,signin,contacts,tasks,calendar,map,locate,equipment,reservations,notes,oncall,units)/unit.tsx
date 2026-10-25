@@ -77,7 +77,11 @@ export default function UnitDetails() {
   const position = { latitude: unit.latitude, longitude: unit.longitude };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <Stack.Screen options={{ title: unit.name }} />
       <View style={styles.hero}>
         <View style={[styles.code, { backgroundColor: c.accent }]}>

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +22,10 @@ import { usePalette } from '@/theme/useTheme';
 // On iOS the map runs under the translucent tab bar (49 points above the home
 // indicator), so the cards float above it.
 const IOS_TAB_BAR_HEIGHT = 49;
+
+// From iOS 26 the header is see-through and the map runs under it too, so the unit picker
+// sits below it. Elsewhere the screen already starts below the header.
+const HEADER_OVER_MAP = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
 
 // The tapped pin: what it is, and ways to get there, change it or remove it.
 function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => void }) {
@@ -149,6 +154,7 @@ function ShareCard({ share, c, onClose }: { share: LocationShare; c: Palette; on
 export default function UnitMap() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { location, layer, layers, locations, error: contextError, reload } = useMapContext();
   const { pins, key, error, refresh } = useMapPins();
   const { shares } = useLocationShares(location?.id);
@@ -286,7 +292,10 @@ export default function UnitMap() {
         onPress={() => router.push('/map-select')}
         accessibilityRole="button"
         accessibilityLabel={`Showing ${layer?.name ?? 'all pins'} at ${location.name}. Change`}
-        style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [
+          styles.picker,
+          { top: (HEADER_OVER_MAP ? headerHeight : 0) + 12, backgroundColor: c.surface, opacity: pressed ? 0.8 : 1 },
+        ]}
       >
         <Ionicons name="people" size={18} color={c.accent} />
         <View style={{ flex: 1 }}>
@@ -325,7 +334,6 @@ const styles = StyleSheet.create({
   message: { textAlign: 'center', fontSize: 15 },
   picker: {
     position: 'absolute',
-    top: 12,
     left: 12,
     right: 12,
     flexDirection: 'row',

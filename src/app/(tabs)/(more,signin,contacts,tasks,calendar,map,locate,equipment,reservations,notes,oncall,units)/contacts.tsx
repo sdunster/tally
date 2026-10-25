@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, TextI
 
 import { Avatar } from '@/components/Avatar';
 import { ContactActions } from '@/components/ContactActions';
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import type { ContactRow as Row } from '@/contacts/db';
 import { displayName } from '@/contacts/types';
@@ -140,7 +141,7 @@ export default function Contacts() {
       style={{ backgroundColor: c.background }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       sections={sections}
       keyExtractor={(item) => item.id}

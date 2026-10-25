@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useCalendarContext } from '@/calendar/CalendarContext';
 import { CALENDAR_COLORS } from '@/calendar/colors';
 import type { Calendar, CalendarColor } from '@/calendar/types';
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -144,12 +145,7 @@ export default function CalendarCalendars() {
   };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.content}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: location ? `${location.name} calendars` : 'Calendars' }} />
       <View style={[styles.card, { backgroundColor: c.surface }]}>
         <View style={styles.nameRow}>
@@ -185,7 +181,7 @@ export default function CalendarCalendars() {
       ) : (
         calendars.map((cal) => <CalendarCard key={`${cal.id}:${cal.name}`} calendar={cal} c={c} />)
       )}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

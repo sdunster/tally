@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useNotesContext } from '@/notes/NotesContext';
 import type { Note } from '@/notes/types';
 import { formatEdited } from '@/notes/useNotes';
@@ -130,12 +131,7 @@ export default function EditNote() {
     : [];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <Section c={c}>
         <TextInput
@@ -194,7 +190,7 @@ export default function EditNote() {
         </Pressable>
       ) : null}
       {byline.length > 0 ? <Text style={[styles.footer, { color: c.textMuted }]}>{byline.join('\n')}</Text> : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

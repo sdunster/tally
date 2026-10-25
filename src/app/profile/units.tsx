@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
 
@@ -63,7 +64,7 @@ export default function UnitsSettings() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

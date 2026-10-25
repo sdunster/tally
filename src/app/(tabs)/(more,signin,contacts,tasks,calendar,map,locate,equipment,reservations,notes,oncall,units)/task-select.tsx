@@ -53,6 +53,7 @@ export default function SelectTasks() {
         <SectionList
           sections={sections}
           contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(item) => `${item.locationId}:${item.list?.id ?? 'all'}`}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (

@@ -53,6 +53,7 @@ export default function SelectNotes() {
         <SectionList
           sections={sections}
           contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(item) => `${item.locationId}:${item.folder?.id ?? 'all'}`}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (

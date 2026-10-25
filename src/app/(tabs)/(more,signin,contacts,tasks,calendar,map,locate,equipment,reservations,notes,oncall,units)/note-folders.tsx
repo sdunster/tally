@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { confirm, showError } from '@/tasks/confirm';
 import { useNotesContext } from '@/notes/NotesContext';
 import type { NoteFolder } from '@/notes/types';
@@ -94,7 +95,7 @@ export default function NoteFolders() {
     <FlatList
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       data={folders}
       keyExtractor={(l) => l.id}

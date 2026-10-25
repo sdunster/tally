@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useCalendarContext } from '@/calendar/CalendarContext';
 import { colorHex, NO_CALENDAR_COLOR } from '@/calendar/colors';
 import { addDays, dateToDay, defaultTimes, eventProblem, repeatText, RESERVATIONS, toSeconds } from '@/calendar/time';
 import type { CalendarEvent, EventInput, EventRepeat } from '@/calendar/types';
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { DateTimeField } from '@/signin/components/DateTimeField';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
@@ -200,12 +201,7 @@ export default function CalendarEventScreen() {
   ];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
 
       <Section c={c}>
@@ -362,7 +358,7 @@ export default function CalendarEventScreen() {
           </Pressable>
         </>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

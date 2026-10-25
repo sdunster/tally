@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { PersonPicker } from '@/oncall/components/PersonPicker';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
@@ -190,12 +191,7 @@ export default function EditOnCallRole() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <Section c={c}>
         <TextInput
@@ -294,7 +290,7 @@ export default function EditOnCallRole() {
         onPick={pick}
         onClose={() => setPicking(null)}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useDirectory } from '@/directory/DirectoryContext';
 import { matchesUnit } from '@/directory/search';
 import { usePalette } from '@/theme/useTheme';
@@ -46,7 +47,7 @@ export default function Units() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
+      renderScrollComponent={renderKeyboardAwareScrollView}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={shown}

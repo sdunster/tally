@@ -4,6 +4,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
@@ -58,23 +59,25 @@ export default function RootLayout() {
   };
 
   return (
-    <ThemeProvider value={theme}>
-      <AuthProvider>
-        <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
-          <ContactsProvider>
-            <UnitsProvider>
-              <LocateProvider>
-                <TabBarProvider>
-                  <WifiProvider>
-                    <RootStack />
-                  </WifiProvider>
-                </TabBarProvider>
-              </LocateProvider>
-            </UnitsProvider>
-          </ContactsProvider>
-        </SQLiteProvider>
-      </AuthProvider>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <KeyboardProvider>
+      <ThemeProvider value={theme}>
+        <AuthProvider>
+          <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
+            <ContactsProvider>
+              <UnitsProvider>
+                <LocateProvider>
+                  <TabBarProvider>
+                    <WifiProvider>
+                      <RootStack />
+                    </WifiProvider>
+                  </TabBarProvider>
+                </LocateProvider>
+              </UnitsProvider>
+            </ContactsProvider>
+          </SQLiteProvider>
+        </AuthProvider>
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </KeyboardProvider>
   );
 }

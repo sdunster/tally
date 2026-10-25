@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
@@ -154,12 +155,7 @@ export default function EditMapPin() {
     : [];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
       <Section title="LOCATION" c={c}>
         <MapCanvas
@@ -273,7 +269,7 @@ export default function EditMapPin() {
         </Pressable>
       ) : null}
       {byline.length > 0 ? <Text style={[styles.footer, { color: c.textMuted }]}>{byline.join('\n')}</Text> : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
