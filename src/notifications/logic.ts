@@ -40,9 +40,9 @@ export function sourceStyle(source: string): SourceStyle {
 }
 
 export type NotificationRoute =
-  | { pathname: '/(more)/equipment-item'; params: { id: string } }
-  | { pathname: '/(more)/oncall-role'; params: { id: string } }
-  | { pathname: '/(more)/reservation'; params: { id: string } };
+  | { pathname: '/(tabs)/(more)/equipment-item'; params: { id: string } }
+  | { pathname: '/(tabs)/(more)/oncall-role'; params: { id: string } }
+  | { pathname: '/(tabs)/(more)/reservation'; params: { id: string } };
 
 // Where tapping a notification goes, or null when it has no target Tally knows. The target
 // screens live in the apps' shared route group, which the Feed stack doesn't have, so they
@@ -51,11 +51,11 @@ export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targe
   if (!n.targetId) return null;
   switch (n.targetType) {
     case 'equipment':
-      return { pathname: '/(more)/equipment-item', params: { id: n.targetId } };
+      return { pathname: '/(tabs)/(more)/equipment-item', params: { id: n.targetId } };
     case 'on_call_role':
-      return { pathname: '/(more)/oncall-role', params: { id: n.targetId } };
+      return { pathname: '/(tabs)/(more)/oncall-role', params: { id: n.targetId } };
     case 'reservation':
-      return { pathname: '/(more)/reservation', params: { id: n.targetId } };
+      return { pathname: '/(tabs)/(more)/reservation', params: { id: n.targetId } };
     default:
       return null;
   }

@@ -33,11 +33,11 @@ export default function Wifi() {
       keyExtractor={(n) => n.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       ListEmptyComponent={
-        error ? null : (
+        error ? undefined : (
           <Text style={[styles.empty, { color: c.textMuted }]}>No WiFi networks have been set up in SESLogin.</Text>
         )
       }
-      ListFooterComponent={error ? <Text style={[styles.empty, { color: c.danger }]}>{error}</Text> : null}
+      ListFooterComponent={error ? <Text style={[styles.empty, { color: c.danger }]}>{error}</Text> : undefined}
       renderItem={({ item, index }) => (
         <Pressable
           onPress={() => router.push({ pathname: '/wifi-network', params: { id: item.id } })}

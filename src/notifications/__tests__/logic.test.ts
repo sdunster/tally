@@ -63,15 +63,15 @@ describe('sourceStyle', () => {
 describe('notificationRoute', () => {
   it('maps known targets to their screens', () => {
     expect(notificationRoute({ targetType: 'equipment', targetId: 'e1' })).toEqual({
-      pathname: '/(more)/equipment-item',
+      pathname: '/(tabs)/(more)/equipment-item',
       params: { id: 'e1' },
     });
     expect(notificationRoute({ targetType: 'on_call_role', targetId: 'r1' })).toEqual({
-      pathname: '/(more)/oncall-role',
+      pathname: '/(tabs)/(more)/oncall-role',
       params: { id: 'r1' },
     });
     expect(notificationRoute({ targetType: 'reservation', targetId: 'v1' })).toEqual({
-      pathname: '/(more)/reservation',
+      pathname: '/(tabs)/(more)/reservation',
       params: { id: 'v1' },
     });
   });
