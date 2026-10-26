@@ -2,19 +2,29 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ShareDetails } from '@/locate/components/ShareDetails';
 import { initials } from '@/locate/format';
 import { LOCATE_COLOR, type LocationShare } from '@/locate/types';
 import { useLocationShares } from '@/locate/useLocationShares';
-import { cameraFor, DEFAULT_CAMERA, directionsUrl, layerColor, type Camera } from '@/map/geo';
+import { cameraFor, DEFAULT_CAMERA, directionsUrl, layerColor, type Camera, type LatLng } from '@/map/geo';
 import { MapCanvas, type MapCanvasHandle, type MapMarker } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
 import { pinTypeInfo, type MapPin } from '@/map/types';
 import { useMapPins } from '@/map/useMapPins';
-import { useUserLocation } from '@/map/userLocation';
+import { userPosition, useUserLocation } from '@/map/userLocation';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -157,13 +167,24 @@ export default function UnitMap() {
   const headerHeight = useHeaderHeight();
   const { location, layer, layers, locations, error: contextError, reload } = useMapContext();
   const { pins, key, error, refresh } = useMapPins();
-  const { shares } = useLocationShares(location?.id);
+  const { shares, error: sharesError } = useLocationShares(location?.id);
   // A share to show, when opened from Locate.
   const { share: focusShare } = useLocalSearchParams<{ share?: string }>();
   const showsUserLocation = useUserLocation();
   const map = useRef<MapCanvasHandle>(null);
   const camera = useRef<Camera>(DEFAULT_CAMERA);
   const fitted = useRef<string | null>(null);
+  // Where this device is, if location is allowed, to frame along with the pins: undefined
+  // while still looking. Looked for again once Android grants permission.
+  const [here, setHere] = useState<LatLng | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    userPosition(false, 4000).then((p) => !cancelled && setHere(p));
+    return () => {
+      cancelled = true;
+    };
+  }, [showsUserLocation]);
+  const [locating, setLocating] = useState(false);
   // Opened from Locate on a share: start with it selected.
   const [selectedId, setSelectedId] = useState<string | null>(focusShare ? SHARE_PREFIX + focusShare : null);
   const selected = pins?.find((p) => p.id === selectedId) ?? null;
@@ -171,12 +192,12 @@ export default function UnitMap() {
     ? (shares?.find((s) => SHARE_PREFIX + s.id === selectedId) ?? null)
     : null;
 
-  // Frame the pins and shares whenever a different unit or layer has loaded, or go to
-  // the share opened from Locate.
+  // Frame the pins, shares and this device whenever a different unit or layer has loaded
+  // (or failed to), or go to the share opened from Locate.
   useEffect(() => {
-    if (!pins || !shares) return;
-    const focus = focusShare ? shares.find((s) => s.id === focusShare) : undefined;
-    const fitKey = `${key}|${focus?.id ?? ''}`;
+    if ((!pins && !error) || (!shares && !sharesError) || here === undefined) return;
+    const focus = focusShare ? shares?.find((s) => s.id === focusShare) : undefined;
+    const fitKey = `${key}|${focus?.id ?? ''}|${here ? 'here' : ''}`;
     if (fitted.current === fitKey) return;
     fitted.current = fitKey;
     if (focus) {
@@ -184,9 +205,22 @@ export default function UnitMap() {
       return;
     }
     // A selection from the last unit or layer matches nothing here, so shows no card.
-    const points = [...pins, ...shares];
+    const points: LatLng[] = [...(pins ?? []), ...(shares ?? []), ...(here ? [here] : [])];
     if (points.length > 0) map.current?.setCamera(cameraFor(points));
-  }, [pins, shares, key, focusShare]);
+  }, [pins, error, shares, sharesError, here, key, focusShare]);
+
+  // Zoom in on this device, asking for permission if it hasn't been given yet.
+  const showMe = async () => {
+    setLocating(true);
+    const position = await userPosition(true);
+    setLocating(false);
+    if (position) map.current?.setCamera({ ...position, zoom: 16 });
+    else
+      Alert.alert(
+        'Couldn’t find your location',
+        'Check that Location Services are on and that Tally is allowed to use your location in Settings.',
+      );
+  };
 
   const layerIds = layers.map((l) => l.id);
   const markers: MapMarker[] = (pins ?? []).map((p) => ({
@@ -317,6 +351,17 @@ export default function UnitMap() {
         ]}
         pointerEvents="box-none"
       >
+        {Platform.OS === 'web' ? null : (
+          <Pressable
+            onPress={showMe}
+            disabled={locating}
+            accessibilityRole="button"
+            accessibilityLabel="Show me on the map"
+            style={({ pressed }) => [styles.locate, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+          >
+            {locating ? <ActivityIndicator color={c.accent} /> : <Ionicons name="locate" size={22} color={c.accent} />}
+          </Pressable>
+        )}
         {selected ? (
           <PinCard pin={selected} c={c} onClose={() => setSelectedId(null)} />
         ) : selectedShare ? (
@@ -349,7 +394,21 @@ const styles = StyleSheet.create({
   },
   pickerTitle: { fontSize: 16, fontWeight: '600' },
   pickerSub: { fontSize: 13 },
-  bottom: { position: 'absolute', left: 12, right: 12, bottom: 0 },
+  bottom: { position: 'absolute', left: 12, right: 12, bottom: 0, gap: 12 },
+  // Sits above whichever card is showing.
+  locate: {
+    alignSelf: 'flex-end',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
   status: { padding: 14, borderRadius: 12, alignItems: 'center' },
   card: {
     borderRadius: 14,

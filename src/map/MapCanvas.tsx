@@ -46,9 +46,15 @@ export function MapCanvas({
   }, [fontsLoaded]);
   // Only the first region: a new initialRegion would not move the map anyway.
   const [initialRegion] = useState(() => toRegion(initialCamera));
+  // A move asked for before the map is ready would be dropped, so it waits until then.
+  const ready = useRef(false);
+  const pending = useRef<Camera | null>(null);
 
   useImperativeHandle(ref, () => ({
-    setCamera: (camera) => map.current?.animateToRegion(toRegion(camera)),
+    setCamera: (camera) => {
+      if (ready.current) map.current?.animateToRegion(toRegion(camera));
+      else pending.current = camera;
+    },
   }));
 
   return (
@@ -57,8 +63,14 @@ export function MapCanvas({
       style={style}
       initialRegion={initialRegion}
       showsUserLocation={showsUserLocation}
-      showsMyLocationButton={showsUserLocation}
+      // The screen has its own button for this.
+      showsMyLocationButton={false}
       showsCompass
+      onMapReady={() => {
+        ready.current = true;
+        if (pending.current) map.current?.animateToRegion(toRegion(pending.current));
+        pending.current = null;
+      }}
       onPress={(e) => {
         // Android reports a tap on a marker to the map as well.
         if (e.nativeEvent.action === 'marker-press') return;
