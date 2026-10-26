@@ -31,6 +31,10 @@ export default function AppsLayout() {
       <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
       <Stack.Screen name="notifications" options={{ headerLargeTitle: false, title: 'Notifications' }} />
       <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
+      <Stack.Screen
+        name="signin-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Sign in at' }}
+      />
       <Stack.Screen name="signout-forgot" options={{ headerLargeTitle: false, title: 'Sign out' }} />
       <Stack.Screen name="signout-category" options={{ headerLargeTitle: false, title: 'What did you do?' }} />
       <Stack.Screen name="signout-confirm" options={{ headerLargeTitle: false, title: 'Confirm' }} />

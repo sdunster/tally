@@ -1,12 +1,17 @@
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
+import { getItem, setItem } from '@/auth/storage';
 import { mockSignInApi } from '@/mocks/signin';
+import type { Unit } from '@/units/types';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createSignInApi } from './api';
 import type { SignInApi, SignInCategory, SignInPeriod, SignInStatus } from './types';
+
+const SELECTION_KEY = 'tally.signin.location';
 
 // A sign-out in progress, shared by the screens of the flow.
 export type SignOutDraft = {
@@ -16,9 +21,19 @@ export type SignOutDraft = {
   category: SignInCategory | null;
 };
 
+type Loaded = { locationId: string | null; status: SignInStatus | null | undefined; error: string | null };
+
 type SignInContextValue = {
   api: SignInApi;
-  // undefined until the first load; null when the account has no linked member.
+  // The units the member can sign in at, home first if it isn't among the units chosen
+  // in Profile; null until loaded.
+  units: Unit[] | null;
+  homeUnitId: string | null;
+  // The unit to sign in at, or null for the home unit. undefined until the remembered
+  // choice has been read (and, if there is one, the units have loaded).
+  locationId: string | null | undefined;
+  select: (locationId: string) => void;
+  // For the chosen unit: undefined until loaded; null when the account has no linked member.
   status: SignInStatus | null | undefined;
   error: string | null;
   refresh: () => Promise<void>;
@@ -32,40 +47,82 @@ type SignInContextValue = {
 
 const SignInContext = createContext<SignInContextValue | null>(null);
 
-// The member's sign-in status, the category list and the sign-out in progress, plus the API.
+// Which unit the member signs in at, remembered between launches; their sign-in status
+// there, the category list and the sign-out in progress, plus the API.
 export function SignInProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
   const api = useMemo(
     () => (mockAuth ? mockSignInApi : createSignInApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [status, setStatus] = useState<SignInStatus | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const { units: allUnits, homeUnitId, error: unitsError } = useUnits();
+  const chosenUnits = useFilteredUnits(allUnits);
+  // undefined until the remembered choice has been read; null for the home unit.
+  const [selected, setSelected] = useState<string | null | undefined>(undefined);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<SignOutDraft | null>(null);
   const categories = useRef<Promise<SignInCategory[]> | null>(null);
   const request = useRef(0);
 
+  useEffect(() => {
+    getItem(SELECTION_KEY)
+      .then((id) => setSelected(id))
+      .catch(() => setSelected(null));
+  }, []);
+
+  const select = useCallback((id: string) => {
+    setSelected(id);
+    setItem(SELECTION_KEY, id).catch(() => {});
+  }, []);
+
+  // A member can always sign in at home, even with it left out of Profile's choice.
+  const units = useMemo(() => {
+    if (!chosenUnits) return null;
+    const home = allUnits?.find((u) => u.id === homeUnitId);
+    return home && !chosenUnits.some((u) => u.id === home.id) ? [home, ...chosenUnits] : chosenUnits;
+  }, [allUnits, chosenUnits, homeUnitId]);
+
+  const locationId = signInLocationId(selected, homeUnitId, units, unitsError);
+
   const refresh = useCallback(async () => {
+    if (locationId === undefined) return;
     const mine = ++request.current;
+    let next: Loaded;
     try {
-      const next = await api.status();
-      if (mine !== request.current) return;
-      setStatus(next);
-      setError(null);
+      next = { locationId, status: await api.status(locationId), error: null };
     } catch (e) {
-      if (mine !== request.current) return;
-      setError(e instanceof Error ? e.message : 'Couldn’t load your sign-in status');
+      next = {
+        locationId,
+        status: undefined,
+        error: e instanceof Error ? e.message : 'Couldn’t load your sign-in status',
+      };
     }
-  }, [api]);
+    if (mine !== request.current) return;
+    // Keep showing the old status if a refetch of the same unit fails.
+    setLoaded((prev) => (next.error && prev?.locationId === next.locationId ? { ...prev, error: next.error } : next));
+  }, [api, locationId]);
 
   const setOpenPeriod = useCallback((period: SignInPeriod | null) => {
     // A refetch that started before this change would bring back the old state.
     request.current++;
     // Signing out also drops the member's own row from "Who's here".
-    setStatus((s) =>
-      s ? { ...s, openPeriod: period, whosHere: period ? s.whosHere : s.whosHere.filter((e) => !e.isMe) } : s,
-    );
+    setLoaded((l) => {
+      const s = l?.status;
+      if (!l || !s) return l;
+      return {
+        ...l,
+        status: {
+          ...s,
+          openPeriod: period,
+          whosHere: period ? s.whosHere : s.whosHere.filter((e) => !e.isMe),
+        },
+      };
+    });
   }, []);
+
+  const current = loaded && loaded.locationId === locationId ? loaded : null;
+  const status = current?.status;
+  const error = current?.error ?? null;
 
   const loadCategories = useCallback(() => {
     categories.current ??= api.categories().catch((e: unknown) => {
@@ -77,10 +134,37 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   const value = useMemo(
-    () => ({ api, status, error, refresh, setOpenPeriod, loadCategories, draft, setDraft }),
-    [api, status, error, refresh, setOpenPeriod, loadCategories, draft],
+    () => ({
+      api,
+      units,
+      homeUnitId,
+      locationId,
+      select,
+      status,
+      error,
+      refresh,
+      setOpenPeriod,
+      loadCategories,
+      draft,
+      setDraft,
+    }),
+    [api, units, homeUnitId, locationId, select, status, error, refresh, setOpenPeriod, loadCategories, draft],
   );
   return <SignInContext value={value}>{children}</SignInContext>;
+}
+
+// The remembered unit while it is still one of the member's, else null for home. If the
+// units can't load, home is still usable.
+function signInLocationId(
+  selected: string | null | undefined,
+  homeUnitId: string | null,
+  units: Unit[] | null,
+  unitsError: string | null,
+): string | null | undefined {
+  if (selected === undefined) return undefined;
+  if (selected === null || selected === homeUnitId) return null;
+  if (units) return units.some((u) => u.id === selected) ? selected : null;
+  return unitsError ? null : undefined;
 }
 
 export function useSignInContext() {
