@@ -19,7 +19,7 @@ type Section = { title: string | null; data: SignInCategory[]; recent?: boolean 
 export default function SignOutCategory() {
   const c = usePalette();
   const { change } = useLocalSearchParams<{ change?: string }>();
-  const { api, draft, setDraft, loadCategories } = useSignInContext();
+  const { api, locationId, draft, setDraft, loadCategories } = useSignInContext();
   const [all, setAll] = useState<SignInCategory[] | null>(null);
   const [quickPick, setQuickPick] = useState<QuickPick | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,14 +33,14 @@ export default function SignOutCategory() {
       (e: unknown) => !cancelled && setError(e instanceof Error ? e.message : 'Couldn’t load categories'),
     );
     // Only asked for here: it costs the server some reads. The picker works without it.
-    api.quickPick().then(
+    api.quickPick(locationId ?? null).then(
       (q) => !cancelled && setQuickPick(q),
       () => {},
     );
     return () => {
       cancelled = true;
     };
-  }, [api, loadCategories, attempt]);
+  }, [api, locationId, loadCategories, attempt]);
 
   const { categories, flat } = useMemo(() => selectableCategories(all ?? []), [all]);
   const sections = useMemo(() => {

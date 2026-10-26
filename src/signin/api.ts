@@ -8,30 +8,32 @@ const PERIOD = 'id version startTime endTime';
 // SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`).
 export function createSignInApi(request: GraphQLRequest): SignInApi {
   return {
-    async status() {
+    async status(locationId) {
       const data = await request<{ selfSignInStatus: SignInStatus | null }>(
-        `query TallySignInStatus {
-          selfSignInStatus {
+        `query TallySignInStatus($locationId: ID) {
+          selfSignInStatus(locationId: $locationId) {
             person { id firstName lastName }
             location { id name }
             openPeriod { ${PERIOD} }
             whosHere { id name guest startTime isMe }
           }
         }`,
+        { locationId },
       );
       return data.selfSignInStatus;
     },
 
-    async quickPick() {
+    async quickPick(locationId) {
       const data = await request<{ selfSignInStatus: { quickPick: QuickPick | null } | null }>(
-        `query TallyQuickPick {
-          selfSignInStatus {
+        `query TallyQuickPick($locationId: ID) {
+          selfSignInStatus(locationId: $locationId) {
             quickPick {
               personCategories { category { ${CATEGORY} } }
               locationCategories { category { ${CATEGORY} } }
             }
           }
         }`,
+        { locationId },
       );
       return data.selfSignInStatus?.quickPick ?? null;
     },
@@ -43,8 +45,11 @@ export function createSignInApi(request: GraphQLRequest): SignInApi {
       return data.categories;
     },
 
-    async signIn() {
-      const data = await request<{ selfSignIn: SignInPeriod }>(`mutation TallySignIn { selfSignIn { ${PERIOD} } }`);
+    async signIn(locationId) {
+      const data = await request<{ selfSignIn: SignInPeriod }>(
+        `mutation TallySignIn($locationId: ID) { selfSignIn(locationId: $locationId) { ${PERIOD} } }`,
+        { locationId },
+      );
       return data.selfSignIn;
     },
 

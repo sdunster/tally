@@ -25,7 +25,7 @@ export type QuickPick = {
   locationCategories: RecentCategory[];
 };
 
-// One person signed in at the member's home unit, guests included.
+// One person signed in at the unit, guests included.
 export type WhosHereEntry = {
   // The period id.
   id: string;
@@ -38,11 +38,11 @@ export type WhosHereEntry = {
 
 export type SignInStatus = {
   person: { id: string; firstName: string; lastName: string };
-  // The member's home unit; sign-ins happen here.
+  // The unit this status is for: the member's home unit unless another was asked for.
   location: { id: string; name: string };
-  // The open period at the home unit, or null when signed out.
+  // The open period at that unit, or null when signed out there.
   openPeriod: SignInPeriod | null;
-  // Everyone signed in at the home unit, oldest sign-in first.
+  // Everyone signed in at that unit, oldest sign-in first.
   whosHere: WhosHereEntry[];
 };
 
@@ -54,12 +54,14 @@ export type SignOutInput = {
   categoryId: string;
 };
 
+// Each call that takes a `locationId` acts at that unit, which must be one the member can
+// use in Tally, or at their home unit when it is null.
 export type SignInApi = {
   // Null when the account isn't linked to a member. Includes the unit's "Who's here" list.
-  status(): Promise<SignInStatus | null>;
+  status(locationId: string | null): Promise<SignInStatus | null>;
   // Costs server reads, so only asked for when the category picker opens.
-  quickPick(): Promise<QuickPick | null>;
+  quickPick(locationId: string | null): Promise<QuickPick | null>;
   categories(): Promise<SignInCategory[]>;
-  signIn(): Promise<SignInPeriod>;
+  signIn(locationId: string | null): Promise<SignInPeriod>;
   signOut(input: SignOutInput): Promise<SignInPeriod>;
 };
