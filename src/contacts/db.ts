@@ -1,7 +1,9 @@
 import type { SQLiteDatabase, SQLiteOpenOptions } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
-import type { Contact, RemoteContact } from './types';
+import type { DirectoryUnit } from '@/directory/types';
+
+import { contactLocationIds, contactTitle, type Contact, type RemoteContact } from './types';
 
 export const DATABASE_NAME = 'tally.db';
 
@@ -13,7 +15,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -100,6 +102,33 @@ export async function migrate(db: SQLiteDatabase) {
     version = 3;
   }
 
+  if (version === 3) {
+    // SESLogin's combined sync (/api/v1/sync): the rest of each member's directory record,
+    // stored as JSON; which SESLogin units each member belongs to, to list a unit's
+    // members; and the unit directory itself. `role` now holds the title worked out from
+    // the member's ranks and roles. Forgetting the cursor makes the next sync a full one,
+    // which fills the new columns (the server would reject the old cursor anyway) and
+    // replaces the old rows as it goes.
+    await db.execAsync(`
+      ALTER TABLE contacts ADD COLUMN phones TEXT;
+      ALTER TABLE contacts ADD COLUMN capability_tags TEXT;
+      ALTER TABLE contacts ADD COLUMN assignments TEXT;
+      CREATE TABLE contact_locations (
+        location_id TEXT NOT NULL,
+        contact_id TEXT NOT NULL,
+        PRIMARY KEY (location_id, contact_id)
+      ) WITHOUT ROWID;
+      CREATE INDEX contact_locations_contact ON contact_locations (contact_id);
+      CREATE TABLE units (
+        id TEXT PRIMARY KEY NOT NULL,
+        position INTEGER NOT NULL,
+        data TEXT NOT NULL
+      );
+      DELETE FROM sync_state WHERE key IN ('cursor', 'fullGeneration', 'lastSyncedAt');
+    `);
+    version = 4;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -133,23 +162,30 @@ function digits(s: string): string {
   return s.replace(/\D/g, '');
 }
 
-// Everything a search can match, lowercased. Phone numbers are stored as bare digits
-// in both local (04…) and international (614…) form so either prefix matches, and
-// names with punctuation also get a squashed form ("O’Connor" → "oconnor").
+// Everything a search can match, lowercased: names, units, ranks and roles, capabilities,
+// email, member number and phone numbers. Phone numbers are stored as bare digits in both
+// local (04…) and international (614…) form so either prefix matches, and names with
+// punctuation also get a squashed form ("O’Connor" → "oconnor").
 export function buildSearchText(c: Contact): string {
-  const parts: string[] = [c.firstName, c.lastName, c.preferredName ?? '', c.unit ?? '', c.role ?? '', c.email ?? ''];
+  const parts: string[] = [c.firstName, c.lastName, c.preferredName ?? '', c.unit ?? '', c.email ?? ''];
   for (const name of [c.firstName, c.lastName, c.preferredName ?? '']) {
     const squashed = fold(name).replace(/[^\p{L}\p{N}]/gu, '');
     if (squashed && squashed !== fold(name)) parts.push(squashed);
   }
+  for (const u of c.units) {
+    parts.push(u.name ?? '', u.code ?? '', ...(u.ranks ?? []), ...(u.roles ?? []), ...(u.positions ?? []));
+  }
+  for (const t of c.capabilityTags) parts.push(t.name ?? '');
   if (c.memberNumber) parts.push(c.memberNumber);
-  if (c.mobile) {
-    const d = digits(c.mobile);
+  const numbers = new Set([c.mobile, ...c.phones.map((p) => p.number)].map((n) => (n ? digits(n) : '')));
+  for (const d of numbers) {
+    if (!d) continue;
     parts.push(d);
     if (d.startsWith('61')) parts.push('0' + d.slice(2));
     else if (d.startsWith('0')) parts.push('61' + d.slice(1));
   }
-  return fold(parts.filter(Boolean).join(' '));
+  // The same unit or role often appears several times; once is enough.
+  return [...new Set(fold(parts.filter(Boolean).join(' ')).split(/\s+/))].join(' ');
 }
 
 export function sortKey(c: Contact): string {
@@ -159,37 +195,51 @@ export function sortKey(c: Contact): string {
 const UPSERT_SQL = `
   INSERT INTO contacts (
     id, first_name, last_name, preferred_name, member_number, location_id, unit, role, mobile, email,
-    updated_at, sort_key, search_text, generation
+    phones, capability_tags, assignments, updated_at, sort_key, search_text, generation
   ) VALUES ($id, $first, $last, $preferred, $number, $location, $unit, $role, $mobile, $email,
-    $updated, $sort, $search, $generation)
+    $phones, $tags, $assignments, $updated, $sort, $search, $generation)
   ON CONFLICT (id) DO UPDATE SET
     first_name = excluded.first_name, last_name = excluded.last_name, preferred_name = excluded.preferred_name,
     member_number = excluded.member_number, location_id = excluded.location_id, unit = excluded.unit,
-    role = excluded.role, mobile = excluded.mobile, email = excluded.email, updated_at = excluded.updated_at,
-    sort_key = excluded.sort_key, search_text = excluded.search_text, generation = excluded.generation`;
+    role = excluded.role, mobile = excluded.mobile, email = excluded.email, phones = excluded.phones,
+    capability_tags = excluded.capability_tags, assignments = excluded.assignments,
+    updated_at = excluded.updated_at, sort_key = excluded.sort_key, search_text = excluded.search_text,
+    generation = excluded.generation`;
 
-// Applies one page from the sync endpoint. Must run inside a transaction.
+// An upsert is the whole record, so missing fields and lists are empty, not unchanged.
+function toContact(item: Exclude<RemoteContact, { deleted: true }>): Contact {
+  return {
+    id: item.id,
+    firstName: item.firstName ?? '',
+    lastName: item.lastName ?? '',
+    preferredName: item.preferredName || null,
+    memberNumber: item.memberNumber || null,
+    locationId: item.locationId || null,
+    unit: item.unit || null,
+    mobile: item.mobile || null,
+    email: item.email || null,
+    phones: item.phones ?? [],
+    capabilityTags: item.capabilityTags ?? [],
+    units: item.units ?? [],
+  };
+}
+
+// Applies one page of contacts from the sync endpoint. Must run inside a transaction.
 export async function applyPage(txn: SQLiteDatabase, items: RemoteContact[], generation: number) {
   const upsert = await txn.prepareAsync(UPSERT_SQL);
   const remove = await txn.prepareAsync('DELETE FROM contacts WHERE id = ?');
+  const unlink = await txn.prepareAsync('DELETE FROM contact_locations WHERE contact_id = ?');
+  const link = await txn.prepareAsync(
+    'INSERT OR IGNORE INTO contact_locations (location_id, contact_id) VALUES (?, ?)',
+  );
   try {
     for (const item of items) {
+      await unlink.executeAsync(item.id);
       if (item.deleted) {
         await remove.executeAsync(item.id);
         continue;
       }
-      const c: Contact = {
-        id: item.id,
-        firstName: item.firstName ?? '',
-        lastName: item.lastName ?? '',
-        preferredName: item.preferredName || null,
-        memberNumber: item.memberNumber || null,
-        locationId: item.locationId || null,
-        unit: item.unit || null,
-        role: item.role || null,
-        mobile: item.mobile || null,
-        email: item.email || null,
-      };
+      const c = toContact(item);
       await upsert.executeAsync({
         $id: c.id,
         $first: c.firstName,
@@ -198,28 +248,56 @@ export async function applyPage(txn: SQLiteDatabase, items: RemoteContact[], gen
         $number: c.memberNumber,
         $location: c.locationId,
         $unit: c.unit,
-        $role: c.role,
+        $role: contactTitle(c),
         $mobile: c.mobile,
         $email: c.email,
+        $phones: c.phones.length ? JSON.stringify(c.phones) : null,
+        $tags: c.capabilityTags.length ? JSON.stringify(c.capabilityTags) : null,
+        $assignments: c.units.length ? JSON.stringify(c.units) : null,
         $updated: item.updatedAt ?? 0,
         $sort: sortKey(c),
         $search: buildSearchText(c),
         $generation: generation,
       });
+      for (const locationId of contactLocationIds(c)) await link.executeAsync(locationId, c.id);
     }
   } finally {
-    await Promise.all([upsert.finalizeAsync(), remove.finalizeAsync()]);
+    await Promise.all([upsert.finalizeAsync(), remove.finalizeAsync(), unlink.finalizeAsync(), link.finalizeAsync()]);
   }
 }
 
 // After a full sync, anything not delivered in it no longer exists on the server.
 export async function deleteOlderGenerations(txn: SQLiteDatabase, generation: number) {
+  await txn.runAsync(
+    'DELETE FROM contact_locations WHERE contact_id IN (SELECT id FROM contacts WHERE generation < ?)',
+    generation,
+  );
   await txn.runAsync('DELETE FROM contacts WHERE generation < ?', generation);
 }
 
+// The complete list of enabled units, in the server's order (by name). A unit missing
+// from it has closed. Must run inside a transaction.
+export async function replaceUnits(txn: SQLiteDatabase, units: DirectoryUnit[]) {
+  await txn.runAsync('DELETE FROM units');
+  const insert = await txn.prepareAsync('INSERT OR REPLACE INTO units (id, position, data) VALUES (?, ?, ?)');
+  try {
+    for (const [i, unit] of units.entries()) await insert.executeAsync(unit.id, i, JSON.stringify(unit));
+  } finally {
+    await insert.finalizeAsync();
+  }
+}
+
+export async function readUnits(db: SQLiteDatabase): Promise<DirectoryUnit[]> {
+  const rows = await db.getAllAsync<{ data: string }>('SELECT data FROM units ORDER BY position');
+  return rows.map((r) => JSON.parse(r.data) as DirectoryUnit);
+}
+
+// Everything synced: contacts, units and the cursor.
 export async function clearContacts(db: SQLiteDatabase) {
   await writeTransaction(db, async (txn) => {
-    await txn.execAsync('DELETE FROM contacts; DELETE FROM sync_state;');
+    await txn.execAsync(
+      'DELETE FROM contacts; DELETE FROM contact_locations; DELETE FROM units; DELETE FROM sync_state;',
+    );
   });
 }
 
@@ -251,10 +329,18 @@ type Row = {
   role: string | null;
   mobile: string | null;
   email: string | null;
+  phones: string | null;
+  capability_tags: string | null;
+  assignments: string | null;
   sort_key: string;
 };
 
-export type ContactRow = Contact & { sortKey: string };
+// `title` is what to show under the name; see `contactTitle`.
+export type ContactRow = Contact & { title: string | null; sortKey: string };
+
+function parseList<T>(json: string | null): T[] {
+  return json ? (JSON.parse(json) as T[]) : [];
+}
 
 function fromRow(r: Row): ContactRow {
   return {
@@ -265,9 +351,12 @@ function fromRow(r: Row): ContactRow {
     memberNumber: r.member_number,
     locationId: r.location_id,
     unit: r.unit,
-    role: r.role,
+    title: r.role,
     mobile: r.mobile,
     email: r.email,
+    phones: parseList(r.phones),
+    capabilityTags: parseList(r.capability_tags),
+    units: parseList(r.assignments),
     sortKey: r.sort_key,
   };
 }
@@ -286,18 +375,25 @@ function ftsQuery(terms: string[]): string {
   return terms.map((t) => `"${t.replace(/"/g, '""')}"*`).join(' ');
 }
 
-const COLUMNS = `id, first_name, last_name, preferred_name, member_number, location_id, unit, role, mobile, email, sort_key`;
+const COLUMNS = `id, first_name, last_name, preferred_name, member_number, location_id, unit, role, mobile, email,
+  phones, capability_tags, assignments, sort_key`;
 
 // Returns contacts in name order, `limit` at a time. Pass the last row of the previous
 // page as `after` to continue (keyset pagination, so it stays fast deep into the list).
+// `locationId` narrows it to the members of one unit.
 export async function searchContacts(
   db: SQLiteDatabase,
   query: string,
-  { limit, after }: { limit: number; after?: ContactRow },
+  { limit, after, locationId }: { limit: number; after?: ContactRow; locationId?: string },
 ): Promise<ContactRow[]> {
   const terms = searchTerms(query);
   const where: string[] = [];
   const params: (string | number)[] = [];
+
+  if (locationId) {
+    where.push('id IN (SELECT contact_id FROM contact_locations WHERE location_id = ?)');
+    params.push(locationId);
+  }
 
   if (terms.length) {
     if (await hasFts(db)) {
@@ -333,4 +429,12 @@ export async function getContactsByIds(db: SQLiteDatabase, ids: string[]): Promi
     unique,
   );
   return new Map(rows.map((r) => [r.id, fromRow(r)]));
+}
+
+export async function countUnitMembers(db: SQLiteDatabase, locationId: string): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM contact_locations WHERE location_id = ?',
+    locationId,
+  );
+  return row?.n ?? 0;
 }

@@ -17,7 +17,8 @@ import { useDirectory } from '@/directory/DirectoryContext';
 import { matchesUnit } from '@/directory/search';
 import { usePalette } from '@/theme/useTheme';
 
-// Every unit in the state, searchable by name or code. Tapping one opens its details.
+// Every unit in the state (and the zones and State Headquarters), searchable by name or
+// code. Tapping one opens its details.
 export default function Units() {
   const c = usePalette();
   const { units, error, refreshing, refresh } = useDirectory();
@@ -83,7 +84,7 @@ export default function Units() {
           <Pressable
             onPress={() => router.push({ pathname: '/unit', params: { id: item.id } })}
             accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${item.code}`}
+            accessibilityLabel={[item.name, item.code].filter(Boolean).join(', ')}
             style={({ pressed }) => [
               styles.item,
               { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 },
@@ -93,15 +94,21 @@ export default function Units() {
             ]}
           >
             <View style={[styles.code, { backgroundColor: c.surfaceAlt }]}>
-              <Text style={[styles.codeText, { color: c.text }]}>{item.code}</Text>
+              {item.code ? (
+                <Text style={[styles.codeText, { color: c.text }]}>{item.code}</Text>
+              ) : (
+                <Ionicons name="business" size={16} color={c.textMuted} />
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.itemText, { color: c.text }]} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={[styles.itemSub, { color: c.textMuted }]} numberOfLines={1}>
-                {item.parentHeadquarters}
-              </Text>
+              {item.address?.suburb ? (
+                <Text style={[styles.itemSub, { color: c.textMuted }]} numberOfLines={1}>
+                  {item.address.suburb}
+                </Text>
+              ) : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
           </Pressable>

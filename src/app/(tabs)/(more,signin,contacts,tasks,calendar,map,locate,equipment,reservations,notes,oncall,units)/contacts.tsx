@@ -1,54 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { ContactActions } from '@/components/ContactActions';
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { ContactListItem } from '@/contacts/ContactListItem';
 import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import type { ContactRow as Row } from '@/contacts/db';
-import { displayName } from '@/contacts/types';
 import { useContactSearch } from '@/contacts/useContactSearch';
 import { RoleCard } from '@/oncall/components/RoleCard';
 import { useOnCall } from '@/oncall/OnCallContext';
 import type { OnCallRole } from '@/oncall/types';
 import { useRoleContacts } from '@/oncall/useRoleContacts';
-import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
-
-const ContactRow = memo(function ContactRow({
-  contact,
-  onCall,
-  c,
-}: {
-  contact: Row;
-  onCall: string | undefined;
-  c: Palette;
-}) {
-  const name = displayName(contact);
-  const sub = [contact.role, contact.unit].filter(Boolean).join(' · ');
-  return (
-    <View style={[styles.row, { backgroundColor: c.surface }]}>
-      <Avatar name={name} size={42} />
-      <View style={styles.rowText}>
-        <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-          {name}
-        </Text>
-        {onCall ? (
-          <Text style={[styles.sub, { color: c.accent }]} numberOfLines={1}>
-            {onCall}
-          </Text>
-        ) : null}
-        {sub ? (
-          <Text style={[styles.sub, { color: c.textMuted }]} numberOfLines={1}>
-            {sub}
-          </Text>
-        ) : null}
-      </View>
-      <ContactActions name={name} mobile={contact.mobile} email={contact.email} c={c} />
-    </View>
-  );
-});
 
 // "On call: Duty Officer, Duty Incident Controller (secondary)" for everyone in a role.
 function onCallLabels(roles: OnCallRole[] | null): Map<string, string> {
@@ -158,7 +121,7 @@ export default function Contacts() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search name, unit, role or number"
+              placeholder="Search name, unit, role, skill or number"
               placeholderTextColor={c.textMuted}
               style={[styles.searchInput, { color: c.text }]}
               autoCorrect={false}
@@ -190,7 +153,7 @@ export default function Contacts() {
       renderSectionHeader={({ section }) => (
         <Text style={[styles.section, { color: c.textMuted }]}>{section.title}</Text>
       )}
-      renderItem={({ item }) => <ContactRow contact={item} onCall={labels.get(item.id)} c={c} />}
+      renderItem={({ item }) => <ContactListItem contact={item} note={labels.get(item.id)} c={c} />}
       ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: c.border }]} />}
       contentContainerStyle={styles.list}
     />
@@ -213,10 +176,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, height: '100%' },
   status: { fontSize: 12, paddingHorizontal: 20, paddingTop: 4 },
   section: { fontSize: 13, fontWeight: '600', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
-  rowText: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '600' },
-  sub: { fontSize: 13, marginTop: 2 },
   onCall: { paddingHorizontal: 16, gap: 10 },
   onCallTitle: { paddingHorizontal: 0, paddingBottom: 0 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 68 },

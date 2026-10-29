@@ -37,9 +37,10 @@ export function formatPosition({ latitude, longitude }: LatLng): string {
   return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 }
 
-// A link that opens directions to the point in the platform's maps app.
-export function directionsUrl({ latitude, longitude }: LatLng): string {
-  const at = `${latitude},${longitude}`;
+// A link that opens directions to the point, or to a street address, in the platform's
+// maps app.
+export function directionsUrl(to: LatLng | string): string {
+  const at = typeof to === 'string' ? encodeURIComponent(to) : `${to.latitude},${to.longitude}`;
   return Platform.OS === 'ios'
     ? `https://maps.apple.com/?daddr=${at}`
     : `https://www.google.com/maps/dir/?api=1&destination=${at}`;

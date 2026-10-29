@@ -1,9 +1,12 @@
 import type { FetchPage } from '@/contacts/api';
-import type { Contact, RemoteContact } from '@/contacts/types';
+import type { CapabilityTag, Contact, RemoteContact, UnitAssignment } from '@/contacts/types';
 
-// A stand-in for the SESLogin contacts sync endpoint, used with EXPO_PUBLIC_MOCK_AUTH=1.
+import { mockDirectoryUnits } from './directory';
+
+// A stand-in for SESLogin's sync endpoint (/api/v1/sync), used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It serves ~12,000 generated members (about the size of the real list) so offline
-// search and the initial sync can be exercised at realistic scale.
+// search and the initial sync can be exercised at realistic scale, and the mock unit
+// directory (src/mocks/directory.ts).
 
 const named: [string, string, string, string][] = [
   ['Priya', 'Shah', 'Unit Commander', '0412 345 678'],
@@ -39,11 +42,20 @@ const LAST = ['Smith', 'Jones', 'Williams', 'Brown', 'Wilson', 'Taylor', 'Nguyen
   'Anderson', 'Walker', 'Thompson', 'Ryan', 'Kelly', 'Harris', 'Lee', 'King', 'Campbell', 'Mitchell', 'Clarke',
   'Singh', 'Tran', 'Papadopoulos', 'Russo', 'O’Brien', 'McDonald', 'Van der Berg', 'Müller', 'Chen', 'Kaur',
   'Fitzgerald', 'Murray', 'Gallagher', 'Hughes', 'Patel', 'Dunn', 'Bui', 'Haddad', 'Moretti'];
-// prettier-ignore
-const UNITS = ['Hornsby Unit', 'Ku-ring-gai Unit', 'Ryde Unit', 'Parramatta Unit', 'Penrith Unit', 'Wollongong Unit',
-  'Gosford Unit', 'Wyong Unit', 'Lismore City Unit', 'Tamworth Unit', 'Dubbo Unit', 'Wagga Wagga Unit',
-  'Albury Unit', 'Bega Unit', 'Broken Hill Unit', 'Coffs Harbour City Unit', 'Maitland City Unit',
-  'Blue Mountains East Unit', 'Sutherland Unit', 'Bankstown Unit'];
+// Members belong to the mock directory's units, so a unit's page can list them.
+const UNITS = mockDirectoryUnits.filter((u) => u.code);
+const ZONES: Record<string, string> = {
+  bankstown: 'Metro Zone',
+  hornsby: 'Metro Zone',
+  'ku-ring-gai': 'Metro Zone',
+  parramatta: 'Metro Zone',
+  penrith: 'Metro Zone',
+  dubbo: 'Western Zone',
+  lismore: 'Northern Zone',
+  newcastle: 'Northern Zone',
+  'wagga-wagga': 'Southern Zone',
+  wollongong: 'Southern Zone',
+};
 const ROLES = [
   'Member',
   'Member',
@@ -57,6 +69,19 @@ const ROLES = [
   'Training Officer',
   'Peer Support',
   'Logistics Officer',
+];
+// prettier-ignore
+const CAPABILITIES: CapabilityTag[] = [
+  { id: 3, name: 'Storm Damage Operations', description: 'Roof repairs, tarping and tree removal' },
+  { id: 7, name: 'Flood Rescue Level 1', description: 'Land-based flood rescue' },
+  { id: 8, name: 'Flood Rescue Level 2' },
+  { id: 12, name: 'Chainsaw', description: 'Cross-cutting and felling' },
+  { id: 15, name: 'Working Safely at Heights' },
+  { id: 21, name: 'General Land Rescue' },
+  { id: 22, name: 'Vertical Rescue' },
+  { id: 30, name: 'Driver Authority' },
+  { id: 41, name: 'Radio Operator' },
+  { id: 52, name: 'First Aid' },
 ];
 
 const NICKNAMES: Record<string, string> = {
@@ -86,40 +111,93 @@ function email(first: string, last: string, n: number) {
   return `${clean(first)}.${clean(last)}${n}@example.ses.nsw.gov.au`;
 }
 
-let cache: (Contact & { updatedAt: number })[] | null = null;
+type Unit = (typeof UNITS)[number];
+
+// Ranks (such as Unit Commander) and roles go in their unit assignment; "Member" and
+// "Probationary Member" are membership types.
+function assignment(unit: Unit, role: string, isPrimary: boolean): UnitAssignment {
+  const commander = /Commander/.test(role);
+  const plain = /Member$/.test(role);
+  return {
+    entityId: `entity-${unit.id}`,
+    name: unit.name,
+    code: unit.code,
+    locationId: unit.id,
+    zone: ZONES[unit.id],
+    membershipType: role === 'Probationary Member' ? 'Probationary' : 'Member',
+    ranks: commander ? [role] : undefined,
+    roles: commander || plain ? undefined : [role],
+    isPrimary,
+  };
+}
+
+// "0412 345 678" → "+61412345678"
+function e164(mobile: string) {
+  return '+61' + mobile.replace(/\D/g, '').slice(1);
+}
+
+type MockContact = Contact & { updatedAt: number };
+
+let cache: MockContact[] | null = null;
 function allContacts() {
   if (cache) return cache;
   const rand = rng(42);
   const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
-  const list: (Contact & { updatedAt: number })[] = named.map(([firstName, lastName, role, mobile], i) => ({
-    id: `m${i + 1}`,
-    firstName,
-    lastName,
-    preferredName: null,
-    memberNumber: String(40070000 + i),
-    locationId: 'hornsby',
-    unit: 'Hornsby Unit',
-    role,
-    mobile,
-    email: email(firstName, lastName, i),
-    updatedAt: 1790000000,
-  }));
+  const tags = () => CAPABILITIES.filter(() => rand() < 0.25);
+  const hornsby = UNITS.find((u) => u.id === 'hornsby')!;
+  const kuringgai = UNITS.find((u) => u.id === 'ku-ring-gai')!;
+  const list: MockContact[] = named.map(([firstName, lastName, role, local], i) => {
+    const mobile = e164(local);
+    return {
+      id: `m${i + 1}`,
+      firstName,
+      lastName,
+      preferredName: null,
+      memberNumber: String(40070000 + i),
+      locationId: hornsby.id,
+      unit: hornsby.name,
+      mobile,
+      email: email(firstName, lastName, i),
+      phones: [
+        { number: mobile, types: ['Primary Telephone', 'SMS'] },
+        ...(i % 4 === 0 ? [{ number: `(02) 5550 ${String(3000 + i).padStart(4, '0')}`, types: ['Home Phone'] }] : []),
+      ],
+      capabilityTags: tags(),
+      // A few Hornsby members also belong to Ku-ring-gai, and one to a Community Action Team.
+      units: [
+        assignment(hornsby, role, true),
+        ...(i % 5 === 1 ? [assignment(kuringgai, 'Member', false)] : []),
+        ...(i === 4
+          ? [{ entityId: 'entity-cat-hornsby', name: 'Hornsby Community Action Team', isPrimary: false }]
+          : []),
+      ],
+      updatedAt: 1790000000,
+    };
+  });
   for (let i = list.length; i < TOTAL; i++) {
     const firstName = pick(FIRST);
     const lastName = pick(LAST);
     const unit = pick(UNITS);
+    const role = pick(ROLES);
     const n = 400000000 + Math.floor(rand() * 99999999);
+    const mobile = rand() < 0.92 ? `+61${n}` : null;
+    const other = rand() < 0.05 ? pick(UNITS) : null;
     list.push({
       id: `m${i + 1}`,
       firstName,
       lastName,
       preferredName: NICKNAMES[firstName] && rand() < 0.3 ? NICKNAMES[firstName] : null,
       memberNumber: String(40000000 + i),
-      locationId: unit.toLowerCase().replace(/[^a-z]+/g, '-'),
-      unit,
-      role: pick(ROLES),
-      mobile: rand() < 0.92 ? `0${String(n).slice(0, 3)} ${String(n).slice(3, 6)} ${String(n).slice(6, 9)}` : null,
+      locationId: unit.id,
+      unit: unit.name,
+      mobile,
       email: rand() < 0.95 ? email(firstName, lastName, i) : null,
+      phones: mobile ? [{ number: mobile, types: ['Primary Telephone', 'SMS'] }] : [],
+      capabilityTags: tags(),
+      units: [
+        assignment(unit, role, true),
+        ...(other && other.id !== unit.id ? [assignment(other, 'Member', false)] : []),
+      ],
       updatedAt: 1790000000,
     });
   }
@@ -132,13 +210,19 @@ const DONE = `done:${TOTAL}`;
 export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
   await new Promise((r) => setTimeout(r, 150));
   // Once a full pass is done there are no further changes to report.
+  // The unit list doesn't change either, so it only comes with a full sync's first page.
   if (cursor === DONE) return { contacts: [], nextCursor: DONE, hasMore: false };
   const start = cursor ? Number(cursor) : 0;
   const all = allContacts();
   const contacts: RemoteContact[] = all.slice(start, start + limit);
   const end = start + contacts.length;
   const hasMore = end < all.length;
-  return { contacts, nextCursor: hasMore ? String(end) : DONE, hasMore, total: all.length };
+  return {
+    contacts,
+    nextCursor: hasMore ? String(end) : DONE,
+    hasMore,
+    ...(start === 0 ? { units: mockDirectoryUnits, total: all.length } : {}),
+  };
 };
 
 // One generated member, for the other mocks (e.g. who is in a mock on-call role).

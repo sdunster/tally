@@ -1,58 +1,51 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import type { ReactNode } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActionButton, dialable, openUrl } from '@/components/ContactActions';
+import { DetailRow, DetailSection } from '@/components/DetailSection';
+import { useContactsSync } from '@/contacts/ContactsContext';
+import { countUnitMembers } from '@/contacts/db';
 import { useDirectory } from '@/directory/DirectoryContext';
+import { formatAddress } from '@/directory/format';
+import { FLOOD_AND_STORM_LINE } from '@/directory/types';
 import { directionsUrl } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
-import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
 // Close enough in to see the streets around the unit.
 const ZOOM = 14;
 
-function Section({ title, children, c }: { title: string; children: ReactNode; c: Palette }) {
-  return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: c.textMuted }]}>{title}</Text>
-      <View style={[styles.card, { backgroundColor: c.surface }]}>{children}</View>
-    </View>
-  );
+// How many members the directory on this device lists at the unit, counting those for
+// whom it's one of several units.
+function useMemberCount(locationId: string): number | null {
+  const db = useSQLiteContext();
+  const { version } = useContactsSync();
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    countUnitMembers(db, locationId).then(
+      (n) => {
+        if (!cancelled) setCount(n);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [db, locationId, version]);
+  return count;
 }
 
-function Row({
-  label,
-  value,
-  last,
-  children,
-  c,
-}: {
-  label: string;
-  value: string;
-  last: boolean;
-  children?: ReactNode;
-  c: Palette;
-}) {
-  return (
-    <View style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.rowLabel, { color: c.textMuted }]}>{label}</Text>
-        <Text style={[styles.rowValue, { color: c.text }]} selectable>
-          {value}
-        </Text>
-      </View>
-      {children ? <View style={styles.actions}>{children}</View> : null}
-    </View>
-  );
-}
-
-// One unit's details: its code, headquarters, where it is, and how to reach it.
+// One unit's details: where it is, how to reach it, its members and its rescue
+// accreditations.
 export default function UnitDetails() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { units, error, refresh } = useDirectory();
+  const members = useMemberCount(id);
   const unit = units?.find((u) => u.id === id);
 
   if (!unit) {
@@ -74,7 +67,14 @@ export default function UnitDetails() {
     );
   }
 
-  const position = { latitude: unit.latitude, longitude: unit.longitude };
+  const position =
+    unit.latitude != null && unit.longitude != null ? { latitude: unit.latitude, longitude: unit.longitude } : null;
+  const address = formatAddress(unit.address);
+  const postal = formatAddress(unit.postalAddress);
+  const tel = dialable(unit.phone);
+  const flood = dialable(FLOOD_AND_STORM_LINE)!;
+  // "Not Applicable" rows say the unit doesn't do that rescue; leave them out.
+  const accreditations = (unit.accreditations ?? []).filter((a) => a.status !== 'Not Applicable');
 
   return (
     <ScrollView
@@ -85,80 +85,96 @@ export default function UnitDetails() {
       <Stack.Screen options={{ title: unit.name }} />
       <View style={styles.hero}>
         <View style={[styles.code, { backgroundColor: c.accent }]}>
-          <Text style={[styles.codeText, { color: c.accentText }]}>{unit.code}</Text>
+          {unit.code ? (
+            <Text style={[styles.codeText, { color: c.accentText }]}>{unit.code}</Text>
+          ) : (
+            <Ionicons name="business" size={22} color={c.accentText} />
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, { color: c.text }]}>{unit.name}</Text>
-          <Text style={[styles.hq, { color: c.textMuted }]}>{unit.parentHeadquarters}</Text>
+          {unit.address?.suburb ? (
+            <Text style={[styles.sub, { color: c.textMuted }]}>{unit.address.suburb}</Text>
+          ) : null}
         </View>
       </View>
 
-      {unit.placeholder ? (
-        <View style={[styles.notice, { backgroundColor: c.surfaceAlt }]}>
-          <Ionicons name="information-circle" size={18} color={c.info} />
-          <Text style={[styles.noticeText, { color: c.text }]}>
-            Sample details. SESLogin doesn’t have this unit’s address, location, code, headquarters or contacts yet, so
-            these are made up.
-          </Text>
-        </View>
-      ) : null}
-
-      <Section title="LOCATION" c={c}>
-        <MapCanvas
-          style={styles.map}
-          initialCamera={{ ...position, zoom: ZOOM }}
-          markers={[{ id: unit.id, title: unit.name, color: c.accent, label: unit.code, ...position }]}
-        />
-        <Row label="Address" value={unit.address} last c={c}>
-          <ActionButton
-            icon="navigate"
-            label={`Directions to ${unit.name}`}
-            onPress={() => openUrl(directionsUrl(position))}
-            c={c}
-          />
-        </Row>
-      </Section>
-
-      {unit.phoneNumbers.length ? (
-        <Section title="PHONE" c={c}>
-          {unit.phoneNumbers.map((p, i) => {
-            const tel = dialable(p.number);
-            return (
-              <Row
-                key={`${p.label}-${i}`}
-                label={p.label}
-                value={p.number}
-                last={i === unit.phoneNumbers.length - 1}
-                c={c}
-              >
-                {tel ? (
-                  <ActionButton icon="call" label={`Call ${p.label}`} onPress={() => openUrl(`tel:${tel}`)} c={c} />
-                ) : null}
-              </Row>
-            );
-          })}
-        </Section>
-      ) : null}
-
-      {unit.emailAddresses.length ? (
-        <Section title="EMAIL" c={c}>
-          {unit.emailAddresses.map((e, i) => (
-            <Row
-              key={`${e.label}-${i}`}
-              label={e.label}
-              value={e.address}
-              last={i === unit.emailAddresses.length - 1}
-              c={c}
-            >
+      {position || address || postal ? (
+        <DetailSection title="LOCATION" c={c}>
+          {position ? (
+            <MapCanvas
+              style={styles.map}
+              initialCamera={{ ...position, zoom: ZOOM }}
+              markers={[{ id: unit.id, title: unit.name, color: c.accent, label: unit.code ?? '', ...position }]}
+            />
+          ) : null}
+          {address || position ? (
+            <DetailRow label="Address" value={address ?? 'No street address'} muted={!address} last={!postal} c={c}>
               <ActionButton
-                icon="mail"
-                label={`Email ${e.label}`}
-                onPress={() => openUrl(`mailto:${e.address}`)}
+                icon="navigate"
+                label={`Directions to ${unit.name}`}
+                onPress={() => openUrl(directionsUrl(position ?? address!))}
                 c={c}
               />
-            </Row>
+            </DetailRow>
+          ) : null}
+          {postal && postal !== address ? <DetailRow label="Postal address" value={postal} last c={c} /> : null}
+        </DetailSection>
+      ) : null}
+
+      <DetailSection title="CONTACT" c={c}>
+        {unit.phone ? (
+          <DetailRow label="Phone" value={unit.phone} last={false} c={c}>
+            {tel ? (
+              <ActionButton icon="call" label={`Call ${unit.name}`} onPress={() => openUrl(`tel:${tel}`)} c={c} />
+            ) : null}
+          </DetailRow>
+        ) : null}
+        {unit.email ? (
+          <DetailRow label="Email" value={unit.email} last={false} c={c}>
+            <ActionButton
+              icon="mail"
+              label={`Email ${unit.name}`}
+              onPress={() => openUrl(`mailto:${unit.email}`)}
+              c={c}
+            />
+          </DetailRow>
+        ) : null}
+        <DetailRow label="Flood and storm help" value={FLOOD_AND_STORM_LINE} last c={c}>
+          <ActionButton icon="call" label="Call flood and storm help" onPress={() => openUrl(`tel:${flood}`)} c={c} />
+        </DetailRow>
+      </DetailSection>
+
+      {members ? (
+        <DetailSection title="MEMBERS" c={c}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/unit-members', params: { id: unit.id } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="people" size={20} color={c.accent} />
+            <Text style={[styles.linkText, { color: c.text }]}>
+              {members.toLocaleString()} {members === 1 ? 'member' : 'members'}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+          </Pressable>
+        </DetailSection>
+      ) : null}
+
+      {accreditations.length ? (
+        <DetailSection title="ACCREDITATIONS" c={c}>
+          {accreditations.map((a, i) => (
+            <DetailRow
+              key={`${a.type}-${i}`}
+              label={a.type}
+              value={[a.status ?? 'Status unknown', a.number ? `No. ${a.number}` : null, a.note]
+                .filter(Boolean)
+                .join(' · ')}
+              last={i === accreditations.length - 1}
+              c={c}
+            />
           ))}
-        </Section>
+        </DetailSection>
       ) : null}
     </ScrollView>
   );
@@ -172,15 +188,8 @@ const styles = StyleSheet.create({
   code: { width: 64, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   codeText: { fontSize: 18, fontWeight: '700', letterSpacing: 1.5 },
   name: { fontSize: 22, fontWeight: '700' },
-  hq: { fontSize: 15, marginTop: 2 },
-  notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12 },
-  noticeText: { flex: 1, fontSize: 13 },
-  section: { gap: 6 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', paddingHorizontal: 16 },
-  card: { borderRadius: 12, overflow: 'hidden' },
+  sub: { fontSize: 15, marginTop: 2 },
   map: { height: 200 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  rowLabel: { fontSize: 13 },
-  rowValue: { fontSize: 16, marginTop: 1 },
-  actions: { flexDirection: 'row', gap: 10 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  linkText: { flex: 1, fontSize: 16 },
 });
