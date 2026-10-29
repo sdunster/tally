@@ -7,7 +7,7 @@ export function matchesUnit(unit: Pick<DirectoryUnit, 'name' | 'code'>, query: s
   if (words.length === 0) return true;
   const name = normalise(unit.name);
   const squashed = name.replace(/ /g, '');
-  const code = unit.code.toLowerCase();
+  const code = unit.code?.toLowerCase();
   return words.every((w) => name.includes(w) || squashed.includes(w) || code === w);
 }
 

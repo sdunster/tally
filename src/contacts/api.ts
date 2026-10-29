@@ -24,6 +24,9 @@ export function createFetchPage(getAccessToken: (forceRefresh?: boolean) => Prom
     const request = async (forceRefresh: boolean) => {
       const token = await getAccessToken(forceRefresh);
       if (!token) throw new SyncHttpError(401, 'Not signed in');
+      // A full sync is several MB of JSON, so it must come gzipped. Don't set
+      // Accept-Encoding here: iOS, Android and browsers already send it, and on Android
+      // setting it by hand turns off OkHttp's transparent decompression.
       return fetch(url.toString(), {
         headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
         signal,
@@ -35,11 +38,17 @@ export function createFetchPage(getAccessToken: (forceRefresh?: boolean) => Prom
     if (res.status === 401) res = await request(true);
 
     if (res.status === 410) throw new CursorExpiredError('Sync cursor expired');
-    if (!res.ok) throw new SyncHttpError(res.status, `Contacts sync failed (HTTP ${res.status})`);
+    if (res.status === 503) throw new SyncHttpError(503, 'SESLogin is busy. Try again later.');
+    if (!res.ok) throw new SyncHttpError(res.status, `Sync failed (HTTP ${res.status})`);
 
     const body = (await res.json()) as Partial<SyncPage>;
-    if (!Array.isArray(body.contacts) || typeof body.nextCursor !== 'string' || typeof body.hasMore !== 'boolean') {
-      throw new Error('Unexpected response from the contacts sync endpoint');
+    if (
+      !Array.isArray(body.contacts) ||
+      (body.units !== undefined && !Array.isArray(body.units)) ||
+      typeof body.nextCursor !== 'string' ||
+      typeof body.hasMore !== 'boolean'
+    ) {
+      throw new Error('Unexpected response from the sync endpoint');
     }
     return body as SyncPage;
   };

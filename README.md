@@ -7,7 +7,7 @@ This first version sets up the base:
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Sign in**: sign in and out at your unit (or another unit you can use) from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
-- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
+- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list, and tap a member for their phone numbers, units with ranks and roles, and capabilities. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
@@ -17,7 +17,7 @@ This first version sets up the base:
 - **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
 - **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
-- **Units** (from More): a directory of every unit in the state, searchable by name or code, with each unit's address on a map, code, parent headquarters, phone numbers and email addresses, from SESLogin; see [Units](#units).
+- **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
@@ -58,18 +58,19 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Unit Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Unit Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ## Contacts and offline sync
 
-Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`):
+Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`):
 
-- **Search** uses an FTS5 full-text index over name, preferred name, unit, role, member number, email and mobile number. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
-- **Sync** pulls a cursor-based change feed from SESLogin (`expo.extra.contacts.syncUrl` in `app.json`) on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive.
+- **Search** uses an FTS5 full-text index over name, preferred name, units, ranks and roles, capabilities, member number, email and phone numbers. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
+- **Sync** pulls SESLogin's cursor-based change feed, `/api/v1/sync` (`expo.extra.contacts.syncUrl` in `app.json`), on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
 - **Browsing** is by search only: with the search box empty the tab shows who is on call at your unit (see [On Call](#on-call)) instead of all 12,000 members. Anyone in one of the unit's roles is marked "On call: …" in search results.
+- **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
 
-The SESLogin endpoint isn't built yet. Its contract is in [`docs/contacts-sync-api.md`](docs/contacts-sync-api.md). Until it exists, a real sign-in shows "Couldn’t download contacts"; use `EXPO_PUBLIC_MOCK_AUTH=1` to try the feature.
+The endpoint's contract is in [`docs/sync-api.md`](docs/sync-api.md).
 
 ## Tasks
 
@@ -208,13 +209,13 @@ With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (inven
 
 ## Units
 
-Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It is read from SESLogin's `unitDirectory` query (SESLogin's `api/README.md` has a "Unit directory" section).
+Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It comes in the same sync feed as the contacts (see [Contacts and offline sync](#contacts-and-offline-sync)), so it works offline. Zones and State Headquarters are listed too.
 
 - **Who can use it:** anyone signed in. It lists every unit in the state, not just the ones you have access to, and isn't narrowed by **Profile › Units**.
-- **The list:** every unit by name, with its three-letter code and the headquarters it reports to. The search box matches part of the name, ignoring case and punctuation (so "kuring" finds Ku-ring-gai), or the whole code (such as HOR). Pull to refresh.
-- **A unit:** tap one for its code and parent headquarters, its location on a map with the address and **Directions** (opens Apple Maps or Google Maps), and its phone numbers and email addresses, each with a label such as Unit HQ or Unit Commander. Tap the call or email button beside one to use it; the text can be selected to copy it.
-- **Sample details:** SESLogin only has each unit's name so far. Until it stores the rest, it makes up the address, position, code, headquarters, phone numbers and email addresses (phone numbers in ranges reserved for fiction, email addresses at `example.com`), and each unit says "Sample details" at the top. The flood and storm number, 132 500, is real.
-- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`: ten units, including Hornsby and Ku-ring-gai, near their real towns.
+- **The list:** every unit by name, with its code and suburb. The search box matches part of the name, ignoring case and punctuation (so "kuring" finds Ku-ring-gai), or the whole code (such as HOR). Pull to refresh.
+- **A unit:** tap one for its code, its location on a map with the street address and **Directions** (opens Apple Maps or Google Maps), its postal address, phone and email, the flood and storm line (132 500, which isn't in SESLogin's data, so it's built in), its rescue accreditations (rows marked "Not Applicable" are hidden) and how many members it has. Tap the call or email button beside a number or address to use it; the text can be selected to copy it. Anything SESLogin doesn't have, such as State Headquarters' address or the position of the few units without one, is left out.
+- **Members:** opens everyone at the unit in name order, including members whose home unit is elsewhere (they show their home unit). It searches like Contacts. Tap a member for their details.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`, served by the mock sync server: ten units, including Hornsby and Ku-ring-gai, near their real towns, plus a zone and State Headquarters.
 - The map uses the same `react-native-maps` view as the Unit Map, so the web preview lists the unit's pin instead of a map.
 
 ## Choosing units
@@ -300,11 +301,11 @@ src/app/                 Expo Router routes
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
                          the Unit Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
-                         WiFi (wifi, wifi-network) and Units (units, unit)
+                         WiFi (wifi, wifi-network), Contacts' member details (contact) and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, the signed-in member
-src/contacts/            Local contacts database, search and SESLogin sync
+src/contacts/            Local contacts and units database, search and SESLogin sync
 src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
@@ -318,11 +319,11 @@ src/reservations/        Reservations: API operations, selected unit, overlap ru
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
-src/directory/           Units (the statewide unit directory): API operations, the loaded directory, search
+src/directory/           Units (the statewide unit directory): types, the directory read from the synced database, search
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock contacts sync server and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

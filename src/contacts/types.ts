@@ -1,3 +1,33 @@
+import type { DirectoryUnit } from '@/directory/types';
+
+// A phone number as the SES directory stores it. Only `Contact.mobile` is guaranteed to be
+// E.164; these come as written. `types` are the directory's contact types, such as
+// "Primary Telephone", "Personal Mobile Phone" or "SMS".
+export type ContactPhone = { number: string; types: string[] };
+
+// An SES qualification. `id` is SES's own and the stable key; `name` is for display.
+export type CapabilityTag = { id: number; name?: string; description?: string };
+
+// One of a member's places in the SES directory. Besides SESLogin units these include
+// clusters, Community Action Teams, zone capability units and staff sections, which have
+// no `locationId`.
+export type UnitAssignment = {
+  entityId: string;
+  name?: string;
+  code?: string;
+  // Set when the entity is a SESLogin unit; matches `DirectoryUnit.id`.
+  locationId?: string;
+  zone?: string;
+  // Member, Probationary, Life, …
+  membershipType?: string;
+  ranks?: string[];
+  roles?: string[];
+  // Paid-staff positions.
+  positions?: string[];
+  // The home assignment.
+  isPrimary: boolean;
+};
+
 // A contact as stored locally and shown in the UI.
 export type Contact = {
   id: string;
@@ -5,24 +35,71 @@ export type Contact = {
   lastName: string;
   preferredName: string | null;
   memberNumber: string | null;
+  // The home unit's id and name.
   locationId: string | null;
   unit: string | null;
-  role: string | null;
+  // The first Australian mobile, E.164.
   mobile: string | null;
   email: string | null;
+  // Every distinct number, mobile first.
+  phones: ContactPhone[];
+  capabilityTags: CapabilityTag[];
+  // Primary first, then by name.
+  units: UnitAssignment[];
 };
 
-// One item in a page from the contacts sync endpoint. Deletions arrive as tombstones.
-export type RemoteContact = (Contact & { deleted?: false; updatedAt: number }) | { id: string; deleted: true };
+// One item in a page from the sync endpoint. An upsert is always the whole record: a
+// missing optional field or list means it's empty. Deletions arrive as tombstones.
+export type RemoteContact =
+  | {
+      id: string;
+      deleted?: false;
+      firstName: string;
+      lastName: string;
+      preferredName?: string | null;
+      memberNumber?: string | null;
+      locationId?: string | null;
+      unit?: string | null;
+      email?: string | null;
+      mobile?: string | null;
+      phones?: ContactPhone[];
+      capabilityTags?: CapabilityTag[];
+      units?: UnitAssignment[];
+      updatedAt?: number;
+    }
+  | { id: string; deleted: true };
 
 export type SyncPage = {
   contacts: RemoteContact[];
+  // Present only when the unit list changed since the cursor: then it's every enabled
+  // unit, by name, and replaces what's stored. Always on a full sync's first page.
+  units?: DirectoryUnit[];
   nextCursor: string;
   hasMore: boolean;
-  // Rough number of contacts the full sync will deliver, for progress display.
+  // Live contacts, on a full sync's first page only, for progress display.
   total?: number;
 };
 
 export function displayName(c: Pick<Contact, 'firstName' | 'lastName' | 'preferredName'>): string {
   return `${c.preferredName || c.firstName} ${c.lastName}`.trim();
+}
+
+// What to show under a member's name, such as "Unit Commander": their first rank, else
+// role, else staff position, home unit first.
+export function contactTitle(c: Pick<Contact, 'units'>): string | null {
+  for (const key of ['ranks', 'roles', 'positions'] as const) {
+    for (const u of c.units) {
+      const first = u[key]?.find(Boolean);
+      if (first) return first;
+    }
+  }
+  return null;
+}
+
+// The ids of the SESLogin units a member belongs to: their home unit and any others.
+export function contactLocationIds(c: Pick<Contact, 'locationId' | 'units'>): string[] {
+  const ids = new Set<string>();
+  if (c.locationId) ids.add(c.locationId);
+  for (const u of c.units) if (u.locationId) ids.add(u.locationId);
+  return [...ids];
 }

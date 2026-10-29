@@ -27,4 +27,9 @@ describe('matchesUnit', () => {
     expect(matchesUnit(hornsby, 'hornsby unit')).toBe(true);
     expect(matchesUnit(hornsby, 'hornsby city')).toBe(false);
   });
+
+  it('matches units without a code by name', () => {
+    expect(matchesUnit({ name: 'State Headquarters' }, 'state')).toBe(true);
+    expect(matchesUnit({ name: 'State Headquarters' }, 'hor')).toBe(false);
+  });
 });

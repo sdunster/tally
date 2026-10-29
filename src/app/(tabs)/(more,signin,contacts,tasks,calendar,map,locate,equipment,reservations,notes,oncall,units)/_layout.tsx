@@ -39,6 +39,7 @@ export default function AppsLayout() {
       <Stack.Screen name="signout-category" options={{ headerLargeTitle: false, title: 'What did you do?' }} />
       <Stack.Screen name="signout-confirm" options={{ headerLargeTitle: false, title: 'Confirm' }} />
       <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
+      <Stack.Screen name="contact" options={{ headerLargeTitle: false, title: 'Contact' }} />
       <Stack.Screen name="tasks" options={{ title: 'Tasks' }} />
       <Stack.Screen name="task" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Task' }} />
       <Stack.Screen
@@ -109,6 +110,7 @@ export default function AppsLayout() {
       <Stack.Screen name="wifi-network" options={{ headerLargeTitle: false, title: 'WiFi' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
       <Stack.Screen name="unit" options={{ headerLargeTitle: false, title: 'Unit' }} />
+      <Stack.Screen name="unit-members" options={{ headerLargeTitle: false, title: 'Members' }} />
     </Stack>
   );
 }

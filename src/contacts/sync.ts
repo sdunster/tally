@@ -1,17 +1,21 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { CursorExpiredError, type FetchPage } from './api';
-import { applyPage, deleteOlderGenerations, getState, setState, writeTransaction } from './db';
+import { applyPage, deleteOlderGenerations, getState, replaceUnits, setState, writeTransaction } from './db';
 
 export type SyncProgress = { received: number; total?: number };
 
-// Pulls changes from the server into the local database, one page per transaction so an
-// interrupted sync resumes where it stopped.
+// Pulls changes to contacts and units from the server into the local database, one page
+// per transaction so an interrupted sync resumes where it stopped.
 //
 // Each row carries the "generation" of the full sync that last wrote it. A full sync (no
 // cursor yet, or the server expired ours) writes generation N+1 and, once its last page
 // is in, deletes every row still at N or below: those weren't on the server any more.
 // Incremental syncs keep the current generation and apply tombstones directly.
+//
+// Units come whole: a page that has them carries the complete list, which replaces the
+// stored one. A full sync's first page always has them; otherwise they come only when the
+// list changed.
 export async function syncContacts(
   db: SQLiteDatabase,
   fetchPage: FetchPage,
@@ -43,7 +47,7 @@ export async function syncContacts(
     }
     // Signing out clears the database; don't write a late page back into it.
     if (signal?.aborted) throw new Error('Sync cancelled');
-    if (page.hasMore && page.nextCursor === cursor) throw new Error('Contacts sync made no progress');
+    if (page.hasMore && page.nextCursor === cursor) throw new Error('Sync made no progress');
 
     const finished = !page.hasMore;
     const writeGeneration = fullGeneration ?? generation;
@@ -52,6 +56,7 @@ export async function syncContacts(
 
     await writeTransaction(db, async (txn) => {
       await applyPage(txn, page.contacts, writeGeneration);
+      if (page.units) await replaceUnits(txn, page.units);
       if (finished && fullGeneration != null) await deleteOlderGenerations(txn, fullGeneration);
       await setState(txn, {
         cursor: page.nextCursor,
