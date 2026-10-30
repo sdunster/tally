@@ -46,7 +46,7 @@ const LAST = ['Smith', 'Jones', 'Williams', 'Brown', 'Wilson', 'Taylor', 'Nguyen
 const UNITS = mockDirectoryUnits.filter((u) => u.code);
 const ZONES: Record<string, string> = {
   bankstown: 'Metro Zone',
-  hornsby: 'Metro Zone',
+  kiama: 'South Eastern Zone',
   'ku-ring-gai': 'Metro Zone',
   parramatta: 'Metro Zone',
   penrith: 'Metro Zone',
@@ -144,7 +144,7 @@ function allContacts() {
   const rand = rng(42);
   const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const tags = () => CAPABILITIES.filter(() => rand() < 0.25);
-  const hornsby = UNITS.find((u) => u.id === 'hornsby')!;
+  const kiama = UNITS.find((u) => u.id === 'kiama')!;
   const kuringgai = UNITS.find((u) => u.id === 'ku-ring-gai')!;
   const list: MockContact[] = named.map(([firstName, lastName, role, local], i) => {
     const mobile = e164(local);
@@ -154,8 +154,8 @@ function allContacts() {
       lastName,
       preferredName: null,
       memberNumber: String(40070000 + i),
-      locationId: hornsby.id,
-      unit: hornsby.name,
+      locationId: kiama.id,
+      unit: kiama.name,
       mobile,
       email: email(firstName, lastName, i),
       phones: [
@@ -163,13 +163,11 @@ function allContacts() {
         ...(i % 4 === 0 ? [{ number: `(02) 5550 ${String(3000 + i).padStart(4, '0')}`, types: ['Home Phone'] }] : []),
       ],
       capabilityTags: tags(),
-      // A few Hornsby members also belong to Ku-ring-gai, and one to a Community Action Team.
+      // A few Kiama members also belong to Ku-ring-gai, and one to a Community Action Team.
       units: [
-        assignment(hornsby, role, true),
+        assignment(kiama, role, true),
         ...(i % 5 === 1 ? [assignment(kuringgai, 'Member', false)] : []),
-        ...(i === 4
-          ? [{ entityId: 'entity-cat-hornsby', name: 'Hornsby Community Action Team', isPrimary: false }]
-          : []),
+        ...(i === 4 ? [{ entityId: 'entity-cat-kiama', name: 'Kiama Community Action Team', isPrimary: false }] : []),
       ],
       updatedAt: 1790000000,
     };

@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { LocateProvider } from '@/locate/LocateContext';
+import { screenshotRoute } from '@/mocks/screenshots';
 import '@/locate/task';
 import { NotificationsProvider } from '@/notifications/NotificationsContext';
 import { TabBarProvider } from '@/tabs/TabBarContext';
@@ -20,11 +21,12 @@ import { WifiProvider } from '@/wifi/WifiContext';
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
-  const { status } = useAuth();
+  const { status, login } = useAuth();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();
-  }, [status]);
+    if (status === 'signedOut' && screenshotRoute) login();
+  }, [status, login]);
 
   // Keep the native splash up while the stored session is restored.
   if (status === 'loading') return null;

@@ -30,13 +30,13 @@ export const feedKindStyle: Record<
   service: { icon: 'globe', color: 'info', label: 'NSW SES' },
 };
 
-export const UNIT_NAME = 'Hornsby Unit';
+export const UNIT_NAME = 'Kiama Unit';
 
 export const feed: FeedItem[] = [
   {
     id: 'f1',
     kind: 'service',
-    title: 'Severe Thunderstorm Warning: Sydney Metro',
+    title: 'Severe Thunderstorm Warning: Illawarra',
     body: 'BoM has issued a warning for damaging winds and large hail this afternoon. Please make sure your availability is up to date.',
     minutesAgo: 12,
     tag: 'Warning',

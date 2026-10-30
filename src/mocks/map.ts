@@ -8,7 +8,7 @@ import type { MapApi, MapLayer, MapLocation, MapPin, MapPinInput } from '@/map/t
 const ME = 'alex.morgan@example.com';
 
 const locations: MapLocation[] = [
-  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'kiama', name: 'Kiama Unit' },
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
@@ -16,8 +16,8 @@ let nextId = 1;
 const id = () => `mock-pin-${nextId++}`;
 
 const layers: MapLayer[] = [
-  { id: 'hazards', name: 'Hazards', locationId: 'hornsby' },
-  { id: 'resources', name: 'Resources', locationId: 'hornsby' },
+  { id: 'hazards', name: 'Hazards', locationId: 'kiama' },
+  { id: 'resources', name: 'Resources', locationId: 'kiama' },
 ];
 
 type Row = Omit<MapPin, 'layer'> & { layerId: string | null };
@@ -46,12 +46,12 @@ function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
 }
 
 seed(
-  'hornsby',
+  'kiama',
   {
     type: null,
     title: 'Staging area',
-    latitude: -33.7046,
-    longitude: 151.0993,
+    latitude: -34.6735,
+    longitude: 150.847,
     address: 'Car park behind the unit shed',
     note: 'Room for four vehicles. The gate code is in Notes.',
     layerId: 'resources',
@@ -59,12 +59,12 @@ seed(
   3,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     type: null,
     title: 'Sandbag pick-up',
-    latitude: -33.7121,
-    longitude: 151.1078,
+    latitude: -34.679,
+    longitude: 150.844,
     address: '',
     note: 'Self-serve sand and bags during storms.',
     layerId: 'resources',
@@ -72,12 +72,12 @@ seed(
   50,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     type: 'FLOOD',
     title: 'Causeway floods',
-    latitude: -33.6912,
-    longitude: 151.0856,
+    latitude: -34.661,
+    longitude: 150.838,
     address: 'Low-level crossing on the creek road',
     note: 'Goes under after heavy rain. Close it and use the bridge to the north.',
     layerId: 'hazards',
@@ -85,12 +85,12 @@ seed(
   120,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     type: null,
     title: 'Helicopter landing spot',
-    latitude: -33.7003,
-    longitude: 151.1131,
+    latitude: -34.6718,
+    longitude: 150.8518,
     address: '',
     note: '',
     layerId: null,
@@ -98,12 +98,12 @@ seed(
   300,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     type: 'ACCESS',
     title: 'Fire trail gate',
-    latitude: -33.6968,
-    longitude: 151.1185,
+    latitude: -34.656,
+    longitude: 150.829,
     address: 'End of the ridge road',
     note: 'Padlocked. The code is in Notes.',
     layerId: null,
@@ -111,12 +111,12 @@ seed(
   200,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     type: 'HAZARD',
     title: 'Unstable embankment',
-    latitude: -33.7089,
-    longitude: 151.0912,
+    latitude: -34.685,
+    longitude: 150.838,
     address: '',
     note: 'Slipped in the last storm. Keep vehicles back from the edge.',
     layerId: 'hazards',

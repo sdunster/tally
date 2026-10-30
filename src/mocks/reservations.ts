@@ -29,9 +29,9 @@ const delay = () => new Promise((r) => setTimeout(r, 150));
 
 let seeded: Promise<void> | null = null;
 
-// A few reservations of Hornsby's equipment, relative to now, with one overlap.
+// A few reservations of Kiama's equipment, relative to now, with one overlap.
 function seed(): Promise<void> {
-  seeded ??= mockEquipmentApi.list('hornsby').then((equipment) => {
+  seeded ??= mockEquipmentApi.list('kiama').then((equipment) => {
     const named = (name: string) => equipment.find((e) => e.name === name)?.id;
     const hour = 3600;
     const today = new Date();
@@ -48,7 +48,7 @@ function seed(): Promise<void> {
       const at = now() - 86400;
       rows.push({
         id: id(),
-        locationId: 'hornsby',
+        locationId: 'kiama',
         startTime,
         endTime,
         equipmentIds: ids,
@@ -62,11 +62,17 @@ function seed(): Promise<void> {
         updatedAt: at,
       });
     };
-    add(['HORN 15'], now() - hour, now() + 2 * hour, 'Sam Lee', 'Driver training around the local area.');
-    add(['HORN 15', 'Lighting trailer'], day(1, 18), day(1, 22), null, 'Community night at the hall.');
+    add(['KMA48'], now() - hour, now() + 2 * hour, 'Sam Lee', 'Driver training around the local area.');
+    add(['KMA48', 'Lighting trailer'], day(1, 18), day(1, 22), null, 'Community night at the hall.');
     add(['Lighting trailer'], day(1, 20), day(2, 2), 'Ku-ring-gai Unit', 'Borrowing the trailer for a search.');
-    add(['Flood rescue boat 1'], day(3, 8), day(3, 16), 'Marine Rescue Brooklyn', 'Joint exercise on the river.');
-    add(['HORN 15'], day(6, 9), day(6, 12), 'Detailing / clean', '');
+    add(
+      ['Flood rescue boat 1', 'KMA45'],
+      day(3, 8),
+      day(3, 16),
+      'Marine Rescue Kiama',
+      'Joint exercise on the Minnamurra River.',
+    );
+    add(['KMA48'], day(6, 9), day(6, 12), 'Detailing / clean', '');
   });
   return seeded;
 }

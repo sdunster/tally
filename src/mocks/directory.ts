@@ -3,7 +3,7 @@ import type { DirectoryUnit } from '@/directory/types';
 // A stand-in for the units in SESLogin's sync feed, used with EXPO_PUBLIC_MOCK_AUTH=1 and
 // served by the mock sync server (src/mocks/contacts.ts). The details are invented:
 // positions are near each town's centre, phone numbers are in ACMA's range for fiction
-// ((02) 5550 xxxx) and email addresses are at example.com. Hornsby and Ku-ring-gai match
+// ((02) 5550 xxxx) and email addresses are at example.com. Kiama and Ku-ring-gai match
 // the units in the other mocks. As in the real data, a zone and State Headquarters are
 // listed with fewer details, and one unit has no position.
 
@@ -12,7 +12,7 @@ type Seed = [id: string, name: string, code: string, suburb: string, postcode: s
 const seeds: Seed[] = [
   ['bankstown', 'Bankstown Unit', 'BAN', 'Bankstown', '2200', -33.9173, 151.0335],
   ['dubbo', 'Dubbo Unit', 'DUB', 'Dubbo', '2830', -32.2569, 148.6011],
-  ['hornsby', 'Hornsby Unit', 'HOR', 'Hornsby', '2077', -33.7048, 151.0993],
+  ['kiama', 'Kiama Unit', 'KMA', 'Kiama', '2533', -34.6713, 150.8542],
   ['ku-ring-gai', 'Ku-ring-gai Unit', 'KUR', 'Gordon', '2072', -33.7563, 151.1522],
   ['lismore', 'Lismore City Unit', 'LIS', 'Lismore', '2480', -28.8135, 153.2773],
   ['newcastle', 'Newcastle Unit', 'NEW', 'Newcastle', '2300', -32.9283, 151.7817],

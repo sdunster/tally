@@ -60,6 +60,10 @@ EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 
 The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Unit Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
+### App Store screenshots
+
+`scripts/app-store-screenshots.sh` makes the App Store screenshots from this mock data: Sign in, Contacts, Unit Map, Calendar, Equipment and More, on the iPhone 6.9" (1320×2868), iPhone 6.3" (1206×2622) and iPad 13" (2064×2752) simulators, in light mode with a 9:41 status bar. They land in `screenshots/app-store/`. It builds the app for the simulator, starts its own Metro with mock mode on (so stop any bundler on port 8081 first) and launches Tally once per screen with `-screenshotRoute <route>`, which signs in as the mock member and opens that route (`src/mocks/screenshots.ts`, mock mode only). `--no-build` reuses the last build. To change the screens, edit `SCREENS` in the script.
+
 ## Contacts and offline sync
 
 Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`):
@@ -212,10 +216,10 @@ With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (inven
 Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It comes in the same sync feed as the contacts (see [Contacts and offline sync](#contacts-and-offline-sync)), so it works offline. Zones and State Headquarters are listed too.
 
 - **Who can use it:** anyone signed in. It lists every unit in the state, not just the ones you have access to, and isn't narrowed by **Profile › Units**.
-- **The list:** every unit by name, with its code and suburb. The search box matches part of the name, ignoring case and punctuation (so "kuring" finds Ku-ring-gai), or the whole code (such as HOR). Pull to refresh.
+- **The list:** every unit by name, with its code and suburb. The search box matches part of the name, ignoring case and punctuation (so "kuring" finds Ku-ring-gai), or the whole code (such as KMA). Pull to refresh.
 - **A unit:** tap one for its code, its location on a map with the street address and **Directions** (opens Apple Maps or Google Maps), its postal address, phone and email, the flood and storm line (132 500, which isn't in SESLogin's data, so it's built in), its rescue accreditations (rows marked "Not Applicable" are hidden) and how many members it has. Tap the call or email button beside a number or address to use it; the text can be selected to copy it. Anything SESLogin doesn't have, such as State Headquarters' address or the position of the few units without one, is left out.
 - **Members:** opens everyone at the unit in name order, including members whose home unit is elsewhere (they show their home unit). It searches like Contacts. Tap a member for their details.
-- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`, served by the mock sync server: ten units, including Hornsby and Ku-ring-gai, near their real towns, plus a zone and State Headquarters.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`, served by the mock sync server: ten units, including Kiama and Ku-ring-gai, near their real towns, plus a zone and State Headquarters.
 - The map uses the same `react-native-maps` view as the Unit Map, so the web preview lists the unit's pin instead of a map.
 
 ## Choosing units
@@ -253,7 +257,7 @@ node scripts/import-category-icons.mjs /path/to/seslogin
 
 ### Trying it without SESLogin
 
-`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Hornsby Unit who can also sign in at Ku-ring-gai Unit (two people signed in there), starting signed out, with about 25 categories in three groups, a recent list, six other people signed in at the unit (two guests, one for over 12 hours; your own row appears and disappears as you sign in and out), and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
+`EXPO_PUBLIC_MOCK_AUTH=1` runs Sign in against `src/mocks/signin.ts`: a linked member at Kiama Unit who can also sign in at Ku-ring-gai Unit (two people signed in there), starting signed out, with about 25 categories in three groups, a recent list, six other people signed in at the unit (two guests, one for over 12 hours; your own row appears and disappears as you sign in and out), and the server's checks (including a `CONFLICT` for a stale version). Two more variables change where it starts:
 
 ```bash
 EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start   # signed in 13 hours ago, for "Did you forget to sign out?"

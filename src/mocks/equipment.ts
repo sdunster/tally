@@ -16,7 +16,7 @@ import type {
 const ME = 'alex.morgan@example.com';
 
 const locations: EquipmentLocation[] = [
-  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'kiama', name: 'Kiama Unit' },
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
@@ -81,29 +81,37 @@ function seed(
   });
 }
 
-seed('hornsby', 'VEHICLE', 'HORN 15', 'Isuzu NPS 4WD storm truck. Keys in the key safe.', [
+seed('kiama', 'VEHICLE', 'KMA48', 'Isuzu NPS 4WD storm truck. Keys in the key safe.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 400 },
   { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Flat rear tyre', daysAgo: 12 },
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: 'Tyre replaced', daysAgo: 9 },
   { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Fuel full, lights OK', daysAgo: 2 },
 ]);
-seed('hornsby', 'TRAILER', 'Lighting trailer', 'Generator and two light towers.', [
+seed('kiama', 'VEHICLE', 'KMA45', 'Toyota LandCruiser. Tows the flood rescue boat.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 600 },
+  { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Tyres and towbar OK', daysAgo: 5 },
+]);
+seed('kiama', 'VEHICLE', 'SES43C', 'Command vehicle on loan from the zone.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 45 },
+  { kind: 'STATUS_CHANGE', status: 'HAS_ISSUE', comment: 'Light bar flickers', daysAgo: 6 },
+]);
+seed('kiama', 'TRAILER', 'Lighting trailer', 'Generator and two light towers.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 300 },
   { kind: 'STATUS_CHANGE', status: 'BORROWED', comment: 'Lent to Ku-ring-gai for the weekend', daysAgo: 1 },
 ]);
-seed('hornsby', 'VESSEL', 'Flood rescue boat 1', '', [
+seed('kiama', 'VESSEL', 'Flood rescue boat 1', '', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 500 },
   { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Outboard due for service', daysAgo: 20 },
 ]);
-seed('hornsby', 'RADIO', 'Handheld radio 4', 'GRN handheld, charger in the comms room.', [
+seed('kiama', 'RADIO', 'Handheld radio 4', 'GRN handheld, charger in the comms room.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 200 },
   { kind: 'STATUS_CHANGE', status: 'MISSING', comment: 'Not returned after the Saturday job', daysAgo: 3 },
 ]);
-seed('hornsby', 'BAG', 'First aid kit A', '', [
+seed('kiama', 'BAG', 'First aid kit A', '', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 100 },
   { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Restocked bandages', daysAgo: 30 },
 ]);
-seed('hornsby', 'TOOL', 'Chainsaw 2', 'Stihl MS 250.', [
+seed('kiama', 'TOOL', 'Chainsaw 2', 'Stihl MS 250.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 150 },
   { kind: 'STATUS_CHANGE', status: 'HAS_ISSUE', comment: 'Chain is blunt, still cuts', daysAgo: 4 },
 ]);
