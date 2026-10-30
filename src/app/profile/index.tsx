@@ -5,6 +5,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
+import { openPrivacyPolicy } from '@/legal';
 import { stopSharingForSignOut } from '@/locate/sharer';
 import { badgeLabel } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
@@ -105,6 +106,17 @@ export default function Profile() {
           </Text>
         </View>
       ) : null}
+
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <Pressable
+          onPress={openPrivacyPolicy}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: c.text }]}>Privacy Policy</Text>
+          <Ionicons name="open-outline" size={18} color={c.textMuted} />
+        </Pressable>
+      </View>
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable

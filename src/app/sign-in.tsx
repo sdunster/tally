@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
 import { TallyLogo } from '@/components/TallyLogo';
+import { openPrivacyPolicy } from '@/legal';
 import { usePalette } from '@/theme/useTheme';
 
 export default function SignIn() {
@@ -35,6 +36,11 @@ export default function SignIn() {
             <Text style={[styles.buttonText, { color: c.accentText }]}>Sign in via SES email code</Text>
           )}
         </Pressable>
+        <Pressable onPress={openPrivacyPolicy} accessibilityRole="link" hitSlop={8}>
+          {({ pressed }) => (
+            <Text style={[styles.link, { color: c.textMuted, opacity: pressed ? 0.6 : 1 }]}>Privacy Policy</Text>
+          )}
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -49,4 +55,5 @@ const styles = StyleSheet.create({
   error: { textAlign: 'center', fontSize: 14 },
   button: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 17, fontWeight: '600' },
+  link: { textAlign: 'center', fontSize: 14 },
 });
