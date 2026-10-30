@@ -8,7 +8,7 @@ import type { Note, NoteFolder, NoteInput, NoteLocation, NotesApi } from '@/note
 const ME = 'alex.morgan@example.com';
 
 const locations: NoteLocation[] = [
-  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'kiama', name: 'Kiama Unit' },
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
@@ -16,8 +16,8 @@ let nextId = 1;
 const id = () => `mock-note-${nextId++}`;
 
 const folders: NoteFolder[] = [
-  { id: 'vehicles', name: 'Vehicles', locationId: 'hornsby' },
-  { id: 'comms', name: 'Comms', locationId: 'hornsby' },
+  { id: 'vehicles', name: 'Vehicles', locationId: 'kiama' },
+  { id: 'comms', name: 'Comms', locationId: 'kiama' },
 ];
 
 type Row = Omit<Note, 'folder'> & { folderId: string | null };
@@ -48,24 +48,24 @@ function seed(locationId: string, input: NoteInput, hoursAgo: number) {
 }
 
 seed(
-  'hornsby',
+  'kiama',
   {
     title: 'Radio channels',
-    content: 'Ops: channel 1\nAdmin: channel 2\nFall-back: channel 5\n\nCall sign is Hornsby Base.',
+    content: 'Ops: channel 1\nAdmin: channel 2\nFall-back: channel 5\n\nCall sign is Kiama Base.',
     folderId: 'comms',
   },
   2,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
-    title: 'HORN 15 pre-start checklist',
+    title: 'KMA48 pre-start checklist',
     content: 'Tyres, lights, fuel above half, first aid kit, chainsaw fuel.',
     folderId: 'vehicles',
   },
   30,
 );
-seed('hornsby', { title: 'Shed alarm code', content: 'Ask the unit commander.', folderId: null }, 200);
+seed('kiama', { title: 'Shed alarm code', content: 'Ask the unit commander.', folderId: null }, 200);
 seed('ku-ring-gai', { title: 'Training night plan', content: '', folderId: null }, 5);
 
 const delay = () => new Promise((r) => setTimeout(r, 150));

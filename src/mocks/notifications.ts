@@ -14,7 +14,7 @@ function seed(
   read: boolean,
 ): AppNotification {
   const createdAt = now() - minutesAgo * 60;
-  return { id, locationId: 'hornsby', createdAt, readAt: read ? createdAt + 300 : null, read, ...n };
+  return { id, locationId: 'kiama', createdAt, readAt: read ? createdAt + 300 : null, read, ...n };
 }
 
 let items: AppNotification[] = [

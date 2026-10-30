@@ -30,12 +30,12 @@ const events: CalendarEvent[] = [];
 const delay = () => new Promise((r) => setTimeout(r, 150));
 let seeded = false;
 
-// A few calendars and events at Hornsby, around today.
+// A few calendars and events at Kiama, around today.
 function seed() {
   if (seeded) return;
   seeded = true;
   const calendar = (name: string, color: CalendarColor) => {
-    const row = { id: newId('calendar'), locationId: 'hornsby', name, color };
+    const row = { id: newId('calendar'), locationId: 'kiama', name, color };
     calendars.push(row);
     return row.id;
   };
@@ -54,7 +54,7 @@ function seed() {
   const add = (event: Partial<CalendarEvent> & Pick<CalendarEvent, 'title'>) =>
     events.push({
       id: newId('event'),
-      locationId: 'hornsby',
+      locationId: 'kiama',
       description: '',
       allDay: false,
       startTime: null,

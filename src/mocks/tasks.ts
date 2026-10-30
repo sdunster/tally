@@ -9,7 +9,7 @@ import type { Task, TaskInput, TaskList, TaskLocation, TasksApi } from '@/tasks/
 const ME = 'alex.morgan@example.com';
 
 const locations: TaskLocation[] = [
-  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'kiama', name: 'Kiama Unit' },
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
@@ -17,8 +17,8 @@ let nextId = 1;
 const id = () => `mock-${nextId++}`;
 
 const lists: TaskList[] = [
-  { id: 'vehicles', name: 'Vehicles', locationId: 'hornsby' },
-  { id: 'shed', name: 'Shed', locationId: 'hornsby' },
+  { id: 'vehicles', name: 'Vehicles', locationId: 'kiama' },
+  { id: 'shed', name: 'Shed', locationId: 'kiama' },
 ];
 
 type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate'> & { listId: string | null; createdOn: string };
@@ -64,35 +64,35 @@ function seed(locationId: string, input: TaskInput) {
 
 {
   const today = todaySydney();
-  seed('hornsby', {
+  seed('kiama', {
     title: 'Check radio batteries',
     description: 'All six handhelds in the comms cupboard. Swap any below 50%.',
     listId: null,
     dueDate: addDays(today, -2),
     recurrence: null,
   });
-  seed('hornsby', {
-    title: 'Wash and refuel HORN 15',
+  seed('kiama', {
+    title: 'Wash and refuel KMA48',
     description: null,
     listId: 'vehicles',
     dueDate: addDays(today, -3),
     recurrence: { every: 1, unit: 'WEEKS' },
   });
-  seed('hornsby', {
+  seed('kiama', {
     title: 'Restock first aid kits',
     description: null,
     listId: 'shed',
     dueDate: null,
     recurrence: null,
   });
-  seed('hornsby', {
+  seed('kiama', {
     title: 'Test generator',
     description: 'Run for 15 minutes under load.',
     listId: 'shed',
     dueDate: addDays(today, 5),
     recurrence: { every: 4, unit: 'WEEKS' },
   });
-  seed('hornsby', {
+  seed('kiama', {
     title: 'Book vehicle service',
     description: null,
     listId: 'vehicles',

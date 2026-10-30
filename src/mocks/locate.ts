@@ -4,13 +4,13 @@ import type { LocateApi, LocationShare, SharedPosition } from '@/locate/types';
 // An in-memory stand-in for SESLogin's Locate API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the same rules as the server (see SESLogin's api/README.md "Locate"): 5 to 60
 // minute shares, 1 to 5 minute intervals, and a share showing until 7 minutes after
-// its latest position. Two other members are sharing at Hornsby, one of them moving.
+// its latest position. Two other members are sharing at Kiama, one of them moving.
 // State lasts until the app reloads.
 
 const LINGER_SECONDS = 7 * 60;
 const ME = 'mock-me';
 
-const units: Record<string, string> = { hornsby: 'Hornsby Unit', 'ku-ring-gai': 'Ku-ring-gai Unit' };
+const units: Record<string, string> = { kiama: 'Kiama Unit', 'ku-ring-gai': 'Ku-ring-gai Unit' };
 
 const now = () => Math.floor(Date.now() / 1000);
 const delay = () => new Promise((resolve) => setTimeout(resolve, 200));
@@ -24,11 +24,11 @@ function seed(id: string, name: string, minutesLeft: number, intervalSeconds: nu
   rows.set(id, {
     id,
     name,
-    locationId: 'hornsby',
+    locationId: 'kiama',
     latitude: at[0],
     longitude: at[1],
     accuracy: 12,
-    altitude: 180,
+    altitude: 30,
     altitudeAccuracy: 8,
     heading: null,
     speed: null,
@@ -40,8 +40,8 @@ function seed(id: string, name: string, minutesLeft: number, intervalSeconds: nu
   });
 }
 
-seed('mock-sam', 'Sam Lee', 20, 60, [-33.7032, 151.1012]);
-seed('mock-priya', 'Priya Shah', 45, 300, [-33.7158, 151.0921]);
+seed('mock-sam', 'Sam Lee', 20, 60, [-34.6745, 150.8495]);
+seed('mock-priya', 'Priya Shah', 45, 300, [-34.664, 150.845]);
 
 // Sam is driving north: each read moves them on a little, as if their phone had sent
 // a new position.

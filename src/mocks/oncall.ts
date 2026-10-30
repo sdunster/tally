@@ -11,7 +11,7 @@ import { mockContact } from './contacts';
 const ME = 'alex.morgan@example.com';
 
 const locations: OnCallLocation[] = [
-  { id: 'hornsby', name: 'Hornsby Unit' },
+  { id: 'kiama', name: 'Kiama Unit' },
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
@@ -77,7 +77,7 @@ function seed(locationId: string, input: OnCallRoleInput, hoursAgo: number) {
 }
 
 seed(
-  'hornsby',
+  'kiama',
   {
     name: 'Duty Officer',
     description: 'First point of contact for requests for assistance. The duty phone diverts to whoever is on.',
@@ -88,7 +88,7 @@ seed(
   50,
 );
 seed(
-  'hornsby',
+  'kiama',
   {
     name: 'Duty Incident Controller',
     description: 'Runs any incident the unit takes on this week.',
@@ -99,7 +99,7 @@ seed(
   50,
 );
 seed(
-  'hornsby',
+  'kiama',
   { name: 'Duty Storm Team Leader', description: '', phone: null, primaryPersonId: null, secondaryPersonIds: [] },
   200,
 );
@@ -117,7 +117,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export const mockOnCallApi: OnCallApi = {
   async locations() {
     await delay();
-    return { locations, homeLocationId: 'hornsby' };
+    return { locations, homeLocationId: 'kiama' };
   },
   async roles(locationId) {
     await delay();
