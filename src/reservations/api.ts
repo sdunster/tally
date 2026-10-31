@@ -12,7 +12,8 @@ const EQUIPMENT = 'id type name status';
 
 const RESERVATION = `
   id locationId startTime endTime equipmentIds equipment { ${EQUIPMENT} }
-  reservedFor reservedForText reservedForViewer description version
+  reservedFor reservedForMemberIds reservedForMembers { id firstName lastName }
+  reservedForText reservedForViewer description version
   createdBy updatedBy createdAt updatedAt
 `;
 
@@ -75,25 +76,32 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
       const data = await request<{ createEquipmentReservation: Reservation }>(
         `mutation TallyCreateReservation(
           $locationId: ID!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
-          $reservedFor: String, $description: String
+          $reservedFor: String, $reservedForMemberIds: [ID!], $description: String
         ) {
           createEquipmentReservation(
             locationId: $locationId, equipmentIds: $equipmentIds, startTime: $startTime, endTime: $endTime,
-            reservedFor: $reservedFor, description: $description
+            reservedFor: $reservedFor, reservedForMemberIds: $reservedForMemberIds, description: $description
           ) { ${RESERVATION} }
         }`,
-        { locationId, ...input, reservedFor: input.reservedFor ?? '' },
+        {
+          locationId,
+          ...input,
+          reservedFor: input.reservedFor ?? '',
+          reservedForMemberIds: input.reservedForMemberIds ?? [],
+        },
       );
       return data.createEquipmentReservation;
     },
 
     async update(id, expectedVersion, input) {
       // An unchanged range is sent as it was, which SESLogin accepts even once it has
-      // passed. `reservedFor` is only sent when given: SESLogin reads a blank one as "for
-      // you", so sending it on every edit would take over other people's reservations.
-      const { reservedFor, ...rest } = input;
-      const forVar = reservedFor === undefined ? '' : ', $reservedFor: String';
-      const forArg = reservedFor === undefined ? '' : ', reservedFor: $reservedFor';
+      // passed. Who it's for is only sent when given: SESLogin reads blank text and no
+      // members as "for you", so sending it on every edit would take over other people's
+      // reservations. When it is given, both arguments go, so the one not chosen clears.
+      const { reservedFor, reservedForMemberIds, ...rest } = input;
+      const keep = reservedFor === undefined && reservedForMemberIds === undefined;
+      const forVar = keep ? '' : ', $reservedFor: String, $reservedForMemberIds: [ID!]';
+      const forArg = keep ? '' : ', reservedFor: $reservedFor, reservedForMemberIds: $reservedForMemberIds';
       const data = await request<{ updateEquipmentReservation: Reservation }>(
         `mutation TallyUpdateReservation(
           $id: ID!, $expectedVersion: Int!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
@@ -104,7 +112,12 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
             endTime: $endTime, description: $description${forArg}
           ) { ${RESERVATION} }
         }`,
-        { id, expectedVersion, ...rest, ...(reservedFor === undefined ? {} : { reservedFor }) },
+        {
+          id,
+          expectedVersion,
+          ...rest,
+          ...(keep ? {} : { reservedFor: reservedFor ?? '', reservedForMemberIds: reservedForMemberIds ?? [] }),
+        },
       );
       return data.updateEquipmentReservation;
     },

@@ -50,6 +50,7 @@ export type CalendarReservation = {
   startTime: number;
   endTime: number;
   reservedFor: string;
+  reservedForMemberIds: string[];
   reservedForViewer: boolean;
   equipment: { id: string; name: string }[];
 };

@@ -7,7 +7,7 @@ import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { typeInfo } from '@/equipment/types';
 import { useReservationsContext } from '@/reservations/ReservationsContext';
 import { clashesWithin, formatRange, formatUntil, groupByDay, underWay } from '@/reservations/time';
-import type { Reservation } from '@/reservations/types';
+import { forYouAlone, type Reservation } from '@/reservations/types';
 import { useReservations } from '@/reservations/useReservations';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -17,7 +17,7 @@ function ReservationRow({ item, clashCount, c }: { item: Reservation; clashCount
   const live = underWay(item, now);
   const names = item.equipment.map((e) => e.name);
   const icon = item.equipment.length === 1 ? typeInfo(item.equipment[0].type).icon : 'albums';
-  const who = item.reservedForViewer ? 'you' : item.reservedFor;
+  const who = forYouAlone(item) ? 'you' : item.reservedFor;
   const when = live ? formatUntil(item.endTime, now) : formatRange(item, now);
   return (
     <Pressable
