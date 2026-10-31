@@ -83,7 +83,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
         `query TallyCalendarReservations($locationId: ID!, $from: Int!) {
           tallyLocation(id: $locationId) {
             equipmentReservations(endingAfter: $from) {
-              id startTime endTime reservedFor reservedForViewer equipment { id name }
+              id startTime endTime reservedFor reservedForMemberIds reservedForViewer equipment { id name }
             }
           }
         }`,

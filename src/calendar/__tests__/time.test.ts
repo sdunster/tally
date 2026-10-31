@@ -69,6 +69,7 @@ const reservation: CalendarReservation = {
   startTime: at(24, 13),
   endTime: at(24, 15),
   reservedFor: 'Sam Lee',
+  reservedForMemberIds: ['sam'],
   reservedForViewer: false,
   equipment: [{ id: 'v1', name: 'HORN 15' }],
 };
@@ -102,8 +103,24 @@ describe('toItems', () => {
   });
 
   it('says it is yours when it is', () => {
-    const [mine] = toItems([], [{ ...reservation, reservedForViewer: true }], []);
+    const [mine] = toItems([], [{ ...reservation, reservedForMemberIds: ['me'], reservedForViewer: true }], []);
     expect(mine.title).toBe('HORN 15 · you');
+  });
+
+  it('names everyone when it is for you and others', () => {
+    const [ours] = toItems(
+      [],
+      [
+        {
+          ...reservation,
+          reservedFor: 'Alex Morgan, Sam Lee',
+          reservedForMemberIds: ['me', 'sam'],
+          reservedForViewer: true,
+        },
+      ],
+      [],
+    );
+    expect(ours.title).toBe('HORN 15 · Alex Morgan, Sam Lee');
   });
 });
 

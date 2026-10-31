@@ -3,13 +3,23 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthContext';
+import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo } from '@/equipment/types';
+import { PersonPicker } from '@/oncall/components/PersonPicker';
 import { useReservationsContext } from '@/reservations/ReservationsContext';
 import { defaultRange, formatRange, rangeProblem, toSeconds } from '@/reservations/time';
-import type { ReservableEquipment, Reservation, ReservationConflict } from '@/reservations/types';
+import type {
+  ReservableEquipment,
+  Reservation,
+  ReservationConflict,
+  ReservationInput,
+  ReservationMember,
+} from '@/reservations/types';
+import { forYouAlone } from '@/reservations/types';
 import { DateTimeField } from '@/signin/components/DateTimeField';
 import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
@@ -19,8 +29,13 @@ import { usePalette } from '@/theme/useTheme';
 const MAX_FOR = 200;
 const MAX_DESCRIPTION = 5000;
 
-// Who a reservation is for: whoever it already is (another user's), you, or free text.
-type ForMode = 'keep' | 'me' | 'text';
+// Who a reservation is for: you, members you choose (you among them or not), or free
+// text for anyone else, e.g. someone outside the organisation.
+type ForMode = 'me' | 'members' | 'text';
+
+const memberName = (m: ReservationMember) => `${m.firstName} ${m.lastName}`.trim();
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 function Section({ title, children, c }: { title?: string; children: React.ReactNode; c: Palette }) {
   return (
@@ -63,6 +78,7 @@ export default function ReservationScreen() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { api, location, changed } = useReservationsContext();
+  const { user } = useAuth();
   const equipmentContext = useEquipmentContext();
   const [existing, setExisting] = useState<Reservation | null>(null);
   const [loading, setLoading] = useState(!!id);
@@ -74,6 +90,8 @@ export default function ReservationScreen() {
   const [range, setRange] = useState(() => defaultRange());
   const [forMode, setForMode] = useState<ForMode>('me');
   const [forText, setForText] = useState('');
+  const [members, setMembers] = useState<ReservationMember[]>([]);
+  const [picking, setPicking] = useState(false);
   const [description, setDescription] = useState('');
 
   const locationId = existing?.locationId ?? (id ? null : location?.id) ?? null;
@@ -90,8 +108,11 @@ export default function ReservationScreen() {
         if (found.reservedForText !== null) {
           setForMode('text');
           setForText(found.reservedForText);
+        } else if (forYouAlone(found)) {
+          setForMode('me');
         } else {
-          setForMode(found.reservedForViewer ? 'me' : 'keep');
+          setForMode('members');
+          setMembers(found.reservedForMembers);
         }
         setDescription(found.description);
       })
@@ -141,7 +162,19 @@ export default function ReservationScreen() {
 
   const rangeChanged = !existing || existing.startTime !== range.startTime || existing.endTime !== range.endTime;
   const problem = rangeProblem(range, new Date(), rangeChanged);
-  const forOk = forMode !== 'text' || forText.trim().length > 0;
+  // The members as they were, so an edit to something else keeps any deleted since.
+  const membersUnchanged =
+    !!existing &&
+    existing.reservedForText === null &&
+    !forYouAlone(existing) &&
+    sameIds(
+      members.map((m) => m.id),
+      existing.reservedForMembers.map((m) => m.id),
+    );
+  const forOk =
+    forMode === 'me' ||
+    (forMode === 'text' && forText.trim().length > 0) ||
+    (forMode === 'members' && (members.length > 0 || membersUnchanged));
   const canSave = selected.length > 0 && !problem && forOk && !saving && !loading;
 
   // Equipment on the reservation that has been deleted since: it stays on it unless
@@ -163,20 +196,26 @@ export default function ReservationScreen() {
   };
   const setEnd = (d: Date) => setRange((r) => ({ ...r, endTime: toSeconds(d) }));
 
-  const reservedFor = (): string | undefined => {
-    if (forMode === 'keep') return undefined;
-    if (forMode === 'me') return existing?.reservedForViewer ? undefined : '';
+  // Who it's for, as the API takes it; nothing when an edit leaves it as it was.
+  const reservedFor = (): Pick<ReservationInput, 'reservedFor' | 'reservedForMemberIds'> => {
+    if (forMode === 'me') return existing && forYouAlone(existing) ? {} : { reservedFor: '', reservedForMemberIds: [] };
+    if (forMode === 'members') return membersUnchanged ? {} : { reservedForMemberIds: members.map((m) => m.id) };
     const text = forText.trim();
-    return existing && text === existing.reservedForText ? undefined : text;
+    return existing && text === existing.reservedForText ? {} : { reservedFor: text };
   };
+
+  const addMember = (m: ReservationMember) =>
+    setMembers((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
+  const removeMember = (memberId: string) => setMembers((prev) => prev.filter((p) => p.id !== memberId));
+  const me: ReservationMember | null = user?.id ? { id: user.id, firstName: user.name, lastName: '' } : null;
 
   const doSave = async () => {
     if (!locationId) return;
     setSaving(true);
-    const input = { equipmentIds: selected, ...range, reservedFor: reservedFor(), description: description.trim() };
+    const input = { equipmentIds: selected, ...range, ...reservedFor(), description: description.trim() };
     try {
       if (existing) await api.update(existing.id, existing.version, input);
-      else await api.create(locationId, { ...input, reservedFor: input.reservedFor ?? '' });
+      else await api.create(locationId, input);
       changed();
       router.back();
     } catch (e) {
@@ -257,12 +296,16 @@ export default function ReservationScreen() {
     );
   }
 
-  // A reservation made for another user can stay theirs.
-  const theirs = existing && existing.reservedForText === null && !existing.reservedForViewer;
   const forOptions: { value: ForMode; label: string }[] = [
-    ...(theirs ? [{ value: 'keep' as const, label: existing.reservedFor }] : []),
     { value: 'me', label: 'Me' },
-    { value: 'text', label: 'Someone else' },
+    { value: 'members', label: 'Members' },
+    { value: 'text', label: 'Other' },
+  ];
+  const addRows = [
+    { key: 'add', icon: 'person-add' as const, label: 'Add member', onPress: () => setPicking(true) },
+    ...(me && !members.some((m) => m.id === me.id)
+      ? [{ key: 'me', icon: 'person' as const, label: 'Add me', onPress: () => addMember(me) }]
+      : []),
   ];
 
   return (
@@ -348,11 +391,57 @@ export default function ReservationScreen() {
         <View style={styles.padded}>
           <Segmented options={forOptions} value={forMode} onChange={setForMode} />
         </View>
+        {forMode === 'members' ? (
+          <>
+            {members.map((m) => {
+              const name = memberName(m);
+              return (
+                <View
+                  key={m.id}
+                  style={[styles.memberRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}
+                >
+                  <Avatar name={name} size={32} />
+                  <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
+                    {name}
+                    {m.id === me?.id ? <Text style={{ color: c.textMuted }}> (you)</Text> : null}
+                  </Text>
+                  <Pressable
+                    onPress={() => removeMember(m.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${name}`}
+                    hitSlop={8}
+                  >
+                    <Ionicons name="close-circle" size={22} color={c.textMuted} />
+                  </Pressable>
+                </View>
+              );
+            })}
+            {addRows.map((row) => (
+              <Pressable
+                key={row.key}
+                onPress={row.onPress}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.manage,
+                  { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name={row.icon} size={16} color={c.accent} />
+                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{row.label}</Text>
+              </Pressable>
+            ))}
+            {members.length === 0 && !!existing?.reservedForMemberIds.length && membersUnchanged ? (
+              <Text style={[styles.hint, styles.hintTop, { color: c.textMuted }]}>
+                The members it was for have since been deleted.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
         {forMode === 'text' ? (
           <TextInput
             value={forText}
             onChangeText={(t) => setForText(t.replace(/[\r\n]+/g, ' '))}
-            placeholder="A name, an organisation, or e.g. Detailing / clean"
+            placeholder="Someone outside SES, an organisation, or e.g. Detailing / clean"
             placeholderTextColor={c.textMuted}
             maxLength={MAX_FOR}
             autoFocus={!existing}
@@ -374,6 +463,14 @@ export default function ReservationScreen() {
           style={[styles.descriptionInput, { color: c.text }]}
         />
       </Section>
+
+      <PersonPicker
+        visible={picking}
+        title="Reserve for"
+        exclude={members.map((m) => m.id)}
+        onPick={addMember}
+        onClose={() => setPicking(false)}
+      />
 
       {existing ? (
         <>
@@ -408,6 +505,9 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
   equipmentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   equipmentName: { flex: 1, fontSize: 16 },
+  hintTop: { paddingTop: 12 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  memberName: { flex: 1, fontSize: 16 },
   manage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   field: {
     flexDirection: 'row',

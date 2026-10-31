@@ -2,6 +2,7 @@
 // zone, like the pickers that set them; an all-day event's dates are used as they are
 // (they have no time zone), and a timed one is shown on each local day it touches.
 
+import { forYouAlone } from '@/reservations/types';
 import { addDays, dateToDay, dayToDate } from '@/tasks/dates';
 
 import { colorHex, NO_CALENDAR_COLOR, RESERVATIONS_COLOR } from './colors';
@@ -33,7 +34,7 @@ export type CalendarItem = {
 
 function reservationTitle(r: CalendarReservation): string {
   const names = r.equipment.map((e) => e.name).join(', ') || 'Equipment deleted';
-  return `${names} · ${r.reservedForViewer ? 'you' : r.reservedFor}`;
+  return `${names} · ${forYouAlone(r) ? 'you' : r.reservedFor}`;
 }
 
 // Occurrences and reservations as calendar items, coloured by their calendar.
