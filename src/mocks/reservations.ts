@@ -4,9 +4,11 @@ import type {
   Reservation,
   ReservationInput,
   ReservationLocation,
+  ReservationMember,
   ReservationsApi,
 } from '@/reservations/types';
 
+import { mockContact } from './contacts';
 import { mockEquipmentApi } from './equipment';
 
 // An in-memory stand-in for SESLogin's equipment reservations API, used with
@@ -14,14 +16,15 @@ import { mockEquipmentApi } from './equipment';
 // same rules as the server (see SESLogin's api/README.md "Equipment reservations"),
 // including reporting overlaps without refusing them. State lasts until the app reloads.
 
-const ME = 'Alex Morgan';
+const ME: ReservationMember = { id: 'mock-me', firstName: 'Alex', lastName: 'Morgan' };
 const ME_EMAIL = 'alex.morgan@example.com';
 
 let nextId = 1;
 const id = () => `mock-reservation-${nextId++}`;
 
-// Who each reservation is for: you, or free text.
-type Row = Omit<Reservation, 'equipment' | 'reservedFor' | 'reservedForViewer'> & { mine: boolean };
+// Who each reservation is for: members (you are `mock-me`; others are the mock contacts),
+// or free text.
+type Row = Omit<Reservation, 'equipment' | 'reservedFor' | 'reservedForMembers' | 'reservedForViewer'>;
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -41,7 +44,7 @@ function seed(): Promise<void> {
       names: string[],
       startTime: number,
       endTime: number,
-      reservedForText: string | null,
+      reservedFor: string | string[],
       description: string,
     ) => {
       const ids = names.map(named).filter((x): x is string => !!x);
@@ -52,8 +55,8 @@ function seed(): Promise<void> {
         startTime,
         endTime,
         equipmentIds: ids,
-        reservedForText,
-        mine: reservedForText === null,
+        reservedForText: typeof reservedFor === 'string' ? reservedFor : null,
+        reservedForMemberIds: typeof reservedFor === 'string' ? [] : reservedFor,
         description,
         version: 1,
         createdBy: 'sam.lee@example.com',
@@ -63,7 +66,7 @@ function seed(): Promise<void> {
       });
     };
     add(['KMA48'], now() - hour, now() + 2 * hour, 'Sam Lee', 'Driver training around the local area.');
-    add(['KMA48', 'Lighting trailer'], day(1, 18), day(1, 22), null, 'Community night at the hall.');
+    add(['KMA48', 'Lighting trailer'], day(1, 18), day(1, 22), [ME.id], 'Community night at the hall.');
     add(['Lighting trailer'], day(1, 20), day(2, 2), 'Ku-ring-gai Unit', 'Borrowing the trailer for a search.');
     add(
       ['Flood rescue boat 1', 'KMA45'],
@@ -73,6 +76,7 @@ function seed(): Promise<void> {
       'Joint exercise on the Minnamurra River.',
     );
     add(['KMA48'], day(6, 9), day(6, 12), 'Detailing / clean', '');
+    add(['KMA45'], day(8, 9), day(8, 15), ['m3', 'm10', ME.id], 'Chainsaw refresher at the depot.');
   });
   return seeded;
 }
@@ -86,15 +90,41 @@ function clashes(a: Pick<Row, 'id' | 'startTime' | 'endTime' | 'equipmentIds'>, 
   );
 }
 
+function member(personId: string): ReservationMember | null {
+  if (personId === ME.id) return ME;
+  const c = mockContact(personId);
+  return c ? { id: c.id, firstName: c.preferredName || c.firstName, lastName: c.lastName } : null;
+}
+
 async function present(r: Row): Promise<Reservation> {
-  const { mine, ...rest } = r;
   const equipment = (await mockEquipmentApi.list(r.locationId)).filter((e) => r.equipmentIds.includes(e.id));
+  const members = r.reservedForMemberIds
+    .map(member)
+    .filter((m): m is ReservationMember => m != null)
+    .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName));
   return {
-    ...rest,
+    ...r,
     equipment: equipment.map(({ id: eid, type, name, status }) => ({ id: eid, type, name, status })),
-    reservedFor: mine ? ME : (r.reservedForText ?? ''),
-    reservedForViewer: mine,
+    reservedFor:
+      r.reservedForText ?? (members.map((m) => `${m.firstName} ${m.lastName}`).join(', ') || 'Unknown member'),
+    reservedForMembers: members,
+    reservedForViewer: r.reservedForMemberIds.includes(ME.id),
   };
+}
+
+// Who a reservation is for, from the input, as the server decides it.
+function who(input: ReservationInput): Pick<Row, 'reservedForText' | 'reservedForMemberIds'> {
+  const text = input.reservedFor?.trim() ?? '';
+  const memberIds = [...new Set(input.reservedForMemberIds ?? [])];
+  if (memberIds.length && text) {
+    throw new GraphQLRequestError('A reservation is for members or for someone named in text, not both', 'BAD_REQUEST');
+  }
+  for (const m of memberIds) {
+    if (!member(m)) throw new GraphQLRequestError(`Person with ID ${m} missing`, 'NOT_FOUND');
+  }
+  if (memberIds.length) return { reservedForText: null, reservedForMemberIds: memberIds };
+  if (text) return { reservedForText: text, reservedForMemberIds: [] };
+  return { reservedForText: null, reservedForMemberIds: [ME.id] };
 }
 
 function find(reservationId: string): Row {
@@ -162,7 +192,6 @@ export const mockReservationsApi: ReservationsApi = {
     await seed();
     await delay();
     check(input, true);
-    const text = input.reservedFor?.trim() ?? '';
     const at = now();
     const row: Row = {
       id: id(),
@@ -170,8 +199,7 @@ export const mockReservationsApi: ReservationsApi = {
       startTime: input.startTime,
       endTime: input.endTime,
       equipmentIds: [...new Set(input.equipmentIds)],
-      reservedForText: text || null,
-      mine: !text,
+      ...who(input),
       description: input.description.trim(),
       version: 1,
       createdBy: ME_EMAIL,
@@ -189,10 +217,8 @@ export const mockReservationsApi: ReservationsApi = {
       throw new GraphQLRequestError('This reservation was changed by someone else. Refresh and try again.', 'CONFLICT');
     }
     check(input, input.startTime !== row.startTime || input.endTime !== row.endTime);
-    if (input.reservedFor !== undefined) {
-      const text = input.reservedFor.trim();
-      row.reservedForText = text || null;
-      row.mine = !text;
+    if (input.reservedFor !== undefined || input.reservedForMemberIds !== undefined) {
+      Object.assign(row, who(input));
     }
     Object.assign(row, {
       startTime: input.startTime,
