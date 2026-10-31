@@ -45,6 +45,7 @@ export function createFetchPage(getAccessToken: (forceRefresh?: boolean) => Prom
     if (
       !Array.isArray(body.contacts) ||
       (body.units !== undefined && !Array.isArray(body.units)) ||
+      (body.sharedContacts !== undefined && !Array.isArray(body.sharedContacts)) ||
       typeof body.nextCursor !== 'string' ||
       typeof body.hasMore !== 'boolean'
     ) {

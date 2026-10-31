@@ -1,6 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { ContactListItem } from '@/contacts/ContactListItem';
@@ -11,6 +21,10 @@ import { RoleCard } from '@/oncall/components/RoleCard';
 import { useOnCall } from '@/oncall/OnCallContext';
 import type { OnCallRole } from '@/oncall/types';
 import { useRoleContacts } from '@/oncall/useRoleContacts';
+import { SharedContactRow } from '@/sharedcontacts/components/SharedContactRow';
+import { useSharedContacts } from '@/sharedcontacts/SharedContactsContext';
+import { contactsMatching, type SharedContactSummary } from '@/sharedcontacts/types';
+import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
 // "On call: Duty Officer, Duty Incident Controller (secondary)" for everyone in a role.
@@ -65,6 +79,54 @@ function sectionsFor(rows: Row[]) {
   return sections;
 }
 
+const openContact = (contact: SharedContactSummary) =>
+  router.push({ pathname: '/shared-contact', params: { id: contact.id } });
+
+// Contacts added by hand, a unit's or the statewide ones, in one card. `onAdd` adds an
+// "Add a contact" row; contacts the member can't change aren't tappable.
+function SharedContactsSection({
+  title,
+  contacts,
+  onAdd,
+  c,
+}: {
+  title: string;
+  contacts: SharedContactSummary[];
+  onAdd?: () => void;
+  c: Palette;
+}) {
+  return (
+    <View style={styles.shared}>
+      <Text style={[styles.section, styles.sharedTitle, { color: c.textMuted }]}>{title}</Text>
+      <View style={[styles.card, { backgroundColor: c.surface }]}>
+        {contacts.map((contact, i) => (
+          <View key={contact.id}>
+            {i > 0 ? <View style={[styles.cardSep, { backgroundColor: c.border }]} /> : null}
+            <SharedContactRow
+              contact={contact}
+              onPress={contact.viewerCanEdit ? () => openContact(contact) : undefined}
+              c={c}
+            />
+          </View>
+        ))}
+        {onAdd ? (
+          <>
+            {contacts.length ? <View style={[styles.cardSep, { backgroundColor: c.border }]} /> : null}
+            <Pressable
+              onPress={onAdd}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Ionicons name="add-circle-outline" size={20} color={c.accent} />
+              <Text style={{ color: c.accent, fontSize: 16, fontWeight: '500' }}>Add a contact</Text>
+            </Pressable>
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export default function Contacts() {
   const c = usePalette();
   const [query, setQuery] = useState('');
@@ -72,18 +134,24 @@ export default function Contacts() {
   const { rows, loading, loadMore } = useContactSearch(query);
   const { location, roles, refresh: refreshOnCall } = useOnCall();
   const roleContacts = useRoleContacts(roles);
+  const { unitContacts, stateContacts, canAddState, refresh: refreshShared } = useSharedContacts();
   const [refreshing, setRefreshing] = useState(false);
 
   const searching = query.trim().length > 0;
   const sections = useMemo(() => sectionsFor(rows), [rows]);
   const labels = useMemo(() => onCallLabels(roles), [roles]);
   const shownRoles = useMemo(() => rolesMatching(roles, query), [roles, query]);
+  const shownUnitContacts = useMemo(() => contactsMatching(unitContacts, query), [unitContacts, query]);
+  const shownStateContacts = useMemo(() => contactsMatching(stateContacts, query), [stateContacts, query]);
+  // While searching, only the lists with a match show, and nothing can be added.
+  const showUnitContacts = !!location && unitContacts !== null && (searching ? shownUnitContacts.length > 0 : true);
+  const showStateContacts = searching ? shownStateContacts.length > 0 : !!stateContacts?.length || canAddState;
   const info = statusText(status);
 
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([syncNow(), refreshOnCall()]);
+      await Promise.all([syncNow(), refreshOnCall(), refreshShared()]);
     } finally {
       setRefreshing(false);
     }
@@ -95,7 +163,7 @@ export default function Contacts() {
     if (status.syncing && !status.count) empty = <ActivityIndicator color={c.textMuted} />;
     else if (status.error && !status.count) empty = 'Pull down to try again.';
     else empty = 'Search to find a member.';
-  } else if (!shownRoles.length) {
+  } else if (!shownRoles.length && !shownUnitContacts.length && !shownStateContacts.length) {
     empty = loading ? <ActivityIndicator color={c.textMuted} /> : `No members match “${query.trim()}”.`;
   }
 
@@ -141,6 +209,28 @@ export default function Contacts() {
               ))}
             </View>
           ) : null}
+          {location && showUnitContacts ? (
+            <SharedContactsSection
+              title={location.name}
+              contacts={shownUnitContacts}
+              onAdd={
+                searching ? undefined : () => router.push({ pathname: '/shared-contact', params: { scope: 'unit' } })
+              }
+              c={c}
+            />
+          ) : null}
+          {showStateContacts ? (
+            <SharedContactsSection
+              title="Statewide"
+              contacts={shownStateContacts}
+              onAdd={
+                searching || !canAddState
+                  ? undefined
+                  : () => router.push({ pathname: '/shared-contact', params: { scope: 'state' } })
+              }
+              c={c}
+            />
+          ) : null}
         </>
       }
       ListEmptyComponent={
@@ -178,6 +268,11 @@ const styles = StyleSheet.create({
   section: { fontSize: 13, fontWeight: '600', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
   onCall: { paddingHorizontal: 16, gap: 10 },
   onCallTitle: { paddingHorizontal: 0, paddingBottom: 0 },
+  shared: { paddingHorizontal: 16, paddingTop: 10 },
+  sharedTitle: { paddingHorizontal: 0, paddingTop: 6 },
+  card: { borderRadius: 12, overflow: 'hidden' },
+  cardSep: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
   empty: { textAlign: 'center', marginTop: 40, fontSize: 15 },
   emptyBox: { marginTop: 40, alignItems: 'center' },

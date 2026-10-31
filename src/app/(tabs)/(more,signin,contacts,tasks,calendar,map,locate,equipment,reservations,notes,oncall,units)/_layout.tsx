@@ -40,6 +40,10 @@ export default function AppsLayout() {
       <Stack.Screen name="signout-confirm" options={{ headerLargeTitle: false, title: 'Confirm' }} />
       <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
       <Stack.Screen name="contact" options={{ headerLargeTitle: false, title: 'Contact' }} />
+      <Stack.Screen
+        name="shared-contact"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Contact' }}
+      />
       <Stack.Screen name="tasks" options={{ title: 'Tasks' }} />
       <Stack.Screen name="task" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Task' }} />
       <Stack.Screen

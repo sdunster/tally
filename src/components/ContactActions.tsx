@@ -41,16 +41,19 @@ export function ActionButton({
   );
 }
 
-// Call, text and email buttons for whichever of them we have details for.
+// Call, text and email buttons for whichever of them we have details for. `sms: false`
+// leaves out the text button, for a number that can't take messages.
 export function ContactActions({
   name,
   mobile,
   email,
+  sms = true,
   c,
 }: {
   name: string;
   mobile: string | null | undefined;
   email: string | null | undefined;
+  sms?: boolean;
   c: Palette;
 }) {
   const tel = dialable(mobile);
@@ -60,7 +63,9 @@ export function ContactActions({
       {tel ? (
         <>
           <ActionButton icon="call" label={`Call ${name}`} onPress={() => openUrl(`tel:${tel}`)} c={c} />
-          <ActionButton icon="chatbubble" label={`Message ${name}`} onPress={() => openUrl(`sms:${tel}`)} c={c} />
+          {sms ? (
+            <ActionButton icon="chatbubble" label={`Message ${name}`} onPress={() => openUrl(`sms:${tel}`)} c={c} />
+          ) : null}
         </>
       ) : null}
       {email ? (

@@ -69,11 +69,28 @@ export type RemoteContact =
     }
   | { id: string; deleted: true };
 
+// A contact added by hand, as the sync sends it: a unit's (`locationId`) or statewide
+// (no `locationId`). Optional fields are left out when empty.
+export type RemoteSharedContact = {
+  id: string;
+  locationId?: string;
+  name: string;
+  description?: string;
+  phone?: string;
+  phoneCanSms: boolean;
+  email?: string;
+  updatedAt: number;
+};
+
 export type SyncPage = {
   contacts: RemoteContact[];
   // Present only when the unit list changed since the cursor: then it's every enabled
   // unit, by name, and replaces what's stored. Always on a full sync's first page.
   units?: DirectoryUnit[];
+  // Present only when the member's shared contacts changed since the cursor: then it's
+  // all of them (statewide, and their units'), by name, and replaces what's stored.
+  // Always on a full sync's first page.
+  sharedContacts?: RemoteSharedContact[];
   nextCursor: string;
   hasMore: boolean;
   // Live contacts, on a full sync's first page only, for progress display.

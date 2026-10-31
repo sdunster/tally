@@ -1,7 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { CursorExpiredError, type FetchPage } from './api';
-import { applyPage, deleteOlderGenerations, getState, replaceUnits, setState, writeTransaction } from './db';
+import {
+  applyPage,
+  deleteOlderGenerations,
+  getState,
+  replaceSharedContacts,
+  replaceUnits,
+  setState,
+  writeTransaction,
+} from './db';
 
 export type SyncProgress = { received: number; total?: number };
 
@@ -13,9 +21,9 @@ export type SyncProgress = { received: number; total?: number };
 // is in, deletes every row still at N or below: those weren't on the server any more.
 // Incremental syncs keep the current generation and apply tombstones directly.
 //
-// Units come whole: a page that has them carries the complete list, which replaces the
-// stored one. A full sync's first page always has them; otherwise they come only when the
-// list changed.
+// Units and shared contacts come whole: a page that has them carries the complete list,
+// which replaces the stored one. A full sync's first page always has them; otherwise they
+// come only when the list changed.
 export async function syncContacts(
   db: SQLiteDatabase,
   fetchPage: FetchPage,
@@ -59,6 +67,7 @@ export async function syncContacts(
     await writeTransaction(db, async (txn) => {
       await applyPage(txn, page.contacts, writeGeneration);
       if (page.units) await replaceUnits(txn, page.units);
+      if (page.sharedContacts) await replaceSharedContacts(txn, page.sharedContacts);
       if (finished && fullGeneration != null) await deleteOlderGenerations(txn, fullGeneration);
       await setState(txn, {
         cursor: page.nextCursor,
