@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import type { DirectoryUnit } from '@/directory/types';
 
-import { contactLocationIds, contactTitle, type Contact, type RemoteContact } from './types';
+import { contactLocationIds, contactTitle, type Contact, type RemoteContact, type RemoteSharedContact } from './types';
 
 export const DATABASE_NAME = 'tally.db';
 
@@ -15,7 +15,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -127,6 +127,20 @@ export async function migrate(db: SQLiteDatabase) {
       DELETE FROM sync_state WHERE key IN ('cursor', 'fullGeneration', 'lastSyncedAt');
     `);
     version = 4;
+  }
+
+  if (version === 4) {
+    // Contacts added by hand (SESLogin's shared contacts), from the same sync, so they show
+    // offline. The cursor is kept: SESLogin sends them on the next sync to any cursor that
+    // hasn't had them.
+    await db.execAsync(`
+      CREATE TABLE shared_contacts (
+        id TEXT PRIMARY KEY NOT NULL,
+        position INTEGER NOT NULL,
+        data TEXT NOT NULL
+      );
+    `);
+    version = 5;
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
@@ -292,11 +306,29 @@ export async function readUnits(db: SQLiteDatabase): Promise<DirectoryUnit[]> {
   return rows.map((r) => JSON.parse(r.data) as DirectoryUnit);
 }
 
-// Everything synced: contacts, units and the cursor.
+// The member's complete list of shared contacts, statewide and their units', in the
+// server's order (by name). A contact missing from it was deleted, or belongs to a unit
+// they can no longer use. Must run inside a transaction.
+export async function replaceSharedContacts(txn: SQLiteDatabase, contacts: RemoteSharedContact[]) {
+  await txn.runAsync('DELETE FROM shared_contacts');
+  const insert = await txn.prepareAsync('INSERT OR REPLACE INTO shared_contacts (id, position, data) VALUES (?, ?, ?)');
+  try {
+    for (const [i, contact] of contacts.entries()) await insert.executeAsync(contact.id, i, JSON.stringify(contact));
+  } finally {
+    await insert.finalizeAsync();
+  }
+}
+
+export async function readSharedContacts(db: SQLiteDatabase): Promise<RemoteSharedContact[]> {
+  const rows = await db.getAllAsync<{ data: string }>('SELECT data FROM shared_contacts ORDER BY position');
+  return rows.map((r) => JSON.parse(r.data) as RemoteSharedContact);
+}
+
+// Everything synced: contacts, units, shared contacts and the cursor.
 export async function clearContacts(db: SQLiteDatabase) {
   await writeTransaction(db, async (txn) => {
     await txn.execAsync(
-      'DELETE FROM contacts; DELETE FROM contact_locations; DELETE FROM units; DELETE FROM sync_state;',
+      'DELETE FROM contacts; DELETE FROM contact_locations; DELETE FROM units; DELETE FROM shared_contacts; DELETE FROM sync_state;',
     );
   });
 }

@@ -2,6 +2,7 @@ import type { FetchPage } from '@/contacts/api';
 import type { CapabilityTag, Contact, RemoteContact, UnitAssignment } from '@/contacts/types';
 
 import { mockDirectoryUnits } from './directory';
+import { mockSyncedSharedContacts } from './sharedcontacts';
 
 // A stand-in for SESLogin's sync endpoint (/api/v1/sync), used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It serves ~12,000 generated members (about the size of the real list) so offline
@@ -223,7 +224,11 @@ export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
   await new Promise((r) => setTimeout(r, 150));
   // Once a full pass is done there are no further changes to report.
   // The unit list doesn't change either, so it only comes with a full sync's first page.
-  if (cursor === DONE) return { contacts: [], nextCursor: DONE, hasMore: false };
+  // Shared contacts can be edited in mock mode, so like SESLogin's they come again with
+  // the next sync (here, every sync: replacing them with the same list is harmless).
+  if (cursor === DONE) {
+    return { contacts: [], sharedContacts: mockSyncedSharedContacts(), nextCursor: DONE, hasMore: false };
+  }
   const start = cursor ? Number(cursor) : 0;
   const all = allContacts();
   const contacts: RemoteContact[] = all.slice(start, start + limit);
@@ -233,7 +238,9 @@ export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
     contacts,
     nextCursor: hasMore ? String(end) : DONE,
     hasMore,
-    ...(start === 0 ? { units: mockDirectoryUnits, total: all.length } : {}),
+    ...(start === 0
+      ? { units: mockDirectoryUnits, sharedContacts: mockSyncedSharedContacts(), total: all.length }
+      : {}),
   };
 };
 
