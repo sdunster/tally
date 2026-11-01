@@ -1,6 +1,6 @@
 # SESLogin offline sync API
 
-Tally keeps the member directory (about 12,000 people) and the unit directory in an on-device SQLite database, so Contacts and Units work offline. Both come from one SESLogin endpoint. This is SESLogin's contract as published, with notes on how Tally uses it. The client is `src/contacts/api.ts` (HTTP), `src/contacts/sync.ts` (sync loop), `src/contacts/db.ts` (storage) and `src/mocks/contacts.ts` (a mock server that follows this contract).
+Tally keeps the member directory (about 12,000 people), the unit directory and the member's shared contacts in an on-device SQLite database, so Contacts and Units work offline. All three come from one SESLogin endpoint. This is SESLogin's contract as published, with notes on how Tally uses it. The client is `src/contacts/api.ts` (HTTP), `src/contacts/sync.ts` (sync loop), `src/contacts/db.ts` (storage) and `src/mocks/contacts.ts` (a mock server that follows this contract).
 
 There is no separate units query: `Query.unitDirectory` and `/api/v1/contacts/sync` no longer exist.
 
@@ -22,6 +22,7 @@ Accept-Encoding: gzip
 {
   "contacts": [/* Contact or Tombstone, oldest change first */],
   "units": [/* Unit, by name; only when the list changed */],
+  "sharedContacts": [/* SharedContact, by name; only when the list changed */],
   "nextCursor": "…",
   "hasMore": false,
   "total": 12034
@@ -46,7 +47,7 @@ Accept-Encoding: gzip
 
 There is never a `403`.
 
-**After upgrading:** contacts stored before this API lack the new fields, and old cursors get `410`. Schema version 4 forgets the cursor, so the first sync after upgrading is a full one.
+**After upgrading:** contacts stored before this API lack the new fields, and old cursors get `410`. Schema version 4 forgets the cursor, so the first sync after upgrading is a full one. Schema version 5 adds the shared contacts table and keeps the cursor: SESLogin sends shared contacts with the next response to any cursor that hasn't had them.
 
 ## Contacts
 
@@ -132,3 +133,27 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
 - Any field except `id` and `name` may be missing. State Headquarters and a few pseudo-units have no address, phone or email. Zones and State Headquarters have no accreditations.
 - Accreditations include rows with status "Not Applicable". Tally hides those.
 - There is no parent-zone field yet.
+
+## Shared contacts
+
+Contacts added by hand in Tally: a unit's own, such as its Duty Officer phone, or statewide ones, such as the SOC, the EAP or peer support (SESLogin's `api/README.md`, "Shared contacts").
+
+- They come like units: when `sharedContacts` is present it is the member's complete list, by name, and Tally replaces what it stored; a contact missing from it was deleted. When absent, nothing changed since the cursor's last delivery. A full sync's first page always includes it.
+- The list is the member's own, not statewide: every statewide contact plus the contacts of each unit they can use in Tally (their home unit and their user's units, or every unit for a super user). A member who gains or loses a unit gets the new list on their next sync.
+- If SESLogin can't read them, it leaves `sharedContacts` out and sends it on a later sync; members and units still sync.
+- Adding, editing and deleting go through GraphQL (`createSharedContact`, …). After a save Tally syncs straight away. Unlike contacts, the list isn't held back by the 30-second settle window and is read strongly consistently, so that sync already has the change. Other people's changes arrive with their next sync.
+
+```jsonc
+{
+  "id": "…",
+  "locationId": "…", // the unit; absent for a statewide contact
+  "name": "Duty Officer phone",
+  "description": "…", // optional
+  "phone": "0400 000 000", // optional, as written
+  "phoneCanSms": true, // always false without a phone
+  "email": "…", // optional
+  "updatedAt": 1783655893,
+}
+```
+
+- Whether the member may edit one isn't sent: a unit's always, a statewide one only for a super user (`tallyViewer.isSuper`).

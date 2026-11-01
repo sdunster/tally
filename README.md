@@ -7,7 +7,7 @@ This first version sets up the base:
 - **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
 - **Sign in**: sign in and out at your unit (or another unit you can use) from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
 - **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
-- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list, and tap a member for their phone numbers, units with ranks and roles, and capabilities. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync).
+- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list, and tap a member for their phone numbers, units with ranks and roles, and capabilities. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync). Contacts that aren't members, such as a unit's Duty Officer phone or the statewide EAP, can be added by hand; see [Shared contacts](#shared-contacts).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
@@ -68,7 +68,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -84,7 +84,18 @@ Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.d
 - **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
 
-The endpoint's contract is in [`docs/sync-api.md`](docs/sync-api.md).
+The feed also carries the member's [shared contacts](#shared-contacts). The endpoint's contract is in [`docs/sync-api.md`](docs/sync-api.md).
+
+## Shared contacts
+
+Shared contacts are contacts added by hand to Contacts, for numbers everyone should have that aren't a member: a unit's Duty Officer phone or shed landline, or statewide ones such as the SOC, the EAP or peer support. They are stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Shared contacts" section).
+
+- **Where:** with the search box empty, Contacts shows the unit's contacts under its name (the same unit as On Call above it), then the **Statewide** ones. A search narrows both by name and description, alongside the members it finds.
+- **Offline:** they come with the contacts sync (see [Contacts and offline sync](#contacts-and-offline-sync)): each member gets the statewide ones and those of every unit they can use, stored in `tally.db`, so they show without a connection. Adding or editing needs one; after a save Tally syncs straight away so the change shows.
+- **Fields:** a name, and optionally a description, a phone number, whether that number can receive text messages, and an email address. Each contact has call, text (only when the number takes messages, so a landline only offers a call) and email buttons for whatever it has.
+- **Who can change them:** anyone who can use the unit can add, edit or delete its contacts: **Add a contact** at the end of its list, or tap a contact to edit it. Statewide contacts are shown to every member, but only a super user can add, edit or delete them; for anyone else they aren't tappable and there's no add button.
+- **Saving:** if someone else saved the same contact after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Mock mode:** `src/mocks/sharedcontacts.ts` has two Kiama Unit contacts and three statewide ones, with invented numbers. The mock member isn't a super user, so the statewide ones are read only.
 
 ## Tasks
 
@@ -315,7 +326,8 @@ src/app/                 Expo Router routes
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
-                         WiFi (wifi, wifi-network), Contacts' member details (contact) and Units (units, unit, unit-members)
+                         WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
+                         and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, the signed-in member
@@ -328,6 +340,7 @@ src/notifications/       Notifications: API operations, the unread count and lis
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
+src/sharedcontacts/      Shared contacts: API operations, the selected unit's and statewide contacts, search, contact row
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
@@ -337,7 +350,7 @@ src/directory/           Units (the statewide unit directory): types, the direct
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
