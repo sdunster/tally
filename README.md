@@ -14,11 +14,11 @@ This first version sets up the base:
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
-- **Unit Map** (from More): a shared map of pins for each unit, from SESLogin; see [Unit Map](#unit-map).
-- **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Unit Map. See [Locate](#locate).
+- **Map** (from More): a shared map of pins for each unit, from SESLogin; see [Map](#map).
+- **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
 - **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Unit Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -68,11 +68,11 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Unit Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
-`scripts/app-store-screenshots.sh` makes the App Store screenshots from this mock data: Sign in, Contacts, Unit Map, Calendar, Equipment and More, on the iPhone 6.9" (1320×2868), iPhone 6.3" (1206×2622) and iPad 13" (2064×2752) simulators, in light mode with a 9:41 status bar. They land in `screenshots/app-store/`. It builds the app for the simulator, starts its own Metro with mock mode on (so stop any bundler on port 8081 first) and launches Tally once per screen with `-screenshotRoute <route>`, which signs in as the mock member and opens that route (`src/mocks/screenshots.ts`, mock mode only). `--no-build` reuses the last build. To change the screens, edit `SCREENS` in the script.
+`scripts/app-store-screenshots.sh` makes the App Store screenshots from this mock data: Sign in, Contacts, Map, Calendar, Equipment and More, on the iPhone 6.9" (1320×2868), iPhone 6.3" (1206×2622) and iPad 13" (2064×2752) simulators, in light mode with a 9:41 status bar. They land in `screenshots/app-store/`. It builds the app for the simulator, starts its own Metro with mock mode on (so stop any bundler on port 8081 first) and launches Tally once per screen with `-screenshotRoute <route>`, which signs in as the mock member and opens that route (`src/mocks/screenshots.ts`, mock mode only). `--no-build` reuses the last build. To change the screens, edit `SCREENS` in the script.
 
 ## Contacts and offline sync
 
@@ -174,9 +174,9 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
 - SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
-## Unit Map
+## Map
 
-The Unit Map is a map of places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
+The Map shows places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
 
 - **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a pin, and manage the unit's layers.
 - **Units and layers:** the bar at the top of the map shows the unit and how many pins are showing; tap it to switch unit, or to narrow the map to one of the unit's layers. Every pin belongs to its unit and shows under **All pins**. A layer, such as Hazards or Resources, is an optional extra way to group pins, and each layer's pins have their own colour. **Manage layers** adds, renames and deletes layers. Deleting a layer doesn't delete its pins. Tally remembers which unit and layer you last looked at. When they change, the map moves to fit their pins.
@@ -187,9 +187,9 @@ The Unit Map is a map of places shared by everyone at a unit: staging areas, haz
 - **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
 - **Members sharing their location** with the unit (see [Locate](#locate)) show as purple circles with their initials, with a shaded circle for how accurate the position is; tap one for its details and directions. The bar at the top counts them, and the map refreshes them every 30 seconds.
-- SESLogin only has the Map tables in its test environment so far, so the Unit Map works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
+- SESLogin only has the Map tables in its test environment so far, so the Map works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
-The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Unit Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key before its map will show. The key isn't in the repo: `app.config.ts` reads it from `GOOGLE_MAPS_API_KEY`. For local builds, put `GOOGLE_MAPS_API_KEY=<your key>` in `.env.local` (git ignores it). EAS Build gets it from the project's EAS environment variable of the same name (`npx eas-cli@latest env:set --name GOOGLE_MAPS_API_KEY --value <key> --environment development --environment preview --environment production --visibility sensitive`). In Google Cloud, limit the key to the Maps SDK for Android and to package `com.sdunster.tally` with your signing certificates' SHA-1 fingerprints. The web preview has no map: it lists the pins instead.
+The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key before its map will show. The key isn't in the repo: `app.config.ts` reads it from `GOOGLE_MAPS_API_KEY`. For local builds, put `GOOGLE_MAPS_API_KEY=<your key>` in `.env.local` (git ignores it). EAS Build gets it from the project's EAS environment variable of the same name (`npx eas-cli@latest env:set --name GOOGLE_MAPS_API_KEY --value <key> --environment development --environment preview --environment production --visibility sensitive`). In Google Cloud, limit the key to the Maps SDK for Android and to package `com.sdunster.tally` with your signing certificates' SHA-1 fingerprints. The web preview has no map: it lists the pins instead.
 
 ## Locate
 
@@ -198,8 +198,8 @@ Locate lets a member share where they are with their unit's members for a while,
 - **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. You share with one unit at a time; the screen says so before you start ("Your location will be shared with members of …"). It starts on the unit you last shared with, else your home unit; tap the unit to change it.
 - **For how long:** 5 minutes, 15 minutes, 30 minutes or 1 hour. Starting another share replaces the one you have.
 - **How often:** every minute, 2 minutes or 5 minutes, each marked with its battery cost (higher, moderate, lower). On Android the phone only gets a fix that often. iOS keeps the GPS on for the whole share, so there the interval mostly changes how often Tally sends it.
-- **What others see:** you on the Unit Map, as a purple circle with your initials and a shaded circle showing how accurate the position is, until 7 minutes after your last update. That covers a missed update or two; after that you drop off the map. Tapping you (or your row in Locate) shows when you last updated (and how long ago), how accurate it is, how often you update, until when you're sharing, and your speed, direction and altitude when the phone reported them. Someone who has missed an update is marked late; someone who has stopped but still shows is grey.
-- **While sharing:** Locate shows who you're sharing with, how long is left, and when Tally last sent your position, with **Stop sharing**. Stopping takes you off the map straight away. Locate also lists everyone sharing at the unit; tap one to see them on the map. The Unit Map's bar counts how many are sharing.
+- **What others see:** you on the Map, as a purple circle with your initials and a shaded circle showing how accurate the position is, until 7 minutes after your last update. That covers a missed update or two; after that you drop off the map. Tapping you (or your row in Locate) shows when you last updated (and how long ago), how accurate it is, how often you update, until when you're sharing, and your speed, direction and altitude when the phone reported them. Someone who has missed an update is marked late; someone who has stopped but still shows is grey.
+- **While sharing:** Locate shows who you're sharing with, how long is left, and when Tally last sent your position, with **Stop sharing**. Stopping takes you off the map straight away. Locate also lists everyone sharing at the unit; tap one to see them on the map. The Map's bar counts how many are sharing.
 - **In the background:** in a development or store build, Tally keeps sending with the app in the background, using a background location task (`expo-location` with `expo-task-manager`). It only needs "while using" location permission, because you start it yourself: iOS shows the blue location indicator, and Android shows a "Sharing your location" notification. Expo Go can't run background tasks, so there Tally sends only while it's open, and catches up when you come back to it; Locate says to keep Tally open. Force-quitting Tally stops sending (you fade off the map 7 minutes later); opening it again before the share ends picks it up again.
 - **When it stops:** Tally shows a system notification, "Stopped sharing your location". The one for the time running out is scheduled when you start, so it appears on time even if Tally is suspended. Stopping yourself, signing out, or the share being stopped from another device shows one straight away. Tally asks for notification permission when you first share; saying no only means no notification.
 - **Privacy:** SESLogin only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Starting and stopping go in SESLogin's audit log; positions don't.
@@ -230,14 +230,14 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 - **A unit:** tap one for its code, its location on a map with the street address and **Directions** (opens Apple Maps or Google Maps), its postal address, phone and email, its rescue accreditations (rows marked "Not Applicable" are hidden) and how many members it has. Tap the call or email button beside a number or address to use it; the text can be selected to copy it. Anything SESLogin doesn't have, such as State Headquarters' address or the position of the few units without one, is left out.
 - **Members:** opens everyone at the unit in name order, including members whose home unit is elsewhere (they show their home unit). It searches like Contacts. Tap a member for their details.
 - **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`, served by the mock sync server: ten units, including Kiama and Ku-ring-gai, near their real towns, plus a zone and State Headquarters.
-- The map uses the same `react-native-maps` view as the Unit Map, so the web preview lists the unit's pin instead of a map.
+- The map uses the same `react-native-maps` view as the Map, so the web preview lists the unit's pin instead of a map.
 
 ## Choosing units
 
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your home unit, plus any your SESLogin user can see:
 
 - **All units** is on to begin with, except for a super user, who starts with just their home unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
-- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Unit Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** offers the chosen units in its unit picker too, but always keeps your home unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their home unit again at their next sign-in.
 
@@ -276,9 +276,9 @@ EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start              
 
 ## Tab bar
 
-Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Unit Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
+Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
 
-- **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts, Unit Map and Equipment (the first three when there are only three slots).
+- **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts, Map and Equipment (the first three when there are only three slots).
 - **Steady on purpose:** automatic tabs are only reconsidered at launch and when Tally comes back after 4 hours or more in the background, never while you use it. An app takes over an automatic slot only after about 3 recent visits and 1.5 times the use of the app it replaces, one slot at a time, in place, and never the tab you're on.
 - **Manual:** **Edit** on More opens the Tab Bar screen, where you can pin a tab to keep it, choose a different app for it (that pins it) or move it. Changes apply when you leave the screen. **Make All Tabs Automatic** unpins everything. Long-pressing a tile on More adds it to the tab bar (pinned, in place of the least used automatic tab) or removes it, which also forgets its visits so it doesn't come straight back.
 
@@ -297,7 +297,7 @@ Every tab-able app's screens live in one shared route group, `src/app/(tabs)/(mo
 
 Screens with text inputs use [`react-native-keyboard-controller`](https://kirillzyusko.github.io/react-native-keyboard-controller/), the library Expo's keyboard-handling guide recommends (it's in Expo Go from SDK 58). `KeyboardProvider` wraps the app in `src/app/_layout.tsx`, and forms use the shared `KeyboardAwareScrollView` in `src/components/`, which scrolls the focused field into view above the keyboard on iOS and Android alike. A `FlatList` or `SectionList` with inputs gets the same with `renderScrollComponent={renderKeyboardAwareScrollView}`. New screens with text inputs should do the same, rather than set `automaticallyAdjustKeyboardInsets`, which fights the library. Its `KeyboardToolbar` is worth a look for longer forms such as Reservations and Calendar events.
 
-From iOS 26, stack headers are see-through and a screen's content runs up under them. Every screen's root scroll view or list needs `contentInsetAdjustmentBehavior="automatic"` so it starts below the header (the shared `KeyboardAwareScrollView` sets it). Anything floating at the top of a screen that doesn't scroll, like the Unit Map's unit picker, has to be placed below `useHeaderHeight()` itself.
+From iOS 26, stack headers are see-through and a screen's content runs up under them. Every screen's root scroll view or list needs `contentInsetAdjustmentBehavior="automatic"` so it starts below the header (the shared `KeyboardAwareScrollView` sets it). Anything floating at the top of a screen that doesn't scroll, like the Map's unit picker, has to be placed below `useHeaderHeight()` itself.
 
 ## Project layout
 
@@ -314,7 +314,7 @@ src/app/                 Expo Router routes
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
-                         the Unit Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
+                         the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
@@ -325,7 +325,7 @@ src/signin/              Sign in: API operations, category rules, times, bundled
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
-src/map/                 Unit Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
+src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details
 src/oncall/              On Call: API operations, selected unit and its roles, role card, member picker
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search

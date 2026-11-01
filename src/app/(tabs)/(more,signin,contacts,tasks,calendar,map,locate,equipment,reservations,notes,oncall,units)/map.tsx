@@ -236,7 +236,7 @@ function UnitCard({ unit, c, onClose }: { unit: PositionedUnit; c: Palette; onCl
   );
 }
 
-export default function UnitMap() {
+export default function MapScreen() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();

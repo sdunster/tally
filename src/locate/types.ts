@@ -81,5 +81,5 @@ export const INTERVALS: { seconds: number; label: string; battery: string; icon:
 export const DEFAULT_DURATION_MINUTES = 15;
 export const DEFAULT_INTERVAL_SECONDS = 120;
 
-// Locate's colour: its app icon, and shares on the Unit Map.
+// Locate's colour: its app icon, and shares on the Map.
 export const LOCATE_COLOR = '#7048E8';
