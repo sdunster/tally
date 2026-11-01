@@ -10,7 +10,6 @@ import { useContactsSync } from '@/contacts/ContactsContext';
 import { countUnitMembers } from '@/contacts/db';
 import { useDirectory } from '@/directory/DirectoryContext';
 import { formatAddress } from '@/directory/format';
-import { FLOOD_AND_STORM_LINE } from '@/directory/types';
 import { directionsUrl } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
 import { usePalette } from '@/theme/useTheme';
@@ -72,7 +71,6 @@ export default function UnitDetails() {
   const address = formatAddress(unit.address);
   const postal = formatAddress(unit.postalAddress);
   const tel = dialable(unit.phone);
-  const flood = dialable(FLOOD_AND_STORM_LINE)!;
   // "Not Applicable" rows say the unit doesn't do that rescue; leave them out.
   const accreditations = (unit.accreditations ?? []).filter((a) => a.status !== 'Not Applicable');
 
@@ -122,28 +120,27 @@ export default function UnitDetails() {
         </DetailSection>
       ) : null}
 
-      <DetailSection title="CONTACT" c={c}>
-        {unit.phone ? (
-          <DetailRow label="Phone" value={unit.phone} last={false} c={c}>
-            {tel ? (
-              <ActionButton icon="call" label={`Call ${unit.name}`} onPress={() => openUrl(`tel:${tel}`)} c={c} />
-            ) : null}
-          </DetailRow>
-        ) : null}
-        {unit.email ? (
-          <DetailRow label="Email" value={unit.email} last={false} c={c}>
-            <ActionButton
-              icon="mail"
-              label={`Email ${unit.name}`}
-              onPress={() => openUrl(`mailto:${unit.email}`)}
-              c={c}
-            />
-          </DetailRow>
-        ) : null}
-        <DetailRow label="Flood and storm help" value={FLOOD_AND_STORM_LINE} last c={c}>
-          <ActionButton icon="call" label="Call flood and storm help" onPress={() => openUrl(`tel:${flood}`)} c={c} />
-        </DetailRow>
-      </DetailSection>
+      {unit.phone || unit.email ? (
+        <DetailSection title="CONTACT" c={c}>
+          {unit.phone ? (
+            <DetailRow label="Phone" value={unit.phone} last={!unit.email} c={c}>
+              {tel ? (
+                <ActionButton icon="call" label={`Call ${unit.name}`} onPress={() => openUrl(`tel:${tel}`)} c={c} />
+              ) : null}
+            </DetailRow>
+          ) : null}
+          {unit.email ? (
+            <DetailRow label="Email" value={unit.email} last c={c}>
+              <ActionButton
+                icon="mail"
+                label={`Email ${unit.name}`}
+                onPress={() => openUrl(`mailto:${unit.email}`)}
+                c={c}
+              />
+            </DetailRow>
+          ) : null}
+        </DetailSection>
+      ) : null}
 
       {members ? (
         <DetailSection title="MEMBERS" c={c}>

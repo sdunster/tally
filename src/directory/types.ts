@@ -32,6 +32,3 @@ export type DirectoryUnit = {
   // Sorted by type.
   accreditations?: DirectoryAccreditation[];
 };
-
-// The flood and storm emergency line. It isn't in the directory data.
-export const FLOOD_AND_STORM_LINE = '132 500';

@@ -131,4 +131,4 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
 
 - Any field except `id` and `name` may be missing. State Headquarters and a few pseudo-units have no address, phone or email. Zones and State Headquarters have no accreditations.
 - Accreditations include rows with status "Not Applicable". Tally hides those.
-- There is no parent-zone field yet. The flood and storm line, 132 500, isn't in the data; Tally hard-codes it (`FLOOD_AND_STORM_LINE` in `src/directory/types.ts`).
+- There is no parent-zone field yet.
