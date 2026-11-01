@@ -1,4 +1,4 @@
-// Plain-language descriptions of a share's details, shared by Locate and the Unit Map.
+// Plain-language descriptions of a share's details, shared by Locate and the Map.
 
 // "just now", "3 min ago", "1 h 5 min ago".
 export function formatAgo(at: number, now: number): string {

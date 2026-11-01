@@ -83,8 +83,8 @@ export default function UnitsSettings() {
             </View>
             <Text style={[styles.footnote, { color: c.textMuted }]}>
               {all
-                ? `Tasks, Notes, On Call, Equipment and the Unit Map show all ${units.length} of your units. Tap a unit to show only that one.`
-                : `Tasks, Notes, On Call, Equipment and the Unit Map show ${chosen.length} of your ${units.length} units.`}
+                ? `Tasks, Notes, On Call, Equipment and the Map show all ${units.length} of your units. Tap a unit to show only that one.`
+                : `Tasks, Notes, On Call, Equipment and the Map show ${chosen.length} of your ${units.length} units.`}
             </Text>
           </View>
           {units.length >= SEARCH_FROM ? (

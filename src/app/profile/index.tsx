@@ -170,7 +170,7 @@ export default function Profile() {
             </Pressable>
           </View>
           <Text style={[styles.footnote, { color: c.textMuted }]}>
-            The units Tasks, Notes, On Call, Equipment and the Unit Map show.
+            The units Tasks, Notes, On Call, Equipment and the Map show.
           </Text>
         </View>
       ) : null}

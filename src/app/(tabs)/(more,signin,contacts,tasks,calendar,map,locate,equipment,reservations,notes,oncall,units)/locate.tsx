@@ -119,8 +119,8 @@ function StartCard({ c }: { c: Palette }) {
       <View style={[styles.notice, { backgroundColor: c.surfaceAlt }]}>
         <Ionicons name="eye-outline" size={18} color={c.info} style={styles.noticeIcon} />
         <Text style={[styles.noticeText, { color: c.text }]}>
-          Your location will be shared with members of {location.name}. They’ll see you on the Unit Map, with how
-          accurate your position is and when it last updated, until 7 minutes after your last update.
+          Your location will be shared with members of {location.name}. They’ll see you on the Map, with how accurate
+          your position is and when it last updated, until 7 minutes after your last update.
           {background === false ? ' Keep Tally open: this version can’t share from the background.' : ''}
         </Text>
       </View>

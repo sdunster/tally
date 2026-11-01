@@ -57,7 +57,7 @@ export const apps: MiniApp[] = [
   { id: 'notices', name: 'Notices', icon: 'megaphone', color: '#D9480F' },
   {
     id: 'map',
-    name: 'Unit Map',
+    name: 'Map',
     icon: 'map',
     color: '#2E9E4F',
     screen: 'map',
