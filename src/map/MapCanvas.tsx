@@ -101,7 +101,18 @@ export function MapCanvas({
           >
             <View style={[styles.iconMarker, { backgroundColor: m.color }]}>
               {m.label ? (
-                <Text style={styles.label}>{m.label}</Text>
+                // The circle is a fixed size, so a wide label (such as WOL) would wrap to a
+                // second line and push the first up out of centre. Keep it on one line and
+                // shrink it to fit instead, ignoring the system text size.
+                <Text
+                  style={styles.label}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                  allowFontScaling={false}
+                >
+                  {m.label}
+                </Text>
               ) : (
                 <Ionicons name={m.icon} size={18} color="#fff" />
               )}
@@ -138,5 +149,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
-  label: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  label: { color: '#fff', fontSize: 12, fontWeight: '700', paddingHorizontal: 2, textAlign: 'center' },
 });
