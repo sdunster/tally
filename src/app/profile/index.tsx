@@ -55,10 +55,14 @@ export default function Profile() {
       </View>
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
-        <View style={styles.row}>
-          <Text style={[styles.rowLabel, { color: c.text }]}>Name</Text>
-          <Text style={[styles.rowValue, { color: c.textMuted }]}>{user?.name}</Text>
-        </View>
+        <Pressable
+          onPress={() => router.push('/profile/details')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: c.text }]}>My Details</Text>
+          <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+        </Pressable>
       </View>
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>

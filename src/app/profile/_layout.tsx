@@ -19,6 +19,7 @@ export default function ProfileLayout() {
           ),
         }}
       />
+      <Stack.Screen name="details" options={{ title: 'My Details' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
     </Stack>
   );
