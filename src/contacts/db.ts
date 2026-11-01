@@ -306,6 +306,11 @@ export async function countContacts(db: SQLiteDatabase): Promise<number> {
   return row?.n ?? 0;
 }
 
+export async function countUnits(db: SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM units');
+  return row?.n ?? 0;
+}
+
 export async function getState(db: SQLiteDatabase, key: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string | null }>('SELECT value FROM sync_state WHERE key = ?', key);
   return row?.value ?? null;
