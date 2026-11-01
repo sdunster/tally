@@ -2,13 +2,14 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
+import { ENVIRONMENTS } from '@/auth/environment';
 import { TallyLogo } from '@/components/TallyLogo';
 import { openPrivacyPolicy } from '@/legal';
 import { usePalette } from '@/theme/useTheme';
 
 export default function SignIn() {
   const c = usePalette();
-  const { login, busy, error } = useAuth();
+  const { login, busy, error, environment, setEnvironment, canPickEnvironment } = useAuth();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
@@ -19,6 +20,29 @@ export default function SignIn() {
       </View>
 
       <View style={styles.footer}>
+        {canPickEnvironment ? (
+          <View style={styles.environments}>
+            <Text style={[styles.environmentsLabel, { color: c.textMuted }]}>Environment</Text>
+            <View style={[styles.segments, { backgroundColor: c.surface }]} accessibilityRole="radiogroup">
+              {ENVIRONMENTS.map((e) => {
+                const selected = e.id === environment.id;
+                return (
+                  <Pressable
+                    key={e.id}
+                    onPress={() => setEnvironment(e)}
+                    disabled={busy}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected, disabled: busy }}
+                    style={[styles.segment, selected && { backgroundColor: c.accent }]}
+                  >
+                    <Text style={[styles.segmentText, { color: selected ? c.accentText : c.text }]}>{e.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={[styles.environmentsLabel, { color: c.textMuted }]}>{new URL(environment.issuer).host}</Text>
+          </View>
+        ) : null}
         {error ? (
           <Text style={[styles.error, { color: c.danger }]} accessibilityRole="alert">
             {error}
@@ -56,4 +80,9 @@ const styles = StyleSheet.create({
   button: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 17, fontWeight: '600' },
   link: { textAlign: 'center', fontSize: 14 },
+  environments: { gap: 6, marginBottom: 8 },
+  environmentsLabel: { textAlign: 'center', fontSize: 13 },
+  segments: { flexDirection: 'row', borderRadius: 10, padding: 3 },
+  segment: { flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segmentText: { fontSize: 14, fontWeight: '600' },
 });

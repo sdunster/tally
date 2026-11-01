@@ -14,6 +14,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { apiConfig } from '@/api/config';
 
 import { authConfig, mockAuth } from './config';
+import { currentEnvironment, loadEnvironment, saveEnvironment, saveIsDev, type Environment } from './environment';
 import { deleteItem, getItem, setItem } from './storage';
 import type { User } from './user';
 
@@ -33,6 +34,12 @@ type AuthContextValue = {
   busy: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  // The SESLogin site to sign in to. Only changes while signed out.
+  environment: Environment;
+  setEnvironment: (environment: Environment) => Promise<void>;
+  // Whether the sign-in screen offers other environments: to developers, and to anyone
+  // still on one, so they can get back to prod.
+  canPickEnvironment: boolean;
   // A current access token for calling SESLogin APIs, refreshed first if it has expired
   // (or always, with `forceRefresh`). Null when signed out.
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
@@ -76,13 +83,17 @@ async function fetchDiscovery(issuer: string): Promise<DiscoveryDocument> {
   return resolveDiscoveryAsync(issuer);
 }
 
-let discoveryPromise: Promise<DiscoveryDocument> | null = null;
+let discovery: { issuer: string; promise: Promise<DiscoveryDocument> } | null = null;
 function getDiscovery() {
-  discoveryPromise ??= fetchDiscovery(authConfig.issuer).catch((e) => {
-    discoveryPromise = null;
-    throw e;
-  });
-  return discoveryPromise;
+  const { issuer } = authConfig;
+  if (discovery?.issuer !== issuer) {
+    const promise = fetchDiscovery(issuer).catch((e) => {
+      if (discovery?.promise === promise) discovery = null;
+      throw e;
+    });
+    discovery = { issuer, promise };
+  }
+  return discovery.promise;
 }
 
 async function persist(tokens: TokenResponse, user: User) {
@@ -134,12 +145,35 @@ async function loadUser(tokens: TokenResponse): Promise<User> {
   };
 }
 
+// Whether the user signed in alongside the member is a developer, or null if SESLogin
+// can't say: asked separately so a site without `isDev` yet doesn't break sign-in.
+async function loadIsDev(tokens: TokenResponse): Promise<boolean | null> {
+  try {
+    const res = await fetch(apiConfig.graphqlUrl, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokens.accessToken}`,
+      },
+      body: JSON.stringify({ query: 'query TallyViewerIsDev { tallyViewer { isDev } }' }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { data?: { tallyViewer: { isDev: boolean } | null } | null };
+    return body.data?.tallyViewer?.isDev ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUserState] = useState<User | null>(null);
   const [tokens, setTokensState] = useState<TokenResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [environment, setEnvironmentState] = useState<Environment | null>(null);
+  const [isDev, setIsDev] = useState(false);
   // Mirrors of the state above for getAccessToken, which must see the latest values
   // (even from children's effects in the same commit) without changing identity.
   const tokensRef = useRef<TokenResponse | null>(null);
@@ -157,6 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Restore a previous session, refreshing the access token if it has expired.
   useEffect(() => {
     (async () => {
+      const restoredEnvironment = await loadEnvironment();
+      setEnvironmentState(restoredEnvironment.environment);
+      setIsDev(restoredEnvironment.isDev);
       try {
         const [rawTokens, rawUser] = await Promise.all([getItem(TOKENS_KEY), getItem(USER_KEY)]);
         if (!rawTokens || !rawUser) {
@@ -215,7 +252,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         discovery,
       );
-      const newUser = await loadUser(newTokens);
+      const [newUser, newIsDev] = await Promise.all([loadUser(newTokens), loadIsDev(newTokens)]);
+      if (newIsDev !== null) {
+        setIsDev(newIsDev);
+        await saveIsDev(newIsDev);
+      }
       await persist(newTokens, newUser);
       setTokens(newTokens);
       setUser(newUser);
@@ -245,6 +286,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [tokens, setTokens, setUser]);
 
+  const setEnvironment = useCallback(async (next: Environment) => {
+    setError(null);
+    setEnvironmentState(next);
+    await saveEnvironment(next);
+  }, []);
+
   const getAccessToken = useCallback(
     async (forceRefresh = false) => {
       const current = tokensRef.current;
@@ -267,8 +314,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ status, user, error, busy, login, logout, getAccessToken }),
-    [status, user, error, busy, login, logout, getAccessToken],
+    () => ({
+      status,
+      user,
+      error,
+      busy,
+      login,
+      logout,
+      environment: environment ?? currentEnvironment(),
+      setEnvironment,
+      canPickEnvironment: isDev || (environment != null && environment.id !== 'prod'),
+      getAccessToken,
+    }),
+    [status, user, error, busy, login, logout, environment, setEnvironment, isDev, getAccessToken],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

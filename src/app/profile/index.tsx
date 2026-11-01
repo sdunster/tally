@@ -14,7 +14,7 @@ import { useUnits } from '@/units/UnitsContext';
 
 export default function Profile() {
   const c = usePalette();
-  const { user, logout } = useAuth();
+  const { user, logout, environment } = useAuth();
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
@@ -128,7 +128,10 @@ export default function Profile() {
         </Pressable>
       </View>
 
-      <Text style={[styles.version, { color: c.textMuted }]}>Tally {Constants.expoConfig?.version ?? ''}</Text>
+      <Text style={[styles.version, { color: c.textMuted }]}>
+        Tally {Constants.expoConfig?.version ?? ''}
+        {environment.id === 'prod' ? '' : ` · ${new URL(environment.issuer).host}`}
+      </Text>
     </ScrollView>
   );
 }

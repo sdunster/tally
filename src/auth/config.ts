@@ -1,15 +1,20 @@
 import Constants from 'expo-constants';
 
+import { currentEnvironment } from './environment';
+
 export type AuthConfig = {
-  issuer: string;
+  // The chosen environment's SESLogin site; see environment.ts.
+  readonly issuer: string;
   clientId: string;
   scopes: string[];
 };
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { auth?: Partial<AuthConfig> };
+const extra = (Constants.expoConfig?.extra ?? {}) as { auth?: Partial<Omit<AuthConfig, 'issuer'>> };
 
 export const authConfig: AuthConfig = {
-  issuer: extra.auth?.issuer ?? 'https://test.seslogin.com',
+  get issuer() {
+    return currentEnvironment().issuer;
+  },
   clientId: extra.auth?.clientId ?? 'tally',
   scopes: extra.auth?.scopes ?? ['seslogin'],
 };
