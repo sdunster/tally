@@ -96,6 +96,12 @@ export function contactTitle(c: Pick<Contact, 'units'>): string | null {
   return null;
 }
 
+// Whether the member's record comes from the SES directory, rather than being one only
+// SESLogin knows. Only directory records carry unit assignments.
+export function syncedFromSes(c: Pick<Contact, 'units'>): boolean {
+  return c.units.length > 0;
+}
+
 // The ids of the SESLogin units a member belongs to: their home unit and any others.
 export function contactLocationIds(c: Pick<Contact, 'locationId' | 'units'>): string[] {
   const ids = new Set<string>();
