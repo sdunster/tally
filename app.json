@@ -92,15 +92,8 @@
     },
     "extra": {
       "auth": {
-        "issuer": "https://test.seslogin.com",
         "clientId": "tally",
         "scopes": ["seslogin"]
-      },
-      "contacts": {
-        "syncUrl": "https://test.seslogin.com/api/v1/sync"
-      },
-      "api": {
-        "graphqlUrl": "https://test.seslogin.com/graphql"
       },
       "router": {
         "asyncRoutes": {

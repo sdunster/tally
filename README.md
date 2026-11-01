@@ -36,11 +36,10 @@ Tally uses native modules (secure storage, native tabs) and a custom `tally://` 
 
 ### Configuring SESLogin
 
-OAuth settings live in `app.json` under `expo.extra.auth`:
+OAuth settings live in `app.json` under `expo.extra.auth`; the issuer is the chosen [environment](#environments)'s SESLogin site:
 
 ```json
 "auth": {
-  "issuer": "https://test.seslogin.com",
   "clientId": "tally",
   "scopes": ["seslogin"]
 }
@@ -49,6 +48,17 @@ OAuth settings live in `app.json` under `expo.extra.auth`:
 SESLogin lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`) and signs people in to it as **members**, not users: anyone whose email SES has can sign in, at SESLogin's `/tally/sign-in` page, with a code emailed to them. Tally opens that page rather than the `authorization_endpoint` the metadata advertises (SESLogin's admin consent screen, which refuses Tally), on the same site. If the email is also a SESLogin user's, that user's units are added to the member's home unit. A SESLogin user with no member can't sign in. See "Tally sign-in" in SESLogin's `api/README.md`.
 
 The token endpoint comes from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the member's name (and the email of the SESLogin user signed in alongside them, if any) comes from SESLogin's `tallyViewer` query. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
+
+### Environments
+
+Tally signs in to SESLogin prod (`seslogin.com`) unless you're a developer. A SESLogin user with **Dev** set (`isDev`, set by a super user on the user's edit page) sees an **Environment** picker on the sign-in screen: Prod, Preprod (`preprod.seslogin.com`), QA (`qa.seslogin.com`) or Test (`test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
+
+- **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the member's name, so a SESLogin site that doesn't have the field yet doesn't break sign-in (the last answer is kept). The flag is remembered on the device, so a developer who signs out still sees the picker.
+- **Choosing:** the picker only shows while signed out, because a session belongs to one site. Sign out, pick, and sign in again. Signing out already deletes everything synced from the old site.
+- **Persisting:** the environment and the dev flag (`tally.environment` and `tally.environment.dev` in the keychain, or `localStorage` on web) are kept apart from the session, so both survive signing out and in. Anyone on an environment other than prod sees the picker even without the flag, so they can always get back.
+- **Seeing it:** Profile shows the site under the version number when it isn't prod.
+
+`EXPO_PUBLIC_GRAPHQL_URL` still overrides the GraphQL URL for a local SESLogin (see [Tasks](#tasks)).
 
 ### Trying the UI without SESLogin
 
@@ -69,7 +79,7 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`):
 
 - **Search** uses an FTS5 full-text index over name, preferred name, units, ranks and roles, capabilities, member number, email and phone numbers. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
-- **Sync** pulls SESLogin's cursor-based change feed, `/api/v1/sync` (`expo.extra.contacts.syncUrl` in `app.json`), on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
+- **Sync** pulls SESLogin's cursor-based change feed, `/api/v1/sync` on the chosen [environment](#environments), on sign-in, when the app returns to the foreground, every 15 minutes while it's open, and on pull-to-refresh. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
 - **Browsing** is by search only: with the search box empty the tab shows who is on call at your unit (see [On Call](#on-call)) instead of all 12,000 members. Anyone in one of the unit's roles is marked "On call: …" in search results.
 - **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
@@ -78,7 +88,7 @@ The endpoint's contract is in [`docs/sync-api.md`](docs/sync-api.md).
 
 ## Tasks
 
-Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and read through its GraphQL API (`expo.extra.api.graphqlUrl` in `app.json`; SESLogin's `api/README.md` has a "Tasks" section that describes the API).
+Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and read through its GraphQL API (`/graphql` on the chosen [environment](#environments); SESLogin's `api/README.md` has a "Tasks" section that describes the API).
 
 - **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit, complete or delete a task, and manage the unit's lists.
 - **Due** is the main view. It shows every task that is due today or earlier, overdue ones first. **Scheduled** shows tasks with a later start date, so they can be checked or changed before they appear.
@@ -101,7 +111,7 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Search:** the search bar filters the notes shown by title, ignoring case.
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
-- SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Notifications
 
@@ -123,7 +133,7 @@ On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Cont
 - **People:** a role with anyone in it has one **primary**, the first to contact, and any number of **secondaries**. Each shows call, text and email buttons for whatever the contacts database has for them, and the role shows when its people last changed. People are chosen by searching the contacts, so a member of another unit can cover a duty. Taking out the primary moves the first secondary up; **Make primary** swaps them.
 - **Units:** tap the unit name at the top to switch unit. Tally remembers the choice and otherwise starts at the unit of the member your account is linked to. The same unit's roles show at the top of Contacts, where a search also narrows them by role name.
 - **Saving:** if someone else saved the same role after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
-- SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Equipment
 
@@ -135,7 +145,7 @@ Equipment is a register of a unit's gear, shared by everyone at the unit. Like N
 - **The log:** tap an item to see its status and its log, newest first. **Change status** asks for the new status and a comment saying why, both required; the change and the comment go in the log. **I've checked it** adds a log entry saying you checked it, with an optional comment, and doesn't change the status. Adding equipment logs the status it starts in, with an optional comment.
 - **Getting it fixed:** after you mark an item as having an issue or out of service (or add it in one of those statuses), Tally offers to add a task to get it fixed, at the item's unit. The task's title, details (what happened, when, who by and why) and list (one named for the item's type, like "Vehicles", or a general one like "Equipment" or "Maintenance", if the unit has one) are filled in for you to change. **Skip** adds nothing.
 - **Editing:** **Edit** changes the type, name and description, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
-- SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Reservations
 
@@ -148,7 +158,7 @@ Reservations lets anyone at a unit book one or more pieces of the unit's equipme
 - **Changing:** tap a reservation to change any of it or **Cancel reservation**. Who it's for stays as it was unless you change it, so editing a reservation made for other members keeps them (even any deleted since). Members added in an edit are notified; those already on it aren't told again. If someone else saved the same reservation after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - **Managing equipment:** the **Equipment** button next to the unit name, and **Manage equipment** under the equipment in the form, open the Equipment app on the same unit to add, edit or retire equipment.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- SESLogin only has the reservations table in its test environment so far, so Reservations works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the reservations table in its test environment so far, so Reservations works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Calendar
 
@@ -162,7 +172,7 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 - **Repeats:** **Daily** or **Weekly** (on the weekday it starts), either forever or, with **Stop repeating**, up to and including a last day. A repeating event can last at most one repeat (a day, or a week). Timed repeats keep their Sydney time across daylight saving. Changing or deleting a repeating event changes or deletes every time it repeats; there are no one-off exceptions yet.
 - **Changing:** tap an event to change any of it or **Delete event**. If someone else saved the same event after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Tapping a reservation opens it in Reservations.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Unit Map
 
@@ -177,7 +187,7 @@ The Unit Map is a map of places shared by everyone at a unit: staging areas, haz
 - **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
 - **Members sharing their location** with the unit (see [Locate](#locate)) show as purple circles with their initials, with a shaded circle for how accurate the position is; tap one for its details and directions. The bar at the top counts them, and the map refreshes them every 30 seconds.
-- SESLogin only has the Map tables in its test environment so far, so the Unit Map works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the Map tables in its test environment so far, so the Unit Map works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Unit Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key before its map will show. The key isn't in the repo: `app.config.ts` reads it from `GOOGLE_MAPS_API_KEY`. For local builds, put `GOOGLE_MAPS_API_KEY=<your key>` in `.env.local` (git ignores it). EAS Build gets it from the project's EAS environment variable of the same name (`npx eas-cli@latest env:set --name GOOGLE_MAPS_API_KEY --value <key> --environment development --environment preview --environment production --visibility sensitive`). In Google Cloud, limit the key to the Maps SDK for Android and to package `com.sdunster.tally` with your signing certificates' SHA-1 fingerprints. The web preview has no map: it lists the pins instead.
 
@@ -193,7 +203,7 @@ Locate lets a member share where they are with their unit's members for a while,
 - **In the background:** in a development or store build, Tally keeps sending with the app in the background, using a background location task (`expo-location` with `expo-task-manager`). It only needs "while using" location permission, because you start it yourself: iOS shows the blue location indicator, and Android shows a "Sharing your location" notification. Expo Go can't run background tasks, so there Tally sends only while it's open, and catches up when you come back to it; Locate says to keep Tally open. Force-quitting Tally stops sending (you fade off the map 7 minutes later); opening it again before the share ends picks it up again.
 - **When it stops:** Tally shows a system notification, "Stopped sharing your location". The one for the time running out is scheduled when you start, so it appears on time even if Tally is suspended. Stopping yourself, signing out, or the share being stopped from another device shows one straight away. Tally asks for notification permission when you first share; saying no only means no notification.
 - **Privacy:** SESLogin only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Starting and stopping go in SESLogin's audit log; positions don't.
-- SESLogin only has the Locate table in its test environment so far, so Locate works against `test.seslogin.com` (the default) and a local SESLogin.
+- SESLogin only has the Locate table in its test environment so far, so Locate works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 `expo-location`, `expo-task-manager` and `expo-notifications` are all in Expo Go, so nothing here needs a custom native module. A development build needs a new build after pulling this change, for the background location mode (`UIBackgroundModes: location` on iOS, a location foreground service on Android, both set by the `expo-location` config plugin in `app.json`).
 
