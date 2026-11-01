@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dialable } from '@/components/ContactActions';
+import { useDirectory } from '@/directory/DirectoryContext';
+import { formatAddress } from '@/directory/format';
+import type { DirectoryUnit } from '@/directory/types';
 import { ShareDetails } from '@/locate/components/ShareDetails';
 import { initials } from '@/locate/format';
 import { LOCATE_COLOR, type LocationShare } from '@/locate/types';
@@ -161,6 +165,77 @@ function ShareCard({ share, c, onClose }: { share: LocationShare; c: Palette; on
   );
 }
 
+// Every unit's HQ from the directory is drawn too, under the pins and shares; their
+// marker IDs are kept apart as well.
+const UNIT_PREFIX = 'unit:';
+
+// Dark, so HQs stand apart from the layer colours, the accent and Locate's purple.
+const UNIT_HQ_COLOR = '#212529';
+
+type PositionedUnit = DirectoryUnit & LatLng;
+
+function hasPosition(u: DirectoryUnit): u is PositionedUnit {
+  return u.latitude != null && u.longitude != null;
+}
+
+// A tapped unit HQ: where it is, and ways to get there, call it or see its details.
+function UnitCard({ unit, c, onClose }: { unit: PositionedUnit; c: Palette; onClose: () => void }) {
+  const address = formatAddress(unit.address);
+  const tel = dialable(unit.phone);
+  const meta = [unit.code, 'Unit HQ'].filter(Boolean).join('  ·  ');
+
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface }]}>
+      <View style={styles.cardHeader}>
+        <Ionicons name="business" size={22} color={c.accent} style={styles.cardIcon} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.cardTitle, { color: c.text }]} numberOfLines={2}>
+            {unit.name}
+          </Text>
+          <Text style={[styles.cardMeta, { color: c.textMuted }]}>{meta}</Text>
+        </View>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}>
+          <Ionicons name="close-circle" size={26} color={c.textMuted} />
+        </Pressable>
+      </View>
+      {address ? (
+        <View style={styles.cardRow}>
+          <Ionicons name="location-outline" size={16} color={c.textMuted} />
+          <Text style={[styles.cardText, { color: c.text }]}>{address}</Text>
+        </View>
+      ) : null}
+      <View style={styles.cardActions}>
+        <Pressable
+          onPress={() => Linking.openURL(directionsUrl(unit)).catch((e) => showError('Couldn’t open directions', e))}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="navigate-outline" size={18} color={c.accentText} />
+          <Text style={[styles.actionText, { color: c.accentText }]}>Directions</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: '/unit', params: { id: unit.id } })}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="information-circle-outline" size={18} color={c.text} />
+          <Text style={[styles.actionText, { color: c.text }]}>Details</Text>
+        </Pressable>
+        {tel ? (
+          <Pressable
+            onPress={() => Linking.openURL(`tel:${tel}`).catch((e) => showError('Couldn’t make the call', e))}
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${unit.name}`}
+            style={({ pressed }) => [styles.iconAction, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="call-outline" size={18} color={c.text} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export default function UnitMap() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -168,6 +243,10 @@ export default function UnitMap() {
   const { location, layer, layers, locations, error: contextError, reload } = useMapContext();
   const { pins, key, error, refresh } = useMapPins();
   const { shares, error: sharesError } = useLocationShares(location?.id);
+  const { units } = useDirectory();
+  const hqs = useMemo(() => (units ?? []).filter(hasPosition), [units]);
+  // The selected unit's own HQ, framed along with its pins.
+  const home = hqs.find((u) => u.id === location?.id) ?? null;
   // A share to show, when opened from Locate.
   const { share: focusShare } = useLocalSearchParams<{ share?: string }>();
   const showsUserLocation = useUserLocation();
@@ -191,13 +270,16 @@ export default function UnitMap() {
   const selectedShare = selectedId?.startsWith(SHARE_PREFIX)
     ? (shares?.find((s) => SHARE_PREFIX + s.id === selectedId) ?? null)
     : null;
+  const selectedUnit = selectedId?.startsWith(UNIT_PREFIX)
+    ? (hqs.find((u) => UNIT_PREFIX + u.id === selectedId) ?? null)
+    : null;
 
-  // Frame the pins, shares and this device whenever a different unit or layer has loaded
-  // (or failed to), or go to the share opened from Locate.
+  // Frame the pins, shares, the unit's HQ and this device whenever a different unit or
+  // layer has loaded (or failed to), or go to the share opened from Locate.
   useEffect(() => {
     if ((!pins && !error) || (!shares && !sharesError) || here === undefined) return;
     const focus = focusShare ? shares?.find((s) => s.id === focusShare) : undefined;
-    const fitKey = `${key}|${focus?.id ?? ''}|${here ? 'here' : ''}`;
+    const fitKey = `${key}|${focus?.id ?? ''}|${home ? 'home' : ''}|${here ? 'here' : ''}`;
     if (fitted.current === fitKey) return;
     fitted.current = fitKey;
     if (focus) {
@@ -205,9 +287,9 @@ export default function UnitMap() {
       return;
     }
     // A selection from the last unit or layer matches nothing here, so shows no card.
-    const points: LatLng[] = [...(pins ?? []), ...(shares ?? []), ...(here ? [here] : [])];
+    const points: LatLng[] = [...(pins ?? []), ...(shares ?? []), ...(home ? [home] : []), ...(here ? [here] : [])];
     if (points.length > 0) map.current?.setCamera(cameraFor(points));
-  }, [pins, error, shares, sharesError, here, key, focusShare]);
+  }, [pins, error, shares, sharesError, home, here, key, focusShare]);
 
   // Zoom in on this device, asking for permission if it hasn't been given yet.
   const showMe = async () => {
@@ -223,14 +305,26 @@ export default function UnitMap() {
   };
 
   const layerIds = layers.map((l) => l.id);
-  const markers: MapMarker[] = (pins ?? []).map((p) => ({
-    id: p.id,
-    title: p.title,
-    latitude: p.latitude,
-    longitude: p.longitude,
-    color: layerColor(layerIds, p.layer?.id ?? null, c.accent),
-    icon: pinTypeInfo(p.type)?.icon,
+  // Unit HQs first, so the pins and shares draw over them. A unit without a code shows a
+  // building.
+  const markers: MapMarker[] = hqs.map((u) => ({
+    id: UNIT_PREFIX + u.id,
+    title: u.name,
+    latitude: u.latitude,
+    longitude: u.longitude,
+    color: UNIT_HQ_COLOR,
+    ...(u.code ? { label: u.code } : { icon: 'business' as const }),
   }));
+  for (const p of pins ?? []) {
+    markers.push({
+      id: p.id,
+      title: p.title,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      color: layerColor(layerIds, p.layer?.id ?? null, c.accent),
+      icon: pinTypeInfo(p.type)?.icon,
+    });
+  }
   // Members sharing their location, on top of the pins. One that has stopped sharing
   // but still shows (for 7 minutes after its last update) is grey.
   for (const s of shares ?? []) {
@@ -366,6 +460,8 @@ export default function UnitMap() {
           <PinCard pin={selected} c={c} onClose={() => setSelectedId(null)} />
         ) : selectedShare ? (
           <ShareCard share={selectedShare} c={c} onClose={() => setSelectedId(null)} />
+        ) : selectedUnit ? (
+          <UnitCard unit={selectedUnit} c={c} onClose={() => setSelectedId(null)} />
         ) : status ? (
           <View style={[styles.status, { backgroundColor: c.surface }]}>{status}</View>
         ) : null}
