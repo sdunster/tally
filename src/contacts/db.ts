@@ -443,3 +443,12 @@ export async function countUnitMembers(db: SQLiteDatabase, locationId: string): 
   );
   return row?.n ?? 0;
 }
+
+// countUnitMembers for every unit at once, by location id. Units without members are
+// missing.
+export async function countMembersByUnit(db: SQLiteDatabase): Promise<Map<string, number>> {
+  const rows = await db.getAllAsync<{ id: string; n: number }>(
+    'SELECT location_id AS id, COUNT(*) AS n FROM contact_locations GROUP BY location_id',
+  );
+  return new Map(rows.map((r) => [r.id, r.n]));
+}

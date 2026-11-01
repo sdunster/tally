@@ -13,6 +13,10 @@ export type Palette = {
   // Between warning and danger: something is wrong, but not enough to stop work.
   caution: string;
   info: string;
+  // An orange and a green dark enough in light mode for small text and the badges'
+  // cut-out letters, which the SES orange accent and `success` aren't.
+  orange: string;
+  green: string;
 };
 
 // SES orange is used as the accent in both schemes; everything else adapts.
@@ -32,6 +36,8 @@ export const light: Palette = {
   warning: '#C98A00',
   caution: '#E8590C',
   info: '#2B6CD4',
+  orange: '#B85400',
+  green: '#22803D',
 };
 
 export const dark: Palette = {
@@ -48,4 +54,6 @@ export const dark: Palette = {
   warning: '#F0B429',
   caution: '#FF8A4C',
   info: '#6EA0FF',
+  orange: '#FF8A4C',
+  green: '#4CC46F',
 };
