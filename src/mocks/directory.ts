@@ -22,8 +22,16 @@ const seeds: Seed[] = [
   ['wollongong', 'Wollongong Unit', 'WOL', 'Wollongong', '2500', -34.4278, 150.8931],
 ];
 
-const ACCREDITATIONS = ['Flood Rescue', 'General Land Rescue', 'Vertical Rescue'];
-const STATUSES = ['Accredited', 'Not Applicable', 'Accredited', 'Provisional'];
+const ACCREDITATIONS = [
+  'Flood Rescue in Water',
+  'Flood Rescue on Water',
+  'GLR',
+  'CFR',
+  'Road Crash Rescue',
+  'Vertical Rescue',
+  'Large Animal Rescue',
+];
+const STATUSES = ['Available', 'Not Applicable', 'Available', 'Provisional', 'Available'];
 
 const units: DirectoryUnit[] = seeds.map(([id, name, code, suburb, postcode, latitude, longitude], i) => {
   const line1 = `${10 + i * 7} Example Street`;
@@ -48,7 +56,7 @@ const units: DirectoryUnit[] = seeds.map(([id, name, code, suburb, postcode, lat
     email: `${id}@example.com`,
     accreditations: ACCREDITATIONS.map((type, j) => {
       const status = STATUSES[(i + j) % STATUSES.length];
-      return status === 'Accredited' ? { type, status, number: `${code}-${j + 1}` } : { type, status };
+      return status === 'Available' ? { type, status, number: `${code}-${j + 1}` } : { type, status };
     }),
   };
 });

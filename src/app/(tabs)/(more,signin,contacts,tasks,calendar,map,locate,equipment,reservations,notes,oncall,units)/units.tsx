@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,16 +14,43 @@ import {
 } from 'react-native';
 
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { useContactsSync } from '@/contacts/ContactsContext';
+import { countMembersByUnit } from '@/contacts/db';
+import { shortAccreditations } from '@/directory/accreditations';
 import { useDirectory } from '@/directory/DirectoryContext';
 import { matchesUnit } from '@/directory/search';
+import { UnitSubtitle } from '@/directory/UnitSubtitle';
 import { usePalette } from '@/theme/useTheme';
 
+// How many members the directory on this device lists at each unit, by location id. Null
+// until counted.
+function useMemberCounts(): Map<string, number> | null {
+  const db = useSQLiteContext();
+  const { version } = useContactsSync();
+  const [counts, setCounts] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    countMembersByUnit(db).then(
+      (m) => {
+        if (!cancelled) setCounts(m);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [db, version]);
+  return counts;
+}
+
 // Every unit in the state (and the zones and State Headquarters), searchable by name or
-// code. Tapping one opens its details.
+// code. Each shows its member count and available
+// rescue accreditations. Tapping one opens its details.
 export default function Units() {
   const c = usePalette();
   const { units, error, refreshing, refresh } = useDirectory();
   const [search, setSearch] = useState('');
+  const members = useMemberCounts();
 
   if (!units) {
     return (
@@ -104,11 +132,12 @@ export default function Units() {
               <Text style={[styles.itemText, { color: c.text }]} numberOfLines={1}>
                 {item.name}
               </Text>
-              {item.address?.suburb ? (
-                <Text style={[styles.itemSub, { color: c.textMuted }]} numberOfLines={1}>
-                  {item.address.suburb}
-                </Text>
-              ) : null}
+              <UnitSubtitle
+                members={members ? (members.get(item.id) ?? 0) : undefined}
+                accreditations={shortAccreditations(item.accreditations)}
+                background={c.surface}
+                c={c}
+              />
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
           </Pressable>
@@ -131,6 +160,5 @@ const styles = StyleSheet.create({
   code: { width: 48, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   codeText: { fontSize: 13, fontWeight: '700', letterSpacing: 1 },
   itemText: { fontSize: 16 },
-  itemSub: { fontSize: 13, marginTop: 1 },
   empty: { textAlign: 'center', fontSize: 15, marginTop: 16 },
 });

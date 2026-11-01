@@ -70,18 +70,32 @@ const ROLES = [
   'Peer Support',
   'Logistics Officer',
 ];
+// As SES sends them: the code is the name and the full name is the description.
 // prettier-ignore
 const CAPABILITIES: CapabilityTag[] = [
-  { id: 3, name: 'Storm Damage Operations', description: 'Roof repairs, tarping and tree removal' },
-  { id: 7, name: 'Flood Rescue Level 1', description: 'Land-based flood rescue' },
-  { id: 8, name: 'Flood Rescue Level 2' },
-  { id: 12, name: 'Chainsaw', description: 'Cross-cutting and felling' },
-  { id: 15, name: 'Working Safely at Heights' },
-  { id: 21, name: 'General Land Rescue' },
-  { id: 22, name: 'Vertical Rescue' },
-  { id: 30, name: 'Driver Authority' },
-  { id: 41, name: 'Radio Operator' },
-  { id: 52, name: 'First Aid' },
+  { id: 101, name: 'JR', description: 'Job Ready' },
+  { id: 102, name: 'FO', description: 'Field Operator Foundations' },
+  { id: 103, name: 'FIELD-ACC', description: 'Field Operator' },
+  { id: 104, name: 'FTL-ACC', description: 'Field Team leader' },
+  { id: 105, name: 'BEAF-ACC', description: 'beacon Field User' },
+  { id: 106, name: 'SWDG-ACC', description: 'Storm and Water Damage (Ground) Operator' },
+  { id: 107, name: 'SWDH-ACC', description: 'Storm and Water Damage (Heights) Operator' },
+  { id: 108, name: 'CL1-ACC', description: 'Chainsaw Level 1 (Cross cut) Operator' },
+  { id: 109, name: 'CL2-ACC', description: 'Chainsaw Level 2 (Felling) Operator' },
+  { id: 110, name: 'FRL1-ACC', description: 'Land based Flood Rescue Operator (FRL1)' },
+  { id: 111, name: 'BOAT-ACC', description: 'Boat Operator' },
+  { id: 112, name: 'FRL2-ACC', description: 'On Water Flood Rescue Operator (FRL2)' },
+  { id: 113, name: 'FRL3-ACC', description: 'In Water Flood Rescue Operator (FRL3)' },
+  { id: 114, name: 'LS-ACC', description: 'Land Search Operator' },
+  { id: 115, name: 'RCR-ACC', description: 'Road Crash Rescue Operator' },
+  { id: 116, name: 'GLR2-ACC', description: 'General Land Rescue Operator' },
+  { id: 117, name: 'LAR-ACC', description: 'Large Animal Rescue Operator' },
+  { id: 118, name: 'VR-ACC2', description: 'Vertical Rescue Operator' },
+  { id: 119, name: 'CFR-ACC', description: 'Community First Responder' },
+  { id: 120, name: 'DRL1-ACC', description: 'Driver Authorisation Level 1' },
+  { id: 121, name: 'DRL2-ACC', description: 'Driver Authorisation Level 2' },
+  { id: 122, name: 'HCV1-ACC', description: 'High Clearance Vehicles - Logistics driver' },
+  { id: 123, name: 'HCV2-ACC', description: 'High Clearance Vehicles - Operational Driver (General)' },
 ];
 
 const NICKNAMES: Record<string, string> = {
