@@ -34,7 +34,7 @@ Accept-Encoding: gzip
 ## Sync loop
 
 - **Full sync:** no cursor. Keep calling with `nextCursor` while `hasMore` is true. When it finishes, drop any stored contact not received: a full sync sends no tombstones. Tally does this with a generation number on each row.
-- **Delta:** call with the stored `nextCursor`, repeating while `hasMore`. Tally syncs on sign-in, on returning to the foreground, every 15 minutes while open, and on pull-to-refresh.
+- **Delta:** call with the stored `nextCursor`, repeating while `hasMore`. Tally syncs automatically when its copy is over 24 hours old, checking on sign-in, on returning to the foreground and every minute while open. Pull-to-refresh and Profile → Update Now sync straight away.
 - **Timing:** a change can take about 30 seconds to appear, because the server holds back the most recent 30 seconds of writes.
 - Each page is committed in one transaction with its cursor, so an interrupted sync resumes where it stopped.
 

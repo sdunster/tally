@@ -12,7 +12,7 @@ export const contactsConfig: ContactsConfig = {
 };
 
 // How stale the local copy may get before an automatic sync while the app is open.
-export const SYNC_INTERVAL_MS = 15 * 60 * 1000;
+export const SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // Contacts requested per page (the server allows 1–2000). It may return fewer.
 export const SYNC_PAGE_SIZE = 1000;

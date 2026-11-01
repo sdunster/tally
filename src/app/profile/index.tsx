@@ -5,12 +5,76 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
+import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import { openPrivacyPolicy } from '@/legal';
 import { stopSharingForSignOut } from '@/locate/sharer';
 import { badgeLabel } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
+
+function formatSyncedAt(at: number): string {
+  return new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function lastSyncText({ lastSync }: ContactsSyncStatus): string {
+  if (!lastSync) return '—';
+  if (lastSync.full) return `Full download · ${lastSync.received.toLocaleString()}`;
+  if (!lastSync.received) return 'No changes';
+  return lastSync.received === 1 ? '1 change' : `${lastSync.received.toLocaleString()} changes`;
+}
+
+function syncButtonText({ syncing, progress }: ContactsSyncStatus): string {
+  if (!syncing) return 'Update Now';
+  const { received = 0, total } = progress ?? {};
+  if (total) return `Updating… ${Math.min(received, total).toLocaleString()} of ${total.toLocaleString()}`;
+  return 'Updating…';
+}
+
+function syncFootnote(s: ContactsSyncStatus): string {
+  if (s.error) return `Couldn’t update: ${s.error}`;
+  return 'Members and units are kept on this device so Contacts and Units work offline. They update automatically once a day when you open the app.';
+}
+
+// What the contacts and units sync has stored on the device.
+function OfflineData() {
+  const c = usePalette();
+  const { status, syncNow } = useContactsSync();
+  const rows: [string, string][] = [
+    ['Members', status.count.toLocaleString()],
+    ['Units', status.unitCount.toLocaleString()],
+    ['Last updated', status.lastSyncedAt ? formatSyncedAt(status.lastSyncedAt) : 'Never'],
+    ['Last update', lastSyncText(status)],
+  ];
+
+  return (
+    <View style={styles.section}>
+      <Text style={[styles.sectionTitle, { color: c.textMuted }]}>OFFLINE DATA</Text>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        {rows.map(([label, value]) => (
+          <View key={label} style={[styles.row, styles.separated, { borderColor: c.border }]}>
+            <Text style={[styles.rowLabel, { color: c.text }]}>{label}</Text>
+            <Text style={[styles.rowValue, styles.statValue, { color: c.textMuted }]} numberOfLines={1}>
+              {value}
+            </Text>
+          </View>
+        ))}
+        <Pressable
+          onPress={() => void syncNow()}
+          disabled={status.syncing}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: status.syncing, busy: status.syncing }}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: status.syncing ? c.textMuted : c.accent }]}>
+            {syncButtonText(status)}
+          </Text>
+        </Pressable>
+      </View>
+      <Text style={[styles.footnote, { color: status.error ? c.danger : c.textMuted }]}>{syncFootnote(status)}</Text>
+    </View>
+  );
+}
 
 export default function Profile() {
   const c = usePalette();
@@ -111,6 +175,8 @@ export default function Profile() {
         </View>
       ) : null}
 
+      <OfflineData />
+
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable
           onPress={openPrivacyPolicy}
@@ -149,8 +215,11 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   rowLabel: { fontSize: 16 },
   rowValue: { fontSize: 16, flexShrink: 1 },
+  statValue: { marginLeft: 16 },
+  separated: { borderBottomWidth: StyleSheet.hairlineWidth },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, marginLeft: 16 },
   section: { gap: 6 },
+  sectionTitle: { fontSize: 13, paddingHorizontal: 16 },
   footnote: { fontSize: 13, paddingHorizontal: 16 },
   badge: {
     minWidth: 22,

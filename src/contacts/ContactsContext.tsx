@@ -1,4 +1,4 @@
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -8,16 +8,34 @@ import { mockFetchPage } from '@/mocks/contacts';
 
 import { createFetchPage } from './api';
 import { SYNC_INTERVAL_MS, SYNC_PAGE_SIZE } from './config';
-import { clearContacts, countContacts } from './db';
-import { lastSyncedAt as readLastSyncedAt, syncContacts, type SyncProgress } from './sync';
+import { clearContacts, countContacts, countUnits } from './db';
+import { readLastSync, syncContacts, type LastSync, type SyncProgress } from './sync';
 
 export type ContactsSyncStatus = {
   syncing: boolean;
   progress: SyncProgress | null;
   lastSyncedAt: number | null;
+  lastSync: LastSync | null;
   error: string | null;
   count: number;
+  unitCount: number;
 };
+
+const EMPTY_STATUS: ContactsSyncStatus = {
+  syncing: false,
+  progress: null,
+  lastSyncedAt: null,
+  lastSync: null,
+  error: null,
+  count: 0,
+  unitCount: 0,
+};
+
+// What's stored on the device, for the status.
+async function readStored(db: SQLiteDatabase) {
+  const [count, unitCount, lastSync] = await Promise.all([countContacts(db), countUnits(db), readLastSync(db)]);
+  return { count, unitCount, lastSync, lastSyncedAt: lastSync?.at ?? null };
+}
 
 type ContactsContextValue = {
   status: ContactsSyncStatus;
@@ -35,13 +53,7 @@ const RETRY_AFTER_ERROR_MS = 60 * 1000;
 export function ContactsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { status: authStatus, getAccessToken } = useAuth();
-  const [status, setStatus] = useState<ContactsSyncStatus>({
-    syncing: false,
-    progress: null,
-    lastSyncedAt: null,
-    error: null,
-    count: 0,
-  });
+  const [status, setStatus] = useState<ContactsSyncStatus>(EMPTY_STATUS);
   const [version, setVersion] = useState(0);
   const running = useRef<Promise<void> | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -65,14 +77,14 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
             setVersion((v) => v + 1);
           },
         });
-        const [count, at] = await Promise.all([countContacts(db), readLastSyncedAt(db)]);
-        lastSuccess.current = at;
-        setStatus({ syncing: false, progress: null, lastSyncedAt: at, error: null, count });
+        const stored = await readStored(db);
+        lastSuccess.current = stored.lastSyncedAt;
+        setStatus({ ...EMPTY_STATUS, ...stored });
       } catch (e) {
         if (controller.signal.aborted) return;
-        const count = await countContacts(db).catch(() => 0);
+        const stored = await readStored(db).catch(() => null);
         const message = e instanceof Error ? e.message : 'Contacts sync failed';
-        setStatus((s) => ({ ...s, syncing: false, progress: null, error: message, count }));
+        setStatus((s) => ({ ...s, ...stored, syncing: false, progress: null, error: message }));
       } finally {
         if (abort.current === controller) abort.current = null;
         running.current = null;
@@ -101,15 +113,15 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
         lastSuccess.current = null;
         lastAttempt.current = 0;
         if (!cancelled) {
-          setStatus({ syncing: false, progress: null, lastSyncedAt: null, error: null, count: 0 });
+          setStatus(EMPTY_STATUS);
           setVersion((v) => v + 1);
         }
         return;
       }
-      const [count, at] = await Promise.all([countContacts(db), readLastSyncedAt(db)]);
-      lastSuccess.current = at;
+      const stored = await readStored(db);
+      lastSuccess.current = stored.lastSyncedAt;
       if (cancelled) return;
-      setStatus((s) => ({ ...s, count, lastSyncedAt: at }));
+      setStatus((s) => ({ ...s, ...stored }));
       syncIfStale();
     })();
     return () => {

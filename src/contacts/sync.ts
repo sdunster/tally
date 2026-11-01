@@ -26,7 +26,8 @@ export async function syncContacts(
   const storedFull = await getState(db, 'fullGeneration');
   let fullGeneration = storedFull != null ? Number(storedFull) : cursor == null ? generation + 1 : null;
   let restarted = false;
-  let received = 0;
+  // Counted across pages, so a sync resumed after an interruption reports all it received.
+  let received = Number((await getState(db, 'received')) ?? 0);
   // The server sends `total` on a full sync's first page only.
   let total: number | undefined;
 
@@ -53,6 +54,7 @@ export async function syncContacts(
     const writeGeneration = fullGeneration ?? generation;
     const nextGeneration = finished && fullGeneration != null ? fullGeneration : generation;
     const nextFull = finished ? null : fullGeneration;
+    const nextReceived = received + page.contacts.length;
 
     await writeTransaction(db, async (txn) => {
       await applyPage(txn, page.contacts, writeGeneration);
@@ -62,21 +64,39 @@ export async function syncContacts(
         cursor: page.nextCursor,
         generation: nextGeneration,
         fullGeneration: nextFull,
-        ...(finished ? { lastSyncedAt: Date.now() } : {}),
+        ...(finished
+          ? {
+              received: null,
+              lastSyncedAt: Date.now(),
+              lastSyncReceived: nextReceived,
+              lastSyncFull: fullGeneration != null ? 1 : 0,
+            }
+          : { received: nextReceived }),
       });
     });
 
     cursor = page.nextCursor;
     generation = nextGeneration;
     fullGeneration = nextFull;
-    received += page.contacts.length;
+    received = nextReceived;
     total = page.total ?? total;
     onPage?.({ received, total });
     if (finished) return;
   }
 }
 
-export async function lastSyncedAt(db: SQLiteDatabase): Promise<number | null> {
-  const value = await getState(db, 'lastSyncedAt');
-  return value ? Number(value) : null;
+export type LastSync = {
+  at: number;
+  // Contacts and tombstones received, all of them for a full sync.
+  received: number;
+  full: boolean;
+};
+
+export async function readLastSync(db: SQLiteDatabase): Promise<LastSync | null> {
+  const [at, received, full] = await Promise.all([
+    getState(db, 'lastSyncedAt'),
+    getState(db, 'lastSyncReceived'),
+    getState(db, 'lastSyncFull'),
+  ]);
+  return at ? { at: Number(at), received: Number(received ?? 0), full: full === '1' } : null;
 }
