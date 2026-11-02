@@ -51,11 +51,11 @@ The token endpoint comes from the issuer's `/.well-known/oauth-authorization-ser
 
 ### Environments
 
-Tally signs in to SESLogin prod (`seslogin.com`) unless you're a developer. A SESLogin user with **Dev** set (`isDev`, set by a super user on the user's edit page) sees an **Environment** picker on the sign-in screen: Prod, Preprod (`preprod.seslogin.com`), QA (`qa.seslogin.com`) or Test (`test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
+Tally signs in to SESLogin prod (`seslogin.com`) unless you're a developer. A SESLogin user with **Dev** set (`isDev`, set by a super user on the user's edit page) sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, Preprod (`preprod.seslogin.com`), QA (`qa.seslogin.com`) or Test (`test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
 
-- **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the member's name, so a SESLogin site that doesn't have the field yet doesn't break sign-in (the last answer is kept). The flag is remembered on the device, so a developer who signs out still sees the picker.
-- **Choosing:** the picker only shows while signed out, because a session belongs to one site. Sign out, pick, and sign in again. Signing out already deletes everything synced from the old site.
-- **Persisting:** the environment and the dev flag (`tally.environment` and `tally.environment.dev` in the keychain, or `localStorage` on web) are kept apart from the session, so both survive signing out and in. Anyone on an environment other than prod sees the picker even without the flag, so they can always get back.
+- **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the member's name, so a SESLogin site that doesn't have the field yet doesn't break sign-in (the last answer is kept).
+- **Choosing:** the picker only shows while signed out, because a session belongs to one site. Once turned on it stays on, across sign-outs, until **Hide environment selector at login** in Profile turns it off. Signing out already deletes everything synced from the old site.
+- **Persisting:** the environment, the dev flag and the picker setting (`tally.environment`, `tally.environment.dev` and `tally.environment.picker` in the keychain, or `localStorage` on web) are kept apart from the session, so they survive signing out and in. Anyone on an environment other than prod sees the picker even with it turned off, so they can always get back.
 - **Seeing it:** Profile shows the site under the version number when it isn't prod.
 
 `EXPO_PUBLIC_GRAPHQL_URL` still overrides the GraphQL URL for a local SESLogin (see [Tasks](#tasks)).

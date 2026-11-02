@@ -14,7 +14,14 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { apiConfig } from '@/api/config';
 
 import { authConfig, mockAuth } from './config';
-import { currentEnvironment, loadEnvironment, saveEnvironment, saveIsDev, type Environment } from './environment';
+import {
+  currentEnvironment,
+  loadEnvironment,
+  saveEnvironment,
+  saveIsDev,
+  savePickerEnabled,
+  type Environment,
+} from './environment';
 import { deleteItem, getItem, setItem } from './storage';
 import type { User } from './user';
 
@@ -37,9 +44,15 @@ type AuthContextValue = {
   // The SESLogin site to sign in to. Only changes while signed out.
   environment: Environment;
   setEnvironment: (environment: Environment) => Promise<void>;
-  // Whether the sign-in screen offers other environments: to developers, and to anyone
-  // still on one, so they can get back to prod.
+  // Whether the sign-in screen offers other environments: once a developer has turned the
+  // picker on, and to anyone still on one, so they can get back to prod.
   canPickEnvironment: boolean;
+  // Whether the last person to sign in is a SESLogin developer (`isDev`).
+  isDev: boolean;
+  // Whether the picker has been turned on from Profile. It stays on, across sign-outs,
+  // until turned off again.
+  environmentPickerEnabled: boolean;
+  setEnvironmentPickerEnabled: (enabled: boolean) => Promise<void>;
   // A current access token for calling SESLogin APIs, refreshed first if it has expired
   // (or always, with `forceRefresh`). Null when signed out.
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
@@ -174,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [environment, setEnvironmentState] = useState<Environment | null>(null);
   const [isDev, setIsDev] = useState(false);
+  const [pickerEnabled, setPickerEnabled] = useState(false);
   // Mirrors of the state above for getAccessToken, which must see the latest values
   // (even from children's effects in the same commit) without changing identity.
   const tokensRef = useRef<TokenResponse | null>(null);
@@ -194,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const restoredEnvironment = await loadEnvironment();
       setEnvironmentState(restoredEnvironment.environment);
       setIsDev(restoredEnvironment.isDev);
+      setPickerEnabled(restoredEnvironment.pickerEnabled);
       try {
         const [rawTokens, rawUser] = await Promise.all([getItem(TOKENS_KEY), getItem(USER_KEY)]);
         if (!rawTokens || !rawUser) {
@@ -292,6 +307,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveEnvironment(next);
   }, []);
 
+  const setEnvironmentPickerEnabled = useCallback(async (enabled: boolean) => {
+    setPickerEnabled(enabled);
+    await savePickerEnabled(enabled);
+  }, []);
+
   const getAccessToken = useCallback(
     async (forceRefresh = false) => {
       const current = tokensRef.current;
@@ -323,10 +343,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       environment: environment ?? currentEnvironment(),
       setEnvironment,
-      canPickEnvironment: isDev || (environment != null && environment.id !== 'prod'),
+      canPickEnvironment: pickerEnabled || (environment != null && environment.id !== 'prod'),
+      isDev,
+      environmentPickerEnabled: pickerEnabled,
+      setEnvironmentPickerEnabled,
       getAccessToken,
     }),
-    [status, user, error, busy, login, logout, environment, setEnvironment, isDev, getAccessToken],
+    [
+      status,
+      user,
+      error,
+      busy,
+      login,
+      logout,
+      environment,
+      setEnvironment,
+      isDev,
+      pickerEnabled,
+      setEnvironmentPickerEnabled,
+      getAccessToken,
+    ],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

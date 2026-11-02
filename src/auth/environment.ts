@@ -1,7 +1,8 @@
 import { getItem, setItem } from './storage';
 
 // The SESLogin sites Tally can sign in to. Everyone uses prod; developers (SESLogin users
-// with `isDev`) can pick another on the sign-in screen. See "Environments" in README.md.
+// with `isDev`) can turn on a picker for the sign-in screen from Profile. See
+// "Environments" in README.md.
 export type EnvironmentId = 'prod' | 'preprod' | 'qa' | 'test';
 
 export type Environment = { id: EnvironmentId; label: string; issuer: string };
@@ -18,6 +19,7 @@ const PROD = ENVIRONMENTS[0];
 // Kept apart from the session, so both survive signing out.
 const ENVIRONMENT_KEY = 'tally.environment';
 const DEV_KEY = 'tally.environment.dev';
+const PICKER_KEY = 'tally.environment.picker';
 
 let current: Environment = PROD;
 
@@ -27,11 +29,14 @@ export function currentEnvironment(): Environment {
   return current;
 }
 
-// Restore the chosen environment, and whether the last person to sign in was a developer.
-export async function loadEnvironment(): Promise<{ environment: Environment; isDev: boolean }> {
-  const [id, dev] = await Promise.all([getItem(ENVIRONMENT_KEY).catch(() => null), getItem(DEV_KEY).catch(() => null)]);
+// Restore the chosen environment, whether the last person to sign in was a developer, and
+// whether the sign-in screen's picker has been turned on.
+export async function loadEnvironment(): Promise<{ environment: Environment; isDev: boolean; pickerEnabled: boolean }> {
+  const [id, dev, picker] = await Promise.all(
+    [ENVIRONMENT_KEY, DEV_KEY, PICKER_KEY].map((key) => getItem(key).catch(() => null)),
+  );
   current = ENVIRONMENTS.find((e) => e.id === id) ?? PROD;
-  return { environment: current, isDev: dev === '1' };
+  return { environment: current, isDev: dev === '1', pickerEnabled: picker === '1' };
 }
 
 export async function saveEnvironment(environment: Environment): Promise<void> {
@@ -41,4 +46,8 @@ export async function saveEnvironment(environment: Environment): Promise<void> {
 
 export async function saveIsDev(isDev: boolean): Promise<void> {
   await setItem(DEV_KEY, isDev ? '1' : '0');
+}
+
+export async function savePickerEnabled(enabled: boolean): Promise<void> {
+  await setItem(PICKER_KEY, enabled ? '1' : '0');
 }

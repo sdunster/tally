@@ -78,7 +78,7 @@ function OfflineData() {
 
 export default function Profile() {
   const c = usePalette();
-  const { user, logout, environment } = useAuth();
+  const { user, logout, environment, isDev, environmentPickerEnabled, setEnvironmentPickerEnabled } = useAuth();
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
@@ -103,6 +103,25 @@ export default function Profile() {
     Alert.alert('Log out of Tally?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: signOut },
+    ]);
+  };
+
+  // Turn on the sign-in screen's environment picker, then sign out so it can be used.
+  const changeEnvironment = async () => {
+    await setEnvironmentPickerEnabled(true);
+    await signOut();
+  };
+
+  const confirmChangeEnvironment = () => {
+    const message =
+      'You’ll be logged out, and the login screen will let you choose which SESLogin environment to sign in to.';
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Change environment?\n\n${message}`)) changeEnvironment();
+      return;
+    }
+    Alert.alert('Change environment?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: changeEnvironment },
     ]);
   };
 
@@ -187,6 +206,45 @@ export default function Profile() {
           <Ionicons name="open-outline" size={18} color={c.textMuted} />
         </Pressable>
       </View>
+
+      {isDev || environmentPickerEnabled ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: c.textMuted }]}>DEVELOPER</Text>
+          <View style={[styles.group, { backgroundColor: c.surface }]}>
+            {isDev ? (
+              <Pressable
+                onPress={confirmChangeEnvironment}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.row,
+                  environmentPickerEnabled && [styles.separated, { borderColor: c.border }],
+                  { opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.rowLabel, { color: c.accent }]}>Change Environment</Text>
+                <Text style={[styles.rowValue, { color: c.textMuted }]} numberOfLines={1}>
+                  {environment.label}
+                </Text>
+              </Pressable>
+            ) : null}
+            {environmentPickerEnabled ? (
+              <Pressable
+                onPress={() => void setEnvironmentPickerEnabled(false)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.rowLabel, { color: c.accent }]}>Hide environment selector at login</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {environmentPickerEnabled && environment.id !== 'prod' ? (
+            <Text style={[styles.footnote, { color: c.textMuted }]}>
+              The login screen keeps showing the selector while you’re on {environment.label}, so you can get back to
+              Prod.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable
