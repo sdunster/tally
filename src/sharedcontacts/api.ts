@@ -14,13 +14,6 @@ const INPUT_VALUES = 'name: $name, description: $description, phone: $phone, pho
 // api/README.md "Shared contacts". The lists come from the offline sync instead.
 export function createSharedContactsApi(request: GraphQLRequest): SharedContactsApi {
   return {
-    async canEditState() {
-      const data = await request<{ tallyViewer: { isSuper: boolean } }>(
-        'query TallySharedContactsViewer { tallyViewer { isSuper } }',
-      );
-      return data.tallyViewer.isSuper;
-    },
-
     async contact(id) {
       const data = await request<{ sharedContact: SharedContact | null }>(
         `query TallySharedContact($id: ID!) { sharedContact(id: $id) { ${CONTACT} } }`,

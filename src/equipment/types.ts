@@ -50,7 +50,6 @@ export type EquipmentInput = {
 };
 
 export type EquipmentApi = {
-  locations(): Promise<EquipmentLocation[]>;
   // By name.
   list(locationId: string): Promise<Equipment[]>;
   get(id: string): Promise<EquipmentWithLog | null>;

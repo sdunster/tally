@@ -5,12 +5,10 @@ import type {
   CalendarApi,
   CalendarColor,
   CalendarEvent,
-  CalendarLocation,
   CalendarOccurrence,
   EventInput,
 } from '@/calendar/types';
 
-import { mockEquipmentApi } from './equipment';
 import { mockReservationsApi } from './reservations';
 
 // An in-memory stand-in for SESLogin's Calendar API, used with EXPO_PUBLIC_MOCK_AUTH=1.
@@ -193,9 +191,6 @@ function fields(input: EventInput): Omit<CalendarEvent, 'id' | 'locationId' | 'v
 const present = ({ locationId: _, ...c }: CalendarRow): Calendar => c;
 
 export const mockCalendarApi: CalendarApi = {
-  locations(): Promise<CalendarLocation[]> {
-    return mockEquipmentApi.locations();
-  },
   async calendars(locationId) {
     seed();
     await delay();

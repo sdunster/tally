@@ -1,6 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useFocusedOnce } from '@/tabs/focus';
+
 import { useLocate } from './LocateContext';
 import type { LocationShare } from './types';
 
@@ -38,11 +40,13 @@ export function useLocationShares(locationId: string | null | undefined) {
     }, [load]),
   );
 
-  // Show this device's own share starting, moving and stopping without waiting.
+  // Show this device's own share starting, moving and stopping without waiting, once the
+  // screen has been shown (a tab's screen mounts at launch).
+  const shown = useFocusedOnce();
   const ownKey = `${sharer.share?.startedAt ?? ''}:${sharer.lastSentAt ?? ''}:${sharer.stopped?.at ?? ''}`;
   useEffect(() => {
-    load();
-  }, [load, ownKey]);
+    if (shown) load();
+  }, [shown, load, ownKey]);
 
   const current = loaded?.locationId === locationId ? loaded : null;
   return { shares: current?.shares ?? null, error: current?.error ?? null, refresh: load };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useReservationsContext } from '@/reservations/ReservationsContext';
+import { useFocusedOnce } from '@/tabs/focus';
 
 import { useCalendarContext } from './CalendarContext';
 import { dayWindow, toItems, type CalendarItem } from './time';
@@ -49,9 +50,11 @@ export function useCalendarItems(first: string, last: string) {
     setLoaded((prev) => (next.error && prev?.key === key ? { ...prev, error: next.error } : next));
   }, [api, location, first, last, key]);
 
+  // Not until the screen is shown: a tab's screen mounts at launch.
+  const shown = useFocusedOnce();
   useEffect(() => {
-    load();
-  }, [load, version, reservations.version]);
+    if (shown) load();
+  }, [shown, load, version, reservations.version]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

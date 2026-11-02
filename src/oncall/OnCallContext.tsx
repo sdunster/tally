@@ -5,7 +5,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockOnCallApi } from '@/mocks/oncall';
-import { useFilteredUnits } from '@/units/UnitsContext';
+import { useActivateWhenFocused } from '@/tabs/focus';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createOnCallApi } from './api';
 import type { OnCallApi, OnCallLocation, OnCallRole } from './types';
@@ -28,6 +29,8 @@ type OnCallContextValue = {
   refresh: () => Promise<void>;
   // Call after any change, so every view refetches.
   changed: () => void;
+  // Starts loading the selected unit's roles; called when a screen that shows them is shown.
+  activate: () => void;
 };
 
 const OnCallContext = createContext<OnCallContextValue | null>(null);
@@ -41,19 +44,20 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockOnCallApi : createOnCallApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [allLocations, setLocations] = useState<OnCallLocation[] | null>(null);
+  const { units, homeUnitId: homeLocationId, error: locationsError, reload: reloadLocations } = useUnits();
   // Only the units chosen in Profile.
-  const locations = useFilteredUnits(allLocations);
-  const [homeLocationId, setHomeLocationId] = useState<string | null>(null);
+  const locations = useFilteredUnits(units);
   // undefined until the remembered choice has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [locationsError, setLocationsError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
+  // Nothing loads until a screen showing roles is shown: see useActivateWhenFocused.
+  const [active, setActive] = useState(false);
+  const activate = useCallback(() => setActive(true), []);
 
   useEffect(() => {
     getItem(SELECTION_KEY)
@@ -65,23 +69,6 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     setSelected(locationId);
     setItem(SELECTION_KEY, locationId).catch(() => {});
   }, []);
-
-  const loadLocations = useCallback(
-    () =>
-      api.locations().then(
-        (r) => {
-          setLocationsError(null);
-          setLocations(r.locations);
-          setHomeLocationId(r.homeLocationId);
-        },
-        (e: unknown) => setLocationsError(e instanceof Error ? e.message : 'Couldn’t load your units'),
-      ),
-    [api],
-  );
-
-  useEffect(() => {
-    loadLocations();
-  }, [loadLocations]);
 
   // The remembered unit, else the linked member's unit, else the first one.
   const location =
@@ -107,22 +94,22 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
   }, [api, location]);
 
   useEffect(() => {
-    loadRoles();
-  }, [loadRoles, version]);
+    if (active) loadRoles();
+  }, [active, loadRoles, version]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([loadLocations(), loadRoles()]);
+    await Promise.all([reloadLocations(), loadRoles()]);
     setRefreshing(false);
-  }, [loadLocations, loadRoles]);
+  }, [reloadLocations, loadRoles]);
 
   const current = loaded && loaded.locationId === location?.id ? loaded : null;
   const roles = current?.roles ?? null;
   const error = locationsError ?? current?.error ?? null;
 
   const value = useMemo(
-    () => ({ api, locations, location, roles, error, refreshing, select, refresh, changed }),
-    [api, locations, location, roles, error, refreshing, select, refresh, changed],
+    () => ({ api, locations, location, roles, error, refreshing, select, refresh, changed, activate }),
+    [api, locations, location, roles, error, refreshing, select, refresh, changed, activate],
   );
   return <OnCallContext value={value}>{children}</OnCallContext>;
 }
@@ -130,7 +117,16 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
 export function useOnCall() {
   const ctx = use(OnCallContext);
   if (!ctx) throw new Error('useOnCall must be used inside OnCallProvider');
+  useActivateWhenFocused(ctx.activate);
   return ctx;
+}
+
+// The unit On Call shows, for use outside its screens: unlike useOnCall, it doesn't start
+// loading the roles.
+export function useOnCallLocation() {
+  const ctx = use(OnCallContext);
+  if (!ctx) throw new Error('useOnCallLocation must be used inside OnCallProvider');
+  return ctx.location;
 }
 
 // "Since 2:05 pm" today, otherwise e.g. "Since Mon 3 Nov" (with the year when it isn't this one).

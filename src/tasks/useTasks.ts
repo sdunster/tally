@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useFocusedOnce } from '@/tabs/focus';
+
 import { useTasksContext } from './TasksContext';
 import type { Task, TaskView } from './types';
 
@@ -28,9 +30,11 @@ export function useTasks(view: TaskView) {
     setLoaded((prev) => (next.error && prev?.key === key ? { ...prev, error: next.error } : next));
   }, [api, location, list, view, key]);
 
+  // Not until the screen is shown: a tab's screen mounts at launch.
+  const shown = useFocusedOnce();
   useEffect(() => {
-    load();
-  }, [load, version]);
+    if (shown) load();
+  }, [shown, load, version]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

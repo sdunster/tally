@@ -67,7 +67,6 @@ export type EventInput = EventTiming & {
 };
 
 export type CalendarApi = {
-  locations(): Promise<CalendarLocation[]>;
   // The unit's calendars, by name.
   calendars(locationId: string): Promise<Calendar[]>;
   // Every occurrence overlapping [from, to), by start. All-day ones may be a day either

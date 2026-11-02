@@ -119,10 +119,6 @@ function requireEdit(row: SharedContact) {
 }
 
 export const mockSharedContactsApi: SharedContactsApi = {
-  async canEditState() {
-    await delay();
-    return IS_SUPER;
-  },
   async contact(contactId) {
     await delay();
     return rows.find((r) => r.id === contactId) ?? null;

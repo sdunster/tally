@@ -3,7 +3,6 @@ import type {
   ReservableEquipment,
   Reservation,
   ReservationInput,
-  ReservationLocation,
   ReservationMember,
   ReservationsApi,
 } from '@/reservations/types';
@@ -146,9 +145,6 @@ function check(input: ReservationInput, mustEnd: boolean) {
 }
 
 export const mockReservationsApi: ReservationsApi = {
-  locations(): Promise<ReservationLocation[]> {
-    return mockEquipmentApi.locations();
-  },
   async list(locationId) {
     await seed();
     await delay();

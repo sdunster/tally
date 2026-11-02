@@ -5,7 +5,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockMapApi } from '@/mocks/map';
-import { useFilteredUnits } from '@/units/UnitsContext';
+import { useActivateWhenFocused } from '@/tabs/focus';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createMapApi } from './api';
 import type { MapApi, MapLayer, MapLocation } from './types';
@@ -25,11 +26,13 @@ type MapContextValue = {
   layer: MapLayer | null;
   error: string | null;
   select: (locationId: string, layerId: string | null) => void;
-  // Re-read the locations and the selected location's layers.
+  // Re-read the units.
   reload: () => Promise<void>;
   // Bumped after any change, so open views know to refetch.
   version: number;
   changed: () => void;
+  // Starts loading the selected unit's layers; called when one of the app's screens is shown.
+  activate: () => void;
 };
 
 const MapContext = createContext<MapContextValue | null>(null);
@@ -41,15 +44,17 @@ export function MapProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockMapApi : createMapApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [allLocations, setLocations] = useState<MapLocation[] | null>(null);
+  const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
-  const locations = useFilteredUnits(allLocations);
+  const locations = useFilteredUnits(units);
   const [loadedLayers, setLoadedLayers] = useState<{ locationId: string; layers: MapLayer[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
+  // Nothing loads until one of the app's screens is shown: see useActivateWhenFocused.
+  const [active, setActive] = useState(false);
+  const activate = useCallback(() => setActive(true), []);
 
   useEffect(() => {
     getItem(SELECTION_KEY)
@@ -63,32 +68,11 @@ export function MapProvider({ children }: { children: ReactNode }) {
     setItem(SELECTION_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const loadLocations = useCallback(
-    () =>
-      api.locations().then(
-        (l) => {
-          setError(null);
-          setLocations(l);
-        },
-        (e: unknown) => setError(e instanceof Error ? e.message : 'Couldn’t load your units'),
-      ),
-    [api],
-  );
-
-  useEffect(() => {
-    loadLocations();
-  }, [loadLocations]);
-
-  const reload = useCallback(async () => {
-    setError(null);
-    await loadLocations();
-  }, [loadLocations]);
-
   // The remembered unit, or the first one if it's gone (or nothing was remembered).
   const location = locations?.find((l) => l.id === selection?.locationId) ?? (selection && locations?.[0]) ?? null;
 
   useEffect(() => {
-    if (!location) return;
+    if (!location || !active) return;
     let cancelled = false;
     api
       .mapLayers(location.id)
@@ -97,15 +81,15 @@ export function MapProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [api, location, version]);
+  }, [api, location, active, version]);
   const layers = loadedLayers && loadedLayers.locationId === location?.id ? loadedLayers.layers : NO_LAYERS;
 
   const layer =
     (location && selection?.locationId === location.id && layers.find((l) => l.id === selection.layerId)) || null;
 
   const value = useMemo(
-    () => ({ api, locations, layers, location, layer, error, select, reload, version, changed }),
-    [api, locations, layers, location, layer, error, select, reload, version, changed],
+    () => ({ api, locations, layers, location, layer, error, select, reload, version, changed, activate }),
+    [api, locations, layers, location, layer, error, select, reload, version, changed, activate],
   );
   return <MapContext value={value}>{children}</MapContext>;
 }
@@ -113,5 +97,6 @@ export function MapProvider({ children }: { children: ReactNode }) {
 export function useMapContext() {
   const ctx = use(MapContext);
   if (!ctx) throw new Error('useMapContext must be used inside MapProvider');
+  useActivateWhenFocused(ctx.activate);
   return ctx;
 }

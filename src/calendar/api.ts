@@ -4,7 +4,6 @@ import type {
   Calendar,
   CalendarApi,
   CalendarEvent,
-  CalendarLocation,
   CalendarOccurrence,
   CalendarReservation,
   EventInput,
@@ -51,13 +50,6 @@ const EVENT_ARGS = `
 // calendar.
 export function createCalendarApi(request: GraphQLRequest): CalendarApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: CalendarLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async calendars(locationId) {
       const data = await request<{ tallyLocation: { calendars: Calendar[] } }>(
         `query TallyCalendars($locationId: ID!) { tallyLocation(id: $locationId) { calendars { ${CALENDAR} } } }`,

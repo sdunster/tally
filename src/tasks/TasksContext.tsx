@@ -5,7 +5,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockTasksApi } from '@/mocks/tasks';
-import { useFilteredUnits } from '@/units/UnitsContext';
+import { useActivateWhenFocused } from '@/tabs/focus';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createTasksApi } from './api';
 import type { TaskList, TaskLocation, TasksApi } from './types';
@@ -25,11 +26,13 @@ type TasksContextValue = {
   list: TaskList | null;
   error: string | null;
   select: (locationId: string, listId: string | null) => void;
-  // Re-read the locations and the selected location's lists.
+  // Re-read the units.
   reload: () => Promise<void>;
   // Bumped after any change, so open views know to refetch.
   version: number;
   changed: () => void;
+  // Starts loading the selected unit's lists; called when one of the app's screens is shown.
+  activate: () => void;
 };
 
 const TasksContext = createContext<TasksContextValue | null>(null);
@@ -41,15 +44,17 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockTasksApi : createTasksApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [allLocations, setLocations] = useState<TaskLocation[] | null>(null);
+  const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
-  const locations = useFilteredUnits(allLocations);
+  const locations = useFilteredUnits(units);
   const [loadedLists, setLoadedLists] = useState<{ locationId: string; lists: TaskList[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
+  // Nothing loads until one of the app's screens is shown: see useActivateWhenFocused.
+  const [active, setActive] = useState(false);
+  const activate = useCallback(() => setActive(true), []);
 
   useEffect(() => {
     getItem(SELECTION_KEY)
@@ -63,32 +68,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     setItem(SELECTION_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const loadLocations = useCallback(
-    () =>
-      api.locations().then(
-        (l) => {
-          setError(null);
-          setLocations(l);
-        },
-        (e: unknown) => setError(e instanceof Error ? e.message : 'Couldn’t load your units'),
-      ),
-    [api],
-  );
-
-  useEffect(() => {
-    loadLocations();
-  }, [loadLocations]);
-
-  const reload = useCallback(async () => {
-    setError(null);
-    await loadLocations();
-  }, [loadLocations]);
-
   // The remembered unit, or the first one if it's gone (or nothing was remembered).
   const location = locations?.find((l) => l.id === selection?.locationId) ?? (selection && locations?.[0]) ?? null;
 
   useEffect(() => {
-    if (!location) return;
+    if (!location || !active) return;
     let cancelled = false;
     api
       .taskLists(location.id)
@@ -97,15 +81,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [api, location, version]);
+  }, [api, location, active, version]);
   const lists = loadedLists && loadedLists.locationId === location?.id ? loadedLists.lists : NO_LISTS;
 
   const list =
     (location && selection?.locationId === location.id && lists.find((l) => l.id === selection.listId)) || null;
 
   const value = useMemo(
-    () => ({ api, locations, lists, location, list, error, select, reload, version, changed }),
-    [api, locations, lists, location, list, error, select, reload, version, changed],
+    () => ({ api, locations, lists, location, list, error, select, reload, version, changed, activate }),
+    [api, locations, lists, location, list, error, select, reload, version, changed, activate],
   );
   return <TasksContext value={value}>{children}</TasksContext>;
 }
@@ -113,5 +97,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 export function useTasksContext() {
   const ctx = use(TasksContext);
   if (!ctx) throw new Error('useTasksContext must be used inside TasksProvider');
+  useActivateWhenFocused(ctx.activate);
   return ctx;
 }

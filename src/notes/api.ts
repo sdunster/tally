@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Note, NoteFolder, NoteInput, NoteLocation, NotesApi } from './types';
+import type { Note, NoteFolder, NoteInput, NotesApi } from './types';
 
 const NOTE = `
   id title content locationId version
@@ -16,13 +16,6 @@ const NOTE_INPUT_VALUES = 'title: $title, content: $content, folderId: $folderId
 // SESLogin's Notes API (`Location.notes`, `createNote`, …). See its api/README.md "Notes".
 export function createNotesApi(request: GraphQLRequest): NotesApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: NoteLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async noteFolders(locationId) {
       const data = await request<{ tallyLocation: { noteFolders: NoteFolder[] } }>(
         `query TallyNoteFolders($locationId: ID!) { tallyLocation(id: $locationId) { noteFolders { ${FOLDER} } } }`,

@@ -5,7 +5,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockCalendarApi } from '@/mocks/calendar';
-import { useFilteredUnits } from '@/units/UnitsContext';
+import { useActivateWhenFocused } from '@/tabs/focus';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createCalendarApi } from './api';
 import { effectiveSelection } from './time';
@@ -20,7 +21,7 @@ type CalendarContextValue = {
   location: CalendarLocation | null;
   error: string | null;
   select: (locationId: string) => void;
-  // Re-read the locations.
+  // Re-read the units.
   reload: () => Promise<void>;
   // The selected unit's calendars, by name; empty until loaded.
   calendars: Calendar[];
@@ -31,6 +32,8 @@ type CalendarContextValue = {
   // Bumped after any change, so open views know to refetch.
   version: number;
   changed: () => void;
+  // Starts loading the selected unit's calendars; called when one of the app's screens is shown.
+  activate: () => void;
 };
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
@@ -43,17 +46,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockCalendarApi : createCalendarApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [allLocations, setLocations] = useState<CalendarLocation[] | null>(null);
+  const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
-  const locations = useFilteredUnits(allLocations);
+  const locations = useFilteredUnits(units);
   // undefined until the remembered unit has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [calendarsFor, setCalendarsFor] = useState<{ locationId: string; calendars: Calendar[] } | null>(null);
   const [rawPicked, setRawPicked] = useState<string[]>([]);
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
+  // Nothing loads until one of the app's screens is shown: see useActivateWhenFocused.
+  const [active, setActive] = useState(false);
+  const activate = useCallback(() => setActive(true), []);
 
   useEffect(() => {
     getItem(SELECTION_KEY)
@@ -80,34 +85,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     setItem(PICKED_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  const loadLocations = useCallback(
-    () =>
-      api.locations().then(
-        (l) => {
-          setError(null);
-          setLocations(l);
-        },
-        (e: unknown) => setError(e instanceof Error ? e.message : 'Couldn’t load your units'),
-      ),
-    [api],
-  );
-
-  useEffect(() => {
-    loadLocations();
-  }, [loadLocations]);
-
-  const reload = useCallback(async () => {
-    setError(null);
-    await loadLocations();
-  }, [loadLocations]);
-
   // The remembered unit, or the first one if it's gone (or nothing was remembered).
   const location =
     locations?.find((l) => l.id === selected) ?? (selected !== undefined ? locations?.[0] : undefined) ?? null;
 
   const locationId = location?.id;
   useEffect(() => {
-    if (!locationId) return;
+    if (!locationId || !active) return;
     let current = true;
     api.calendars(locationId).then(
       (list) => current && setCalendarsFor({ locationId, calendars: list }),
@@ -116,7 +100,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     return () => {
       current = false;
     };
-  }, [api, locationId, version]);
+  }, [api, locationId, active, version]);
 
   const calendars = useMemo(
     () => (calendarsFor && calendarsFor.locationId === locationId ? calendarsFor.calendars : []),
@@ -141,8 +125,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       setPicked,
       version,
       changed,
+      activate,
     }),
-    [api, locations, location, error, select, reload, calendars, picked, setPicked, version, changed],
+    [api, locations, location, error, select, reload, calendars, picked, setPicked, version, changed, activate],
   );
   return <CalendarContext value={value}>{children}</CalendarContext>;
 }
@@ -150,5 +135,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 export function useCalendarContext() {
   const ctx = use(CalendarContext);
   if (!ctx) throw new Error('useCalendarContext must be used inside CalendarProvider');
+  useActivateWhenFocused(ctx.activate);
   return ctx;
 }

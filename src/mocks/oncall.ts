@@ -1,5 +1,5 @@
 import { GraphQLRequestError } from '@/api/graphql';
-import type { OnCallApi, OnCallLocation, OnCallPerson, OnCallRole, OnCallRoleInput } from '@/oncall/types';
+import type { OnCallApi, OnCallPerson, OnCallRole, OnCallRoleInput } from '@/oncall/types';
 
 import { mockContact } from './contacts';
 
@@ -9,11 +9,6 @@ import { mockContact } from './contacts';
 // their phone and email show. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-
-const locations: OnCallLocation[] = [
-  { id: 'kiama', name: 'Kiama Unit' },
-  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
-];
 
 let nextId = 1;
 const id = () => `mock-role-${nextId++}`;
@@ -115,10 +110,6 @@ function find(roleId: string): Row {
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 export const mockOnCallApi: OnCallApi = {
-  async locations() {
-    await delay();
-    return { locations, homeLocationId: 'kiama' };
-  },
   async roles(locationId) {
     await delay();
     return rows

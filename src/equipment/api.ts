@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Equipment, EquipmentApi, EquipmentLocation, EquipmentWithLog } from './types';
+import type { Equipment, EquipmentApi, EquipmentWithLog } from './types';
 
 const EQUIPMENT = `
   id type name description status statusChangedAt lastCheckedAt locationId version
@@ -13,13 +13,6 @@ const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment creat
 // api/README.md "Equipment".
 export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: EquipmentLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async list(locationId) {
       const data = await request<{ tallyLocation: { equipment: Equipment[] } }>(
         `query TallyEquipmentList($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT} } } }`,

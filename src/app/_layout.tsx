@@ -1,3 +1,6 @@
+// First, so it sees every request. Does nothing unless EXPO_PUBLIC_NET_TELEMETRY_URL is set.
+import '@/dev/netTelemetry';
+
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';

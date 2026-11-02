@@ -43,3 +43,6 @@ coverage/
 
 # App Store screenshots (scripts/app-store-screenshots.sh)
 /screenshots/
+
+# scripts/net-telemetry.mjs output
+net-telemetry*.jsonl

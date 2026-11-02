@@ -1,16 +1,11 @@
 import { GraphQLRequestError } from '@/api/graphql';
-import type { Note, NoteFolder, NoteInput, NoteLocation, NotesApi } from '@/notes/types';
+import type { Note, NoteFolder, NoteInput, NotesApi } from '@/notes/types';
 
 // An in-memory stand-in for SESLogin's Notes API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Notes"), so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-
-const locations: NoteLocation[] = [
-  { id: 'kiama', name: 'Kiama Unit' },
-  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
-];
 
 let nextId = 1;
 const id = () => `mock-note-${nextId++}`;
@@ -85,10 +80,6 @@ function checkTitle(title: string): string {
 const content = (c: string) => (c.trim() ? c : '');
 
 export const mockNotesApi: NotesApi = {
-  async locations() {
-    await delay();
-    return locations;
-  },
   async noteFolders(locationId) {
     await delay();
     return folders.filter((f) => f.locationId === locationId).sort((a, b) => a.name.localeCompare(b.name));

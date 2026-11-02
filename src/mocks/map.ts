@@ -1,16 +1,11 @@
 import { GraphQLRequestError } from '@/api/graphql';
-import type { MapApi, MapLayer, MapLocation, MapPin, MapPinInput } from '@/map/types';
+import type { MapApi, MapLayer, MapPin, MapPinInput } from '@/map/types';
 
 // An in-memory stand-in for SESLogin's Map API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the same rules as the server (see SESLogin's api/README.md "Map"), so the
 // screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-
-const locations: MapLocation[] = [
-  { id: 'kiama', name: 'Kiama Unit' },
-  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
-];
 
 let nextId = 1;
 const id = () => `mock-pin-${nextId++}`;
@@ -155,10 +150,6 @@ function check(input: MapPinInput): MapPinInput {
 }
 
 export const mockMapApi: MapApi = {
-  async locations() {
-    await delay();
-    return locations;
-  },
   async mapLayers(locationId) {
     await delay();
     return layers.filter((l) => l.locationId === locationId).sort((a, b) => a.name.localeCompare(b.name));

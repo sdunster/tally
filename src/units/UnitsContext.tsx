@@ -15,6 +15,8 @@ type UnitsContextValue = {
   // Every unit the user can access, or null until loaded.
   units: Unit[] | null;
   homeUnitId: string | null;
+  // Whether the user can access every unit, and change statewide contacts. False until loaded.
+  isSuper: boolean;
   error: string | null;
   // The units chosen in Profile, or null for all of them. undefined until the stored
   // choice has been read.
@@ -41,6 +43,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   );
   const [units, setUnits] = useState<Unit[] | null>(null);
   const [homeUnitId, setHomeUnitId] = useState<string | null>(null);
+  const [isSuper, setIsSuper] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIdsState] = useState<string[] | null | undefined>(undefined);
   // Nothing has been chosen on this device since sign-in, so the first load picks the
@@ -60,6 +63,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
           setError(null);
           setUnits(r.units);
           setHomeUnitId(r.homeUnitId);
+          setIsSuper(r.isSuper);
           if (unchosen.current) {
             // A super user can access every unit, so start them on their own.
             const home = r.isSuper ? r.units.find((u) => u.id === r.homeUnitId) : undefined;
@@ -92,6 +96,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
         .then(() => {
           setUnits(null);
           setHomeUnitId(null);
+          setIsSuper(false);
           setError(null);
           setSelectedIdsState(undefined);
           unchosen.current = false;
@@ -115,8 +120,8 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ units, homeUnitId, error, selectedIds, setSelectedIds, reload, filterUnits }),
-    [units, homeUnitId, error, selectedIds, setSelectedIds, reload, filterUnits],
+    () => ({ units, homeUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits }),
+    [units, homeUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits],
   );
   return <UnitsContext value={value}>{children}</UnitsContext>;
 }

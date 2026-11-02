@@ -8,7 +8,8 @@ import { useContactsSync } from '@/contacts/ContactsContext';
 import { readSharedContacts } from '@/contacts/db';
 import type { RemoteSharedContact } from '@/contacts/types';
 import { mockSharedContactsApi } from '@/mocks/sharedcontacts';
-import { useOnCall } from '@/oncall/OnCallContext';
+import { useOnCallLocation } from '@/oncall/OnCallContext';
+import { useUnits } from '@/units/UnitsContext';
 
 import { createSharedContactsApi } from './api';
 import { fromSynced, type SharedContactSummary, type SharedContactsApi } from './types';
@@ -20,9 +21,9 @@ type SharedContactsContextValue = {
   unitContacts: SharedContactSummary[] | null;
   // The statewide contacts by name, or null until the local copy has been read.
   stateContacts: SharedContactSummary[] | null;
-  // Whether this member may add statewide contacts (a super user). False offline.
+  // Whether this member may add statewide contacts (a super user). False until the units have loaded.
   canAddState: boolean;
-  // Sync now, and re-check whether this member may change statewide contacts.
+  // Sync now, and re-read the units, which say whether this member may change statewide contacts.
   refresh: () => Promise<void>;
   // Call after any change, so the change syncs down straight away.
   changed: () => void;
@@ -41,9 +42,10 @@ export function SharedContactsProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockSharedContactsApi : createSharedContactsApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const { location } = useOnCall();
+  const location = useOnCallLocation();
+  // A super user may change statewide contacts.
+  const { isSuper: canAddState, reload: reloadUnits } = useUnits();
   const [synced, setSynced] = useState<RemoteSharedContact[] | null>(null);
-  const [canAddState, setCanAddState] = useState(false);
 
   // Re-read the local copy whenever a sync commits.
   useEffect(() => {
@@ -56,19 +58,9 @@ export function SharedContactsProvider({ children }: { children: ReactNode }) {
     };
   }, [db, version]);
 
-  const checkCanEdit = useCallback(
-    // Offline it stays as it was: nothing can be saved then anyway.
-    () => api.canEditState().then(setCanAddState, () => {}),
-    [api],
-  );
-
-  useEffect(() => {
-    checkCanEdit();
-  }, [checkCanEdit]);
-
   const refresh = useCallback(async () => {
-    await Promise.all([syncNow(), checkCanEdit()]);
-  }, [syncNow, checkCanEdit]);
+    await Promise.all([syncNow(), reloadUnits()]);
+  }, [syncNow, reloadUnits]);
 
   const changed = useCallback(() => {
     void syncNow();

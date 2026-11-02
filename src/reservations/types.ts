@@ -68,7 +68,6 @@ export function forYouAlone(r: Pick<Reservation, 'reservedForViewer' | 'reserved
 }
 
 export type ReservationsApi = {
-  locations(): Promise<ReservationLocation[]>;
   // Those still to finish (upcoming or under way), by start time.
   list(locationId: string): Promise<Reservation[]>;
   // The unit's equipment that can be reserved, by name.
