@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { OnCallApi, OnCallLocation, OnCallRole, OnCallRoleInput } from './types';
+import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
 
 const PERSON = 'id firstName lastName';
 
@@ -19,16 +19,6 @@ const INPUT_VALUES =
 // api/README.md "On Call".
 export function createOnCallApi(request: GraphQLRequest): OnCallApi {
   return {
-    async locations() {
-      const data = await request<{
-        tallyViewer: { locations: OnCallLocation[]; homeLocationId: string };
-      }>('query TallyOnCallLocations { tallyViewer { locations { id name } homeLocationId } }');
-      return {
-        locations: [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name)),
-        homeLocationId: data.tallyViewer.homeLocationId,
-      };
-    },
-
     async roles(locationId) {
       const data = await request<{ tallyLocation: { onCallRoles: OnCallRole[] } }>(
         `query TallyOnCallRoles($locationId: ID!) { tallyLocation(id: $locationId) { onCallRoles { ${ROLE} } } }`,

@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockReservationsApi } from '@/mocks/reservations';
-import { useFilteredUnits } from '@/units/UnitsContext';
+import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createReservationsApi } from './api';
 import type { ReservationLocation, ReservationsApi } from './types';
@@ -18,7 +18,7 @@ type ReservationsContextValue = {
   location: ReservationLocation | null;
   error: string | null;
   select: (locationId: string) => void;
-  // Re-read the locations.
+  // Re-read the units.
   reload: () => Promise<void>;
   // Bumped after any change, so open views know to refetch.
   version: number;
@@ -34,12 +34,11 @@ export function ReservationsProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockReservationsApi : createReservationsApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const [allLocations, setLocations] = useState<ReservationLocation[] | null>(null);
+  const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
-  const locations = useFilteredUnits(allLocations);
+  const locations = useFilteredUnits(units);
   // undefined until the remembered unit has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
@@ -54,27 +53,6 @@ export function ReservationsProvider({ children }: { children: ReactNode }) {
     setSelected(locationId);
     setItem(SELECTION_KEY, locationId).catch(() => {});
   }, []);
-
-  const loadLocations = useCallback(
-    () =>
-      api.locations().then(
-        (l) => {
-          setError(null);
-          setLocations(l);
-        },
-        (e: unknown) => setError(e instanceof Error ? e.message : 'Couldn’t load your units'),
-      ),
-    [api],
-  );
-
-  useEffect(() => {
-    loadLocations();
-  }, [loadLocations]);
-
-  const reload = useCallback(async () => {
-    setError(null);
-    await loadLocations();
-  }, [loadLocations]);
 
   // The remembered unit, or the first one if it's gone (or nothing was remembered).
   const location =

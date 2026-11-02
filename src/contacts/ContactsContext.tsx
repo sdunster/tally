@@ -49,6 +49,9 @@ const ContactsContext = createContext<ContactsContextValue | null>(null);
 
 // Don't retry automatically more often than this after a failure (e.g. while offline).
 const RETRY_AFTER_ERROR_MS = 60 * 1000;
+// Launch (or sign-in) is busy with the requests the first screen needs; syncing
+// automatically waits until after them. Syncing on request doesn't wait.
+const LAUNCH_DELAY_MS = 12 * 1000;
 
 export function ContactsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
@@ -59,6 +62,7 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
   const abort = useRef<AbortController | null>(null);
   const lastAttempt = useRef(0);
   const lastSuccess = useRef<number | null>(null);
+  const notBefore = useRef(0);
 
   const fetchPage = useMemo(() => (mockAuth ? mockFetchPage : createFetchPage(getAccessToken)), [getAccessToken]);
 
@@ -95,16 +99,18 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
 
   const syncIfStale = useCallback(() => {
     const now = Date.now();
+    if (now < notBefore.current) return;
     if (running.current || now - lastAttempt.current < RETRY_AFTER_ERROR_MS) return;
     if (lastSuccess.current != null && now - lastSuccess.current < SYNC_INTERVAL_MS) return;
     void syncNow();
   }, [syncNow]);
 
-  // Load what's already on the device, then sync if signed in. Signing out wipes the
-  // local copy: it holds personal details of members across the state.
+  // Load what's already on the device, then (shortly after) sync if signed in. Signing out
+  // wipes the local copy: it holds personal details of members across the state.
   useEffect(() => {
     if (authStatus === 'loading') return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       if (authStatus === 'signedOut') {
         abort.current?.abort();
@@ -118,14 +124,16 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
+      notBefore.current = Date.now() + LAUNCH_DELAY_MS;
       const stored = await readStored(db);
       lastSuccess.current = stored.lastSyncedAt;
       if (cancelled) return;
       setStatus((s) => ({ ...s, ...stored }));
-      syncIfStale();
+      timer = setTimeout(syncIfStale, Math.max(0, notBefore.current - Date.now()));
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [authStatus, db, syncIfStale]);
 

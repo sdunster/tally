@@ -27,7 +27,6 @@ export type NoteInput = {
 };
 
 export type NotesApi = {
-  locations(): Promise<NoteLocation[]>;
   noteFolders(locationId: string): Promise<NoteFolder[]>;
   // Most recently changed first.
   notes(locationId: string, folderId: string | null): Promise<Note[]>;

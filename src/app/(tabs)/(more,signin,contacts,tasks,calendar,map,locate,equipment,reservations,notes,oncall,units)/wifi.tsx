@@ -3,21 +3,24 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { useFocusedOnce } from '@/tabs/focus';
 import { usePalette } from '@/theme/useTheme';
 import { useWifi } from '@/wifi/WifiContext';
 
 // The WiFi networks from SESLogin, by title. See "WiFi" in README.md.
 export default function Wifi() {
   const c = usePalette();
-  const { networks, error, refreshing, refresh } = useWifi();
+  const { networks, error, refreshing, refresh, refreshIfStale } = useWifi();
   // The spinner shows only for a pull, not for the check on opening: starting it from code
   // on iOS can leave the stack's large-title header stretched, a gap above every screen.
   const [pulled, setPulled] = useState(false);
 
-  // Opening WiFi checks for changes; the list downloads again only if there are any.
+  // Opening WiFi checks for changes if it's been a day; the list downloads again only if
+  // there are any. Not until it's shown: as a tab, the screen mounts at launch.
+  const shown = useFocusedOnce();
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (shown) refreshIfStale();
+  }, [shown, refreshIfStale]);
 
   const pull = async () => {
     setPulled(true);

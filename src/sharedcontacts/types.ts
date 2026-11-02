@@ -56,8 +56,6 @@ export type SharedContactInput = {
 
 // Reading the lists goes through the offline sync; this is the rest of SESLogin's API.
 export type SharedContactsApi = {
-  // Whether this member may add and change statewide contacts (a super user).
-  canEditState(): Promise<boolean>;
   contact(id: string): Promise<SharedContact | null>;
   // A unit's contact, or a statewide one when `locationId` is null.
   createContact(locationId: string | null, input: SharedContactInput): Promise<SharedContact>;

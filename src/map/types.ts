@@ -45,7 +45,6 @@ export type MapPinInput = {
 };
 
 export type MapApi = {
-  locations(): Promise<MapLocation[]>;
   mapLayers(locationId: string): Promise<MapLayer[]>;
   // By title.
   mapPins(locationId: string, layerId: string | null): Promise<MapPin[]>;

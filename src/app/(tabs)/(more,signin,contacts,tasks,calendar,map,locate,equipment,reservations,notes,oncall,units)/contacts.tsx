@@ -162,6 +162,8 @@ export default function Contacts() {
   if (!searching) {
     if (status.syncing && !status.count) empty = <ActivityIndicator color={c.textMuted} />;
     else if (status.error && !status.count) empty = 'Pull down to try again.';
+    // Just signed in: the first download starts shortly after (see ContactsContext).
+    else if (!status.count && !status.lastSyncedAt) empty = 'Contacts will start downloading soon.';
     else empty = 'Search to find a member.';
   } else if (!shownRoles.length && !shownUnitContacts.length && !shownStateContacts.length) {
     empty = loading ? <ActivityIndicator color={c.textMuted} /> : `No members match “${query.trim()}”.`;

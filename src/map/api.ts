@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { MapApi, MapLayer, MapLocation, MapPin, MapPinInput } from './types';
+import type { MapApi, MapLayer, MapPin, MapPinInput } from './types';
 
 const PIN = `
   id type title latitude longitude address note locationId version
@@ -18,13 +18,6 @@ const PIN_INPUT_VALUES =
 // SESLogin's Map API (`Location.mapPins`, `createMapPin`, …). See its api/README.md "Map".
 export function createMapApi(request: GraphQLRequest): MapApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: MapLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async mapLayers(locationId) {
       const data = await request<{ tallyLocation: { mapLayers: MapLayer[] } }>(
         `query TallyMapLayers($locationId: ID!) { tallyLocation(id: $locationId) { mapLayers { ${LAYER} } } }`,

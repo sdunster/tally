@@ -1,12 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type {
-  ReservableEquipment,
-  Reservation,
-  ReservationConflict,
-  ReservationLocation,
-  ReservationsApi,
-} from './types';
+import type { ReservableEquipment, Reservation, ReservationConflict, ReservationsApi } from './types';
 
 const EQUIPMENT = 'id type name status';
 
@@ -23,13 +17,6 @@ const CONFLICT = 'id startTime endTime reservedFor equipment { id name }';
 // `createEquipmentReservation`, …). See its api/README.md "Equipment reservations".
 export function createReservationsApi(request: GraphQLRequest): ReservationsApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: ReservationLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async list(locationId) {
       const data = await request<{ tallyLocation: { equipmentReservations: Reservation[] } }>(
         `query TallyReservations($locationId: ID!) {

@@ -2,7 +2,6 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type {
   Equipment,
   EquipmentApi,
-  EquipmentLocation,
   EquipmentLogEntry,
   EquipmentStatus,
   EquipmentType,
@@ -14,11 +13,6 @@ import type {
 // so the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-
-const locations: EquipmentLocation[] = [
-  { id: 'kiama', name: 'Kiama Unit' },
-  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
-];
 
 let nextId = 1;
 const id = () => `mock-equipment-${nextId++}`;
@@ -143,10 +137,6 @@ function withLog(r: Row): EquipmentWithLog {
 }
 
 export const mockEquipmentApi: EquipmentApi = {
-  async locations() {
-    await delay();
-    return locations;
-  },
   async list(locationId) {
     await delay();
     return rows

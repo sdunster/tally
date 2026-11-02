@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Task, TaskInput, TaskList, TaskLocation, TasksApi, TaskView } from './types';
+import type { Task, TaskInput, TaskList, TasksApi, TaskView } from './types';
 
 const TASK = `
   id title description locationId dueDate showDate overdue overdueFrom open version
@@ -19,13 +19,6 @@ const TASK_INPUT_VALUES =
 // SESLogin's Tasks API (`Location.tasks`, `createTask`, …). See its api/README.md "Tasks".
 export function createTasksApi(request: GraphQLRequest): TasksApi {
   return {
-    async locations() {
-      const data = await request<{ tallyViewer: { locations: TaskLocation[] } }>(
-        'query TallyLocations { tallyViewer { locations { id name } } }',
-      );
-      return [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));
-    },
-
     async taskLists(locationId) {
       const data = await request<{ tallyLocation: { taskLists: TaskList[] } }>(
         `query TallyTaskLists($locationId: ID!) { tallyLocation(id: $locationId) { taskLists { ${LIST} } } }`,

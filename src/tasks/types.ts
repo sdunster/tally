@@ -38,7 +38,6 @@ export type TaskInput = {
 };
 
 export type TasksApi = {
-  locations(): Promise<TaskLocation[]>;
   taskLists(locationId: string): Promise<TaskList[]>;
   tasks(locationId: string, view: TaskView, listId: string | null): Promise<Task[]>;
   task(id: string): Promise<Task | null>;

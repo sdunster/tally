@@ -34,8 +34,6 @@ export type OnCallRoleInput = {
 };
 
 export type OnCallApi = {
-  // The units the user can see, by name, and the unit of the member they're linked to.
-  locations(): Promise<{ locations: OnCallLocation[]; homeLocationId: string | null }>;
   // By name.
   roles(locationId: string): Promise<OnCallRole[]>;
   role(id: string): Promise<OnCallRole | null>;

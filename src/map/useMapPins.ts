@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useFocusedOnce } from '@/tabs/focus';
+
 import { useMapContext } from './MapContext';
 import type { MapPin } from './types';
 
@@ -28,9 +30,11 @@ export function useMapPins() {
     setLoaded((prev) => (next.error && prev?.key === key ? { ...prev, error: next.error } : next));
   }, [api, location, layer, key]);
 
+  // Not until the screen is shown: a tab's screen mounts at launch.
+  const shown = useFocusedOnce();
   useEffect(() => {
-    load();
-  }, [load, version]);
+    if (shown) load();
+  }, [shown, load, version]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

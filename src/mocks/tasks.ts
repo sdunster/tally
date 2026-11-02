@@ -1,17 +1,12 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import { addDays, todaySydney } from '@/tasks/dates';
-import type { Task, TaskInput, TaskList, TaskLocation, TasksApi } from '@/tasks/types';
+import type { Task, TaskInput, TaskList, TasksApi } from '@/tasks/types';
 
 // An in-memory stand-in for SESLogin's Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Tasks"), so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-
-const locations: TaskLocation[] = [
-  { id: 'kiama', name: 'Kiama Unit' },
-  { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
-];
 
 let nextId = 1;
 const id = () => `mock-${nextId++}`;
@@ -132,10 +127,6 @@ function checkTitle(title: string): string {
 }
 
 export const mockTasksApi: TasksApi = {
-  async locations() {
-    await delay();
-    return locations;
-  },
   async taskLists(locationId) {
     await delay();
     return lists.filter((l) => l.locationId === locationId).sort((a, b) => a.name.localeCompare(b.name));
