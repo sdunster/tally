@@ -74,6 +74,8 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 
 `scripts/app-store-screenshots.sh` makes the App Store screenshots from this mock data: Sign in, Contacts, Map, Calendar, Equipment and More, on the iPhone 6.9" (1320×2868), iPhone 6.3" (1206×2622) and iPad 13" (2064×2752) simulators, in light mode with a 9:41 status bar. They land in `screenshots/app-store/`. It builds the app for the simulator, starts its own Metro with mock mode on (so stop any bundler on port 8081 first) and launches Tally once per screen with `-screenshotRoute <route>`, which signs in as the mock member and opens that route (`src/mocks/screenshots.ts`, mock mode only). `--no-build` reuses the last build. To change the screens, edit `SCREENS` in the script.
 
+`scripts/play-store-screenshots.sh` does the same for Google Play on a running Android emulator: Sign in, Contacts, Map and Calendar at 1080×1920 (Play allows at most 2:1, so the script resizes the emulator's screen for the run), into `screenshots/play-store/phone/`. Android has no launch arguments JS can read, so each screen gets its own Metro with `EXPO_PUBLIC_SCREENSHOT_ROUTE` set instead. The Play icon (512×512) and feature graphic (1024×500) are in `screenshots/play-store/`.
+
 ## Contacts and offline sync
 
 Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`):
