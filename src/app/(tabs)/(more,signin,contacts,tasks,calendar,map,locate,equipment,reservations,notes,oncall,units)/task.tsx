@@ -1,14 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthContext';
+import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { MAX_ASSIGNEES, memberName, sameIds } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
 import { addDays, todaySydney } from '@/tasks/dates';
 import { useTasksContext } from '@/tasks/TasksContext';
-import type { RecurrenceUnit, Task } from '@/tasks/types';
+import type { RecurrenceUnit, Task, TaskList, TaskMember } from '@/tasks/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -35,8 +40,14 @@ function Row({ label, children, c, last }: { label: string; children: React.Reac
 export default function EditTask() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { api, location, lists, list: selectedList, changed } = useTasksContext();
+  const { api, location, lists: unitLists, list: selectedList, changed } = useTasksContext();
+  const { user } = useAuth();
   const [existing, setExisting] = useState<Task | null>(null);
+  // A task opened from a notification can be at another unit than the one Tasks shows:
+  // its lists are that unit's.
+  const [otherUnitLists, setOtherUnitLists] = useState<TaskList[]>([]);
+  const otherUnit = !!existing && !!location && existing.locationId !== location.id;
+  const lists = otherUnit ? otherUnitLists : unitLists;
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
 
@@ -48,6 +59,8 @@ export default function EditTask() {
   const [repeats, setRepeats] = useState(false);
   const [every, setEvery] = useState('1');
   const [unit, setUnit] = useState<RecurrenceUnit>('WEEKS');
+  const [assignees, setAssignees] = useState<TaskMember[]>([]);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -61,6 +74,7 @@ export default function EditTask() {
         setListId(task.list?.id ?? null);
         setScheduled(!!task.dueDate);
         if (task.dueDate) setDueDate(task.dueDate);
+        setAssignees(task.assignees);
         setRepeats(!!task.recurrence);
         if (task.recurrence) {
           setEvery(String(task.recurrence.every));
@@ -73,6 +87,31 @@ export default function EditTask() {
       })
       .finally(() => setLoading(false));
   }, [api, id]);
+
+  useEffect(() => {
+    if (!otherUnit || !existing) return;
+    let cancelled = false;
+    api
+      .taskLists(existing.locationId)
+      .catch(() => [])
+      .then((l) => !cancelled && setOtherUnitLists(l));
+    return () => {
+      cancelled = true;
+    };
+  }, [api, otherUnit, existing]);
+
+  const me: TaskMember | null = user?.id ? { id: user.id, firstName: user.name, lastName: '' } : null;
+  const addAssignee = (m: TaskMember) =>
+    setAssignees((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
+  const removeAssignee = (memberId: string) => setAssignees((prev) => prev.filter((p) => p.id !== memberId));
+  // Unchanged, an edit leaves who it's assigned to alone, so members deleted since stay on it.
+  const assigneesUnchanged =
+    !!existing &&
+    sameIds(
+      assignees.map((m) => m.id),
+      existing.assignees.map((m) => m.id),
+    );
+  const canAddAssignee = assignees.length < MAX_ASSIGNEES;
 
   const everyNumber = Number.parseInt(every, 10);
   const everyValid = !repeats || (everyNumber >= 1 && everyNumber <= 365);
@@ -88,6 +127,7 @@ export default function EditTask() {
       // A repeating task with no date is due today; the server fills that in.
       dueDate: scheduled ? dueDate : null,
       recurrence: repeats ? { every: everyNumber, unit } : null,
+      ...(assigneesUnchanged ? {} : { assigneeIds: assignees.map((m) => m.id) }),
     };
     try {
       if (existing) await api.updateTask(existing.id, existing.version, input);
@@ -195,7 +235,66 @@ export default function EditTask() {
           })}
         </View>
         <Text style={[styles.hint, { color: c.textMuted }]}>
-          Every task shows under All tasks for {location?.name ?? 'the unit'}. A list is an extra way to group them.
+          Every task shows under All tasks for {(otherUnit ? null : location?.name) ?? 'the unit'}. A list is an extra
+          way to group them.
+        </Text>
+      </Section>
+
+      <Section title="ASSIGNED TO" c={c}>
+        {assignees.map((m, i) => {
+          const name = memberName(m);
+          return (
+            <View
+              key={m.id}
+              style={[styles.memberRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}
+            >
+              <Avatar name={name} size={32} />
+              <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
+                {name}
+                {m.id === me?.id ? <Text style={{ color: c.textMuted }}> (you)</Text> : null}
+              </Text>
+              <Pressable
+                onPress={() => removeAssignee(m.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Unassign ${name}`}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle" size={22} color={c.textMuted} />
+              </Pressable>
+            </View>
+          );
+        })}
+        {canAddAssignee
+          ? [
+              { key: 'add', icon: 'person-add' as const, label: 'Assign a member', onPress: () => setPicking(true) },
+              ...(me && !assignees.some((m) => m.id === me.id)
+                ? [{ key: 'me', icon: 'person' as const, label: 'Assign to me', onPress: () => addAssignee(me) }]
+                : []),
+            ].map((row, i) => (
+              <Pressable
+                key={row.key}
+                onPress={row.onPress}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.manage,
+                  (assignees.length > 0 || i > 0) && {
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderColor: c.border,
+                  },
+                  { opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name={row.icon} size={16} color={c.accent} />
+                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{row.label}</Text>
+              </Pressable>
+            ))
+          : null}
+        <Text style={[styles.hint, styles.hintTop, { color: c.textMuted }]}>
+          {assignees.length > 0
+            ? 'Anyone at the unit can still see and complete it. Members you add are told it’s theirs.'
+            : existing && existing.assigneeIds.length > 0 && assigneesUnchanged
+              ? 'The members it was assigned to have since been deleted.'
+              : 'Optional. Unassigned, it’s for anyone at the unit.'}
         </Text>
       </Section>
 
@@ -254,6 +353,14 @@ export default function EditTask() {
         </Text>
       </Section>
 
+      <PersonPicker
+        visible={picking}
+        title="Assign to"
+        exclude={assignees.map((m) => m.id)}
+        onPick={addAssignee}
+        onClose={() => setPicking(false)}
+      />
+
       {existing ? (
         <Pressable
           onPress={remove}
@@ -287,6 +394,10 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
+  hintTop: { paddingTop: 12 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  memberName: { flex: 1, fontSize: 16 },
+  manage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

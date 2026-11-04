@@ -111,6 +111,7 @@ Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and
   - A repeating task comes back every N days or weeks after someone completes it.
   - A task is overdue the day after it is due. A weekly task gets a full week before it counts as overdue.
   - All dates are Sydney days.
+- **Assigning:** a task can be assigned to one or more members (up to 20), from any unit, under **Assigned to** when adding or editing it: search for a member, or **Assign to me**. Unassigned, it's for anyone at the unit. Assigning doesn't limit who can see or complete it. Each row shows who it's assigned to, with **You** first and highlighted when it's yours, and members newly assigned get a notification that opens the task (see [Notifications](#notifications)).
 - **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, SESLogin refuses the change and Tally says so instead of completing the task twice.
 
 When running SESLogin locally (`make dev-local` serves GraphQL at the root, not `/graphql`), point Tally at it with `EXPO_PUBLIC_GRAPHQL_URL=http://localhost:8000/`.
@@ -128,12 +129,12 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 
 ## Notifications
 
-Notifications are messages SESLogin sends you about things in the apps, such as a reservation made for you, being put on an on-call role, or a change to a piece of equipment's status. They are stored in SESLogin and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
+Notifications are messages SESLogin sends you about things in the apps, such as a reservation made for you, a task assigned to you, being put on an on-call role, or a change to a piece of equipment's status. They are stored in SESLogin and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
 
 - **The bell:** at the top left of the Feed tab. A red badge shows how many are unread (99+ above 99) and disappears at zero. Tapping it opens the Notifications screen.
 - **Profile › Notifications:** opens the same screen, on the More tab, with the unread count beside it. While the Feed is hidden, the unread count shows on the profile picture at the top right instead of the bell.
 - **The list:** newest first, each with its app's icon and colour (the same as the Feed's), title, detail, and how long ago ("5m", "2h", "3d"). Unread ones have a dot and a bolder title. Pull down to refresh; more load as you scroll. A notification from an app Tally doesn't know yet shows with a plain bell.
-- **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
+- **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation, a task one the task. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
 - **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count SESLogin returns). If a refresh fails, the badge keeps its last value.
 - **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Notifications against `src/mocks/notifications.ts`: six sample notifications from the three apps, three of them unread, with marking read updating the badge. Their targets are the first mock equipment, role and reservation, so tapping opens those if the mocks hold them.
 

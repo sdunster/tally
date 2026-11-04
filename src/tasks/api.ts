@@ -6,15 +6,16 @@ const TASK = `
   id title description locationId dueDate showDate overdue overdueFrom open version
   list { id name }
   recurrence { every unit }
+  assigneeIds assignees { id firstName lastName } assignedToViewer
   createdBy lastCompletedAt lastCompletedBy
 `;
 
 const LIST = 'id name locationId';
 
 const TASK_INPUT_ARGS =
-  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput';
+  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeIds: [ID!]';
 const TASK_INPUT_VALUES =
-  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence';
+  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeIds: $assigneeIds';
 
 // SESLogin's Tasks API (`Location.tasks`, `createTask`, …). See its api/README.md "Tasks".
 export function createTasksApi(request: GraphQLRequest): TasksApi {
