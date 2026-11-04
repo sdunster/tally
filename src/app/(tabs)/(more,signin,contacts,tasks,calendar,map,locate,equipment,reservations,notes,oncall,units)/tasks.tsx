@@ -3,6 +3,8 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthContext';
+import { assigneeLabel } from '@/tasks/assignees';
 import { confirm, showError } from '@/tasks/confirm';
 import { addDays, formatDay, formatRecurrence, todaySydney } from '@/tasks/dates';
 import { Segmented } from '@/tasks/components/Segmented';
@@ -33,6 +35,7 @@ function TaskRow({
   task,
   view,
   showList,
+  myId,
   busy,
   onComplete,
   c,
@@ -40,6 +43,7 @@ function TaskRow({
   task: Task;
   view: TaskView;
   showList: boolean;
+  myId: string | null;
   busy: boolean;
   onComplete: () => void;
   c: Palette;
@@ -50,6 +54,7 @@ function TaskRow({
     task.recurrence ? { text: formatRecurrence(task.recurrence), tone: 'muted' as const } : null,
     showList && task.list ? { text: task.list.name, tone: 'muted' as const } : null,
   ].filter((m): m is { text: string; tone: 'danger' | 'muted' } => m !== null);
+  const assigned = assigneeLabel(task, myId);
 
   return (
     <View style={[styles.row, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -81,6 +86,26 @@ function TaskRow({
             {task.description}
           </Text>
         ) : null}
+        {assigned ? (
+          <View style={styles.assigned}>
+            <Ionicons
+              name={task.assignedToViewer ? 'person' : 'person-outline'}
+              size={13}
+              color={task.assignedToViewer ? c.accent : c.textMuted}
+            />
+            <Text
+              style={[
+                styles.metaText,
+                { color: task.assignedToViewer ? c.accent : c.textMuted },
+                task.assignedToViewer && styles.mine,
+              ]}
+              numberOfLines={1}
+              accessibilityLabel={`Assigned to ${assigned}`}
+            >
+              {assigned}
+            </Text>
+          </View>
+        ) : null}
         {meta.length > 0 ? (
           <View style={styles.meta}>
             {meta.map((m, i) => (
@@ -99,6 +124,7 @@ function TaskRow({
 export default function Tasks() {
   const c = usePalette();
   const { api, location, list, locations, error: contextError, reload, changed } = useTasksContext();
+  const { user } = useAuth();
   const [view, setView] = useState<TaskView>('DUE');
   const { tasks, error, refreshing, refresh } = useTasks(view);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -228,6 +254,7 @@ export default function Tasks() {
           task={item}
           view={view}
           showList={!list}
+          myId={user?.id ?? null}
           busy={busyId === item.id}
           onComplete={() => complete(item)}
           c={c}
@@ -252,5 +279,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 14 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
   metaText: { fontSize: 13, marginRight: 4 },
+  assigned: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  mine: { fontWeight: '600' },
   empty: { textAlign: 'center', fontSize: 15, marginTop: 32, paddingHorizontal: 16 },
 });

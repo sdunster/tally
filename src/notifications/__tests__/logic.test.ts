@@ -56,6 +56,7 @@ describe('sourceStyle', () => {
     expect(sourceStyle('oncall').icon).toBe('call');
     expect(sourceStyle('reservations').color).toBe('info');
     expect(sourceStyle('equipment').icon).toBe('construct');
+    expect(sourceStyle('tasks').icon).toBe('checkbox');
     expect(sourceStyle('chat')).toMatchObject({ icon: 'notifications', color: 'accent' });
   });
 });
@@ -74,9 +75,13 @@ describe('notificationRoute', () => {
       pathname: '/(tabs)/(more)/reservation',
       params: { id: 'v1' },
     });
+    expect(notificationRoute({ targetType: 'task', targetId: 't1' })).toEqual({
+      pathname: '/(tabs)/(more)/task',
+      params: { id: 't1' },
+    });
   });
   it('has no route for unknown or missing targets', () => {
-    expect(notificationRoute({ targetType: 'task', targetId: 't1' })).toBeNull();
+    expect(notificationRoute({ targetType: 'note', targetId: 'n1' })).toBeNull();
     expect(notificationRoute({ targetType: null, targetId: null })).toBeNull();
     expect(notificationRoute({ targetType: 'equipment', targetId: null })).toBeNull();
   });
