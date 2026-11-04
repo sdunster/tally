@@ -52,4 +52,17 @@ export const mockPasskeysApi: PasskeysApi = {
     find(id);
     rows = rows.filter((p) => p.id !== id);
   },
+
+  // No browser or email code in mock mode: the passkey is saved straight away, as the
+  // member's own.
+  async add() {
+    rows.push({
+      id: `mock-passkey-${Date.now()}`,
+      name: 'Added in Tally',
+      createdAt: now(),
+      lastUsedAt: null,
+      signsInToSeslogin: false,
+    });
+    return 'saved';
+  },
 };

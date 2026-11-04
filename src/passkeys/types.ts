@@ -16,6 +16,9 @@ export type PasskeysApi = {
   list(): Promise<Passkey[]>;
   rename(id: string, name: string): Promise<Passkey>;
   remove(id: string): Promise<void>;
+  // Save a new passkey on this device: SESLogin's page does it in the browser, since a
+  // passkey belongs to its site. 'saved', or 'cancelled' if the browser was closed first.
+  add(): Promise<'saved' | 'cancelled'>;
 };
 
 // What a passkey row says under its name, e.g. "Added 3 Nov 2026 · Last used 4 Nov 2026".
@@ -30,4 +33,15 @@ function formatDate(unixSeconds: number): string {
     month: 'short',
     year: 'numeric',
   });
+}
+
+// SESLogin's page that saves a passkey with a setup ticket, then returns to the app at its
+// OAuth redirect with `passkey=saved`. It is opened on the site Tally signs in to, with the
+// ticket in the fragment, which never reaches a server.
+export function addPasskeyUrl(issuer: string, ticket: string): string {
+  const url = new URL(issuer);
+  url.pathname = '/tally/passkey';
+  url.search = '';
+  url.hash = ticket;
+  return url.toString();
 }

@@ -89,14 +89,15 @@ function PasskeyRow({
   );
 }
 
-// The passkeys that sign the member in to Tally: rename them by editing the name, or
-// delete them. Opened from Profile.
+// The passkeys that sign the member in to Tally: rename them by editing the name, delete
+// them, or add one on this device. Opened from Profile.
 export default function Passkeys() {
   const c = usePalette();
   const api = usePasskeysApi();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const showResult = useCallback((loading: Promise<Passkey[]>) => {
     return loading.then(
@@ -112,6 +113,19 @@ export default function Passkeys() {
   useEffect(() => {
     void showResult(api.list());
   }, [api, showResult]);
+
+  // Whether it was saved or not, the list may have changed (another try in the browser).
+  const add = async () => {
+    setAdding(true);
+    try {
+      await api.add();
+    } catch (e) {
+      showError('Couldn’t add a passkey', e);
+    } finally {
+      setAdding(false);
+      void load();
+    }
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -161,6 +175,29 @@ export default function Passkeys() {
           </Text>
         </View>
       ) : null}
+
+      {passkeys ? (
+        <View style={styles.section}>
+          <View style={[styles.group, { backgroundColor: c.surface }]}>
+            <Pressable
+              onPress={add}
+              disabled={adding}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: adding, busy: adding }}
+              style={({ pressed }) => [styles.addRow, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Ionicons name="add-circle" size={22} color={adding ? c.textMuted : c.accent} />
+              <Text style={[styles.addLabel, { color: adding ? c.textMuted : c.accent }]}>
+                {adding ? 'Adding…' : 'Add a passkey'}
+              </Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.hint, { color: c.textMuted }]}>
+            Opens SESLogin, which emails you a code to confirm it’s you, then saves a passkey on this device. If the
+            code goes to your SESLogin email, the passkey signs in to SESLogin too.
+          </Text>
+        </View>
+      ) : null}
     </KeyboardAwareScrollView>
   );
 }
@@ -175,5 +212,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   input: { fontSize: 16, paddingVertical: 4 },
   detail: { fontSize: 13 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 14 },
+  addLabel: { fontSize: 16, fontWeight: '600' },
   hint: { fontSize: 13, marginHorizontal: 12, textAlign: 'left' },
 });
