@@ -20,7 +20,7 @@ This first version sets up the base:
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
-- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), lists your passkeys (see [Passkeys](#passkeys)) and lets you log out.
+- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
 Built with [Expo](https://expo.dev) SDK 58, Expo Router (native tabs) and TypeScript. iOS is the primary target for now, but nothing is iOS-only.
@@ -264,6 +264,16 @@ Someone with access to many units, such as a super user who can see every unit i
 - **Add a passkey** opens SESLogin's `/tally/passkey` page in the in-app browser, on the same site as sign-in. Tally first asks SESLogin for a single-use setup ticket (`startTallyPasskeySetup`), which goes in the URL fragment. The page asks for an email and sends it a code (only if that email signs in as you), then saves a passkey on the device. It then returns to the app at the OAuth redirect with `passkey=saved` (on Android that deep link lands on `oauth/callback`, which goes back to Passkeys). The passkey is your SESLogin user's when the code went to that user's email, so it signs in to SESLogin too, and your member's own (Tally only) otherwise. The list reloads whether or not one was saved.
 - **Mock mode:** `src/mocks/passkeys.ts` has two, one of them the user's. Add saves one straight away, with no browser.
 
+## Signed-in devices
+
+**Profile › Signed-in Devices** lists every device you're signed in to Tally on, from SESLogin's `tallyViewer { signIns }`: this one first, then the most recently used. Each sign-in counts as a device, with when it signed in and was last active. A device you don't use for 30 days signs out by itself.
+
+- **Sign out** a device to make it sign in again (`revokeTallySignIn`). Its session stops working straight away.
+- **Sign out all other devices** does that for every device but this one.
+- **Log out** on this device's row logs out here, the same as Log out in Profile.
+- SESLogin can't tell what each device is (no device names yet), so rows show dates only.
+- **Mock mode:** `src/mocks/signins.ts` has this device and two others.
+
 ## Sign in and out
 
 The Sign in app (a tab by default, and on More) lets a member sign in and out at their home unit, or at another unit they can use, the same as typing their member number on that unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`, with an optional `locationId` for a unit other than home) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
@@ -340,7 +350,7 @@ src/app/                 Expo Router routes
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
-  profile/               Profile modal (own stack): index (name, Units, Passkeys, logout), units (choose which units the app shows) and passkeys
+  profile/               Profile modal (own stack): index (name, Units, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
 src/auth/                OAuth flow, token storage, the signed-in member
 src/contacts/            Local contacts and units database, search and SESLogin sync
@@ -359,11 +369,12 @@ src/calendar/            Calendar: API operations, selected unit and picked cale
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/passkeys/            Passkeys in Profile: API operations and row text
+src/signins/             Signed-in devices in Profile: API operations and row text
 src/directory/           Units (the statewide unit directory): types, the directory read from the synced database, search
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

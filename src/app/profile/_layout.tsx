@@ -22,6 +22,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="details" options={{ title: 'My Details' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
       <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
+      <Stack.Screen name="devices" options={{ title: 'Signed-in Devices' }} />
     </Stack>
   );
 }
