@@ -20,7 +20,7 @@ This first version sets up the base:
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
-- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)) and lets you log out.
+- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), lists your passkeys (see [Passkeys](#passkeys)) and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
 Built with [Expo](https://expo.dev) SDK 58, Expo Router (native tabs) and TypeScript. iOS is the primary target for now, but nothing is iOS-only.
@@ -255,6 +255,14 @@ Someone with access to many units, such as a super user who can see every unit i
 - **Sign in** offers the chosen units in its unit picker too, but always keeps your home unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their home unit again at their next sign-in.
 
+## Passkeys
+
+**Profile › Passkeys** lists the passkeys that sign you in to Tally, from SESLogin's `tallyViewer { passkeys }`, most recently added first, with when each was added and last used. They are your member's own (saved at Tally sign-in when you have no SESLogin user) and, when a SESLogin user signs in alongside you, that user's, which also sign in to the SESLogin site and say so.
+
+- **Rename** a passkey by tapping its name and typing (1–100 characters); it saves when you finish editing (`renameTallyPasskey`).
+- **Delete** one with the bin, after confirming (`deleteTallyPasskey`). You can still sign in with a code sent to your email.
+- **Mock mode:** `src/mocks/passkeys.ts` has two, one of them the user's.
+
 ## Sign in and out
 
 The Sign in app (a tab by default, and on More) lets a member sign in and out at their home unit, or at another unit they can use, the same as typing their member number on that unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`, with an optional `locationId` for a unit other than home) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
@@ -331,7 +339,7 @@ src/app/                 Expo Router routes
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
-  profile/               Profile modal (own stack): index (name, Units, logout) and units (choose which units the app shows)
+  profile/               Profile modal (own stack): index (name, Units, Passkeys, logout), units (choose which units the app shows) and passkeys
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
 src/auth/                OAuth flow, token storage, the signed-in member
 src/contacts/            Local contacts and units database, search and SESLogin sync
@@ -349,11 +357,12 @@ src/reservations/        Reservations: API operations, selected unit, overlap ru
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
+src/passkeys/            Passkeys in Profile: API operations and row text
 src/directory/           Units (the statewide unit directory): types, the directory read from the synced database, search
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs
