@@ -12,7 +12,7 @@ export const ASSET_FIELDS = `
 `;
 
 // A GraphQL RATE_LIMITED error becomes one the UI can show as it is.
-function mapGraphQLError(e: unknown): unknown {
+export function mapGraphQLError(e: unknown): unknown {
   if (e instanceof GraphQLRequestError && e.code === 'RATE_LIMITED') return new UploadRateLimitedError(e.message);
   return e;
 }

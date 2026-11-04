@@ -96,6 +96,14 @@ export const apps: MiniApp[] = [
     tab: { sf: { default: 'doc.text', selected: 'doc.text.fill' }, md: 'description' },
   },
   {
+    id: 'photos',
+    name: 'Photos',
+    icon: 'images',
+    color: '#0CA678',
+    screen: 'photos',
+    tab: { sf: { default: 'photo', selected: 'photo.fill' }, md: 'photo_library' },
+  },
+  {
     id: 'oncall',
     name: 'On Call',
     icon: 'call',

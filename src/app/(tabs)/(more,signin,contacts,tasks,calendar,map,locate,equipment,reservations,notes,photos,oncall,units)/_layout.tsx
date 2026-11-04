@@ -20,6 +20,7 @@ export const unstable_settings = {
   equipment: { anchor: 'equipment' },
   reservations: { anchor: 'reservations' },
   notes: { anchor: 'notes' },
+  photos: { anchor: 'photos' },
   oncall: { anchor: 'oncall' },
   units: { anchor: 'units' },
 };
@@ -58,6 +59,15 @@ export default function AppsLayout() {
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
       />
       <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+      <Stack.Screen name="photos" options={{ title: 'Photos' }} />
+      <Stack.Screen
+        name="photos-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show photos for' }}
+      />
+      <Stack.Screen
+        name="photo"
+        options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }}
+      />
       <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
       <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
       <Stack.Screen
