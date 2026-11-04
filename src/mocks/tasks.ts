@@ -1,12 +1,16 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import { addDays, todaySydney } from '@/tasks/dates';
-import type { Task, TaskInput, TaskList, TasksApi } from '@/tasks/types';
+import type { Task, TaskInput, TaskList, TaskMember, TasksApi } from '@/tasks/types';
+
+import { mockContact } from './contacts';
 
 // An in-memory stand-in for SESLogin's Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Tasks"), so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
+// The mock member, as the reservations mock has them.
+const ME_MEMBER: TaskMember = { id: 'mock-me', firstName: 'Alex', lastName: 'Morgan' };
 
 let nextId = 1;
 const id = () => `mock-${nextId++}`;
@@ -16,12 +20,30 @@ const lists: TaskList[] = [
   { id: 'shed', name: 'Shed', locationId: 'kiama' },
 ];
 
-type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate'> & { listId: string | null; createdOn: string };
+type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer'> & {
+  listId: string | null;
+  createdOn: string;
+};
 const rows: Row[] = [];
 
 function overdueFrom(r: Row): string | null {
   if (!r.dueDate) return null;
   return addDays(r.dueDate, r.recurrence?.unit === 'WEEKS' ? 7 : 1);
+}
+
+function member(personId: string): TaskMember | null {
+  if (personId === ME_MEMBER.id) return ME_MEMBER;
+  const c = mockContact(personId);
+  return c ? { id: c.id, firstName: c.preferredName || c.firstName, lastName: c.lastName } : null;
+}
+
+function checkAssignees(ids: string[] | undefined, already: string[]): string[] | undefined {
+  if (!ids) return undefined;
+  const unique = [...new Set(ids)];
+  if (unique.length > 20) throw new GraphQLRequestError('A task can be assigned to at most 20 members', 'BAD_REQUEST');
+  const missing = unique.find((p) => !already.includes(p) && !member(p));
+  if (missing) throw new GraphQLRequestError(`Person with ID ${missing} missing`, 'NOT_FOUND');
+  return unique;
 }
 
 function present(r: Row): Task {
@@ -35,6 +57,11 @@ function present(r: Row): Task {
     overdueFrom: from,
     overdue: r.open && from !== null && today >= from,
     list: list ? { id: list.id, name: list.name } : null,
+    assignees: r.assigneeIds
+      .map(member)
+      .filter((m): m is TaskMember => m !== null)
+      .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
+    assignedToViewer: r.assigneeIds.includes(ME_MEMBER.id),
   };
 }
 
@@ -48,6 +75,7 @@ function seed(locationId: string, input: TaskInput) {
     listId: input.listId,
     dueDate: input.dueDate ?? (input.recurrence ? today : null),
     recurrence: input.recurrence,
+    assigneeIds: input.assigneeIds ?? [],
     open: true,
     version: 1,
     createdBy: 'sam.lee@example.com',
@@ -72,6 +100,7 @@ function seed(locationId: string, input: TaskInput) {
     listId: 'vehicles',
     dueDate: addDays(today, -3),
     recurrence: { every: 1, unit: 'WEEKS' },
+    assigneeIds: ['m3', 'm7'],
   });
   seed('kiama', {
     title: 'Restock first aid kits',
@@ -93,6 +122,7 @@ function seed(locationId: string, input: TaskInput) {
     listId: 'vehicles',
     dueDate: addDays(today, 12),
     recurrence: null,
+    assigneeIds: ['m10'],
   });
   seed('ku-ring-gai', {
     title: 'Clean the training room',
@@ -158,6 +188,7 @@ export const mockTasksApi: TasksApi = {
       listId: input.listId,
       dueDate: input.dueDate ?? (input.recurrence ? today : null),
       recurrence: input.recurrence,
+      assigneeIds: checkAssignees(input.assigneeIds, []) ?? [],
       open: true,
       version: 1,
       createdBy: ME,
@@ -178,6 +209,7 @@ export const mockTasksApi: TasksApi = {
       listId: input.listId,
       dueDate: input.dueDate ?? (input.recurrence ? todaySydney() : null),
       recurrence: input.recurrence,
+      assigneeIds: checkAssignees(input.assigneeIds, row.assigneeIds) ?? row.assigneeIds,
       version: row.version + 1,
     });
     return present(row);

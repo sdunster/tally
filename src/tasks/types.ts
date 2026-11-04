@@ -10,6 +10,9 @@ export type TaskLocation = { id: string; name: string };
 
 export type TaskList = { id: string; name: string; locationId: string };
 
+// A member a task is assigned to, from any unit.
+export type TaskMember = { id: string; firstName: string; lastName: string };
+
 export type Task = {
   id: string;
   title: string;
@@ -21,6 +24,13 @@ export type Task = {
   overdue: boolean;
   overdueFrom: string | null;
   recurrence: Recurrence | null;
+  // Who it's assigned to, by person ID, deleted members included; empty when it's the
+  // whole unit's.
+  assigneeIds: string[];
+  // The live ones, by name.
+  assignees: TaskMember[];
+  // Whether you're one of them.
+  assignedToViewer: boolean;
   open: boolean;
   version: number;
   createdBy: string | null;
@@ -35,6 +45,9 @@ export type TaskInput = {
   listId: string | null;
   dueDate: string | null;
   recurrence: Recurrence | null;
+  // Replaces who it's assigned to ([] for nobody). Left out, an edit keeps it as it was,
+  // deleted members included.
+  assigneeIds?: string[];
 };
 
 export type TasksApi = {
