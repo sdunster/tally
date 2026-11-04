@@ -1,11 +1,12 @@
+import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
 
 import { createGraphQLRequest, type GraphQLRequest } from '@/api/graphql';
-import { useAuth } from '@/auth/AuthContext';
-import { mockAuth } from '@/auth/config';
+import { redirectUri, useAuth } from '@/auth/AuthContext';
+import { authConfig, mockAuth } from '@/auth/config';
 import { mockPasskeysApi } from '@/mocks/passkeys';
 
-import type { Passkey, PasskeysApi } from './types';
+import { addPasskeyUrl, type Passkey, type PasskeysApi } from './types';
 
 const PASSKEY = 'id name createdAt lastUsedAt signsInToSeslogin';
 
@@ -32,6 +33,19 @@ export function createPasskeysApi(request: GraphQLRequest): PasskeysApi {
 
     async remove(id) {
       await request('mutation TallyDeletePasskey($id: ID!) { deleteTallyPasskey(id: $id) }', { id });
+    },
+
+    async add() {
+      const data = await request<{ startTallyPasskeySetup: string }>(
+        'mutation TallyStartPasskeySetup { startTallyPasskeySetup }',
+      );
+      const result = await WebBrowser.openAuthSessionAsync(
+        addPasskeyUrl(authConfig.issuer, data.startTallyPasskeySetup),
+        redirectUri,
+      );
+      return result.type === 'success' && new URL(result.url).searchParams.get('passkey') === 'saved'
+        ? 'saved'
+        : 'cancelled';
     },
   };
 }

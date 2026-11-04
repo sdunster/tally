@@ -261,7 +261,8 @@ Someone with access to many units, such as a super user who can see every unit i
 
 - **Rename** a passkey by tapping its name and typing (1–100 characters); it saves when you finish editing (`renameTallyPasskey`).
 - **Delete** one with the bin, after confirming (`deleteTallyPasskey`). You can still sign in with a code sent to your email.
-- **Mock mode:** `src/mocks/passkeys.ts` has two, one of them the user's.
+- **Add a passkey** opens SESLogin's `/tally/passkey` page in the in-app browser, on the same site as sign-in. Tally first asks SESLogin for a single-use setup ticket (`startTallyPasskeySetup`), which goes in the URL fragment. The page asks for an email and sends it a code (only if that email signs in as you), then saves a passkey on the device. It then returns to the app at the OAuth redirect with `passkey=saved` (on Android that deep link lands on `oauth/callback`, which goes back to Passkeys). The passkey is your SESLogin user's when the code went to that user's email, so it signs in to SESLogin too, and your member's own (Tally only) otherwise. The list reloads whether or not one was saved.
+- **Mock mode:** `src/mocks/passkeys.ts` has two, one of them the user's. Add saves one straight away, with no browser.
 
 ## Sign in and out
 
@@ -340,7 +341,7 @@ src/app/                 Expo Router routes
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, Passkeys, logout), units (choose which units the app shows) and passkeys
-  oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link
+  oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
 src/auth/                OAuth flow, token storage, the signed-in member
 src/contacts/            Local contacts and units database, search and SESLogin sync
 src/api/                 Minimal typed GraphQL client for SESLogin
