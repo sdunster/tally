@@ -7,7 +7,8 @@ export type NoteFolder = { id: string; name: string; locationId: string };
 export type Note = {
   id: string;
   title: string;
-  // Plain text for now; empty when there is none.
+  // Markdown, limited to the subset in notes/markdown; empty when there is none. The server
+  // stores it as an opaque string.
   content: string;
   locationId: string;
   folder: { id: string; name: string } | null;

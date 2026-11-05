@@ -42,6 +42,45 @@ function seed(locationId: string, input: NoteInput, hoursAgo: number) {
   });
 }
 
+// Every element of the Markdown subset, with invented details.
+const FORMATTING_SAMPLE = [
+  '# Training night guide',
+  '## Before you arrive',
+  'Bring your **PPE**, a *water bottle* and ~~last month’s roster~~.',
+  'A single newline is a line break.',
+  '',
+  'Use `radio check` on channel 3. Escaped marks stay put: \\*not italic\\*, snake_case_name and #1 stay as typed.',
+  '',
+  '- Boots and helmet',
+  '* Gloves',
+  '  - Spare pair in the shed',
+  '    - Deeper items stay at the same nested level',
+  '- [ ] A bullet whose text starts with brackets',
+  '',
+  '1. Sign in at the kiosk',
+  '2. Collect a radio',
+  '7. Numbers show as typed',
+  '',
+  '> Safety first.',
+  '> Then the paperwork, with a **bold** reminder.',
+  'This line is not part of the quote.',
+  '',
+  '### Three hashes stay literal',
+  '',
+  '```',
+  'Channel 1: Ops',
+  'Channel 2: **Admin** (no formatting in here)',
+  '```',
+  '',
+  'Rosters: https://example.com/roster, or [the unit page](https://example.com/unit).',
+  'Email training@example.com, call 0491 570 156, (02) 5550 0123 or 13 11 14.',
+  '[Not a link](javascript:alert) and an **unclosed bold stay literal.',
+  '',
+  '![Gate keypad](attachment:sample-photo-1)',
+  '![Site map](https://example.com/map.png)',
+].join('\n');
+
+seed('kiama', { title: 'Formatting sample', content: FORMATTING_SAMPLE, folderId: null }, 1);
 seed(
   'kiama',
   {

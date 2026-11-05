@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DetailRow, DetailSection } from '@/components/DetailSection';
+import { NoteContent } from '@/notes/NoteContent';
 import { useNotesContext } from '@/notes/NotesContext';
 import type { Note } from '@/notes/types';
 import { formatNoteTime } from '@/notes/useNotes';
 import { usePalette } from '@/theme/useTheme';
 
-// One note: its title and text, which folder it's in and who added and last edited it.
+// One note: its title and text (rendered from Markdown), which folder it's in and who added and last edited it.
 // It's changed with Edit.
 export default function NoteItem() {
   const c = usePalette();
@@ -104,13 +105,7 @@ export default function NoteItem() {
         <Text style={[styles.title, { color: c.text }]} selectable>
           {note.title}
         </Text>
-        {note.content ? (
-          <Text style={[styles.content, { color: c.text }]} selectable>
-            {note.content}
-          </Text>
-        ) : (
-          <Text style={[styles.content, { color: c.textMuted }]}>No text.</Text>
-        )}
+        <NoteContent content={note.content} />
       </View>
       {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
 
@@ -136,5 +131,4 @@ const styles = StyleSheet.create({
   empty: { textAlign: 'center', fontSize: 15 },
   card: { borderRadius: 12, overflow: 'hidden', padding: 14, gap: 10 },
   title: { fontSize: 20, fontWeight: '700' },
-  content: { fontSize: 16, lineHeight: 22 },
 });
