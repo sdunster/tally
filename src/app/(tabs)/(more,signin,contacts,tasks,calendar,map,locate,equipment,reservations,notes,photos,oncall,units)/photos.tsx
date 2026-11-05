@@ -100,8 +100,10 @@ export default function Photos() {
     );
   }
 
+  // The stream is the screen's first view, so iOS finds it and collapses the large title
+  // into the header as it scrolls; a wrapping view would hide it.
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }}>
+    <>
       <PhotoStream
         photos={photos}
         uploads={uploads}
@@ -147,7 +149,7 @@ export default function Photos() {
         }
       />
       <AddPhotoMenu visible={menu} onChoose={choose} onClose={() => setMenu(false)} c={c} />
-    </View>
+    </>
   );
 }
 
