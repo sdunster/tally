@@ -17,7 +17,7 @@ import { ContactListItem } from '@/contacts/ContactListItem';
 import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import type { ContactRow as Row } from '@/contacts/db';
 import { useContactSearch } from '@/contacts/useContactSearch';
-import { RoleCard } from '@/oncall/components/RoleCard';
+import { RoleRow } from '@/oncall/components/RoleRow';
 import { useOnCall } from '@/oncall/OnCallContext';
 import type { OnCallRole } from '@/oncall/types';
 import { useRoleContacts } from '@/oncall/useRoleContacts';
@@ -206,9 +206,14 @@ export default function Contacts() {
               <Text style={[styles.section, styles.onCallTitle, { color: c.textMuted }]}>
                 On call · {location.name}
               </Text>
-              {shownRoles.map((role) => (
-                <RoleCard key={role.id} role={role} contacts={roleContacts} c={c} />
-              ))}
+              <View style={styles.card}>
+                {shownRoles.map((role, i) => (
+                  <View key={role.id}>
+                    {i > 0 ? <View style={[styles.roleSep, { backgroundColor: c.border }]} /> : null}
+                    <RoleRow role={role} contact={role.primary ? roleContacts.get(role.primary.id) : undefined} c={c} />
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null}
           {location && showUnitContacts ? (
@@ -268,11 +273,12 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, height: '100%' },
   status: { fontSize: 12, paddingHorizontal: 20, paddingTop: 4 },
   section: { fontSize: 13, fontWeight: '600', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
-  onCall: { paddingHorizontal: 16, gap: 10 },
+  onCall: { paddingHorizontal: 16, gap: 6 },
   onCallTitle: { paddingHorizontal: 0, paddingBottom: 0 },
   shared: { paddingHorizontal: 16, paddingTop: 10 },
   sharedTitle: { paddingHorizontal: 0, paddingTop: 6 },
   card: { borderRadius: 12, overflow: 'hidden' },
+  roleSep: { height: StyleSheet.hairlineWidth, marginLeft: 60 },
   cardSep: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
