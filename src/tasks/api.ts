@@ -1,4 +1,5 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { Task, TaskInput, TaskList, TasksApi, TaskView } from './types';
 
@@ -7,15 +8,16 @@ const TASK = `
   list { id name }
   recurrence { every unit }
   assigneeIds assignees { id firstName lastName } assignedToViewer
+  photos { ${ASSET_FIELDS} } photoAssetIds
   createdBy lastCompletedAt lastCompletedBy
 `;
 
 const LIST = 'id name locationId';
 
 const TASK_INPUT_ARGS =
-  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeIds: [ID!]';
+  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeIds: [ID!], $photoAssetIds: [ID!]';
 const TASK_INPUT_VALUES =
-  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeIds: $assigneeIds';
+  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeIds: $assigneeIds, photoAssetIds: $photoAssetIds';
 
 // SESLogin's Tasks API (`Location.tasks`, `createTask`, …). See its api/README.md "Tasks".
 export function createTasksApi(request: GraphQLRequest): TasksApi {

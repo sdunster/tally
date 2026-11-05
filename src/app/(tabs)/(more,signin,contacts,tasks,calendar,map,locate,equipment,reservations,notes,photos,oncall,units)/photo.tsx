@@ -127,7 +127,7 @@ export default function PhotoViewer() {
           onEndReachedThreshold={1}
           renderItem={({ item }) => (
             <ZoomableImage
-              photo={item}
+              asset={item.asset}
               width={width}
               height={height}
               backdrop={backdrop}

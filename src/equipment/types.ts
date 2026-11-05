@@ -1,6 +1,8 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
+import type { Asset } from '@/uploads/types';
+
 // Mirrors SESLogin's Equipment GraphQL types. Timestamps are Unix seconds.
 
 export type EquipmentLocation = { id: string; name: string };
@@ -31,6 +33,9 @@ export type Equipment = {
   status: EquipmentStatus;
   statusChangedAt: number;
   lastCheckedAt: number | null;
+  // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
+  photos: Asset[];
+  photoAssetIds: string[];
   locationId: string;
   version: number;
   createdBy: string | null;
@@ -47,6 +52,8 @@ export type EquipmentInput = {
   type: EquipmentType;
   name: string;
   description: string;
+  // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
+  photoAssetIds?: string[];
 };
 
 export type EquipmentApi = {

@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
@@ -61,6 +62,9 @@ export default function EditTask() {
   const [unit, setUnit] = useState<RecurrenceUnit>('WEEKS');
   const [assignees, setAssignees] = useState<TaskMember[]>([]);
   const [picking, setPicking] = useState(false);
+  // A task opened from a notification can be at another unit: its photos are that unit's.
+  const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
+  const { reset: resetPhotos } = photos;
 
   useEffect(() => {
     if (!id) return;
@@ -75,6 +79,7 @@ export default function EditTask() {
         setScheduled(!!task.dueDate);
         if (task.dueDate) setDueDate(task.dueDate);
         setAssignees(task.assignees);
+        resetPhotos(task.photos);
         setRepeats(!!task.recurrence);
         if (task.recurrence) {
           setEvery(String(task.recurrence.every));
@@ -86,7 +91,7 @@ export default function EditTask() {
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id]);
+  }, [api, id, resetPhotos]);
 
   useEffect(() => {
     if (!otherUnit || !existing) return;
@@ -115,7 +120,7 @@ export default function EditTask() {
 
   const everyNumber = Number.parseInt(every, 10);
   const everyValid = !repeats || (everyNumber >= 1 && everyNumber <= 365);
-  const canSave = title.trim().length > 0 && everyValid && !saving && !loading;
+  const canSave = title.trim().length > 0 && everyValid && !saving && !loading && !photos.blocking;
 
   const save = async () => {
     if (!canSave || !location) return;
@@ -128,6 +133,8 @@ export default function EditTask() {
       dueDate: scheduled ? dueDate : null,
       recurrence: repeats ? { every: everyNumber, unit } : null,
       ...(assigneesUnchanged ? {} : { assigneeIds: assignees.map((m) => m.id) }),
+      // Unchanged, an edit leaves the photos alone.
+      ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
     };
     try {
       if (existing) await api.updateTask(existing.id, existing.version, input);
@@ -215,6 +222,10 @@ export default function EditTask() {
           accessibilityLabel="Details"
           style={[styles.descriptionInput, { color: c.text }]}
         />
+      </Section>
+
+      <Section title="PHOTOS" c={c}>
+        <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
       </Section>
 
       <Section title="LIST" c={c}>

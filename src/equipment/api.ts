@@ -1,10 +1,12 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { Equipment, EquipmentApi, EquipmentWithLog } from './types';
 
 const EQUIPMENT = `
   id type name description status statusChangedAt lastCheckedAt locationId version
   createdBy updatedBy createdAt updatedAt
+  photos { ${ASSET_FIELDS} } photoAssetIds
 `;
 
 const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
@@ -33,11 +35,11 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
       const data = await request<{ createEquipment: Equipment }>(
         `mutation TallyCreateEquipment(
           $locationId: ID!, $type: EquipmentType!, $name: String!, $description: String,
-          $status: EquipmentStatus!, $comment: String
+          $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!]
         ) {
           createEquipment(
             locationId: $locationId, type: $type, name: $name, description: $description,
-            status: $status, comment: $comment
+            status: $status, comment: $comment, photoAssetIds: $photoAssetIds
           ) { ${EQUIPMENT} }
         }`,
         { locationId, ...input, status, comment },
@@ -48,10 +50,12 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     async update(id, expectedVersion, input) {
       const data = await request<{ updateEquipment: Equipment }>(
         `mutation TallyUpdateEquipment(
-          $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!
+          $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!,
+          $photoAssetIds: [ID!]
         ) {
           updateEquipment(
-            id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description
+            id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description,
+            photoAssetIds: $photoAssetIds
           ) { ${EQUIPMENT} }
         }`,
         { id, expectedVersion, ...input },

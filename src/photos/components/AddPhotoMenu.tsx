@@ -7,7 +7,9 @@ import type { PhotoSource } from '@/uploads';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export const ADD_OPTIONS: { source: PhotoSource; label: string; icon: IconName }[] = [
+export type AddOption<S extends string = PhotoSource> = { source: S; label: string; icon: IconName };
+
+export const ADD_OPTIONS: AddOption[] = [
   { source: 'camera', label: 'Take photo', icon: 'camera' },
   { source: 'library', label: 'Choose from library', icon: 'images' },
   { source: 'files', label: 'Choose file', icon: 'folder-open' },
@@ -15,21 +17,24 @@ export const ADD_OPTIONS: { source: PhotoSource; label: string; icon: IconName }
 
 // A bottom sheet of ways to add photos: the same on iOS and Android, where an action sheet
 // holds fewer buttons. Choosing closes the sheet and calls onChoose once it has gone: on iOS
-// a picker presented while the sheet is still dismissing never appears.
-export function AddPhotoMenu({
+// a picker presented while the sheet is still dismissing never appears. `options` adds to or
+// replaces the usual three.
+export function AddPhotoMenu<S extends string = PhotoSource>({
   visible,
   onChoose,
   onClose,
   c,
+  options = ADD_OPTIONS as AddOption<S>[],
 }: {
   visible: boolean;
-  onChoose: (source: PhotoSource) => void;
+  onChoose: (source: S) => void;
   onClose: () => void;
   c: Palette;
+  options?: AddOption<S>[];
 }) {
-  const chosen = useRef<PhotoSource | null>(null);
+  const chosen = useRef<S | null>(null);
 
-  const choose = (source: PhotoSource) => {
+  const choose = (source: S) => {
     onClose();
     // Modal's onDismiss only fires on iOS, and Android can show the picker straight away.
     if (Platform.OS === 'ios') chosen.current = source;
@@ -53,7 +58,7 @@ export function AddPhotoMenu({
     >
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button">
         <View style={[styles.sheet, { backgroundColor: c.surface }]} accessibilityViewIsModal>
-          {ADD_OPTIONS.map((option) => (
+          {options.map((option) => (
             <Pressable
               key={option.source}
               onPress={() => choose(option.source)}

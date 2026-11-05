@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { statusColor } from '@/equipment/StatusBadge';
@@ -33,7 +34,7 @@ function Section({ title, children, c }: { title?: string; children: React.React
   );
 }
 
-// Add a piece of equipment, or edit one's type, name and description. Its status is
+// Add a piece of equipment, or edit one's type, name, description and photos. Its status is
 // changed from its own screen, so every change is logged with a reason.
 export default function EditEquipment() {
   const c = usePalette();
@@ -48,6 +49,8 @@ export default function EditEquipment() {
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<EquipmentStatus>('IN_SERVICE');
   const [comment, setComment] = useState('');
+  const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
+  const { reset: resetPhotos } = photos;
 
   useEffect(() => {
     if (!id) return;
@@ -60,20 +63,27 @@ export default function EditEquipment() {
         setType(EQUIPMENT_TYPES.find((t) => t.value === found.type)?.value ?? null);
         setName(found.name);
         setDescription(found.description);
+        resetPhotos(found.photos);
       })
       .catch((e) => {
         showError('Couldn’t open the equipment', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id]);
+  }, [api, id, resetPhotos]);
 
-  const canSave = !!type && name.trim().length > 0 && !saving && !loading;
+  const canSave = !!type && name.trim().length > 0 && !saving && !loading && !photos.blocking;
 
   const save = async () => {
     if (!canSave || !type || !location) return;
     setSaving(true);
-    const input = { type, name: name.trim(), description: description.trim() };
+    const input = {
+      type,
+      name: name.trim(),
+      description: description.trim(),
+      // Unchanged, an edit leaves the photos alone.
+      ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
+    };
     try {
       if (existing) {
         await api.update(existing.id, existing.version, input);
@@ -172,6 +182,10 @@ export default function EditEquipment() {
           accessibilityLabel="Description"
           style={[styles.descriptionInput, { color: c.text }]}
         />
+      </Section>
+
+      <Section title="PHOTOS" c={c}>
+        <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
       </Section>
 
       <Section title="TYPE" c={c}>

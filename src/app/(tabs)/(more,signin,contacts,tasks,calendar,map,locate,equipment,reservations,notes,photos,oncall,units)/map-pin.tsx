@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
@@ -54,6 +55,8 @@ export default function EditMapPin() {
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [layerId, setLayerId] = useState<string | null>(id ? null : (selectedLayer?.id ?? null));
+  const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
+  const { reset: resetPhotos } = photos;
 
   useEffect(() => {
     if (!id) return;
@@ -68,20 +71,30 @@ export default function EditMapPin() {
         setAddress(pin.address);
         setNote(pin.note);
         setLayerId(pin.layer?.id ?? null);
+        resetPhotos(pin.photos);
       })
       .catch((e) => {
         showError('Couldn’t open the pin', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id]);
+  }, [api, id, resetPhotos]);
 
-  const canSave = title.trim().length > 0 && !saving && !loading;
+  const canSave = title.trim().length > 0 && !saving && !loading && !photos.blocking;
 
   const save = async () => {
     if (!canSave || !location) return;
     setSaving(true);
-    const input = { ...position, type, title: title.trim(), address: address.trim(), note, layerId };
+    const input = {
+      ...position,
+      type,
+      title: title.trim(),
+      address: address.trim(),
+      note,
+      layerId,
+      // Unchanged, an edit leaves the photos alone.
+      ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
+    };
     try {
       if (existing) await api.updateMapPin(existing.id, existing.version, input);
       else await api.createMapPin(location.id, input);
@@ -211,6 +224,10 @@ export default function EditMapPin() {
           accessibilityLabel="Notes"
           style={[styles.noteInput, { color: c.text }]}
         />
+      </Section>
+
+      <Section title="PHOTOS" c={c}>
+        <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
       </Section>
 
       <Section title="TYPE" c={c}>

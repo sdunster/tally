@@ -1,4 +1,5 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { MapApi, MapLayer, MapPin, MapPinInput } from './types';
 
@@ -6,14 +7,15 @@ const PIN = `
   id type title latitude longitude address note locationId version
   layer { id name }
   createdBy updatedBy createdAt updatedAt
+  photos { ${ASSET_FIELDS} } photoAssetIds
 `;
 
 const LAYER = 'id name locationId';
 
 const PIN_INPUT_ARGS =
-  '$type: MapPinType, $title: String!, $latitude: Float!, $longitude: Float!, $address: String, $note: String, $layerId: ID';
+  '$type: MapPinType, $title: String!, $latitude: Float!, $longitude: Float!, $address: String, $note: String, $layerId: ID, $photoAssetIds: [ID!]';
 const PIN_INPUT_VALUES =
-  'type: $type, title: $title, latitude: $latitude, longitude: $longitude, address: $address, note: $note, layerId: $layerId';
+  'type: $type, title: $title, latitude: $latitude, longitude: $longitude, address: $address, note: $note, layerId: $layerId, photoAssetIds: $photoAssetIds';
 
 // SESLogin's Map API (`Location.mapPins`, `createMapPin`, …). See its api/README.md "Map".
 export function createMapApi(request: GraphQLRequest): MapApi {

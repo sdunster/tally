@@ -17,11 +17,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import type { Asset } from '@/uploads/types';
 import { resolveApiUrl } from '@/uploads/url';
 
-import type { Photo } from '../types';
 import { clamp, doubleTapTo, fitSize, maxTranslation, pinchTo, shouldDismiss } from '../zoom';
-import { thumbSource } from '../images';
+import { assetThumbSource } from '../images';
 
 const SPRING = { damping: 22, stiffness: 220, mass: 0.6 };
 const ZOOMED_ABOVE = 1.01;
@@ -35,7 +35,7 @@ function setBackdrop(backdrop: SharedValue<number>, value: number) {
 // tapped once (to show or hide the overlay) and, when not zoomed, dragged down to close.
 // Shows the display size, then the full size while zoomed in.
 export function ZoomableImage({
-  photo,
+  asset,
   width,
   height,
   backdrop,
@@ -43,7 +43,7 @@ export function ZoomableImage({
   onZoomChange,
   onDismiss,
 }: {
-  photo: Photo;
+  asset: Asset;
   width: number;
   height: number;
   // 1 normally, fading towards 0 as the picture is dragged away, for the viewer's backdrop.
@@ -60,7 +60,7 @@ export function ZoomableImage({
   const [zoomed, setZoomed] = useState(false);
 
   const page = useMemo(() => ({ width, height }), [width, height]);
-  const aspect = photo.asset.width && photo.asset.height ? photo.asset.width / photo.asset.height : null;
+  const aspect = asset.width && asset.height ? asset.width / asset.height : null;
   const fit = useMemo(() => fitSize(page, aspect), [page, aspect]);
 
   const reportZoom = useCallback(
@@ -175,16 +175,16 @@ export function ZoomableImage({
     transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
   }));
 
-  const display = resolveApiUrl(photo.asset.displayUrl);
-  const full = resolveApiUrl(photo.asset.fullUrl);
+  const display = resolveApiUrl(asset.displayUrl);
+  const full = resolveApiUrl(asset.fullUrl);
   return (
     <GestureDetector gesture={gesture}>
       <View style={{ width, height }} collapsable={false}>
         <Animated.View style={[StyleSheet.absoluteFill, animated]}>
           {display ? (
             <Image
-              source={{ uri: display, cacheKey: `${photo.asset.id}:display` }}
-              placeholder={thumbSource(photo) ?? undefined}
+              source={{ uri: display, cacheKey: `${asset.id}:display` }}
+              placeholder={assetThumbSource(asset) ?? undefined}
               style={StyleSheet.absoluteFill}
               contentFit="contain"
               accessibilityLabel="Photo"
@@ -192,7 +192,7 @@ export function ZoomableImage({
           ) : null}
           {zoomed && full ? (
             <Image
-              source={{ uri: full, cacheKey: `${photo.asset.id}:full` }}
+              source={{ uri: full, cacheKey: `${asset.id}:full` }}
               style={StyleSheet.absoluteFill}
               contentFit="contain"
               transition={150}
