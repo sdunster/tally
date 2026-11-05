@@ -69,6 +69,10 @@ export default function AppsLayout() {
         name="photo"
         options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }}
       />
+      <Stack.Screen
+        name="attached-photo"
+        options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }}
+      />
       <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
       <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
       <Stack.Screen

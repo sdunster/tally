@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PhotoGallery } from '@/attachments';
 import { dialable } from '@/components/ContactActions';
 import { useDirectory } from '@/directory/DirectoryContext';
 import { formatAddress } from '@/directory/format';
@@ -41,7 +42,8 @@ const IOS_TAB_BAR_HEIGHT = 49;
 // sits below it. Elsewhere the screen already starts below the header.
 const HEADER_OVER_MAP = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
 
-// The tapped pin: what it is, and ways to get there or change it. It's deleted from Edit.
+// The tapped pin: what it is, its photos, and ways to get there or change it. It's deleted
+// from Edit.
 function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => void }) {
   const type = pinTypeInfo(pin.type);
   const meta = [type?.label, pin.layer?.name].filter(Boolean).join('  ·  ');
@@ -71,6 +73,7 @@ function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => 
           <Text style={[styles.cardText, { color: c.text }]}>{pin.note}</Text>
         </ScrollView>
       ) : null}
+      {pin.photos.length > 0 ? <PhotoGallery assets={pin.photos} c={c} size={64} inset={false} /> : null}
       <View style={styles.cardActions}>
         <Pressable
           onPress={() => router.push({ pathname: '/map-pin', params: { id: pin.id } })}

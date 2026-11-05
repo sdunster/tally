@@ -12,6 +12,8 @@ const item = (over: Partial<EquipmentWithLog> = {}): EquipmentWithLog => ({
   status: 'OUT_OF_SERVICE',
   statusChangedAt: 1_700_000_000,
   lastCheckedAt: null,
+  photos: [],
+  photoAssetIds: [],
   locationId: 'hornsby',
   version: 1,
   createdBy: null,

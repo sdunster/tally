@@ -8,6 +8,8 @@ import type {
   EquipmentWithLog,
 } from '@/equipment/types';
 
+import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+
 // An in-memory stand-in for SESLogin's Equipment API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Equipment"),
 // so the screens can be tried without one. State lasts until the app reloads.
@@ -17,7 +19,7 @@ const ME = 'alex.morgan@example.com';
 let nextId = 1;
 const id = () => `mock-equipment-${nextId++}`;
 
-type Row = Equipment & { log: EquipmentLogEntry[] };
+type Row = Omit<Equipment, 'photos'> & { log: EquipmentLogEntry[] };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -66,6 +68,7 @@ function seed(
     status: status ?? 'IN_SERVICE',
     statusChangedAt,
     lastCheckedAt,
+    photoAssetIds: [],
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: null,
@@ -129,11 +132,11 @@ function checkName(name: string): string {
 
 function present(r: Row): Equipment {
   const { log: _log, ...rest } = r;
-  return { ...rest };
+  return { ...rest, photos: mockAttachedPhotos(r.photoAssetIds) };
 }
 
 function withLog(r: Row): EquipmentWithLog {
-  return { ...r, log: [...r.log] };
+  return { ...present(r), log: [...r.log] };
 }
 
 export const mockEquipmentApi: EquipmentApi = {
@@ -161,6 +164,7 @@ export const mockEquipmentApi: EquipmentApi = {
       status,
       statusChangedAt: at,
       lastCheckedAt: null,
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -181,6 +185,7 @@ export const mockEquipmentApi: EquipmentApi = {
       type: input.type,
       name: checkName(input.name),
       description: input.description.trim(),
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       version: row.version + 1,
       updatedBy: ME,
       updatedAt: now(),
