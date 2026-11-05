@@ -29,7 +29,7 @@ import { useMapContext } from '@/map/MapContext';
 import { pinTypeInfo, type MapPin } from '@/map/types';
 import { useMapPins } from '@/map/useMapPins';
 import { userPosition, useUserLocation } from '@/map/userLocation';
-import { confirm, showError } from '@/tasks/confirm';
+import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -41,28 +41,10 @@ const IOS_TAB_BAR_HEIGHT = 49;
 // sits below it. Elsewhere the screen already starts below the header.
 const HEADER_OVER_MAP = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
 
-// The tapped pin: what it is, and ways to get there, change it or remove it.
+// The tapped pin: what it is, and ways to get there or change it. It's deleted from Edit.
 function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => void }) {
-  const { api, changed } = useMapContext();
   const type = pinTypeInfo(pin.type);
   const meta = [type?.label, pin.layer?.name].filter(Boolean).join('  ·  ');
-
-  const remove = () =>
-    confirm(
-      `Delete “${pin.title}”?`,
-      'It will be removed from the map for everyone at the unit.',
-      'Delete',
-      async () => {
-        try {
-          await api.deleteMapPin(pin.id);
-          onClose();
-          changed();
-        } catch (e) {
-          showError('Couldn’t delete the pin', e);
-        }
-      },
-      true,
-    );
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface }]}>
@@ -105,14 +87,6 @@ function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => 
         >
           <Ionicons name="navigate-outline" size={18} color={c.text} />
           <Text style={[styles.actionText, { color: c.text }]}>Directions</Text>
-        </Pressable>
-        <Pressable
-          onPress={remove}
-          accessibilityRole="button"
-          accessibilityLabel={`Delete ${pin.title}`}
-          style={({ pressed }) => [styles.iconAction, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Ionicons name="trash-outline" size={18} color={c.danger} />
         </Pressable>
       </View>
     </View>
