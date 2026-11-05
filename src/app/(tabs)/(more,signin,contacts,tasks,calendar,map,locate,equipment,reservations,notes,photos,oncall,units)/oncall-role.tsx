@@ -129,7 +129,8 @@ export default function EditOnCallRole() {
         try {
           await api.deleteRole(existing.id);
           changed();
-          router.back();
+          // Past the role's own screen too, which has nothing left to show.
+          router.dismissTo('/oncall');
         } catch (e) {
           showError('Couldn’t delete the role', e);
         }

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
@@ -11,15 +11,18 @@ import type { Palette } from '@/theme/colors';
 import { formatSince } from '../OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '../types';
 
-function PersonRow({
+// Someone in a role, with buttons to call, text or email them, or `children` in their place.
+export function PersonRow({
   person,
   label,
   contact,
+  children,
   c,
 }: {
   person: OnCallPerson;
   label: string;
   contact: ContactRow | undefined;
+  children?: ReactNode;
   c: Palette;
 }) {
   // The contacts database has the preferred name; SESLogin only has the legal one.
@@ -35,27 +38,29 @@ function PersonRow({
           {[label, contact?.unit].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      <ContactActions name={name} mobile={contact?.mobile} email={contact?.email} c={c} />
+      {children ?? <ContactActions name={name} mobile={contact?.mobile} email={contact?.email} c={c} />}
     </View>
   );
 }
 
 // One on-call role: its name and phone, who is primary and anyone else in it, with
-// buttons to call, text or email each of them. `onPress` makes the name tappable.
+// buttons to call, text or email each of them. `onPress` makes the name tappable, and
+// `showPhone={false}` leaves out the role's own phone.
 export const RoleCard = memo(function RoleCard({
   role,
   contacts,
   onPress,
-  showDescription = false,
+  showPhone = true,
   c,
 }: {
   role: OnCallRole;
   contacts: Map<string, ContactRow>;
   onPress?: () => void;
-  showDescription?: boolean;
+  showPhone?: boolean;
   c: Palette;
 }) {
-  const meta = [role.phone, role.membersChangedAt ? formatSince(role.membersChangedAt) : null].filter(Boolean);
+  const phone = showPhone ? role.phone : null;
+  const meta = [phone, role.membersChangedAt ? formatSince(role.membersChangedAt) : null].filter(Boolean);
   return (
     <View style={[styles.card, { backgroundColor: c.surface }]}>
       <View style={styles.header}>
@@ -75,16 +80,13 @@ export const RoleCard = memo(function RoleCard({
             </Text>
           ) : null}
         </Pressable>
-        {role.phone ? <ContactActions name={role.name} mobile={role.phone} email={null} c={c} /> : null}
+        {phone ? <ContactActions name={role.name} mobile={phone} email={null} c={c} /> : null}
         {onPress ? (
           <Pressable onPress={onPress} accessible={false} hitSlop={8}>
             <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
           </Pressable>
         ) : null}
       </View>
-      {showDescription && role.description ? (
-        <Text style={[styles.description, { color: c.text }]}>{role.description}</Text>
-      ) : null}
       {role.primary ? (
         <>
           <View style={[styles.sep, { backgroundColor: c.border }]} />
@@ -109,7 +111,6 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   name: { fontSize: 17, fontWeight: '600' },
   meta: { fontSize: 13, marginTop: 2 },
-  description: { fontSize: 14, lineHeight: 19, paddingHorizontal: 14, paddingBottom: 12 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 14 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   personText: { flex: 1 },

@@ -24,6 +24,8 @@ type OnCallContextValue = {
   roles: OnCallRole[] | null;
   error: string | null;
   refreshing: boolean;
+  // Goes up on every change, for screens that fetch a role of their own.
+  version: number;
   select: (locationId: string) => void;
   // Re-read the units and the selected unit's roles.
   refresh: () => Promise<void>;
@@ -108,8 +110,8 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
   const error = locationsError ?? current?.error ?? null;
 
   const value = useMemo(
-    () => ({ api, locations, location, roles, error, refreshing, select, refresh, changed, activate }),
-    [api, locations, location, roles, error, refreshing, select, refresh, changed, activate],
+    () => ({ api, locations, location, roles, error, refreshing, version, select, refresh, changed, activate }),
+    [api, locations, location, roles, error, refreshing, version, select, refresh, changed, activate],
   );
   return <OnCallContext value={value}>{children}</OnCallContext>;
 }

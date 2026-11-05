@@ -68,7 +68,7 @@ describe('notificationRoute', () => {
       params: { id: 'e1' },
     });
     expect(notificationRoute({ targetType: 'on_call_role', targetId: 'r1' })).toEqual({
-      pathname: '/(tabs)/(more)/oncall-role',
+      pathname: '/(tabs)/(more)/oncall-item',
       params: { id: 'r1' },
     });
     expect(notificationRoute({ targetType: 'reservation', targetId: 'v1' })).toEqual({
