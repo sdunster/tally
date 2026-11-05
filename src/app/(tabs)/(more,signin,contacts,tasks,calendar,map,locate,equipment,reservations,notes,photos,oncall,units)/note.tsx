@@ -81,7 +81,8 @@ export default function EditNote() {
         try {
           await api.deleteNote(existing.id);
           changed();
-          router.back();
+          // Past the note's own screen too, which has nothing left to show.
+          router.dismissTo('/notes');
         } catch (e) {
           showError('Couldn’t delete the note', e);
         }
