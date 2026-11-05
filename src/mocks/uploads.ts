@@ -64,3 +64,8 @@ export const mockUploadsApi: UploadsApi = {
     return ready;
   },
 };
+
+// The mock asset with this ID, for the mock Photos API to build on.
+export function mockAsset(id: string): Asset | undefined {
+  return assets.get(id);
+}
