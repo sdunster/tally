@@ -71,3 +71,16 @@ export function formatEdited(unixSeconds: number, now: Date = new Date()): strin
     ...(sameYear ? {} : { year: 'numeric' }),
   })}`;
 }
+
+// A note's full date and time, e.g. "Mon 3 Nov 2025, 2:05 pm".
+export function formatNoteTime(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleString('en-AU', {
+    timeZone: 'Australia/Sydney',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}

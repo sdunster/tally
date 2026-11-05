@@ -53,6 +53,7 @@ export default function AppsLayout() {
       />
       <Stack.Screen name="task-lists" options={{ headerLargeTitle: false, title: 'Lists' }} />
       <Stack.Screen name="notes" options={{ title: 'Notes' }} />
+      <Stack.Screen name="note-item" options={{ headerLargeTitle: false, title: 'Note' }} />
       <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
       <Stack.Screen
         name="note-select"

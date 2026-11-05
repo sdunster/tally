@@ -34,7 +34,7 @@ function NoteRow({ note, showFolder, c }: { note: Note; showFolder: boolean; c: 
   const meta = [formatEdited(note.updatedAt), showFolder && note.folder ? note.folder.name : null].filter(Boolean);
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+      onPress={() => router.push({ pathname: '/note-item', params: { id: note.id } })}
       accessibilityRole="button"
       accessibilityLabel={`Open ${note.title}`}
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
