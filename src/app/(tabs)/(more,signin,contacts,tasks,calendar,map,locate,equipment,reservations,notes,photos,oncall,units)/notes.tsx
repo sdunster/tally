@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,15 +14,16 @@ import {
 
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useNotesContext } from '@/notes/NotesContext';
+import { toPlainText } from '@/notes/markdown';
 import type { Note } from '@/notes/types';
 import { formatEdited, titleMatches, useNotes } from '@/notes/useNotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
-// The first non-blank line of a note, as a preview under its title.
+// The first non-blank line of a note without its Markdown, as a preview under its title.
 function preview(content: string): string | null {
   return (
-    content
+    toPlainText(content)
       .split('\n')
       .find((line) => line.trim())
       ?.trim() ?? null
@@ -30,7 +31,7 @@ function preview(content: string): string | null {
 }
 
 function NoteRow({ note, showFolder, c }: { note: Note; showFolder: boolean; c: Palette }) {
-  const snippet = preview(note.content);
+  const snippet = useMemo(() => preview(note.content), [note.content]);
   const meta = [formatEdited(note.updatedAt), showFolder && note.folder ? note.folder.name : null].filter(Boolean);
   return (
     <Pressable
