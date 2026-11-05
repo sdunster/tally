@@ -113,6 +113,7 @@ Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and
   - A task is overdue the day after it is due. A weekly task gets a full week before it counts as overdue.
   - All dates are Sydney days.
 - **Assigning:** a task can be assigned to one or more members (up to 20), from any unit, under **Assigned to** when adding or editing it: search for a member, or **Assign to me**. Unassigned, it's for anyone at the unit. Assigning doesn't limit who can see or complete it. Each row shows who it's assigned to, with **You** first and highlighted when it's yours, and members newly assigned get a notification that opens the task (see [Notifications](#notifications)).
+- **Photos:** a task can have up to 10 photos; see [Attached photos](#attached-photos). A task with photos shows the first one, with how many there are, at the end of its row; tap it to see them.
 - **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, SESLogin refuses the change and Tally says so instead of completing the task twice.
 
 When running SESLogin locally (`make dev-local` serves GraphQL at the root, not `/graphql`), point Tally at it with `EXPO_PUBLIC_GRAPHQL_URL=http://localhost:8000/`.
@@ -139,6 +140,20 @@ Photos is a stream of photos shared by everyone at a unit, kept for 30 days. It 
 - **The viewer:** tap a photo to see it full screen. Swipe left and right between photos, pinch or double-tap to zoom (the full-size image loads while zoomed), drag down or press the close button to leave. One tap hides or shows the details: when it was taken (if the file says), when it was uploaded and by whom (their name from the contacts, or "A member"), and how long until it expires.
 - **Mark for deletion:** hides the photo for everyone at once, after a confirmation. It is deleted after 7 days and there is no undo.
 - **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Photos against `src/mocks/photos.ts`, which follows the same rules (30 days, hiding, 100 a day) with a few generated photos.
+- **Attaching:** a photo in the stream can also be attached to a task, piece of equipment or map pin, and then stays there after it leaves the stream; see [Attached photos](#attached-photos).
+
+## Attached photos
+
+Tasks, equipment and map pins can each have up to 10 photos, shown in the order they were added. They are stored in SESLogin (`photos` and `photoAssetIds` on `Task`, `Equipment` and `MapPin`; SESLogin's `api/README.md` has an "Attached photos" section), and everyone who can see the item can see them.
+
+- **Adding:** **Photos** on the task, equipment or pin form has an **Add** tile, which offers **Take photo**, **Choose from library** (several at once), **Choose file** and **Choose from unit Photos**. The last opens the unit's photo stream (see [Photos](#photos)) to tick one or more; photos already attached show ticked. A photo chosen from the stream stays attached after the stream's 30 days are up.
+- **Uploading:** photos from the camera, library or Files upload straight away, for the item's unit, with their progress on the tile; HEIC is converted to JPEG as in Photos. Save waits until every photo is up. A failed upload shows why; tap it to try again, or × to remove it. Uploads count towards your 200 a day, but not towards the unit's 100 photos a day in Photos.
+- **Removing:** × on a photo takes it off the item when you save. Leaving the form without saving changes nothing.
+- **Viewing:** tap a photo, in the form or where the item shows its photos (the equipment's page, the pin's card on the map, or the thumbnail on a task's row), to see it full screen, swipe between them and zoom, as in Photos.
+- **Saving:** Tally only sends the photos when they've changed, so editing the rest of an item never touches them.
+- **Mock mode:** the mock tasks, equipment and pins (`src/mocks/attachments.ts`) follow the same rules, and can attach the mock unit's photos or new uploads.
+
+The code is in `src/attachments/`: the form's photo list and its uploads (`useAttachedPhotos`), the form section (`PhotoAttachments`), the unit Photos picker, a read-only row (`PhotoGallery`) and the viewer (`attached-photo`).
 
 ## Notifications
 
@@ -171,7 +186,8 @@ Equipment is a register of a unit's gear, shared by everyone at the unit. Like N
 - **Equipment** has a type (vehicle, trailer, vessel, radio, device, bag, box or tool; SESLogin may add more, and Tally shows one it doesn't know by name), a one-line name, a plain-text description and a status: in service, has an issue (still usable, but something needs fixing), out of service, missing or borrowed.
 - **The log:** tap an item to see its status and its log, newest first. **Change status** asks for the new status and a comment saying why, both required; the change and the comment go in the log. **I've checked it** adds a log entry saying you checked it, with an optional comment, and doesn't change the status. Adding equipment logs the status it starts in, with an optional comment.
 - **Getting it fixed:** after you mark an item as having an issue or out of service (or add it in one of those statuses), Tally offers to add a task to get it fixed, at the item's unit. The task's title, details (what happened, when, who by and why) and list (one named for the item's type, like "Vehicles", or a general one like "Equipment" or "Maintenance", if the unit has one) are filled in for you to change. **Skip** adds nothing.
-- **Editing:** **Edit** changes the type, name and description, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
+- **Photos:** a piece of equipment can have up to 10 photos, shown on its page above the log and added or removed under **Edit**; see [Attached photos](#attached-photos).
+- **Editing:** **Edit** changes the type, name, description and photos, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
 - SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Reservations
@@ -209,7 +225,8 @@ The Map shows places shared by everyone at a unit: staging areas, hazards, sandb
 - **Units and layers:** the bar at the top of the map shows the unit and how many pins are showing; tap it to switch unit, or to narrow the map to one of the unit's layers. Every pin belongs to its unit and shows under **All pins**. A layer, such as Hazards or Resources, is an optional extra way to group pins, and each layer's pins have their own colour. **Manage layers** adds, renames and deletes layers. Deleting a layer doesn't delete its pins. Tally remembers which unit and layer you last looked at. When they change, the map moves to fit their pins.
 - **Pins** have a position, a one-line title, an optional address (free text; Tally doesn't look it up) and an optional longer note.
 - **Pin types:** a pin can have a type, which shows as its icon on the map and on the pin's details: **Access** (a lock: gates, padlocks, key safes), **Entry** (a door: the way into a site), **Flood** (water) or **Hazard** (a warning sign). The icon sits in a circle of the pin's layer colour. A pin with no type (**Plain**) is an ordinary map pin. Choose the type under **Type** when adding or editing a pin.
-- **Tapping a pin** shows its details with **Edit**, **Directions** (opens Apple Maps or Google Maps) and delete.
+- **Photos:** a pin can have up to 10 photos, such as the gate or the hazard itself, added under **Photos** when adding or editing it; see [Attached photos](#attached-photos).
+- **Tapping a pin** shows its details and photos with **Edit** and **Directions** (opens Apple Maps or Google Maps).
 - **Adding a pin:** **+** opens a new pin where the map is centred, on the layer being shown. Tap the small map to move the pin to the right spot, then fill in the title. Editing a pin works the same way.
 - **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
 - **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
@@ -356,7 +373,7 @@ src/app/                 Expo Router routes
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
                          Tasks (tasks, task, task-select, task-lists), Notes (notes, note, note-select, note-folders),
-                         Photos (photos, photos-select, photo),
+                         Photos (photos, photos-select, photo), attached photos' viewer (attached-photo),
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
@@ -373,7 +390,8 @@ src/signin/              Sign in: API operations, category rules, times, bundled
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
-src/uploads/             Picking, checking, converting and uploading photos (used by Photos)
+src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
+src/attachments/         Photos attached to tasks, equipment and pins: the form section and its uploads, the unit Photos picker, the gallery and viewer
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details

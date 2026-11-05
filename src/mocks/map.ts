@@ -1,6 +1,8 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { MapApi, MapLayer, MapPin, MapPinInput } from '@/map/types';
 
+import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+
 // An in-memory stand-in for SESLogin's Map API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the same rules as the server (see SESLogin's api/README.md "Map"), so the
 // screens can be tried without one. State lasts until the app reloads.
@@ -15,7 +17,7 @@ const layers: MapLayer[] = [
   { id: 'resources', name: 'Resources', locationId: 'kiama' },
 ];
 
-type Row = Omit<MapPin, 'layer'> & { layerId: string | null };
+type Row = Omit<MapPin, 'layer' | 'photos'> & { layerId: string | null };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -23,7 +25,11 @@ const now = () => Math.floor(Date.now() / 1000);
 function present(r: Row): MapPin {
   const layer = layers.find((l) => l.id === r.layerId);
   const { layerId: _layerId, ...rest } = r;
-  return { ...rest, layer: layer ? { id: layer.id, name: layer.name } : null };
+  return {
+    ...rest,
+    layer: layer ? { id: layer.id, name: layer.name } : null,
+    photos: mockAttachedPhotos(r.photoAssetIds),
+  };
 }
 
 function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
@@ -32,6 +38,7 @@ function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
     id: id(),
     locationId,
     ...input,
+    photoAssetIds: [],
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: 'sam.lee@example.com',
@@ -173,6 +180,7 @@ export const mockMapApi: MapApi = {
       id: id(),
       locationId,
       ...check(input),
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -188,7 +196,13 @@ export const mockMapApi: MapApi = {
     if (row.version !== expectedVersion) {
       throw new GraphQLRequestError('This pin was changed by someone else. Refresh and try again.', 'CONFLICT');
     }
-    Object.assign(row, { ...check(input), version: row.version + 1, updatedBy: ME, updatedAt: now() });
+    Object.assign(row, {
+      ...check(input),
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
+      version: row.version + 1,
+      updatedBy: ME,
+      updatedAt: now(),
+    });
     return present(row);
   },
   async deleteMapPin(pinId) {

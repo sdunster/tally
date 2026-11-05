@@ -1,6 +1,8 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 
+import type { Asset } from '@/uploads/types';
+
 // Mirrors SESLogin's Map GraphQL types. Timestamps are Unix seconds; positions are
 // WGS 84 degrees.
 
@@ -23,6 +25,9 @@ export type MapPin = {
   address: string;
   // A longer note about the place, plain text; empty when there is none.
   note: string;
+  // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
+  photos: Asset[];
+  photoAssetIds: string[];
   locationId: string;
   layer: { id: string; name: string } | null;
   version: number;
@@ -42,6 +47,8 @@ export type MapPinInput = {
   address: string;
   note: string;
   layerId: string | null;
+  // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
+  photoAssetIds?: string[];
 };
 
 export type MapApi = {

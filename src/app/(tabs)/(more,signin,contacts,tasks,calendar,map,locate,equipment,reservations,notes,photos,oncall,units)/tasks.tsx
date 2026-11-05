@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { openAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
+import { assetThumbSource } from '@/photos/images';
 import { assigneeLabel } from '@/tasks/assignees';
 import { confirm, showError } from '@/tasks/confirm';
 import { addDays, formatDay, formatRecurrence, todaySydney } from '@/tasks/dates';
@@ -29,6 +32,27 @@ function whenLabel(task: Task, view: TaskView): { text: string; tone: 'danger' |
   const lastDay = task.overdueFrom ? addDays(task.overdueFrom, -1) : task.dueDate;
   if (lastDay !== task.dueDate) return { text: `Due by ${formatDay(lastDay)}`, tone: 'muted' };
   return { text: lastDay === todaySydney() ? 'Due today' : `Due ${formatDay(lastDay)}`, tone: 'muted' };
+}
+
+// A task's first photo, with how many it has; tapping opens them.
+function PhotoThumb({ task, c }: { task: Task; c: Palette }) {
+  const source = assetThumbSource(task.photos[0]);
+  const count = task.photos.length;
+  return (
+    <Pressable
+      onPress={() => openAttachedPhotos(task.photos, 0)}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={count === 1 ? 'Photo' : `${count} photos`}
+      style={({ pressed }) => [styles.thumb, { backgroundColor: c.surfaceAlt, opacity: pressed ? 0.7 : 1 }]}
+    >
+      {source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {count > 1 ? (
+        <View style={styles.thumbCount}>
+          <Text style={styles.thumbCountText}>{count}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
 }
 
 function TaskRow({
@@ -117,6 +141,7 @@ function TaskRow({
           </View>
         ) : null}
       </Pressable>
+      {task.photos.length > 0 ? <PhotoThumb task={task} c={c} /> : null}
     </View>
   );
 }
@@ -275,6 +300,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 12, padding: 12, gap: 10 },
   check: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 2 },
+  thumb: { width: 48, height: 48, borderRadius: 8, overflow: 'hidden' },
+  thumbCount: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    minWidth: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+  },
+  thumbCountText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
   title: { fontSize: 16, fontWeight: '500' },
   description: { fontSize: 14 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },

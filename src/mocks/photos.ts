@@ -146,3 +146,8 @@ export const mockPhotosApi: PhotosApi = {
     return { ...photo, expiresAt: Math.min(photo.expiresAt, now() + 7 * DAY) };
   },
 };
+
+// A seeded or added photo's asset, so the mock tasks, equipment and pins can attach it.
+export function mockStreamAsset(id: string) {
+  return rows.find((p) => p.asset.id === id)?.asset;
+}

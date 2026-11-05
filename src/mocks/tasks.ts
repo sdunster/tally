@@ -2,6 +2,7 @@ import { GraphQLRequestError } from '@/api/graphql';
 import { addDays, todaySydney } from '@/tasks/dates';
 import type { Task, TaskInput, TaskList, TaskMember, TasksApi } from '@/tasks/types';
 
+import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { mockContact } from './contacts';
 
 // An in-memory stand-in for SESLogin's Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
@@ -20,7 +21,7 @@ const lists: TaskList[] = [
   { id: 'shed', name: 'Shed', locationId: 'kiama' },
 ];
 
-type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer'> & {
+type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer' | 'photos'> & {
   listId: string | null;
   createdOn: string;
 };
@@ -62,6 +63,7 @@ function present(r: Row): Task {
       .filter((m): m is TaskMember => m !== null)
       .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
     assignedToViewer: r.assigneeIds.includes(ME_MEMBER.id),
+    photos: mockAttachedPhotos(r.photoAssetIds),
   };
 }
 
@@ -76,6 +78,7 @@ function seed(locationId: string, input: TaskInput) {
     dueDate: input.dueDate ?? (input.recurrence ? today : null),
     recurrence: input.recurrence,
     assigneeIds: input.assigneeIds ?? [],
+    photoAssetIds: input.photoAssetIds ?? [],
     open: true,
     version: 1,
     createdBy: 'sam.lee@example.com',
@@ -189,6 +192,7 @@ export const mockTasksApi: TasksApi = {
       dueDate: input.dueDate ?? (input.recurrence ? today : null),
       recurrence: input.recurrence,
       assigneeIds: checkAssignees(input.assigneeIds, []) ?? [],
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       open: true,
       version: 1,
       createdBy: ME,
@@ -210,6 +214,7 @@ export const mockTasksApi: TasksApi = {
       dueDate: input.dueDate ?? (input.recurrence ? todaySydney() : null),
       recurrence: input.recurrence,
       assigneeIds: checkAssignees(input.assigneeIds, row.assigneeIds) ?? row.assigneeIds,
+      photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       version: row.version + 1,
     });
     return present(row);

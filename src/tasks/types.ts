@@ -1,3 +1,5 @@
+import type { Asset } from '@/uploads/types';
+
 // Mirrors SESLogin's Tasks GraphQL types. Dates are Sydney-local days, `YYYY-MM-DD`.
 
 export type TaskView = 'DUE' | 'SCHEDULED';
@@ -31,6 +33,9 @@ export type Task = {
   assignees: TaskMember[];
   // Whether you're one of them.
   assignedToViewer: boolean;
+  // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
+  photos: Asset[];
+  photoAssetIds: string[];
   open: boolean;
   version: number;
   createdBy: string | null;
@@ -48,6 +53,8 @@ export type TaskInput = {
   // Replaces who it's assigned to ([] for nobody). Left out, an edit keeps it as it was,
   // deleted members included.
   assigneeIds?: string[];
+  // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
+  photoAssetIds?: string[];
 };
 
 export type TasksApi = {

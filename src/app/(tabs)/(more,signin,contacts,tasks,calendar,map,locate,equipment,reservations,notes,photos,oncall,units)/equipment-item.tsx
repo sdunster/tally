@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { PhotoGallery } from '@/attachments';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge, statusColor } from '@/equipment/StatusBadge';
 import { statusLabel, typeInfo, type EquipmentLogEntry, type EquipmentWithLog } from '@/equipment/types';
@@ -32,7 +33,7 @@ function LogRow({ entry, last, c }: { entry: EquipmentLogEntry; last: boolean; c
   );
 }
 
-// One piece of equipment: its status, details and log, with buttons to change its
+// One piece of equipment: its status, details, photos and log, with buttons to change its
 // status or log a check.
 export default function EquipmentItem() {
   const c = usePalette();
@@ -147,6 +148,15 @@ export default function EquipmentItem() {
           <Text style={[styles.actionText, { color: c.accent }]}>I’ve checked it</Text>
         </Pressable>
       </View>
+
+      {item.photos.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: c.textMuted }]}>PHOTOS</Text>
+          <View style={[styles.card, { backgroundColor: c.surface }]}>
+            <PhotoGallery assets={item.photos} c={c} />
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>LOG</Text>
