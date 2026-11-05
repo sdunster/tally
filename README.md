@@ -10,6 +10,7 @@ This first version sets up the base:
 - **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list, and tap a member for their phone numbers, units with ranks and roles, and capabilities. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync). Contacts that aren't members, such as a unit's Duty Officer phone or the statewide EAP, can be added by hand; see [Shared contacts](#shared-contacts).
 - **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
 - **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
+- **Photos** (from More): a unit's photo stream, kept for 30 days and visible to everyone at the unit, with a viewer that zooms; see [Photos](#photos).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
@@ -18,7 +19,7 @@ This first version sets up the base:
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
 - **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -68,7 +69,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -126,6 +127,18 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
+
+## Photos
+
+Photos is a stream of photos shared by everyone at a unit, kept for 30 days. It is stored in SESLogin and read through its GraphQL API (`TallyLocation.photos`, `photoUploadsRemainingToday`, `createPhoto` and `hidePhoto`; SESLogin's `api/README.md` has a "Photos" section). The files themselves are uploaded by the library in `src/uploads/`.
+
+- **Who can use it:** any signed-in member, at any unit they belong to. Tap the unit name at the top to switch unit; Tally remembers it.
+- **The stream:** thumbnails in a grid (3 columns on phones, more on wide screens), newest first, under a heading for each day: Today, Yesterday, then e.g. Monday 2 November. Days are by the phone's own clock, from when the photo was taken, or when it was uploaded if the file doesn't say. More load as you scroll, and pulling down refreshes. Thumbnails are cached by photo (not by their URL, which changes daily).
+- **Adding photos:** + at the top right offers **Take photo**, **Choose from library** (several at once) and **Choose file**. HEIC photos are converted to JPEG on the phone. Each photo shows a placeholder with its progress at the top of the stream until it is added; a failure shows why, with **Try again** (it doesn't upload the file twice if only the last step failed) and **Dismiss**.
+- **Limits:** a unit can add 100 photos a day. When 20 or fewer are left Tally says how many, and at 0 the + button is off ("This unit has added 100 photos today").
+- **The viewer:** tap a photo to see it full screen. Swipe left and right between photos, pinch or double-tap to zoom (the full-size image loads while zoomed), drag down or press the close button to leave. One tap hides or shows the details: when it was taken (if the file says), when it was uploaded and by whom (their name from the contacts, or "A member"), and how long until it expires.
+- **Mark for deletion:** hides the photo for everyone at once, after a confirmation. It is deleted after 7 days and there is no undo.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Photos against `src/mocks/photos.ts`, which follows the same rules (30 days, hiding, 100 a day) with a few generated photos.
 
 ## Notifications
 
@@ -251,7 +264,7 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your home unit, plus any your SESLogin user can see:
 
 - **All units** is on to begin with, except for a super user, who starts with just their home unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
-- **Tasks, Notes, On Call, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Tasks, Notes, Photos, On Call, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** offers the chosen units in its unit picker too, but always keeps your home unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their home unit again at their next sign-in.
 
@@ -309,7 +322,7 @@ EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start              
 
 ## Tab bar
 
-Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Map, Locate, Equipment, Reservations, Notes and On Call. Any of them that isn't in the tab bar opens from More.
+Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Map, Locate, Equipment, Reservations, Notes, Photos and On Call. Any of them that isn't in the tab bar opens from More.
 
 - **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts, Map and Equipment (the first three when there are only three slots).
 - **Steady on purpose:** automatic tabs are only reconsidered at launch and when Tally comes back after 4 hours or more in the background, never while you use it. An app takes over an automatic slot only after about 3 recent visits and 1.5 times the use of the app it replaces, one slot at a time, in place, and never the tab you're on.
@@ -343,6 +356,7 @@ src/app/                 Expo Router routes
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
                          Tasks (tasks, task, task-select, task-lists), Notes (notes, note, note-select, note-folders),
+                         Photos (photos, photos-select, photo),
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
@@ -358,6 +372,8 @@ src/api/                 Minimal typed GraphQL client for SESLogin
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
+src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
+src/uploads/             Picking, checking, converting and uploading photos (used by Photos)
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details
@@ -374,7 +390,7 @@ src/directory/           Units (the statewide unit directory): types, the direct
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

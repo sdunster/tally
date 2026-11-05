@@ -7,6 +7,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
@@ -66,27 +67,29 @@ export default function RootLayout() {
   };
 
   return (
-    <KeyboardProvider>
-      <ThemeProvider value={theme}>
-        <AuthProvider>
-          <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
-            <ContactsProvider>
-              <UnitsProvider>
-                <LocateProvider>
-                  <TabBarProvider>
-                    <WifiProvider>
-                      <NotificationsProvider>
-                        <RootStack />
-                      </NotificationsProvider>
-                    </WifiProvider>
-                  </TabBarProvider>
-                </LocateProvider>
-              </UnitsProvider>
-            </ContactsProvider>
-          </SQLiteProvider>
-        </AuthProvider>
-        <StatusBar style="auto" />
-      </ThemeProvider>
-    </KeyboardProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardProvider>
+        <ThemeProvider value={theme}>
+          <AuthProvider>
+            <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
+              <ContactsProvider>
+                <UnitsProvider>
+                  <LocateProvider>
+                    <TabBarProvider>
+                      <WifiProvider>
+                        <NotificationsProvider>
+                          <RootStack />
+                        </NotificationsProvider>
+                      </WifiProvider>
+                    </TabBarProvider>
+                  </LocateProvider>
+                </UnitsProvider>
+              </ContactsProvider>
+            </SQLiteProvider>
+          </AuthProvider>
+          <StatusBar style="auto" />
+        </ThemeProvider>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
   );
 }
