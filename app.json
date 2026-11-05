@@ -65,6 +65,14 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Tally uses your camera to take photos to share with your unit.",
+          "photosPermission": "Tally uses your photo library to choose photos to share with your unit.",
+          "microphonePermission": false
+        }
+      ],
       "expo-task-manager",
       [
         "expo-notifications",
