@@ -76,6 +76,7 @@ export default function AppsLayout() {
       />
       <Stack.Screen name="map-layers" options={{ headerLargeTitle: false, title: 'Layers' }} />
       <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
+      <Stack.Screen name="oncall-item" options={{ headerLargeTitle: false, title: 'Role' }} />
       <Stack.Screen name="oncall-role" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }} />
       <Stack.Screen
         name="oncall-select"

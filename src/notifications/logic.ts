@@ -42,7 +42,7 @@ export function sourceStyle(source: string): SourceStyle {
 
 export type NotificationRoute =
   | { pathname: '/(tabs)/(more)/equipment-item'; params: { id: string } }
-  | { pathname: '/(tabs)/(more)/oncall-role'; params: { id: string } }
+  | { pathname: '/(tabs)/(more)/oncall-item'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/reservation'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/task'; params: { id: string } };
 
@@ -55,7 +55,7 @@ export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targe
     case 'equipment':
       return { pathname: '/(tabs)/(more)/equipment-item', params: { id: n.targetId } };
     case 'on_call_role':
-      return { pathname: '/(tabs)/(more)/oncall-role', params: { id: n.targetId } };
+      return { pathname: '/(tabs)/(more)/oncall-item', params: { id: n.targetId } };
     case 'reservation':
       return { pathname: '/(tabs)/(more)/reservation', params: { id: n.targetId } };
     case 'task':

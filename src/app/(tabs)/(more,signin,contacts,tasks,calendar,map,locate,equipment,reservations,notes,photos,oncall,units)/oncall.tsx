@@ -92,8 +92,8 @@ export default function OnCall() {
         <RoleCard
           role={item}
           contacts={contacts}
-          showDescription
-          onPress={() => router.push({ pathname: '/oncall-role', params: { id: item.id } })}
+          showPhone={false}
+          onPress={() => router.push({ pathname: '/oncall-item', params: { id: item.id } })}
           c={c}
         />
       )}
