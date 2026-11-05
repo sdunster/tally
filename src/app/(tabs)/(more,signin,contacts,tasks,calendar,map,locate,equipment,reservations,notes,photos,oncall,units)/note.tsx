@@ -1,14 +1,19 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
+import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
 import { useNotesContext } from '@/notes/NotesContext';
 import type { Note } from '@/notes/types';
 import { formatEdited } from '@/notes/useNotes';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+
+type TextInputInstance = ComponentRef<typeof TextInput>;
 
 const MAX_TITLE = 200;
 const MAX_CONTENT = 20000;
@@ -32,6 +37,13 @@ export default function EditNote() {
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  // The content's selection, as last reported. The `selection` prop is only set for a moment
+  // after an edit made here (see `apply`), because a permanently controlled selection is
+  // buggy on React Native.
+  const [contentFocused, setContentFocused] = useState(false);
+  const [forcedSelection, setForcedSelection] = useState<Selection | undefined>();
+  const selection = useRef<Selection>({ start: 0, end: 0 });
+  const contentInput = useRef<TextInputInstance>(null);
   const [folderId, setFolderId] = useState<string | null>(id ? null : (selectedFolder?.id ?? null));
 
   useEffect(() => {
@@ -51,6 +63,34 @@ export default function EditNote() {
       })
       .finally(() => setLoading(false));
   }, [api, id]);
+
+  useEffect(() => {
+    if (!forcedSelection) return;
+    const timer = setTimeout(() => setForcedSelection(undefined), 50);
+    return () => clearTimeout(timer);
+  }, [forcedSelection]);
+
+  const apply = (edit: { text: string; selection: Selection }) => {
+    // Markup counts toward the limit; an edit that would go over is left out.
+    if (edit.text.length > MAX_CONTENT) return false;
+    setContent(edit.text);
+    selection.current = edit.selection;
+    setForcedSelection(edit.selection);
+    return true;
+  };
+
+  // Return at the end of a list item starts the next one. It's seen as a newline added
+  // to the text, since key events are unreliable on Android.
+  const changeContent = (next: string) => {
+    const edit = continueList(content, next, selection.current);
+    if (!edit || !apply(edit)) setContent(next);
+  };
+
+  const format = (action: FormatAction) => {
+    apply(applyFormat(action, content, selection.current));
+    // On the web, the toolbar is under the input and pressing it takes the focus.
+    if (Platform.OS === 'web') contentInput.current?.focus();
+  };
 
   const canSave = title.trim().length > 0 && !saving && !loading;
 
@@ -132,70 +172,88 @@ export default function EditNote() {
     : [];
 
   return (
-    <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
-      {screen}
-      <Section c={c}>
-        <TextInput
-          value={title}
-          onChangeText={(t) => setTitle(t.replace(/[\r\n]+/g, ' '))}
-          placeholder="Title"
-          placeholderTextColor={c.textMuted}
-          maxLength={MAX_TITLE}
-          autoFocus={!id}
-          returnKeyType="next"
-          submitBehavior="blurAndSubmit"
-          accessibilityLabel="Title"
-          style={[styles.titleInput, { color: c.text, borderColor: c.border }]}
-        />
-        <TextInput
-          value={content}
-          onChangeText={setContent}
-          placeholder="Write your note…"
-          placeholderTextColor={c.textMuted}
-          multiline
-          maxLength={MAX_CONTENT}
-          accessibilityLabel="Note"
-          style={[styles.contentInput, { color: c.text }]}
-        />
-      </Section>
+    <View style={styles.root}>
+      <KeyboardAwareScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={styles.container}
+        bottomOffset={24 + TOOLBAR_HEIGHT}
+      >
+        {screen}
+        <Section c={c}>
+          <TextInput
+            value={title}
+            onChangeText={(t) => setTitle(t.replace(/[\r\n]+/g, ' '))}
+            placeholder="Title"
+            placeholderTextColor={c.textMuted}
+            maxLength={MAX_TITLE}
+            autoFocus={!id}
+            returnKeyType="next"
+            submitBehavior="blurAndSubmit"
+            accessibilityLabel="Title"
+            style={[styles.titleInput, { color: c.text, borderColor: c.border }]}
+          />
+          <TextInput
+            ref={contentInput}
+            value={content}
+            onChangeText={changeContent}
+            selection={forcedSelection}
+            onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
+            onFocus={() => setContentFocused(true)}
+            onBlur={() => setContentFocused(false)}
+            placeholder="Write your note…"
+            placeholderTextColor={c.textMuted}
+            multiline
+            maxLength={MAX_CONTENT}
+            accessibilityLabel="Note"
+            style={[styles.contentInput, { color: c.text }]}
+          />
+          {Platform.OS === 'web' ? <FormatToolbar onAction={format} c={c} /> : null}
+        </Section>
 
-      <Section title="FOLDER" c={c}>
-        <View style={styles.chips}>
-          {[{ id: null as string | null, name: 'None' }, ...folders].map((f) => {
-            const selected = f.id === folderId;
-            return (
-              <Pressable
-                key={f.id ?? 'none'}
-                onPress={() => setFolderId(f.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                style={[styles.chip, { backgroundColor: selected ? c.accent : c.surfaceAlt }]}
-              >
-                <Text style={{ color: selected ? c.accentText : c.text, fontWeight: '500' }}>{f.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text style={[styles.hint, { color: c.textMuted }]}>
-          Every note shows under All notes for {location?.name ?? 'the unit'}. A folder is an extra way to group them.
-        </Text>
-      </Section>
+        <Section title="FOLDER" c={c}>
+          <View style={styles.chips}>
+            {[{ id: null as string | null, name: 'None' }, ...folders].map((f) => {
+              const selected = f.id === folderId;
+              return (
+                <Pressable
+                  key={f.id ?? 'none'}
+                  onPress={() => setFolderId(f.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, { backgroundColor: selected ? c.accent : c.surfaceAlt }]}
+                >
+                  <Text style={{ color: selected ? c.accentText : c.text, fontWeight: '500' }}>{f.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[styles.hint, { color: c.textMuted }]}>
+            Every note shows under All notes for {location?.name ?? 'the unit'}. A folder is an extra way to group them.
+          </Text>
+        </Section>
 
-      {existing ? (
-        <Pressable
-          onPress={remove}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.delete, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete note</Text>
-        </Pressable>
+        {existing ? (
+          <Pressable
+            onPress={remove}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.delete, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete note</Text>
+          </Pressable>
+        ) : null}
+        {byline.length > 0 ? <Text style={[styles.footer, { color: c.textMuted }]}>{byline.join('\n')}</Text> : null}
+      </KeyboardAwareScrollView>
+      {Platform.OS !== 'web' && contentFocused ? (
+        <KeyboardStickyView>
+          <FormatToolbar onAction={format} c={c} />
+        </KeyboardStickyView>
       ) : null}
-      {byline.length > 0 ? <Text style={[styles.footer, { color: c.textMuted }]}>{byline.join('\n')}</Text> : null}
-    </KeyboardAwareScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   container: { padding: 16, gap: 20, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   section: { gap: 6 },
