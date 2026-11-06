@@ -9,7 +9,7 @@ import { useContactSearch } from '@/contacts/useContactSearch';
 import { useDirectory } from '@/directory/DirectoryContext';
 import { usePalette } from '@/theme/useTheme';
 
-// Everyone at one unit, in name order: members whose home unit it is and members who
+// Everyone at one unit, in name order: members whose primary unit it is and members who
 // also belong to it. Searchable like Contacts.
 export default function UnitMembers() {
   const c = usePalette();
@@ -63,7 +63,7 @@ export default function UnitMembers() {
         )
       }
       renderItem={({ item }) => (
-        // Show the unit only when it's someone else's home unit.
+        // Show the unit only when it's someone else's primary unit.
         <ContactListItem contact={item} showUnit={item.locationId !== id} c={c} />
       )}
       ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: c.border }]} />}

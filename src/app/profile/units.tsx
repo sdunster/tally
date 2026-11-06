@@ -13,7 +13,7 @@ const SEARCH_FROM = 8;
 // can access every unit, so this keeps their pickers to the units they work with.
 export default function UnitsSettings() {
   const c = usePalette();
-  const { units, homeUnitId, error, selectedIds, setSelectedIds, reload } = useUnits();
+  const { units, primaryUnitId, error, selectedIds, setSelectedIds, reload } = useUnits();
   const [search, setSearch] = useState('');
 
   if (!units || selectedIds === undefined) {
@@ -42,7 +42,7 @@ export default function UnitsSettings() {
 
   const setAll = (on: boolean) => {
     if (on) setSelectedIds(null);
-    else save([(units.find((u) => u.id === homeUnitId) ?? units[0]).id]);
+    else save([(units.find((u) => u.id === primaryUnitId) ?? units[0]).id]);
   };
 
   const toggle = (id: string) => {

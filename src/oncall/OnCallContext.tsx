@@ -46,7 +46,7 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockOnCallApi : createOnCallApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const { units, homeUnitId: homeLocationId, error: locationsError, reload: reloadLocations } = useUnits();
+  const { units, primaryUnitId: primaryLocationId, error: locationsError, reload: reloadLocations } = useUnits();
   // Only the units chosen in Profile.
   const locations = useFilteredUnits(units);
   // undefined until the remembered choice has been read.
@@ -77,7 +77,7 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
     selected === undefined || !locations
       ? null
       : (locations.find((l) => l.id === selected) ??
-        locations.find((l) => l.id === homeLocationId) ??
+        locations.find((l) => l.id === primaryLocationId) ??
         locations[0] ??
         null);
 

@@ -60,8 +60,8 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
   "lastName": "Smith",
   "preferredName": "Annie", // optional
   "memberNumber": "40064936", // optional
-  "locationId": "…", // home unit id; matches units[].id
-  "unit": "Alpha Unit", // home unit name, optional
+  "locationId": "…", // primary unit id; matches units[].id
+  "unit": "Alpha Unit", // primary unit name, optional
   "email": "…", // optional
   "mobile": "+61400000000", // optional, E.164, first Australian mobile
   "phones": [
@@ -95,7 +95,7 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
 - `units` can include clusters, Community Action Teams, zone capability units and staff sections. These have no `locationId`.
 - **Unit membership:** a unit's members are the contacts whose `locationId` or any `units[].locationId` matches it. Tally indexes this in `contact_locations`.
 - **Capability tags:** `id` is SES's numeric id and the stable key; `name` is for display.
-- Tally shows the first rank, else role, else position (home unit first) under each name, and searches names, units, ranks, roles, capabilities, member number, email and every phone number.
+- Tally shows the first rank, else role, else position (primary unit first) under each name, and searches names, units, ranks, roles, capabilities, member number, email and every phone number.
 
 ## Units
 
@@ -139,7 +139,7 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
 Contacts added by hand in Tally: a unit's own, such as its Duty Officer phone, or statewide ones, such as the SOC, the EAP or peer support (SESLogin's `api/README.md`, "Shared contacts").
 
 - They come like units: when `sharedContacts` is present it is the member's complete list, by name, and Tally replaces what it stored; a contact missing from it was deleted. When absent, nothing changed since the cursor's last delivery. A full sync's first page always includes it.
-- The list is the member's own, not statewide: every statewide contact plus the contacts of each unit they can use in Tally (their home unit and their user's units, or every unit for a super user). A member who gains or loses a unit gets the new list on their next sync.
+- The list is the member's own, not statewide: every statewide contact plus the contacts of each unit they can use in Tally (their primary unit and their user's units, or every unit for a super user). A member who gains or loses a unit gets the new list on their next sync.
 - If SESLogin can't read them, it leaves `sharedContacts` out and sends it on a later sync; members and units still sync.
 - Adding, editing and deleting go through GraphQL (`createSharedContact`, …). After a save Tally syncs straight away. Unlike contacts, the list isn't held back by the 30-second settle window and is read strongly consistently, so that sync already has the change. Other people's changes arrive with their next sync.
 

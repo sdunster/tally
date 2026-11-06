@@ -21,7 +21,7 @@ import { usePalette } from '@/theme/useTheme';
 
 export default function SignIn() {
   const c = usePalette();
-  const { api, units, homeUnitId, locationId, status, error, refresh, setOpenPeriod, setDraft } = useSignInContext();
+  const { api, units, primaryUnitId, locationId, status, error, refresh, setOpenPeriod, setDraft } = useSignInContext();
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -97,7 +97,7 @@ export default function SignIn() {
   // Only members who can use more than one unit get a choice.
   const several = (units?.length ?? 0) > 1;
   const unitName = (id: string) => units?.find((u) => u.id === id)?.name;
-  const chosenName = status?.location.name ?? unitName(locationId ?? homeUnitId ?? '') ?? '';
+  const chosenName = status?.location.name ?? unitName(locationId ?? primaryUnitId ?? '') ?? '';
   const picker = several ? (
     <Pressable
       onPress={() => router.push('/signin-select')}

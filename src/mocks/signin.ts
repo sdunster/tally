@@ -2,7 +2,7 @@ import { GraphQLRequestError } from '@/api/graphql';
 import { nowSeconds } from '@/signin/time';
 import type { QuickPick, SignInApi, SignInCategory, SignInPeriod, WhosHereEntry } from '@/signin/types';
 
-import { HOME_UNIT_ID, mockUnits } from './units';
+import { PRIMARY_UNIT_ID, mockUnits } from './units';
 
 // An in-memory stand-in for SESLogin's self sign-in API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It applies the same checks as the server, so the screens can be tried without one.
@@ -10,7 +10,7 @@ import { HOME_UNIT_ID, mockUnits } from './units';
 // app reloads.
 //
 // Two environment variables change where it starts:
-//   EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13  already signed in at the home unit that many
+//   EXPO_PUBLIC_MOCK_SIGNED_IN_HOURS_AGO=13  already signed in at the primary unit that many
 //                                            hours ago, to try the "Did you forget to sign
 //                                            out?" step
 //   EXPO_PUBLIC_MOCK_UNLINKED=1              an account with no linked member
@@ -21,7 +21,7 @@ const unlinked = process.env.EXPO_PUBLIC_MOCK_UNLINKED === '1';
 let version = 1;
 // The member's open period at each unit, by unit id.
 const open: Record<string, SignInPeriod | null> = {
-  [HOME_UNIT_ID]:
+  [PRIMARY_UNIT_ID]:
     Number.isFinite(hoursAgo) && hoursAgo > 0
       ? { id: 'period-1', version, startTime: nowSeconds() - Math.round(hoursAgo * 3600), endTime: null }
       : null,
@@ -78,7 +78,7 @@ const categories: SignInCategory[] = [
 const MINUTE = 60;
 const others: Record<string, WhosHereEntry[]> = Object.fromEntries(
   Object.entries({
-    [HOME_UNIT_ID]: [
+    [PRIMARY_UNIT_ID]: [
       { id: 'period-x1', name: 'Jordan Lee', guest: false, ago: 14 * 3600 + 20 * MINUTE },
       { id: 'period-x2', name: 'Priya Nair', guest: false, ago: 9 * 3600 + 5 * MINUTE },
       { id: 'period-x3', name: 'Sam Whitfield', guest: false, ago: 7 * 3600 + 30 * MINUTE },
@@ -122,7 +122,7 @@ function bad(message: string, code = 'BAD_REQUEST'): never {
 
 // The unit asked for (home when null), refusing one the member can't use, as the server does.
 function unitFor(locationId: string | null) {
-  const unit = mockUnits.find((u) => u.id === (locationId ?? HOME_UNIT_ID));
+  const unit = mockUnits.find((u) => u.id === (locationId ?? PRIMARY_UNIT_ID));
   if (!unit) bad('Not authorized for this location', 'FORBIDDEN');
   return unit;
 }

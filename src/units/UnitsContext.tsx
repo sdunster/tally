@@ -14,7 +14,7 @@ const SELECTION_KEY = 'tally.units.selected';
 type UnitsContextValue = {
   // Every unit the user can access, or null until loaded.
   units: Unit[] | null;
-  homeUnitId: string | null;
+  primaryUnitId: string | null;
   // Whether the user can access every unit, and change statewide contacts. False until loaded.
   isSuper: boolean;
   error: string | null;
@@ -33,7 +33,7 @@ const UnitsContext = createContext<UnitsContextValue | null>(null);
 
 // Which units the user wants to work with, chosen in Profile and remembered on the
 // device. Users with access to many units (super users) use it so every feature isn't
-// a list of the whole state, and a super user starts with just their home unit. Cleared
+// a list of the whole state, and a super user starts with just their primary unit. Cleared
 // on sign-out.
 export function UnitsProvider({ children }: { children: ReactNode }) {
   const { status, getAccessToken } = useAuth();
@@ -42,7 +42,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
     [getAccessToken],
   );
   const [units, setUnits] = useState<Unit[] | null>(null);
-  const [homeUnitId, setHomeUnitId] = useState<string | null>(null);
+  const [primaryUnitId, setPrimaryUnitId] = useState<string | null>(null);
   const [isSuper, setIsSuper] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIdsState] = useState<string[] | null | undefined>(undefined);
@@ -62,11 +62,11 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
         (r) => {
           setError(null);
           setUnits(r.units);
-          setHomeUnitId(r.homeUnitId);
+          setPrimaryUnitId(r.primaryUnitId);
           setIsSuper(r.isSuper);
           if (unchosen.current) {
             // A super user can access every unit, so start them on their own.
-            const home = r.isSuper ? r.units.find((u) => u.id === r.homeUnitId) : undefined;
+            const home = r.isSuper ? r.units.find((u) => u.id === r.primaryUnitId) : undefined;
             setSelectedIds(home ? [home.id] : null);
           }
         },
@@ -95,7 +95,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
         .catch(() => {})
         .then(() => {
           setUnits(null);
-          setHomeUnitId(null);
+          setPrimaryUnitId(null);
           setIsSuper(false);
           setError(null);
           setSelectedIdsState(undefined);
@@ -120,8 +120,8 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ units, homeUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits }),
-    [units, homeUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits],
+    () => ({ units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits }),
+    [units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits],
   );
   return <UnitsContext value={value}>{children}</UnitsContext>;
 }

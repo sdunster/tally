@@ -35,7 +35,7 @@ export type Contact = {
   lastName: string;
   preferredName: string | null;
   memberNumber: string | null;
-  // The home unit's id and name.
+  // The primary unit's id and name.
   locationId: string | null;
   unit: string | null;
   // The first Australian mobile, E.164.
@@ -102,7 +102,7 @@ export function displayName(c: Pick<Contact, 'firstName' | 'lastName' | 'preferr
 }
 
 // What to show under a member's name, such as "Unit Commander": their first rank, else
-// role, else staff position, home unit first.
+// role, else staff position, primary unit first.
 export function contactTitle(c: Pick<Contact, 'units'>): string | null {
   for (const key of ['ranks', 'roles', 'positions'] as const) {
     for (const u of c.units) {
@@ -119,7 +119,7 @@ export function syncedFromSes(c: Pick<Contact, 'units'>): boolean {
   return c.units.length > 0;
 }
 
-// The ids of the SESLogin units a member belongs to: their home unit and any others.
+// The ids of the SESLogin units a member belongs to: their primary unit and any others.
 export function contactLocationIds(c: Pick<Contact, 'locationId' | 'units'>): string[] {
   const ids = new Set<string>();
   if (c.locationId) ids.add(c.locationId);

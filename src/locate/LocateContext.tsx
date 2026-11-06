@@ -17,7 +17,7 @@ type LocateContextValue = {
   api: LocateApi;
   // The units the user can share with (those chosen in Profile), or null until loaded.
   locations: LocateLocation[] | null;
-  // The unit to share with: the last one picked, else the home unit, else the first.
+  // The unit to share with: the last one picked, else the primary unit, else the first.
   location: LocateLocation | null;
   selectLocation: (id: string) => void;
   sharer: SharerState;
@@ -29,7 +29,7 @@ const LocateContext = createContext<LocateContextValue | null>(null);
 // share keeps going (and its state is shown) whichever screen is open.
 export function LocateProvider({ children }: { children: ReactNode }) {
   const { status, getAccessToken } = useAuth();
-  const { units, homeUnitId, filterUnits } = useUnits();
+  const { units, primaryUnitId, filterUnits } = useUnits();
   const api = useMemo(
     () => (mockAuth ? mockLocateApi : createLocateApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
@@ -54,7 +54,10 @@ export function LocateProvider({ children }: { children: ReactNode }) {
 
   const locations = useMemo(() => filterUnits(units), [filterUnits, units]);
   const location =
-    locations?.find((l) => l.id === pickedId) ?? locations?.find((l) => l.id === homeUnitId) ?? locations?.[0] ?? null;
+    locations?.find((l) => l.id === pickedId) ??
+    locations?.find((l) => l.id === primaryUnitId) ??
+    locations?.[0] ??
+    null;
 
   const value = useMemo(
     () => ({

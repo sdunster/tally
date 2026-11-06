@@ -8,8 +8,8 @@ import { usePalette } from '@/theme/useTheme';
 // Pick which unit Sign in signs in at, for a member who can use more than one.
 export default function SelectSignInUnit() {
   const c = usePalette();
-  const { units, homeUnitId, locationId, select } = useSignInContext();
-  const current = locationId ?? homeUnitId;
+  const { units, primaryUnitId, locationId, select } = useSignInContext();
+  const current = locationId ?? primaryUnitId;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -51,7 +51,7 @@ export default function SelectSignInUnit() {
                 ]}
               >
                 <Text style={[styles.itemText, { color: c.text }]}>{item.name}</Text>
-                {item.id === homeUnitId ? <Text style={{ color: c.textMuted, fontSize: 14 }}>Your unit</Text> : null}
+                {item.id === primaryUnitId ? <Text style={{ color: c.textMuted, fontSize: 14 }}>Your unit</Text> : null}
                 {selected ? <Ionicons name="checkmark" size={20} color={c.accent} /> : null}
               </Pressable>
             );
