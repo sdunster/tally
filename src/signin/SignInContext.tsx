@@ -28,8 +28,8 @@ type SignInContextValue = {
   // The units the member can sign in at, home first if it isn't among the units chosen
   // in Profile; null until loaded.
   units: Unit[] | null;
-  homeUnitId: string | null;
-  // The unit to sign in at, or null for the home unit. undefined until the remembered
+  primaryUnitId: string | null;
+  // The unit to sign in at, or null for the primary unit. undefined until the remembered
   // choice has been read (and, if there is one, the units have loaded).
   locationId: string | null | undefined;
   select: (locationId: string) => void;
@@ -55,9 +55,9 @@ export function SignInProvider({ children }: { children: ReactNode }) {
     () => (mockAuth ? mockSignInApi : createSignInApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
   );
-  const { units: allUnits, homeUnitId, error: unitsError } = useUnits();
+  const { units: allUnits, primaryUnitId, error: unitsError } = useUnits();
   const chosenUnits = useFilteredUnits(allUnits);
-  // undefined until the remembered choice has been read; null for the home unit.
+  // undefined until the remembered choice has been read; null for the primary unit.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<SignOutDraft | null>(null);
@@ -78,11 +78,11 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   // A member can always sign in at home, even with it left out of Profile's choice.
   const units = useMemo(() => {
     if (!chosenUnits) return null;
-    const home = allUnits?.find((u) => u.id === homeUnitId);
+    const home = allUnits?.find((u) => u.id === primaryUnitId);
     return home && !chosenUnits.some((u) => u.id === home.id) ? [home, ...chosenUnits] : chosenUnits;
-  }, [allUnits, chosenUnits, homeUnitId]);
+  }, [allUnits, chosenUnits, primaryUnitId]);
 
-  const locationId = signInLocationId(selected, homeUnitId, units, unitsError);
+  const locationId = signInLocationId(selected, primaryUnitId, units, unitsError);
 
   const refresh = useCallback(async () => {
     if (locationId === undefined) return;
@@ -137,7 +137,7 @@ export function SignInProvider({ children }: { children: ReactNode }) {
     () => ({
       api,
       units,
-      homeUnitId,
+      primaryUnitId,
       locationId,
       select,
       status,
@@ -148,7 +148,7 @@ export function SignInProvider({ children }: { children: ReactNode }) {
       draft,
       setDraft,
     }),
-    [api, units, homeUnitId, locationId, select, status, error, refresh, setOpenPeriod, loadCategories, draft],
+    [api, units, primaryUnitId, locationId, select, status, error, refresh, setOpenPeriod, loadCategories, draft],
   );
   return <SignInContext value={value}>{children}</SignInContext>;
 }
@@ -157,12 +157,12 @@ export function SignInProvider({ children }: { children: ReactNode }) {
 // units can't load, home is still usable.
 function signInLocationId(
   selected: string | null | undefined,
-  homeUnitId: string | null,
+  primaryUnitId: string | null,
   units: Unit[] | null,
   unitsError: string | null,
 ): string | null | undefined {
   if (selected === undefined) return undefined;
-  if (selected === null || selected === homeUnitId) return null;
+  if (selected === null || selected === primaryUnitId) return null;
   if (units) return units.some((u) => u.id === selected) ? selected : null;
   return unitsError ? null : undefined;
 }

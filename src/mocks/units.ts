@@ -7,13 +7,13 @@ export const mockUnits: Unit[] = [
   { id: 'ku-ring-gai', name: 'Ku-ring-gai Unit' },
 ];
 
-export const HOME_UNIT_ID = 'kiama';
+export const PRIMARY_UNIT_ID = 'kiama';
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 export const mockUnitsApi: UnitsApi = {
   async units() {
     await delay();
-    return { units: mockUnits, homeUnitId: HOME_UNIT_ID, isSuper: false };
+    return { units: mockUnits, primaryUnitId: PRIMARY_UNIT_ID, isSuper: false };
   },
 };

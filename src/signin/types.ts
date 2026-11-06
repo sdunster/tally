@@ -38,7 +38,7 @@ export type WhosHereEntry = {
 
 export type SignInStatus = {
   person: { id: string; firstName: string; lastName: string };
-  // The unit this status is for: the member's home unit unless another was asked for.
+  // The unit this status is for: the member's primary unit unless another was asked for.
   location: { id: string; name: string };
   // The open period at that unit, or null when signed out there.
   openPeriod: SignInPeriod | null;
@@ -55,7 +55,7 @@ export type SignOutInput = {
 };
 
 // Each call that takes a `locationId` acts at that unit, which must be one the member can
-// use in Tally, or at their home unit when it is null.
+// use in Tally, or at their primary unit when it is null.
 export type SignInApi = {
   // Null when the account isn't linked to a member. Includes the unit's "Who's here" list.
   status(locationId: string | null): Promise<SignInStatus | null>;

@@ -28,7 +28,7 @@ function contact(overrides: Partial<Contact> = {}): Contact {
 }
 
 describe('contactTitle', () => {
-  it('prefers a rank, then a role, then a position, home unit first', () => {
+  it('prefers a rank, then a role, then a position, primary unit first', () => {
     expect(contactTitle({ units: [{ ...home, roles: ['Storm Team Leader'] }] })).toBe('Storm Team Leader');
     expect(
       contactTitle({
@@ -44,7 +44,7 @@ describe('contactTitle', () => {
 });
 
 describe('contactLocationIds', () => {
-  it('lists the home unit and other SESLogin units once each', () => {
+  it('lists the primary unit and other SESLogin units once each', () => {
     const units: UnitAssignment[] = [
       home,
       { entityId: 'e2', locationId: 'ku-ring-gai', isPrimary: false },

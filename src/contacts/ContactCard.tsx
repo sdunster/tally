@@ -45,7 +45,7 @@ function Assignment({
 }) {
   const name = [unit.name ?? 'Unnamed unit', unit.code ? `(${unit.code})` : null].filter(Boolean).join(' ');
   const titles = [...(unit.ranks ?? []), ...(unit.roles ?? []), ...(unit.positions ?? [])];
-  const meta = [unit.isPrimary ? 'Home unit' : null, unit.membershipType, unit.zone].filter(Boolean).join(' · ');
+  const meta = [unit.isPrimary ? 'Primary unit' : null, unit.membershipType, unit.zone].filter(Boolean).join(' · ');
   return (
     <Pressable
       disabled={!onOpen}
@@ -121,7 +121,7 @@ export function ContactCard({
   const name = displayName(contact);
   const phones = phonesOf(contact);
   const known = new Set(directory?.map((u) => u.id));
-  // Older saved contacts have only the home unit's name.
+  // Older saved contacts have only the primary unit's name.
   const assignments: UnitAssignment[] = contact.units.length
     ? contact.units
     : contact.unit

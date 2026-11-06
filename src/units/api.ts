@@ -6,11 +6,11 @@ export function createUnitsApi(request: GraphQLRequest): UnitsApi {
   return {
     async units() {
       const data = await request<{
-        tallyViewer: { locations: Unit[]; homeLocationId: string; isSuper: boolean };
-      }>('query TallyUnits { tallyViewer { locations { id name } homeLocationId isSuper } }');
+        tallyViewer: { locations: Unit[]; primaryLocationId: string; isSuper: boolean };
+      }>('query TallyUnits { tallyViewer { locations { id name } primaryLocationId isSuper } }');
       return {
         units: [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name)),
-        homeUnitId: data.tallyViewer.homeLocationId,
+        primaryUnitId: data.tallyViewer.primaryLocationId,
         isSuper: data.tallyViewer.isSuper,
       };
     },
