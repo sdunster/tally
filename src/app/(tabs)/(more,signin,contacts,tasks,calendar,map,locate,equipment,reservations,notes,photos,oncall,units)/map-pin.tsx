@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
 import { useMapContext } from '@/map/MapContext';
@@ -57,6 +58,8 @@ export default function EditMapPin() {
   const [layerId, setLayerId] = useState<string | null>(id ? null : (selectedLayer?.id ?? null));
   const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
   const { reset: resetPhotos } = photos;
+  const linkedNotes = useLinkedNotes();
+  const { reset: resetNotes } = linkedNotes;
 
   useEffect(() => {
     if (!id) return;
@@ -72,13 +75,14 @@ export default function EditMapPin() {
         setNote(pin.note);
         setLayerId(pin.layer?.id ?? null);
         resetPhotos(pin.photos);
+        resetNotes(pin.noteIds, pin.notes);
       })
       .catch((e) => {
         showError('Couldn’t open the pin', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetPhotos]);
+  }, [api, id, resetPhotos, resetNotes]);
 
   const canSave = title.trim().length > 0 && !saving && !loading && !photos.blocking;
 
@@ -94,6 +98,8 @@ export default function EditMapPin() {
       layerId,
       // Unchanged, an edit leaves the photos alone.
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
+      // Likewise the linked notes.
+      ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
     };
     try {
       if (existing) await api.updateMapPin(existing.id, existing.version, input);
@@ -228,6 +234,15 @@ export default function EditMapPin() {
 
       <Section title="PHOTOS" c={c}>
         <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
+      </Section>
+
+      <Section title="NOTES" c={c}>
+        <LinkedNotes
+          linked={linkedNotes}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          title={title}
+          c={c}
+        />
       </Section>
 
       <Section title="TYPE" c={c}>

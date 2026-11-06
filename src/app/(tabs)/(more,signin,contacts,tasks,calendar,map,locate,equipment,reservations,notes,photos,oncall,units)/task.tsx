@@ -7,6 +7,7 @@ import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { PersonPicker } from '@/oncall/components/PersonPicker';
 import { MAX_ASSIGNEES, memberName, sameIds } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
@@ -65,6 +66,8 @@ export default function EditTask() {
   // A task opened from a notification can be at another unit: its photos are that unit's.
   const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
   const { reset: resetPhotos } = photos;
+  const linkedNotes = useLinkedNotes();
+  const { reset: resetNotes } = linkedNotes;
 
   useEffect(() => {
     if (!id) return;
@@ -80,6 +83,7 @@ export default function EditTask() {
         if (task.dueDate) setDueDate(task.dueDate);
         setAssignees(task.assignees);
         resetPhotos(task.photos);
+        resetNotes(task.noteIds, task.notes);
         setRepeats(!!task.recurrence);
         if (task.recurrence) {
           setEvery(String(task.recurrence.every));
@@ -91,7 +95,7 @@ export default function EditTask() {
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetPhotos]);
+  }, [api, id, resetPhotos, resetNotes]);
 
   useEffect(() => {
     if (!otherUnit || !existing) return;
@@ -135,6 +139,8 @@ export default function EditTask() {
       ...(assigneesUnchanged ? {} : { assigneeIds: assignees.map((m) => m.id) }),
       // Unchanged, an edit leaves the photos alone.
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
+      // Likewise the linked notes.
+      ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
     };
     try {
       if (existing) await api.updateTask(existing.id, existing.version, input);
@@ -226,6 +232,15 @@ export default function EditTask() {
 
       <Section title="PHOTOS" c={c}>
         <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
+      </Section>
+
+      <Section title="NOTES" c={c}>
+        <LinkedNotes
+          linked={linkedNotes}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          title={title}
+          c={c}
+        />
       </Section>
 
       <Section title="LIST" c={c}>
