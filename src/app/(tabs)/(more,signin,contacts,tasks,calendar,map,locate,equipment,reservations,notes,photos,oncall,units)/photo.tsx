@@ -16,6 +16,7 @@ import {
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SavePhotoButton } from '@/photos/components/SavePhotoButton';
 import { ZoomableImage } from '@/photos/components/ZoomableImage';
 import { usePhotosContext } from '@/photos/PhotosContext';
 import { expiresIn, formatWhen } from '@/photos/time';
@@ -161,7 +162,7 @@ export default function PhotoViewer() {
               {at + 1} of {photos?.length}
               {hasMore ? '+' : ''}
             </Text>
-            <View style={styles.close} />
+            <SavePhotoButton asset={current.asset} />
           </Animated.View>
           <Animated.View
             entering={FadeIn.duration(150)}
