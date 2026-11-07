@@ -73,6 +73,14 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Allow Tally to save photos to your library.",
+          "granularPermissions": ["photo"]
+        }
+      ],
       "expo-task-manager",
       [
         "expo-notifications",

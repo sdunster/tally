@@ -16,6 +16,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { attachedPhotosToView } from '@/attachments/viewer';
+import { SavePhotoButton } from '@/photos/components/SavePhotoButton';
 import { ZoomableImage } from '@/photos/components/ZoomableImage';
 import { formatWhen } from '@/photos/time';
 
@@ -104,7 +105,7 @@ export default function AttachedPhotoViewer() {
             <Text style={styles.count}>
               {index + 1} of {assets.length}
             </Text>
-            <View style={styles.close} />
+            <SavePhotoButton asset={current} />
           </Animated.View>
           {current.takenAt ? (
             <Animated.View
