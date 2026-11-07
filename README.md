@@ -14,7 +14,7 @@ This first version sets up the base:
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
-- **Agendas** (from More): a unit's meetings, upcoming and past, from SESLogin; see [Agendas](#agendas).
+- **Agendas** (from More): a unit's meetings, upcoming and past, with the topics members add to each agenda, from SESLogin; see [Agendas](#agendas).
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Map** (from More): a shared map of pins for each unit, from SESLogin; see [Map](#map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
@@ -260,13 +260,20 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 
 ## Agendas
 
-Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings; topics, minutes and starting a meeting come in later releases.
+Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings and lets members build each agenda from topics; linking items, minutes and starting a meeting come in later releases.
 
 - **Who can use it:** any member signed in to Tally who is a member of the unit (or a user with access to it). Everyone can plan, change and delete any of the unit's meetings.
 - **The screen:** **Upcoming** (today and later, soonest first) and **Past** (the latest 30, newest first) for the selected unit. A meeting that is under way is always first under Upcoming, with an **In progress** badge. Pull to refresh. Tap the unit name to switch unit; Tally remembers the last one.
-- **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, SESLogin refuses your save, and Tally says so and reloads their version instead of overwriting it.
+- **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, SESLogin refuses your save, and Tally says so, keeps what you typed and loads their version's number, so saving again replaces their change.
+- **Rows** show the start and, once it has any, how many topics the agenda has ("Tue 7:30 pm · 4 topics").
+- **The agenda:** a meeting's screen lists its **topics** in one numbered list, each with the first line of its text, its presenter and, unless they are the presenter, "added by" the member who added it. Tap a topic's text to open it out in place (the whole text, with its formatting), and tap again to close it; the **›** at the end of the row opens the topic's own screen. Anyone at the unit can **Add a topic**, **Edit** one and **Delete topic** (after a confirmation).
+- **A topic is one text:** the editor has a single box ("What's this topic about?") with the same formatting bar as Notes (bold, lists, headings, links…), so a topic can be a line or a page of Markdown. There is no separate title, details or minutes.
+- **Presenter:** a new topic starts with you as presenter. **Change** opens a member search (members of any unit) to pick someone else, who will be the one talking about it.
+- **Reordering:** **Reorder** (above the topics) shows up and down buttons on each; **Done** saves the new order for everyone.
+- **Saving a topic or meeting:** if someone else saved it after you opened it, SESLogin refuses your save; Tally says so, keeps your edits on screen and loads the new version, so saving again replaces theirs.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- Agendas needs a SESLogin with the meetings API (`test.seslogin.com` or a local SESLogin until it is released).
+- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else).
+- Agendas needs a SESLogin with the meetings and agenda items APIs (`test.seslogin.com` or a local SESLogin until it is released).
 
 ## Map
 

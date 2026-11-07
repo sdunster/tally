@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 
 import { useAgendas } from '@/agendas/AgendasContext';
 import { StatusChip } from '@/agendas/components/StatusChip';
-import { shortWhen, tileParts } from '@/agendas/logic';
+import { rowWhen, shortWhen, tileParts } from '@/agendas/logic';
 import type { Meeting } from '@/agendas/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -32,7 +32,7 @@ function MeetingRow({ meeting, last, c }: { meeting: Meeting; last: boolean; c: 
           {meeting.title}
         </Text>
         <Text style={[styles.when, { color: c.textMuted }]} numberOfLines={1}>
-          {shortWhen(meeting.startsAt)}
+          {rowWhen(meeting)}
           {meeting.description ? ` · ${meeting.description.split('\n')[0]}` : ''}
         </Text>
       </View>

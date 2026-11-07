@@ -1,10 +1,20 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Meeting, MeetingsApi } from './types';
+import type { AgendaItem, Meeting, MeetingsApi } from './types';
+
+const PERSON = 'id firstName lastName';
+
+// What the meeting lists of each topic; the rest comes with the topic itself.
+const ITEM_SUMMARY = `
+  id meetingId text presenter { ${PERSON} } presenterId position
+  createdBy createdById createdAt version
+`;
+
+const ITEM = `${ITEM_SUMMARY} locationId updatedAt updatedBy`;
 
 const MEETING = `
   id locationId title description startsAt startedAt finishedAt status version
-  createdBy updatedBy
+  createdBy updatedBy items { ${ITEM_SUMMARY} }
 `;
 
 // SESLogin's Agendas API (`TallyLocation.meetings`, `createMeeting`, …; its api/README.md
@@ -80,6 +90,53 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
         { id, expectedVersion },
       );
       return data.finishMeeting;
+    },
+
+    async getItem(id) {
+      const data = await request<{ agendaItem: AgendaItem | null }>(
+        `query TallyAgendaItem($id: ID!) { agendaItem(id: $id) { ${ITEM} } }`,
+        { id },
+      );
+      return data.agendaItem;
+    },
+
+    async createItem(meetingId, input) {
+      // No presenter means the caller.
+      const data = await request<{ createAgendaItem: AgendaItem }>(
+        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterId: ID) {
+          createAgendaItem(meetingId: $meetingId, text: $text, presenterId: $presenterId) {
+            ${ITEM}
+          }
+        }`,
+        { meetingId, ...input, presenterId: input.presenterId ?? undefined },
+      );
+      return data.createAgendaItem;
+    },
+
+    async updateItem(id, expectedVersion, input) {
+      // A null presenter is left out, which keeps them.
+      const data = await request<{ updateAgendaItem: AgendaItem }>(
+        `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID) {
+          updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId) {
+            ${ITEM}
+          }
+        }`,
+        { id, expectedVersion, ...input, presenterId: input.presenterId ?? undefined },
+      );
+      return data.updateAgendaItem;
+    },
+
+    async removeItem(id) {
+      await request('mutation TallyDeleteAgendaItem($id: ID!) { deleteAgendaItem(id: $id) }', { id });
+    },
+
+    async reorderItems(meetingId, itemIds) {
+      await request(
+        `mutation TallyReorderAgendaItems($meetingId: ID!, $itemIds: [ID!]!) {
+          reorderAgendaItems(meetingId: $meetingId, itemIds: $itemIds) { id }
+        }`,
+        { meetingId, itemIds },
+      );
     },
   };
 }

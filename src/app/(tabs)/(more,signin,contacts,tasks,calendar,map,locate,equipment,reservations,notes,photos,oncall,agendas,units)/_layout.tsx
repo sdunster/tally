@@ -94,6 +94,8 @@ export default function AppsLayout() {
         name="meeting-edit"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Meeting' }}
       />
+      <Stack.Screen name="topic" options={{ headerLargeTitle: false, title: 'Topic' }} />
+      <Stack.Screen name="topic-edit" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Topic' }} />
       <Stack.Screen
         name="agendas-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show agendas for' }}
