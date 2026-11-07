@@ -1,7 +1,19 @@
+import { Button, Host, Menu, RNHostView } from '@expo/ui/swift-ui';
+import { accessibilityLabel, buttonStyle } from '@expo/ui/swift-ui/modifiers';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { ADD_OPTIONS, AddPhotoMenu, type AddOption } from '@/photos/components/AddPhotoMenu';
 import { assetThumbSource } from '@/photos/images';
@@ -18,7 +30,7 @@ type Source = PhotoSource | 'unit';
 
 const OPTIONS: AddOption<Source>[] = [
   ...ADD_OPTIONS,
-  { source: 'unit', label: 'Choose from unit Photos', icon: 'albums' },
+  { source: 'unit', label: 'Choose from unit Photos', icon: 'albums', sf: 'rectangle.stack' },
 ];
 
 const SIZE = 76;
@@ -118,6 +130,12 @@ export function PhotoAttachments({
   const ready = items.flatMap((i) => (i.asset ? [i.asset] : []));
   const open = (item: AttachmentItem) => item.asset && openAttachedPhotos(ready, ready.indexOf(item.asset));
   const failed = items.find((i) => !i.asset && i.error);
+  const addLabel = (
+    <>
+      <Ionicons name="camera" size={24} color={c.accent} />
+      <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>Add</Text>
+    </>
+  );
 
   return (
     <>
@@ -126,19 +144,44 @@ export function PhotoAttachments({
           <Tile key={item.key} item={item} photos={photos} c={c} onOpen={() => open(item)} />
         ))}
         {remaining > 0 && locationId ? (
-          <Pressable
-            onPress={() => setMenu(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Add photos"
-            style={({ pressed }) => [
-              styles.tile,
-              styles.add,
-              { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface },
-            ]}
-          >
-            <Ionicons name="camera" size={24} color={c.accent} />
-            <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>Add</Text>
-          </Pressable>
+          Platform.OS === 'ios' ? (
+            // A native menu that grows out of the tile. SwiftUI handles the tap, so the label
+            // is a plain view rather than a Pressable.
+            <Host matchContents>
+              <Menu
+                modifiers={[buttonStyle('plain'), accessibilityLabel('Add photos')]}
+                label={
+                  <RNHostView matchContents>
+                    <View style={[styles.tile, styles.add, { borderColor: c.border, backgroundColor: c.surface }]}>
+                      {addLabel}
+                    </View>
+                  </RNHostView>
+                }
+              >
+                {OPTIONS.map((option) => (
+                  <Button
+                    key={option.source}
+                    label={option.label}
+                    systemImage={option.sf}
+                    onPress={() => choose(option.source)}
+                  />
+                ))}
+              </Menu>
+            </Host>
+          ) : (
+            <Pressable
+              onPress={() => setMenu(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Add photos"
+              style={({ pressed }) => [
+                styles.tile,
+                styles.add,
+                { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface },
+              ]}
+            >
+              {addLabel}
+            </Pressable>
+          )
         ) : null}
       </ScrollView>
       <Text style={[styles.hint, { color: failed ? c.danger : c.textMuted }]}>
@@ -148,7 +191,9 @@ export function PhotoAttachments({
             ? `Optional. Up to ${MAX_ATTACHED_PHOTOS}, from the camera, your library, Files or the unit’s Photos.`
             : `${items.length} of ${MAX_ATTACHED_PHOTOS}. Everyone at the unit can see them.`}
       </Text>
-      <AddPhotoMenu visible={menu} onChoose={choose} onClose={() => setMenu(false)} c={c} options={OPTIONS} />
+      {Platform.OS === 'ios' ? null : (
+        <AddPhotoMenu visible={menu} onChoose={choose} onClose={() => setMenu(false)} c={c} options={OPTIONS} />
+      )}
       {locationId && unitPicker ? (
         <UnitPhotoPicker
           visible
