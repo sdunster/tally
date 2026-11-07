@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { typeInfo } from '@/equipment/types';
 import { useReservationsContext } from '@/reservations/ReservationsContext';
+import { ReservationsTimeline } from '@/reservations/ReservationsTimeline';
 import { clashesWithin, formatRange, formatUntil, groupByDay, underWay } from '@/reservations/time';
 import { forYouAlone, type Reservation } from '@/reservations/types';
+import { timelineRange } from '@/reservations/timeline';
 import { useReservations } from '@/reservations/useReservations';
+import { Segmented } from '@/tasks/components/Segmented';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -67,7 +70,10 @@ export default function Reservations() {
   const c = usePalette();
   const { location, locations, error: contextError, reload } = useReservationsContext();
   const equipment = useEquipmentContext();
-  const { items, error, refreshing, refresh } = useReservations();
+  const [view, setView] = useState<'list' | 'timeline'>('list');
+  // The timeline reaches back 4 weeks, so it also loads reservations that have finished.
+  const timelineStart = useMemo(() => timelineRange().startTime, []);
+  const { items, error, refreshing, refresh } = useReservations(view === 'timeline' ? timelineStart : undefined);
   const sections = useMemo(() => groupByDay(items ?? []), [items]);
   const clashing = useMemo(() => clashesWithin(items ?? []), [items]);
 
@@ -116,6 +122,50 @@ export default function Reservations() {
     );
   }
 
+  const controls = (
+    <View style={styles.header}>
+      {header}
+      <View style={styles.headerRow}>
+        <Pressable
+          onPress={() => router.push('/reservation-select')}
+          accessibilityRole="button"
+          accessibilityLabel={`Showing reservations at ${location.name}. Change`}
+          style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="people" size={18} color={c.accent} />
+          <Text style={[styles.pickerTitle, { color: c.text }]} numberOfLines={1}>
+            {location.name}
+          </Text>
+          <Ionicons name="chevron-down" size={18} color={c.textMuted} />
+        </Pressable>
+        <Pressable
+          onPress={manageEquipment}
+          accessibilityRole="button"
+          accessibilityLabel="Manage equipment"
+          style={({ pressed }) => [styles.manage, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="construct" size={16} color={c.accent} />
+          <Text style={[styles.manageText, { color: c.accent }]}>Equipment</Text>
+        </Pressable>
+      </View>
+      <Segmented
+        options={[
+          { value: 'list', label: 'List' },
+          { value: 'timeline', label: 'Timeline' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      {error && items ? <Text style={{ color: c.danger }}>{error}</Text> : null}
+    </View>
+  );
+
+  if (view === 'timeline') {
+    return (
+      <ReservationsTimeline header={controls} items={items} error={error} refreshing={refreshing} onRefresh={refresh} />
+    );
+  }
+
   return (
     <SectionList
       style={{ backgroundColor: c.background }}
@@ -125,35 +175,7 @@ export default function Reservations() {
       sections={sections}
       keyExtractor={(r) => r.id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          {header}
-          <View style={styles.headerRow}>
-            <Pressable
-              onPress={() => router.push('/reservation-select')}
-              accessibilityRole="button"
-              accessibilityLabel={`Showing reservations at ${location.name}. Change`}
-              style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Ionicons name="people" size={18} color={c.accent} />
-              <Text style={[styles.pickerTitle, { color: c.text }]} numberOfLines={1}>
-                {location.name}
-              </Text>
-              <Ionicons name="chevron-down" size={18} color={c.textMuted} />
-            </Pressable>
-            <Pressable
-              onPress={manageEquipment}
-              accessibilityRole="button"
-              accessibilityLabel="Manage equipment"
-              style={({ pressed }) => [styles.manage, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Ionicons name="construct" size={16} color={c.accent} />
-              <Text style={[styles.manageText, { color: c.accent }]}>Equipment</Text>
-            </Pressable>
-          </View>
-          {error && items ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-        </View>
-      }
+      ListHeaderComponent={controls}
       renderSectionHeader={({ section }) => (
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>{section.title.toUpperCase()}</Text>
       )}

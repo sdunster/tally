@@ -145,10 +145,10 @@ function check(input: ReservationInput, mustEnd: boolean) {
 }
 
 export const mockReservationsApi: ReservationsApi = {
-  async list(locationId) {
+  async list(locationId, endingAfter) {
     await seed();
     await delay();
-    const t = now();
+    const t = endingAfter ?? now();
     const list = rows
       .filter((r) => r.locationId === locationId && r.endTime > t)
       .sort((a, b) => a.startTime - b.startTime || a.endTime - b.endTime);
