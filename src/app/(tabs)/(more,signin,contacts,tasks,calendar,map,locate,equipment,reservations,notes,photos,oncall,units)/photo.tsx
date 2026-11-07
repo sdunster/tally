@@ -16,7 +16,7 @@ import {
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SavePhotoButton } from '@/photos/components/SavePhotoButton';
+import { PHOTO_ACTIONS_WIDTH, PhotoActions } from '@/photos/components/PhotoActions';
 import { ZoomableImage } from '@/photos/components/ZoomableImage';
 import { usePhotosContext } from '@/photos/PhotosContext';
 import { expiresIn, formatWhen } from '@/photos/time';
@@ -149,20 +149,22 @@ export default function PhotoViewer() {
             style={[styles.top, { paddingTop: insets.top + 8 }]}
             pointerEvents="box-none"
           >
-            <Pressable
-              onPress={close}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              hitSlop={10}
-              style={styles.close}
-            >
-              <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
-            </Pressable>
+            <View style={styles.side}>
+              <Pressable
+                onPress={close}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                hitSlop={10}
+                style={styles.close}
+              >
+                <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
+              </Pressable>
+            </View>
             <Text style={styles.count}>
               {at + 1} of {photos?.length}
               {hasMore ? '+' : ''}
             </Text>
-            <SavePhotoButton asset={current.asset} />
+            <PhotoActions asset={current.asset} />
           </Animated.View>
           <Animated.View
             entering={FadeIn.duration(150)}
@@ -209,6 +211,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
+  side: { width: PHOTO_ACTIONS_WIDTH },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   count: { color: OVERLAY_TEXT, fontSize: 15, fontWeight: '600' },
   bottom: {
