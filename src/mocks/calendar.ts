@@ -9,6 +9,8 @@ import type {
   EventInput,
 } from '@/calendar/types';
 
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
 import { mockReservationsApi } from './reservations';
 
 // An in-memory stand-in for SESLogin's Calendar API, used with EXPO_PUBLIC_MOCK_AUTH=1.
@@ -23,7 +25,13 @@ const newId = (kind: string) => `mock-${kind}-${nextId++}`;
 
 type CalendarRow = Calendar & { locationId: string };
 const calendars: CalendarRow[] = [];
-const events: CalendarEvent[] = [];
+// An event as stored: its linked notes are looked up when it is read, so one deleted since
+// drops out, as on the server.
+type EventRow = Omit<CalendarEvent, 'notes'>;
+type RowOccurrence = Omit<CalendarOccurrence, 'event'> & { event: EventRow };
+const events: EventRow[] = [];
+
+const presentEvent = (e: EventRow): CalendarEvent => ({ ...e, notes: mockLinkedNotes(e.noteIds) });
 
 const delay = () => new Promise((r) => setTimeout(r, 150));
 let seeded = false;
@@ -49,7 +57,7 @@ function seed() {
   };
   // The next Thursday (or today, if it is one).
   const thursday = (4 - dayToDate(today).getDay() + 7) % 7;
-  const add = (event: Partial<CalendarEvent> & Pick<CalendarEvent, 'title'>) =>
+  const add = (event: Partial<EventRow> & Pick<EventRow, 'title'>) =>
     events.push({
       id: newId('event'),
       locationId: 'kiama',
@@ -62,6 +70,7 @@ function seed() {
       repeat: null,
       repeatUntil: null,
       calendarId: null,
+      noteIds: [],
       version: 1,
       createdBy: 'sam.lee@example.com',
       updatedBy: null,
@@ -102,6 +111,7 @@ function seed() {
     endTime: at(0, 8, 15),
     repeat: 'DAILY',
     repeatUntil: addDays(today, 6),
+    noteIds: [mockNoteIdByTitle('Radio channels')],
   });
   add({
     title: 'Hall booked',
@@ -111,7 +121,7 @@ function seed() {
   });
 }
 
-function nthOccurrence(e: CalendarEvent, n: number): CalendarOccurrence {
+function nthOccurrence(e: EventRow, n: number): RowOccurrence {
   const step = n * (e.repeat === 'WEEKLY' ? 7 : 1);
   if (e.allDay && e.startDate && e.endDate) {
     return {
@@ -134,19 +144,19 @@ function nthOccurrence(e: CalendarEvent, n: number): CalendarOccurrence {
   };
 }
 
-function span(o: CalendarOccurrence): [number, number] {
+function span(o: RowOccurrence): [number, number] {
   if (o.startDate && o.endDate) {
     return [dayToDate(o.startDate).getTime() / 1000, dayToDate(addDays(o.endDate, 1)).getTime() / 1000];
   }
   return [o.startTime ?? 0, o.endTime ?? 0];
 }
 
-function firstDay(o: CalendarOccurrence): string {
+function firstDay(o: RowOccurrence): string {
   return o.startDate ?? dateToDay(new Date((o.startTime ?? 0) * 1000));
 }
 
-function occurrencesIn(e: CalendarEvent, from: number, to: number): CalendarOccurrence[] {
-  const out: CalendarOccurrence[] = [];
+function occurrencesIn(e: EventRow, from: number, to: number): RowOccurrence[] {
+  const out: RowOccurrence[] = [];
   const count = e.repeat ? 2000 : 1;
   for (let n = 0; n < count; n++) {
     const o = nthOccurrence(e, n);
@@ -158,7 +168,7 @@ function occurrencesIn(e: CalendarEvent, from: number, to: number): CalendarOccu
   return out;
 }
 
-function findEvent(eventId: string): CalendarEvent {
+function findEvent(eventId: string): EventRow {
   const e = events.find((x) => x.id === eventId);
   if (!e) throw new GraphQLRequestError(`Calendar event with ID ${eventId} missing`, 'NOT_FOUND');
   return e;
@@ -170,7 +180,10 @@ function findCalendar(calendarId: string): CalendarRow {
   return c;
 }
 
-function fields(input: EventInput): Omit<CalendarEvent, 'id' | 'locationId' | 'version' | 'createdBy' | 'updatedBy'> {
+// Everything but the notes, which are checked against the event's unit by the caller.
+function fields(
+  input: EventInput,
+): Omit<EventRow, 'id' | 'locationId' | 'noteIds' | 'version' | 'createdBy' | 'updatedBy'> {
   const problem = eventProblem(input);
   if (problem) throw new GraphQLRequestError(problem, 'BAD_REQUEST');
   if (input.calendarId) findCalendar(input.calendarId);
@@ -202,10 +215,14 @@ export const mockCalendarApi: CalendarApi = {
   async occurrences(locationId, from, to) {
     seed();
     await delay();
-    return events
-      .filter((e) => e.locationId === locationId)
-      .flatMap((e) => occurrencesIn(e, from, to))
-      .sort((a, b) => span(a)[0] - span(b)[0]);
+    return (
+      events
+        .filter((e) => e.locationId === locationId)
+        .flatMap((e) => occurrencesIn(e, from, to))
+        .sort((a, b) => span(a)[0] - span(b)[0])
+        // A repeating event's occurrences all carry the event's own links.
+        .map((o) => ({ ...o, event: presentEvent(o.event) }))
+    );
   },
   async reservations(locationId, from, to) {
     const list = await mockReservationsApi.list(locationId);
@@ -224,21 +241,23 @@ export const mockCalendarApi: CalendarApi = {
   async get(eventId) {
     seed();
     await delay();
-    return events.find((e) => e.id === eventId) ?? null;
+    const event = events.find((e) => e.id === eventId);
+    return event ? presentEvent(event) : null;
   },
   async create(locationId, input) {
     seed();
     await delay();
-    const event: CalendarEvent = {
+    const event: EventRow = {
       id: newId('event'),
       locationId,
       ...fields(input),
+      noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       version: 1,
       createdBy: ME_EMAIL,
       updatedBy: null,
     };
     events.push(event);
-    return event;
+    return presentEvent(event);
   },
   async update(eventId, expectedVersion, input) {
     await delay();
@@ -246,8 +265,12 @@ export const mockCalendarApi: CalendarApi = {
     if (event.version !== expectedVersion) {
       throw new GraphQLRequestError('This event was changed by someone else. Refresh and try again.', 'CONFLICT');
     }
-    Object.assign(event, fields(input), { version: event.version + 1, updatedBy: ME_EMAIL });
-    return { ...event };
+    Object.assign(event, fields(input), {
+      noteIds: checkNoteIds(input.noteIds, event.noteIds, event.locationId) ?? event.noteIds,
+      version: event.version + 1,
+      updatedBy: ME_EMAIL,
+    });
+    return presentEvent(event);
   },
   async remove(eventId) {
     await delay();

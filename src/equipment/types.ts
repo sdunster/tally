@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
+import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
 // Mirrors SESLogin's Equipment GraphQL types. Timestamps are Unix seconds.
@@ -36,6 +37,10 @@ export type Equipment = {
   // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
   photos: Asset[];
   photoAssetIds: string[];
+  // Linked notes of the unit, in order, by title; ones deleted since are left out of `notes`
+  // but stay in `noteIds`.
+  notes: LinkedNote[];
+  noteIds: string[];
   locationId: string;
   version: number;
   createdBy: string | null;
@@ -54,6 +59,8 @@ export type EquipmentInput = {
   description: string;
   // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
   photoAssetIds?: string[];
+  // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
+  noteIds?: string[];
 };
 
 export type EquipmentApi = {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ContactActions } from '@/components/ContactActions';
+import { LinkedNotesList } from '@/linkednotes';
 import { PersonPicker } from '@/oncall/components/PersonPicker';
 import { PersonRow } from '@/oncall/components/RoleCard';
 import { formatSince, useOnCall } from '@/oncall/OnCallContext';
@@ -12,7 +13,7 @@ import { useRoleContacts } from '@/oncall/useRoleContacts';
 import { confirm, showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
 
-// One on-call role: what it does, its phone and who is in it, with controls to swap,
+// One on-call role: what it does, its phone, who is in it and its linked notes, with controls to swap,
 // add or take off people. Everything else is changed with Edit.
 export default function OnCallItem() {
   const c = usePalette();
@@ -234,6 +235,8 @@ export default function OnCallItem() {
           </Pressable>
         </View>
       </View>
+
+      <LinkedNotesList noteIds={role.noteIds} notes={role.notes} locationId={role.locationId} c={c} />
 
       <PersonPicker
         visible={picking !== null}

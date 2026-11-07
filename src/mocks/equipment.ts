@@ -9,6 +9,8 @@ import type {
 } from '@/equipment/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
 
 // An in-memory stand-in for SESLogin's Equipment API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Equipment"),
@@ -19,7 +21,7 @@ const ME = 'alex.morgan@example.com';
 let nextId = 1;
 const id = () => `mock-equipment-${nextId++}`;
 
-type Row = Omit<Equipment, 'photos'> & { log: EquipmentLogEntry[] };
+type Row = Omit<Equipment, 'photos' | 'notes'> & { log: EquipmentLogEntry[] };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -41,6 +43,7 @@ function seed(
   name: string,
   description: string,
   history: { kind: EquipmentLogEntry['kind']; status: EquipmentStatus; comment: string; daysAgo: number }[],
+  noteIds: string[] = [],
 ) {
   const at = (days: number) => now() - Math.round(days * 86400);
   const log: EquipmentLogEntry[] = [];
@@ -69,6 +72,7 @@ function seed(
     statusChangedAt,
     lastCheckedAt,
     photoAssetIds: [],
+    noteIds,
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: null,
@@ -78,12 +82,19 @@ function seed(
   });
 }
 
-seed('kiama', 'VEHICLE', 'KMA48', 'Isuzu NPS 4WD storm truck. Keys in the key safe.', [
-  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 400 },
-  { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Flat rear tyre', daysAgo: 12 },
-  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: 'Tyre replaced', daysAgo: 9 },
-  { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Fuel full, lights OK', daysAgo: 2 },
-]);
+seed(
+  'kiama',
+  'VEHICLE',
+  'KMA48',
+  'Isuzu NPS 4WD storm truck. Keys in the key safe.',
+  [
+    { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 400 },
+    { kind: 'STATUS_CHANGE', status: 'OUT_OF_SERVICE', comment: 'Flat rear tyre', daysAgo: 12 },
+    { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: 'Tyre replaced', daysAgo: 9 },
+    { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Fuel full, lights OK', daysAgo: 2 },
+  ],
+  [mockNoteIdByTitle('KMA48 pre-start checklist')],
+);
 seed('kiama', 'VEHICLE', 'KMA45', 'Toyota LandCruiser. Tows the flood rescue boat.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 600 },
   { kind: 'CHECK', status: 'IN_SERVICE', comment: 'Tyres and towbar OK', daysAgo: 5 },
@@ -132,7 +143,7 @@ function checkName(name: string): string {
 
 function present(r: Row): Equipment {
   const { log: _log, ...rest } = r;
-  return { ...rest, photos: mockAttachedPhotos(r.photoAssetIds) };
+  return { ...rest, photos: mockAttachedPhotos(r.photoAssetIds), notes: mockLinkedNotes(r.noteIds) };
 }
 
 function withLog(r: Row): EquipmentWithLog {
@@ -165,6 +176,7 @@ export const mockEquipmentApi: EquipmentApi = {
       statusChangedAt: at,
       lastCheckedAt: null,
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
+      noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -186,6 +198,7 @@ export const mockEquipmentApi: EquipmentApi = {
       name: checkName(input.name),
       description: input.description.trim(),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
+      noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
       version: row.version + 1,
       updatedBy: ME,
       updatedAt: now(),
