@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AddPhotoMenu } from '@/photos/components/AddPhotoMenu';
+import { ADD_OPTIONS, AddPhotoMenu } from '@/photos/components/AddPhotoMenu';
 import { PhotoStream } from '@/photos/components/PhotoStream';
 import { pickAndAdd } from '@/photos/pickAndAdd';
 import { remainingMessage } from '@/photos/pending';
@@ -59,25 +59,42 @@ export default function Photos() {
     });
   };
 
+  // On iOS the + is a native menu that grows out of the button; elsewhere it opens the sheet.
   const header = (
-    <Stack.Screen
-      options={{
-        title: 'Photos',
-        headerRight: () =>
-          location ? (
-            <Pressable
-              onPress={() => setMenu(true)}
-              disabled={!canAdd}
-              accessibilityRole="button"
-              accessibilityLabel="Add photos"
-              accessibilityState={{ disabled: !canAdd }}
-              hitSlop={8}
-            >
-              <Ionicons name="add" size={28} color={canAdd ? c.accent : c.textMuted} />
-            </Pressable>
-          ) : null,
-      }}
-    />
+    <>
+      <Stack.Screen
+        options={{
+          title: 'Photos',
+          headerRight:
+            Platform.OS === 'ios'
+              ? undefined
+              : () =>
+                  location ? (
+                    <Pressable
+                      onPress={() => setMenu(true)}
+                      disabled={!canAdd}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add photos"
+                      accessibilityState={{ disabled: !canAdd }}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="add" size={28} color={canAdd ? c.accent : c.textMuted} />
+                    </Pressable>
+                  ) : null,
+        }}
+      />
+      {Platform.OS === 'ios' && location ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add photos" disabled={!canAdd} tintColor={c.accent}>
+            {ADD_OPTIONS.map((option) => (
+              <Stack.Toolbar.MenuAction key={option.source} icon={option.sf} onPress={() => choose(option.source)}>
+                {option.label}
+              </Stack.Toolbar.MenuAction>
+            ))}
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+      ) : null}
+    </>
   );
 
   if (!location) {

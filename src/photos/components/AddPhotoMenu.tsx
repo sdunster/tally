@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { SFSymbol } from 'expo-symbols';
 import { useRef, type ComponentProps } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,12 +8,13 @@ import type { PhotoSource } from '@/uploads';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export type AddOption<S extends string = PhotoSource> = { source: S; label: string; icon: IconName };
+// `sf` is the icon in the native menu that iOS shows in place of the sheet.
+export type AddOption<S extends string = PhotoSource> = { source: S; label: string; icon: IconName; sf: SFSymbol };
 
 export const ADD_OPTIONS: AddOption[] = [
-  { source: 'camera', label: 'Take photo', icon: 'camera' },
-  { source: 'library', label: 'Choose from library', icon: 'images' },
-  { source: 'files', label: 'Choose file', icon: 'folder-open' },
+  { source: 'camera', label: 'Take photo', icon: 'camera', sf: 'camera' },
+  { source: 'library', label: 'Choose from library', icon: 'images', sf: 'photo.on.rectangle' },
+  { source: 'files', label: 'Choose file', icon: 'folder-open', sf: 'folder' },
 ];
 
 // A bottom sheet of ways to add photos: the same on iOS and Android, where an action sheet
