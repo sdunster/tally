@@ -73,7 +73,7 @@ const reservation: CalendarReservation = {
   reservedFor: 'Sam Lee',
   reservedForMemberIds: ['sam'],
   reservedForViewer: false,
-  equipment: [{ id: 'v1', name: 'HORN 15' }],
+  equipment: [{ id: 'v1', name: 'KMA56' }],
 };
 
 function items(): CalendarItem[] {
@@ -101,12 +101,12 @@ describe('toItems', () => {
     expect(open.color).toBe('#2F9E44');
     expect(open.allDay).toBe(true);
     expect(booked).toMatchObject({ kind: 'reservation', id: 'r1', color: RESERVATIONS_COLOR });
-    expect(booked.title).toBe('HORN 15 · Sam Lee');
+    expect(booked.title).toBe('KMA56 · Sam Lee');
   });
 
   it('says it is yours when it is', () => {
     const [mine] = toItems([], [{ ...reservation, reservedForMemberIds: ['me'], reservedForViewer: true }], []);
-    expect(mine.title).toBe('HORN 15 · you');
+    expect(mine.title).toBe('KMA56 · you');
   });
 
   it('names everyone when it is for you and others', () => {
@@ -122,7 +122,7 @@ describe('toItems', () => {
       ],
       [],
     );
-    expect(ours.title).toBe('HORN 15 · Alex Morgan, Sam Lee');
+    expect(ours.title).toBe('KMA56 · Alex Morgan, Sam Lee');
   });
 });
 
@@ -133,7 +133,7 @@ describe('picking calendars', () => {
       .map((i) => i.title);
 
   it('shows everything, reservations too, when nothing is picked', () => {
-    expect(titlesFor([])).toEqual(['Training night', 'Training night', 'Hall booked', 'Open day', 'HORN 15 · Sam Lee']);
+    expect(titlesFor([])).toEqual(['Training night', 'Training night', 'Hall booked', 'Open day', 'KMA56 · Sam Lee']);
   });
 
   it('shows only the picked calendars, and never events in none', () => {
@@ -142,8 +142,8 @@ describe('picking calendars', () => {
   });
 
   it('shows reservations only when Reservations is picked', () => {
-    expect(titlesFor([RESERVATIONS])).toEqual(['HORN 15 · Sam Lee']);
-    expect(titlesFor([RESERVATIONS, 'community'])).toEqual(['Open day', 'HORN 15 · Sam Lee']);
+    expect(titlesFor([RESERVATIONS])).toEqual(['KMA56 · Sam Lee']);
+    expect(titlesFor([RESERVATIONS, 'community'])).toEqual(['Open day', 'KMA56 · Sam Lee']);
   });
 
   it('forgets calendars that have been deleted', () => {
@@ -170,7 +170,7 @@ describe('days', () => {
 
   it('lists each day all day first, then by start', () => {
     const days = byDay(items());
-    expect(days.get('2026-10-24')?.map((i) => i.title)).toEqual(['Open day', 'Hall booked', 'HORN 15 · Sam Lee']);
+    expect(days.get('2026-10-24')?.map((i) => i.title)).toEqual(['Open day', 'Hall booked', 'KMA56 · Sam Lee']);
     expect(days.get('2026-10-25')?.map((i) => i.title)).toEqual(['Open day']);
     expect(days.get('2026-10-29')?.map((i) => i.title)).toEqual(['Training night']);
     expect(days.get('2026-10-23')).toBeUndefined();

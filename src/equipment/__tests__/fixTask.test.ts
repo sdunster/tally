@@ -7,7 +7,7 @@ import { formatLogTime } from '../time';
 const item = (over: Partial<EquipmentWithLog> = {}): EquipmentWithLog => ({
   id: 'e1',
   type: 'VEHICLE',
-  name: 'HORN 15',
+  name: 'KMA56',
   description: '',
   status: 'OUT_OF_SERVICE',
   statusChangedAt: 1_700_000_000,
@@ -40,8 +40,8 @@ const list = (id: string, name: string): TaskList => ({ id, name, locationId: 'h
 
 describe('fixTaskTitle', () => {
   it('names the equipment and what needs doing', () => {
-    expect(fixTaskTitle(item())).toBe('Get HORN 15 back in service');
-    expect(fixTaskTitle(item({ status: 'HAS_ISSUE' }))).toBe('Fix issue with HORN 15');
+    expect(fixTaskTitle(item())).toBe('Get KMA56 back in service');
+    expect(fixTaskTitle(item({ status: 'HAS_ISSUE' }))).toBe('Fix issue with KMA56');
   });
 
   it('stays within the title limit', () => {
@@ -52,14 +52,14 @@ describe('fixTaskTitle', () => {
 describe('fixTaskDetails', () => {
   it('says what happened, when, who by and why', () => {
     expect(fixTaskDetails(item())).toBe(
-      `HORN 15 (vehicle) was marked out of service on ${formatLogTime(1_700_000_000)} by sam.lee@example.com.\n\nReason: Flat rear tyre`,
+      `KMA56 (vehicle) was marked out of service on ${formatLogTime(1_700_000_000)} by sam.lee@example.com.\n\nReason: Flat rear tyre`,
     );
   });
 
   it('leaves out a blank reason', () => {
     const [entry] = item().log;
     expect(fixTaskDetails(item({ log: [{ ...entry, comment: '', createdBy: null }] }))).toBe(
-      `HORN 15 (vehicle) was marked out of service on ${formatLogTime(1_700_000_000)}.`,
+      `KMA56 (vehicle) was marked out of service on ${formatLogTime(1_700_000_000)}.`,
     );
   });
 });

@@ -169,7 +169,7 @@ export default function EditEquipment() {
         <TextInput
           value={name}
           onChangeText={(t) => setName(t.replace(/[\r\n]+/g, ' '))}
-          placeholder="Name, e.g. HORN 15"
+          placeholder="Name, e.g. KMA56"
           placeholderTextColor={c.textMuted}
           maxLength={MAX_NAME}
           autoFocus={!id}
