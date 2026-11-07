@@ -32,6 +32,7 @@ import { useMapPins } from '@/map/useMapPins';
 import { userPosition, useUserLocation } from '@/map/userLocation';
 import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
+import { SopNoteBanner } from '@/sopnotes';
 import { usePalette } from '@/theme/useTheme';
 
 // On iOS the map runs under the translucent tab bar (49 points above the home
@@ -393,28 +394,28 @@ export default function MapScreen() {
         }}
         showsUserLocation={showsUserLocation}
       />
-      <Pressable
-        onPress={() => router.push('/map-select')}
-        accessibilityRole="button"
-        accessibilityLabel={`Showing ${layer?.name ?? 'all pins'} at ${location.name}. Change`}
-        style={({ pressed }) => [
-          styles.picker,
-          { top: (HEADER_OVER_MAP ? headerHeight : 0) + 12, backgroundColor: c.surface, opacity: pressed ? 0.8 : 1 },
-        ]}
-      >
-        <Ionicons name="people" size={18} color={c.accent} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.pickerTitle, { color: c.text }]} numberOfLines={1}>
-            {location.name}
-          </Text>
-          <Text style={[styles.pickerSub, { color: c.textMuted }]} numberOfLines={1}>
-            {layer ? layer.name : 'All pins'}
-            {pins ? `  ·  ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}` : ''}
-            {shares?.length ? `  ·  ${shares.length} sharing` : ''}
-          </Text>
-        </View>
-        <Ionicons name="chevron-down" size={18} color={c.textMuted} />
-      </Pressable>
+      <View style={[styles.top, { top: (HEADER_OVER_MAP ? headerHeight : 0) + 12 }]} pointerEvents="box-none">
+        <Pressable
+          onPress={() => router.push('/map-select')}
+          accessibilityRole="button"
+          accessibilityLabel={`Showing ${layer?.name ?? 'all pins'} at ${location.name}. Change`}
+          style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="people" size={18} color={c.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pickerTitle, { color: c.text }]} numberOfLines={1}>
+              {location.name}
+            </Text>
+            <Text style={[styles.pickerSub, { color: c.textMuted }]} numberOfLines={1}>
+              {layer ? layer.name : 'All pins'}
+              {pins ? `  ·  ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'}` : ''}
+              {shares?.length ? `  ·  ${shares.length} sharing` : ''}
+            </Text>
+          </View>
+          <Ionicons name="chevron-down" size={18} color={c.textMuted} />
+        </Pressable>
+        <SopNoteBanner locationId={location.id} place="MAP" style={styles.banner} />
+      </View>
       <View
         style={[
           styles.bottom,
@@ -450,10 +451,15 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   message: { textAlign: 'center', fontSize: 15 },
+  top: { position: 'absolute', left: 12, right: 12, gap: 8 },
+  banner: {
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
   picker: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

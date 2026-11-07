@@ -13,6 +13,7 @@ import {
   type Equipment,
   type EquipmentStatus,
 } from '@/equipment/types';
+import { SopNoteBanner } from '@/sopnotes';
 import { showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
 
@@ -133,6 +134,10 @@ export default function LogEquipment() {
             {status ? <Text style={[styles.hint, { color: c.textMuted }]}>{statusHint(status)}</Text> : null}
           </View>
         </View>
+      ) : null}
+
+      {statusMode && status === 'BORROWED' ? (
+        <SopNoteBanner locationId={item.locationId} place="EQUIPMENT_BORROWING" />
       ) : null}
 
       <View style={styles.section}>

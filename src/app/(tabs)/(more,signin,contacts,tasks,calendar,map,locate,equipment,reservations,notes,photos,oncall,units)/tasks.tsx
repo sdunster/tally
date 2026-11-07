@@ -14,6 +14,7 @@ import { Segmented } from '@/tasks/components/Segmented';
 import { useTasksContext } from '@/tasks/TasksContext';
 import type { Task, TaskView } from '@/tasks/types';
 import { useTasks } from '@/tasks/useTasks';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -246,6 +247,7 @@ export default function Tasks() {
             </View>
             <Ionicons name="chevron-down" size={18} color={c.textMuted} />
           </Pressable>
+          <SopNoteBanner locationId={location.id} place="TASKS" />
           <Segmented
             options={[
               { value: 'DUE', label: 'Due' },
