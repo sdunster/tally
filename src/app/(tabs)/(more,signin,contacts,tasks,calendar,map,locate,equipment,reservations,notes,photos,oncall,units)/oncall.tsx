@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { RoleCard } from '@/oncall/components/RoleCard';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { useRoleContacts } from '@/oncall/useRoleContacts';
+import { SopNoteBanner } from '@/sopnotes';
 import { usePalette } from '@/theme/useTheme';
 
 export default function OnCall() {
@@ -77,6 +78,7 @@ export default function OnCall() {
             </Text>
             {several ? <Ionicons name="chevron-down" size={18} color={c.textMuted} /> : null}
           </Pressable>
+          <SopNoteBanner locationId={location.id} place="ON_CALL" />
         </View>
       }
       ListEmptyComponent={
@@ -103,7 +105,7 @@ export default function OnCall() {
 
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 12 },
-  header: { marginBottom: 4 },
+  header: { gap: 12, marginBottom: 4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   picker: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12 },
   pickerTitle: { flex: 1, fontSize: 16, fontWeight: '600' },
