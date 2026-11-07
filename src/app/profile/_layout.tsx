@@ -3,6 +3,10 @@ import { Pressable, Text } from 'react-native';
 
 import { usePalette } from '@/theme/useTheme';
 
+// Opening a screen here from elsewhere (a note's editor returning to Unit Settings) puts
+// Profile under it, so it has a way back and a Done button.
+export const unstable_settings = { anchor: 'index' };
+
 // Profile is a modal with its own stack, so settings such as Units open inside it.
 export default function ProfileLayout() {
   const c = usePalette();
@@ -21,6 +25,8 @@ export default function ProfileLayout() {
       />
       <Stack.Screen name="details" options={{ title: 'My Details' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
+      <Stack.Screen name="unit-settings" options={{ title: 'Unit Settings' }} />
+      <Stack.Screen name="unit-sop" options={{ title: 'Unit Settings' }} />
       <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
       <Stack.Screen name="devices" options={{ title: 'Signed-in Devices' }} />
     </Stack>

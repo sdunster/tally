@@ -39,7 +39,8 @@ function noteScreensOnTop(routes: readonly { name: string }[]): number {
 export default function EditNote() {
   const c = usePalette();
   const navigation = useNavigation();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `sop` is the unit whose SOP settings opened the note (see UnitSop).
+  const { id, sop } = useLocalSearchParams<{ id?: string; sop?: string }>();
   const { api, location, locations, folders: unitFolders, folder: selectedFolder, changed } = useNotesContext();
   const [existing, setExisting] = useState<Note | null>(null);
   const [loading, setLoading] = useState(!!id);
@@ -123,6 +124,20 @@ export default function EditNote() {
 
   const canSave = title.trim().length > 0 && !saving && !loading;
 
+  // Opening the note from Profile's SOP settings closed Profile, so going back would land on
+  // whatever the tab showed; instead, close the note's screens and reopen those settings.
+  // `saved` closes the note's own screen too, as there's nothing more to do there.
+  const leave = (saved: boolean) => {
+    const routes = navigation.getState()?.routes ?? [];
+    const fromItem = routes.length > 1 && routes[routes.length - 2].name === 'note-item';
+    if (!sop || (fromItem && !saved)) {
+      router.back();
+      return;
+    }
+    router.dismiss(noteScreensOnTop(routes));
+    router.navigate({ pathname: '/profile/unit-sop', params: { locationId: sop } }, { withAnchor: true });
+  };
+
   const save = async () => {
     if (!canSave || !locationId) return;
     setSaving(true);
@@ -131,7 +146,7 @@ export default function EditNote() {
       if (existing) await api.updateNote(existing.id, existing.version, input);
       else await api.createNote(locationId, input);
       changed();
-      router.back();
+      leave(true);
     } catch (e) {
       // On a CONFLICT the message says someone else saved first; the edits stay on
       // screen so they can be copied before refreshing.
@@ -165,7 +180,7 @@ export default function EditNote() {
       options={{
         title: id ? 'Edit note' : 'New note',
         headerLeft: () => (
-          <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
+          <Pressable onPress={() => leave(false)} accessibilityRole="button" hitSlop={8}>
             <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>
           </Pressable>
         ),

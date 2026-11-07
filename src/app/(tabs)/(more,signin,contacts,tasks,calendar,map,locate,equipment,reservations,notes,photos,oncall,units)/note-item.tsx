@@ -13,7 +13,8 @@ import { usePalette } from '@/theme/useTheme';
 // It's changed with Edit.
 export default function NoteItem() {
   const c = usePalette();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `sop`: opened from a unit's SOP settings, which its editor returns to (see EditNote).
+  const { id, sop } = useLocalSearchParams<{ id: string; sop?: string }>();
   const { api, locations, version } = useNotesContext();
   const [note, setNote] = useState<Note | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export default function NoteItem() {
         headerRight: () =>
           note ? (
             <Pressable
-              onPress={() => router.push({ pathname: '/note', params: { id: note.id } })}
+              onPress={() => router.push({ pathname: '/note', params: { id: note.id, sop } })}
               accessibilityRole="button"
               hitSlop={8}
             >
