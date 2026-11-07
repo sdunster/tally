@@ -132,17 +132,32 @@ export function topicByline(item: AgendaItemSummary): string {
   return [presenterName(item), added].filter(Boolean).join(' · ');
 }
 
+// The name of the first item a topic links, for a topic with no text; only a topic loaded in
+// full has them.
+type NamedLinks = {
+  tasks?: { title: string }[];
+  equipment?: { name: string }[];
+  onCallRoles?: { name: string }[];
+  notes?: { title: string }[];
+};
+
 // What a topic is called where only a name fits (a label, a confirmation): the first line of
-// its text as plain text, cut at 100 characters; "Topic 3" when it has no text.
-export function itemTitle(item: Pick<AgendaItemSummary, 'text'>, number: number): string {
+// its text as plain text, cut at 100 characters; else the name of the first thing it links;
+// else "Topic 3".
+export function itemTitle(item: Pick<AgendaItemSummary, 'text'> & NamedLinks, number: number): string {
   const { line } = preview(item.text);
-  if (!line) return `Topic ${number}`;
+  if (!line) {
+    const linked =
+      item.tasks?.[0]?.title ?? item.equipment?.[0]?.name ?? item.onCallRoles?.[0]?.name ?? item.notes?.[0]?.title;
+    return linked?.trim() || `Topic ${number}`;
+  }
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;
 }
 
-// What's wrong with a topic, if anything: SESLogin's rules, checked before saving.
-export function itemProblem(input: Pick<AgendaItemInput, 'text'>): string | null {
-  if (!input.text.trim()) return 'Write something about the topic.';
+// What's wrong with a topic, if anything: SESLogin's rules, checked before saving. It needs
+// some text or at least one link.
+export function itemProblem(input: Pick<AgendaItemInput, 'text'>, linked = false): string | null {
+  if (!input.text.trim() && !linked) return 'Write something about the topic, or link an item.';
   if (input.text.trim().length > MAX_ITEM_TEXT) return `The topic can be at most ${MAX_ITEM_TEXT} characters.`;
   return null;
 }

@@ -268,3 +268,10 @@ export const mockTasksApi: TasksApi = {
     if (i >= 0) lists.splice(i, 1);
   },
 };
+
+// The ID of a seeded task, by title: for the mock items that link to tasks (see ./agendas).
+export function mockTaskIdByTitle(title: string): string {
+  const row = rows.find((r) => r.title === title);
+  if (!row) throw new Error(`No mock task called ${title}`);
+  return row.id;
+}

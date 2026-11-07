@@ -260,20 +260,22 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 
 ## Agendas
 
-Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings and lets members build each agenda from topics; linking items, minutes and starting a meeting come in later releases.
+Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings, lets members build each agenda from topics and link tasks, photos, equipment, on-call roles and notes to them; minutes and starting a meeting come in later releases.
 
 - **Who can use it:** any member signed in to Tally who is a member of the unit (or a user with access to it). Everyone can plan, change and delete any of the unit's meetings.
 - **The screen:** **Upcoming** (today and later, soonest first) and **Past** (the latest 30, newest first) for the selected unit. A meeting that is under way is always first under Upcoming, with an **In progress** badge. Pull to refresh. Tap the unit name to switch unit; Tally remembers the last one.
 - **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, SESLogin refuses your save, and Tally says so, keeps what you typed and loads their version's number, so saving again replaces their change.
 - **Rows** show the start and, once it has any, how many topics the agenda has ("Tue 7:30 pm · 4 topics").
 - **The agenda:** a meeting's screen lists its **topics** in one numbered list, each with the first line of its text, its presenter and, unless they are the presenter, "added by" the member who added it. Tap a topic's text to open it out in place (the whole text, with its formatting), and tap again to close it; the **›** at the end of the row opens the topic's own screen. Anyone at the unit can **Add a topic**, **Edit** one and **Delete topic** (after a confirmation).
-- **A topic is one text:** the editor has a single box ("What's this topic about?") with the same formatting bar as Notes (bold, lists, headings, links…), so a topic can be a line or a page of Markdown. There is no separate title, details or minutes.
+- **A topic is one text:** the editor has a single box ("What's this topic about?") with the same formatting bar as Notes (bold, lists, headings, links…), so a topic can be a line or a page of Markdown. There is no separate title, details or minutes. A topic needs some text or at least one link.
 - **Presenter:** a new topic starts with you as presenter. **Change** opens a member search (members of any unit) to pick someone else, who will be the one talking about it.
-- **Reordering:** **Reorder** (above the topics) shows up and down buttons on each; **Done** saves the new order for everyone.
+- **Reordering:** **Reorder** (above the topics) shows up and down buttons on each; **Done** saves the new order for everyone. If someone changed a topic while you were reordering, SESLogin refuses the order (it may have applied part of it), so Tally says so and shows the agenda as it is now instead of your order.
+- **Linking items:** a topic can link up to 10 each of the unit's **tasks, photos, equipment, on-call roles and notes**. A topic's screen lists them under **Linked**, and each opens its own screen (the task, the piece of equipment, the on-call role, the note; photos open in the photo viewer). On a topic's **Edit**, the **Linked** section lists them with a × to unlink (the item itself is never changed or deleted), a photo strip that also uploads new photos (camera, library, Files) or picks from the unit's Photos, and **Link…**, which opens the same sheet as **Add items** (below) in link mode: tick any mix of the unit's items (search, circle ticks; items already linked to the topic are greyed) and tap **Link**. The meeting's agenda shows what each topic links ("1 task · 2 photos"). An item deleted since it was linked is left out.
+- **Add items:** beside **Add a topic** on a meeting, **Add items** opens one sheet listing the unit's **tasks, equipment, on-call roles, notes and photos** in sections (with counts; photos as a grid), searchable (the search filters every section but Photos) and with circle ticks to pick any mix. Items already on one of the meeting's topics are marked **On agenda** but can still be picked. **Add (n)** makes one topic from everything ticked with a single `createAgendaItem` call: its text is the item's name ("Generator service + 2 more" for several, "3 photos" for photos alone), you are the presenter, and it holds all those links. The sheet stays open with the selection cleared and the new items marked, so more topics can be added; **Done** closes it. A topic links at most 10 of each kind, so a section stops accepting ticks at 10 and says so. Tap a topic later to write more or change what it links.
 - **Saving a topic or meeting:** if someone else saved it after you opened it, SESLogin refuses your save; Tally says so, keeps your edits on screen and loads the new version, so saving again replaces theirs.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else).
-- Agendas needs a SESLogin with the meetings and agenda items APIs (`test.seslogin.com` or a local SESLogin until it is released).
+- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else), linked to the mock tasks, equipment, roles, notes and photos, and follows SESLogin's link rules (at most 10 of each, each once, from the meeting's unit).
+- Agendas needs a SESLogin with the meetings, agenda items and agenda item links APIs (`test.seslogin.com` or a local SESLogin until it is released).
 
 ## Map
 
@@ -437,7 +439,7 @@ src/app/                 Expo Router routes
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars),
-                         Agendas (agendas, agendas-select, meeting, meeting-edit),
+                         Agendas (agendas, agendas-select, meeting, meeting-edit, topic, topic-edit),
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
@@ -461,7 +463,7 @@ src/oncall/              On Call: API operations, selected unit and its roles, r
 src/sharedcontacts/      Shared contacts: API operations, the selected unit's and statewide contacts, search, contact row
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
-src/agendas/             Agendas: API operations, selected unit and its meetings, Upcoming/Past split and date text
+src/agendas/             Agendas: API operations, selected unit and its meetings, Upcoming/Past split and date text, topic links (links.ts) and their pickers (components/)
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
