@@ -8,6 +8,7 @@ import { colorHex, NO_CALENDAR_COLOR } from '@/calendar/colors';
 import { addDays, dateToDay, defaultTimes, eventProblem, repeatText, RESERVATIONS, toSeconds } from '@/calendar/time';
 import type { CalendarEvent, EventInput, EventRepeat } from '@/calendar/types';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { DateTimeField } from '@/signin/components/DateTimeField';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
@@ -32,7 +33,7 @@ function Section({ title, children, c }: { title?: string; children: React.React
 const dayOf = (unixSeconds: number) => dateToDay(new Date(unixSeconds * 1000));
 
 // Add an event, or view and change one. Changes apply to every occurrence of a repeating
-// event.
+// event, linked notes included.
 export default function CalendarEventScreen() {
   const c = usePalette();
   const { id, day } = useLocalSearchParams<{ id?: string; day?: string }>();
@@ -54,6 +55,8 @@ export default function CalendarEventScreen() {
   const [dates, setDates] = useState({ startDate: startDay, endDate: startDay });
   const [repeat, setRepeat] = useState<RepeatChoice>('NEVER');
   const [until, setUntil] = useState<string | null>(null);
+  const linkedNotes = useLinkedNotes();
+  const { reset: resetNotes } = linkedNotes;
 
   useEffect(() => {
     if (!id) return;
@@ -76,13 +79,14 @@ export default function CalendarEventScreen() {
         }
         setRepeat(found.repeat ?? 'NEVER');
         setUntil(found.repeatUntil);
+        resetNotes(found.noteIds, found.notes);
       })
       .catch((e) => {
         showError('Couldn’t open the event', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id]);
+  }, [api, id, resetNotes]);
 
   const locationId = existing?.locationId ?? (id ? null : location?.id) ?? null;
 
@@ -93,6 +97,8 @@ export default function CalendarEventScreen() {
     repeat: repeat === 'NEVER' ? null : repeat,
     repeatUntil: repeat === 'NEVER' ? null : until,
     ...(allDay ? { allDay: true as const, ...dates } : { allDay: false as const, ...times }),
+    // Unchanged, an edit leaves the linked notes alone.
+    ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
   };
   const problem = eventProblem(input);
   const canSave = !problem && !saving && !loading && !!locationId;
@@ -332,6 +338,10 @@ export default function CalendarEventScreen() {
           accessibilityLabel="Description"
           style={[styles.descriptionInput, { color: c.text }]}
         />
+      </Section>
+
+      <Section title="NOTES" c={c}>
+        <LinkedNotes linked={linkedNotes} locationId={locationId} title={title} c={c} />
       </Section>
 
       {existing ? (

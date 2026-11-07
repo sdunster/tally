@@ -14,6 +14,8 @@ const item = (over: Partial<EquipmentWithLog> = {}): EquipmentWithLog => ({
   lastCheckedAt: null,
   photos: [],
   photoAssetIds: [],
+  notes: [],
+  noteIds: [],
   locationId: 'hornsby',
   version: 1,
   createdBy: null,

@@ -42,6 +42,8 @@ const event = (over: Partial<CalendarEvent>): CalendarEvent => ({
   repeat: null,
   repeatUntil: null,
   calendarId: null,
+  notes: [],
+  noteIds: [],
   version: 1,
   createdBy: null,
   updatedBy: null,

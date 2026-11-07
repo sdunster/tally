@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { PersonPicker } from '@/oncall/components/PersonPicker';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
@@ -58,7 +59,8 @@ function PersonLine({
   );
 }
 
-// Create or edit an on-call role: its name, description and phone, and who is in it.
+// Create or edit an on-call role: its name, description and phone, who is in it and its
+// linked notes.
 export default function EditOnCallRole() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -73,6 +75,8 @@ export default function EditOnCallRole() {
   const [phone, setPhone] = useState('');
   const [primary, setPrimary] = useState<OnCallPerson | null>(null);
   const [secondaries, setSecondaries] = useState<OnCallPerson[]>([]);
+  const linkedNotes = useLinkedNotes();
+  const { reset: resetNotes } = linkedNotes;
 
   useEffect(() => {
     if (!id) return;
@@ -86,13 +90,14 @@ export default function EditOnCallRole() {
         setPhone(role.phone ?? '');
         setPrimary(role.primary);
         setSecondaries(role.secondaries);
+        resetNotes(role.noteIds, role.notes);
       })
       .catch((e) => {
         showError('Couldn’t open the role', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id]);
+  }, [api, id, resetNotes]);
 
   const canSave = name.trim().length > 0 && !saving && !loading;
 
@@ -105,6 +110,8 @@ export default function EditOnCallRole() {
       phone: phone.trim() || null,
       primaryPersonId: primary?.id ?? null,
       secondaryPersonIds: secondaries.map((p) => p.id),
+      // Unchanged, an edit leaves the linked notes alone.
+      ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
     };
     try {
       if (existing) await api.updateRole(existing.id, existing.version, input);
@@ -272,6 +279,15 @@ export default function EditOnCallRole() {
         <Text style={[styles.hint, { color: c.textMuted }]}>
           The primary is the first to contact. Members of any unit can be added.
         </Text>
+      </Section>
+
+      <Section title="NOTES" c={c}>
+        <LinkedNotes
+          linked={linkedNotes}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          title={name}
+          c={c}
+        />
       </Section>
 
       {existing ? (

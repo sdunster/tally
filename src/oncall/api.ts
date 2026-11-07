@@ -7,13 +7,13 @@ const PERSON = 'id firstName lastName';
 const ROLE = `
   id name description phone locationId
   primary { ${PERSON} } secondaries { ${PERSON} }
-  membersChangedAt version updatedBy updatedAt
+  membersChangedAt notes { id title } noteIds version updatedBy updatedAt
 `;
 
 const INPUT_ARGS =
-  '$name: String!, $description: String, $phone: String, $primaryPersonId: ID, $secondaryPersonIds: [ID!]';
+  '$name: String!, $description: String, $phone: String, $primaryPersonId: ID, $secondaryPersonIds: [ID!], $noteIds: [ID!]';
 const INPUT_VALUES =
-  'name: $name, description: $description, phone: $phone, primaryPersonId: $primaryPersonId, secondaryPersonIds: $secondaryPersonIds';
+  'name: $name, description: $description, phone: $phone, primaryPersonId: $primaryPersonId, secondaryPersonIds: $secondaryPersonIds, noteIds: $noteIds';
 
 // SESLogin's On Call API (`Location.onCallRoles`, `createOnCallRole`, …). See its
 // api/README.md "On Call".

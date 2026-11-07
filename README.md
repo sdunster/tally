@@ -128,7 +128,7 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Search:** the search bar filters the notes shown by title, ignoring case.
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
-- **Linked from elsewhere:** tasks and map pins can link to notes (Equipment, Calendar events and On Call will follow); see [Linked notes](#linked-notes). Linking, unlinking or deleting the task or pin never changes the note.
+- **Linked from elsewhere:** tasks, map pins, equipment, calendar events and on-call roles can link to notes; see [Linked notes](#linked-notes). Linking, unlinking or deleting the item never changes the note.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Photos
@@ -159,17 +159,19 @@ The code is in `src/attachments/`: the form's photo list and its uploads (`useAt
 
 ## Linked notes
 
-Tasks and map pins can each link to up to 10 existing notes from the same unit (Equipment, Calendar events and On Call will follow, using the same code). The links are stored in SESLogin (`noteIds` and `notes` on `Task` and `MapPin`; SESLogin's `api/README.md` has a "Linked notes" section), and everyone who can see the item can see them. They need a SESLogin with that API.
+Tasks, map pins, equipment, calendar events and on-call roles can each link to up to 10 existing notes from the same unit. The links are stored in SESLogin (`noteIds` and `notes` on `Task`, `MapPin`, `Equipment`, `CalendarEvent` and `OnCallRole`; SESLogin's `api/README.md` has a "Linked notes" section), and everyone who can see the item can see them. They need a SESLogin with that API.
 
-- **Linking:** **Notes** on the task or pin form lists the linked notes by title, in the order they were linked. **Link note** opens the unit's notes, with a search box (by title), to tick one or more; notes already linked show as linked and can't be chosen again. Ten is the most, and the buttons go when it's reached.
+- **Linking:** **Notes** on the item's form (the task, pin, equipment, event or role form) lists the linked notes by title, in the order they were linked. **Link note** opens the unit's notes, with a search box (by title), to tick one or more; notes already linked show as linked and can't be chosen again. Ten is the most, and the buttons go when it's reached.
 - **Reading and editing:** tap a linked note to read it, with an **Edit** button for changing it. Back on the form, the list shows the note's new title, or drops it if it has been deleted meanwhile.
-- **Unlinking:** × on a note, after a confirmation, takes it off the item when you save. The note itself stays in Notes, and deleting a task or pin never deletes its notes.
+- **Reading on a detail screen:** a piece of equipment's page and an on-call role's page list their linked notes under **Notes**, read-only: tap one to open it. The section isn't shown when there are none, and the links are changed under **Edit**. A calendar event is viewed and edited on the same screen, so it has the form's **Notes** section.
+- **Repeating events:** a repeating calendar event is one event, so its notes are linked to every time it repeats.
+- **Unlinking:** × on a note, after a confirmation, takes it off the item when you save. The note itself stays in Notes, and deleting a task, pin, piece of equipment, event or role never deletes its notes.
 - **New note:** **New note** is available once the form has a title. It makes a note with that title straight away, so it shows in the unit's Notes, links it to the form and opens it to write in. The link is saved with the rest of the form. If you then leave the form without saving, the note stays in Notes, unlinked.
 - **Deleted notes:** SESLogin keeps a link to a note deleted since it was linked. Tally doesn't show it but sends its ID back on save, so saving never fails over it; it counts towards the 10.
 - **Saving:** Tally only sends the links when they've changed, so editing the rest of an item never touches them.
-- **Mock mode:** the mock tasks and pins (`src/mocks/linkednotes.ts`) follow the same rules, and some are seeded with links to the mock notes.
+- **Mock mode:** the mock tasks, pins, equipment, events and roles (`src/mocks/linkednotes.ts`) follow the same rules, and some are seeded with links to the mock notes.
 
-The code is in `src/linkednotes/`: the form's link list (`useLinkedNotes`, with its rules in `logic.ts`), the form section (`LinkedNotes`) and the picker (`NotePicker`).
+The code is in `src/linkednotes/`: the form's link list (`useLinkedNotes`, with its rules in `logic.ts`), the form section (`LinkedNotes`), the picker (`NotePicker`) and the read-only list for detail screens (`LinkedNotesList`).
 
 ## Notifications
 
@@ -191,6 +193,7 @@ On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Cont
 - **People:** a role with anyone in it has one **primary**, the first to contact, and any number of **secondaries**. Each shows call, text and email buttons for whatever the contacts database has for them, and the role shows when its people last changed. People are chosen by searching the contacts, so a member of another unit can cover a duty. Taking out the primary moves the first secondary up; **Make primary** swaps them.
 - **Units:** tap the unit name at the top to switch unit. Tally remembers the choice and otherwise starts at the unit of the member your account is linked to. The same unit's roles show at the top of Contacts, where a search also narrows them by role name.
 - **Saving:** if someone else saved the same role after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Notes:** a role can link up to 10 of its unit's notes, such as a handover procedure, under **Notes** when adding or editing it, and they're listed on the role's page; see [Linked notes](#linked-notes).
 - SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Equipment
@@ -203,7 +206,8 @@ Equipment is a register of a unit's gear, shared by everyone at the unit. Like N
 - **The log:** tap an item to see its status and its log, newest first. **Change status** asks for the new status and a comment saying why, both required; the change and the comment go in the log. **I've checked it** adds a log entry saying you checked it, with an optional comment, and doesn't change the status. Adding equipment logs the status it starts in, with an optional comment.
 - **Getting it fixed:** after you mark an item as having an issue or out of service (or add it in one of those statuses), Tally offers to add a task to get it fixed, at the item's unit. The task's title, details (what happened, when, who by and why) and list (one named for the item's type, like "Vehicles", or a general one like "Equipment" or "Maintenance", if the unit has one) are filled in for you to change. **Skip** adds nothing.
 - **Photos:** a piece of equipment can have up to 10 photos, shown on its page above the log and added or removed under **Edit**; see [Attached photos](#attached-photos).
-- **Editing:** **Edit** changes the type, name, description and photos, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
+- **Notes:** a piece of equipment can link up to 10 of its unit's notes, such as a pre-start checklist, under **Notes** when adding or editing it, and they're listed on its page; see [Linked notes](#linked-notes).
+- **Editing:** **Edit** changes the type, name, description, photos and linked notes, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
 - SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Reservations
@@ -229,6 +233,7 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 - **Picking calendars:** the chips under the unit name pick which calendars show; several can be picked. With **All** (nothing picked), everything shows: every event, in a calendar or not, and the unit's equipment reservations. Once any are picked, only those calendars' events show, so events in no calendar only show under All. **Reservations** is a calendar of its own, in the Reservations app's teal, that shows the unit's equipment reservations ([Reservations](#reservations)); pick it alongside others to see both. Tally remembers the picks, and starts again from All when you switch unit.
 - **Events:** **+** adds one on the picked day (from the next hour, for an hour, when that's today; otherwise 9 am). Give it a title, a calendar (preset to the one calendar picked, if just one is), when it starts and ends, and optionally a description. **All day** switches to whole days, a first and last day with no times; those dates mean the same day wherever you are. A timed event that runs past midnight shows on each day it covers, as "From …", "All day" and "Until …".
 - **Repeats:** **Daily** or **Weekly** (on the weekday it starts), either forever or, with **Stop repeating**, up to and including a last day. A repeating event can last at most one repeat (a day, or a week). Timed repeats keep their Sydney time across daylight saving. Changing or deleting a repeating event changes or deletes every time it repeats; there are no one-off exceptions yet.
+- **Notes:** an event can link up to 10 of its unit's notes under **Notes**, after its description; for a repeating event they apply to every time it repeats. See [Linked notes](#linked-notes).
 - **Changing:** tap an event to change any of it or **Delete event**. If someone else saved the same event after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Tapping a reservation opens it in Reservations.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
 - SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
@@ -409,7 +414,7 @@ src/notes/               Notes: API operations, selected unit/folder, title sear
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
 src/attachments/         Photos attached to tasks, equipment and pins: the form section and its uploads, the unit Photos picker, the gallery and viewer
-src/linkednotes/         Notes linked from tasks and pins: the form section, the unit Notes picker and the link list
+src/linkednotes/         Notes linked from tasks, pins, equipment, events and roles: the form section, the unit Notes picker, the link list and the read-only list
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details

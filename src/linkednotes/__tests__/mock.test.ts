@@ -1,6 +1,9 @@
 import { checkNoteIds, mockLinkedNotes } from '@/mocks/linkednotes';
 import { mockNoteIdByTitle } from '@/mocks/notes';
+import { mockCalendarApi } from '@/mocks/calendar';
+import { mockEquipmentApi } from '@/mocks/equipment';
 import { mockMapApi } from '@/mocks/map';
+import { mockOnCallApi } from '@/mocks/oncall';
 import { mockTasksApi } from '@/mocks/tasks';
 
 const radio = () => mockNoteIdByTitle('Radio channels');
@@ -56,6 +59,81 @@ describe('mock linked notes', () => {
       noteIds: [radio()],
     });
     expect(pin.notes.map((n) => n.title)).toEqual(['Radio channels']);
+  });
+
+  it('lists the seeded links on equipment, calendar events and on-call roles', async () => {
+    const equipment = await mockEquipmentApi.list('kiama');
+    expect(equipment.find((e) => e.name === 'KMA48')!.notes.map((n) => n.title)).toEqual(['KMA48 pre-start checklist']);
+
+    const roles = await mockOnCallApi.roles('kiama');
+    expect(roles.find((r) => r.name === 'Duty Officer')!.notes.map((n) => n.title)).toEqual(['Radio channels']);
+
+    const now = Math.floor(Date.now() / 1000);
+    const occurrences = await mockCalendarApi.occurrences('kiama', now - 86400, now + 3 * 86400);
+    const radioCheck = occurrences.filter((o) => o.event.title === 'Radio check');
+    expect(radioCheck.length).toBeGreaterThan(1);
+    // Every occurrence of a repeating event carries the event's links.
+    for (const o of radioCheck) expect(o.event.notes.map((n) => n.title)).toEqual(['Radio channels']);
+  });
+
+  it('links equipment, events and roles, replacing or keeping the links like tasks', async () => {
+    const equipment = await mockEquipmentApi.create(
+      'kiama',
+      { type: 'TOOL', name: 'Linked tool', description: '', noteIds: [radio()] },
+      'IN_SERVICE',
+      '',
+    );
+    expect(equipment.noteIds).toEqual([radio()]);
+    const kept = await mockEquipmentApi.update(equipment.id, equipment.version, {
+      type: 'TOOL',
+      name: 'Linked tool',
+      description: '',
+    });
+    expect(kept.noteIds).toEqual([radio()]);
+    const cleared = await mockEquipmentApi.update(kept.id, kept.version, {
+      type: 'TOOL',
+      name: 'Linked tool',
+      description: '',
+      noteIds: [],
+    });
+    expect(cleared.notes).toEqual([]);
+
+    const timing = { allDay: true as const, startDate: '2030-01-01', endDate: '2030-01-01' };
+    const event = { title: 'Linked event', description: '', calendarId: null, repeat: null, repeatUntil: null };
+    const created = await mockCalendarApi.create('kiama', { ...event, ...timing, noteIds: [radio()] });
+    expect(created.notes.map((n) => n.title)).toEqual(['Radio channels']);
+    const eventKept = await mockCalendarApi.update(created.id, created.version, { ...event, ...timing });
+    expect(eventKept.noteIds).toEqual([radio()]);
+    expect((await mockCalendarApi.get(created.id))!.notes).toHaveLength(1);
+
+    const role = await mockOnCallApi.createRole('kiama', {
+      name: 'Linked role',
+      description: '',
+      phone: null,
+      primaryPersonId: null,
+      secondaryPersonIds: [],
+      noteIds: [radio()],
+    });
+    expect(role.notes.map((n) => n.title)).toEqual(['Radio channels']);
+    const roleKept = await mockOnCallApi.updateRole(role.id, role.version, {
+      name: 'Linked role',
+      description: '',
+      phone: null,
+      primaryPersonId: null,
+      secondaryPersonIds: [],
+    });
+    expect(roleKept.noteIds).toEqual([radio()]);
+  });
+
+  it('refuses a note of another unit on equipment', async () => {
+    await expect(
+      mockEquipmentApi.create(
+        'ku-ring-gai',
+        { type: 'TOOL', name: 'Other', description: '', noteIds: [radio()] },
+        'IN_SERVICE',
+        '',
+      ),
+    ).rejects.toThrow('missing');
   });
 
   it('refuses what SESLogin refuses', () => {
