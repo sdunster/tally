@@ -19,6 +19,7 @@ import {
   type CalendarItem,
 } from '@/calendar/time';
 import { useCalendarItems } from '@/calendar/useCalendarItems';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -194,6 +195,7 @@ export default function CalendarScreen() {
           <Text style={[styles.manageText, { color: c.accent }]}>Calendars</Text>
         </Pressable>
       </View>
+      <SopNoteBanner locationId={location.id} place="CALENDAR" />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All" on={picked.length === 0} onPress={() => setPicked([])} c={c} />

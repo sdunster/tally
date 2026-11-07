@@ -9,6 +9,7 @@ import { pickAndAdd } from '@/photos/pickAndAdd';
 import { remainingMessage } from '@/photos/pending';
 import { usePhotosContext } from '@/photos/PhotosContext';
 import { showError } from '@/tasks/confirm';
+import { SopNoteBanner } from '@/sopnotes';
 import { usePalette } from '@/theme/useTheme';
 import { PhotoPermissionError, pickPhotos, type PhotoSource } from '@/uploads';
 
@@ -154,6 +155,7 @@ export default function Photos() {
               </View>
               <Ionicons name="chevron-down" size={18} color={c.textMuted} />
             </Pressable>
+            <SopNoteBanner locationId={location.id} place="PHOTOS" />
             {notice ? (
               <Text style={[styles.notice, { color: allowed > 0 ? c.textMuted : c.danger }]} accessibilityRole="alert">
                 {notice}

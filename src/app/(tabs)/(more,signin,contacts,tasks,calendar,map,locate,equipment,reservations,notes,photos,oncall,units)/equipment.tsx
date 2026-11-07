@@ -18,6 +18,7 @@ import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo, type Equipment } from '@/equipment/types';
 import { formatWhen } from '@/equipment/time';
 import { matches, useEquipment } from '@/equipment/useEquipment';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -119,6 +120,7 @@ export default function EquipmentList() {
             </Text>
             <Ionicons name="chevron-down" size={18} color={c.textMuted} />
           </Pressable>
+          <SopNoteBanner locationId={location.id} place="EQUIPMENT" />
           <View style={[styles.search, { backgroundColor: c.surface }]}>
             <Ionicons name="search" size={18} color={c.textMuted} />
             <TextInput

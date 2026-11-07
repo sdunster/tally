@@ -9,6 +9,7 @@ import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge, statusColor } from '@/equipment/StatusBadge';
 import { statusLabel, typeInfo, type EquipmentLogEntry, type EquipmentWithLog } from '@/equipment/types';
 import { formatLogTime, formatWhen } from '@/equipment/time';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -130,6 +131,8 @@ export default function EquipmentItem() {
         {item.description ? <Text style={[styles.description, { color: c.text }]}>{item.description}</Text> : null}
         {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
       </View>
+
+      {item.status === 'BORROWED' ? <SopNoteBanner locationId={item.locationId} place="EQUIPMENT_BORROWING" /> : null}
 
       <View style={styles.actions}>
         <Pressable

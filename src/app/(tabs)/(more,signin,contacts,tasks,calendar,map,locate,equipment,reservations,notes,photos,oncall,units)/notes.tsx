@@ -17,6 +17,7 @@ import { useNotesContext } from '@/notes/NotesContext';
 import { toPlainText } from '@/notes/markdown';
 import type { Note } from '@/notes/types';
 import { formatEdited, titleMatches, useNotes } from '@/notes/useNotes';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -130,6 +131,7 @@ export default function Notes() {
             </View>
             <Ionicons name="chevron-down" size={18} color={c.textMuted} />
           </Pressable>
+          <SopNoteBanner locationId={location.id} place="NOTES" />
           <View style={[styles.search, { backgroundColor: c.surface }]}>
             <Ionicons name="search" size={18} color={c.textMuted} />
             <TextInput

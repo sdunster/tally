@@ -12,6 +12,7 @@ import { forYouAlone, type Reservation } from '@/reservations/types';
 import { timelineRange } from '@/reservations/timeline';
 import { useReservations } from '@/reservations/useReservations';
 import { Segmented } from '@/tasks/components/Segmented';
+import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -148,6 +149,7 @@ export default function Reservations() {
           <Text style={[styles.manageText, { color: c.accent }]}>Equipment</Text>
         </Pressable>
       </View>
+      <SopNoteBanner locationId={location.id} place="RESERVATIONS" />
       <Segmented
         options={[
           { value: 'list', label: 'List' },
