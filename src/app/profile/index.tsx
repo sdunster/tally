@@ -194,6 +194,24 @@ export default function Profile() {
         </View>
       ) : null}
 
+      {shownUnits && shownUnits.length > 0 ? (
+        <View style={styles.section}>
+          <View style={[styles.group, { backgroundColor: c.surface }]}>
+            <Pressable
+              onPress={() => router.push('/profile/unit-settings')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.rowLabel, { color: c.text }]}>Unit Settings</Text>
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+            </Pressable>
+          </View>
+          <Text style={[styles.footnote, { color: c.textMuted }]}>
+            Set up your unit’s tools, such as the notes that explain how it uses them.
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.section}>
         <View style={[styles.group, { backgroundColor: c.surface }]}>
           <Pressable
