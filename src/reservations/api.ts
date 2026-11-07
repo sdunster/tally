@@ -17,12 +17,12 @@ const CONFLICT = 'id startTime endTime reservedFor equipment { id name }';
 // `createEquipmentReservation`, …). See its api/README.md "Equipment reservations".
 export function createReservationsApi(request: GraphQLRequest): ReservationsApi {
   return {
-    async list(locationId) {
+    async list(locationId, endingAfter) {
       const data = await request<{ tallyLocation: { equipmentReservations: Reservation[] } }>(
-        `query TallyReservations($locationId: ID!) {
-          tallyLocation(id: $locationId) { equipmentReservations { ${RESERVATION} } }
+        `query TallyReservations($locationId: ID!, $endingAfter: Int) {
+          tallyLocation(id: $locationId) { equipmentReservations(endingAfter: $endingAfter) { ${RESERVATION} } }
         }`,
-        { locationId },
+        { locationId, endingAfter: endingAfter ?? null },
       );
       return data.tallyLocation.equipmentReservations;
     },
