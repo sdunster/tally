@@ -1,3 +1,4 @@
+import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
 // Mirrors SESLogin's Tasks GraphQL types. Dates are Sydney-local days, `YYYY-MM-DD`.
@@ -36,6 +37,10 @@ export type Task = {
   // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
   photos: Asset[];
   photoAssetIds: string[];
+  // Linked notes of the unit, in order, by title; ones deleted since are left out of `notes`
+  // but stay in `noteIds`.
+  notes: LinkedNote[];
+  noteIds: string[];
   open: boolean;
   version: number;
   createdBy: string | null;
@@ -55,6 +60,8 @@ export type TaskInput = {
   assigneeIds?: string[];
   // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
   photoAssetIds?: string[];
+  // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
+  noteIds?: string[];
 };
 
 export type TasksApi = {
