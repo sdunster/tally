@@ -1,3 +1,5 @@
+import type { LinkedNote } from '@/linkednotes/types';
+
 // Mirrors SESLogin's Calendar GraphQL types (its api/README.md "Calendar"). Timestamps
 // are Unix seconds; dates are `YYYY-MM-DD` with no time zone.
 
@@ -29,6 +31,10 @@ export type CalendarEvent = {
   repeatUntil: string | null;
   // Null when in no calendar (or its calendar was deleted).
   calendarId: string | null;
+  // Linked notes of the unit, in order, by title; ones deleted since are left out of `notes`
+  // but stay in `noteIds`. They belong to the event, so to every occurrence of a repeating one.
+  notes: LinkedNote[];
+  noteIds: string[];
   version: number;
   createdBy: string | null;
   updatedBy: string | null;
@@ -64,6 +70,8 @@ export type EventInput = EventTiming & {
   calendarId: string | null;
   repeat: EventRepeat | null;
   repeatUntil: string | null;
+  // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
+  noteIds?: string[];
 };
 
 export type CalendarApi = {

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { statusColor } from '@/equipment/StatusBadge';
 import {
@@ -34,7 +35,7 @@ function Section({ title, children, c }: { title?: string; children: React.React
   );
 }
 
-// Add a piece of equipment, or edit one's type, name, description and photos. Its status is
+// Add a piece of equipment, or edit one's type, name, description, photos and linked notes. Its status is
 // changed from its own screen, so every change is logged with a reason.
 export default function EditEquipment() {
   const c = usePalette();
@@ -51,6 +52,8 @@ export default function EditEquipment() {
   const [comment, setComment] = useState('');
   const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
   const { reset: resetPhotos } = photos;
+  const linkedNotes = useLinkedNotes();
+  const { reset: resetNotes } = linkedNotes;
 
   useEffect(() => {
     if (!id) return;
@@ -64,13 +67,14 @@ export default function EditEquipment() {
         setName(found.name);
         setDescription(found.description);
         resetPhotos(found.photos);
+        resetNotes(found.noteIds, found.notes);
       })
       .catch((e) => {
         showError('Couldn’t open the equipment', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetPhotos]);
+  }, [api, id, resetPhotos, resetNotes]);
 
   const canSave = !!type && name.trim().length > 0 && !saving && !loading && !photos.blocking;
 
@@ -83,6 +87,8 @@ export default function EditEquipment() {
       description: description.trim(),
       // Unchanged, an edit leaves the photos alone.
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
+      // Likewise the linked notes.
+      ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
     };
     try {
       if (existing) {
@@ -186,6 +192,15 @@ export default function EditEquipment() {
 
       <Section title="PHOTOS" c={c}>
         <PhotoAttachments photos={photos} locationId={existing?.locationId ?? location?.id ?? null} c={c} />
+      </Section>
+
+      <Section title="NOTES" c={c}>
+        <LinkedNotes
+          linked={linkedNotes}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          title={name}
+          c={c}
+        />
       </Section>
 
       <Section title="TYPE" c={c}>

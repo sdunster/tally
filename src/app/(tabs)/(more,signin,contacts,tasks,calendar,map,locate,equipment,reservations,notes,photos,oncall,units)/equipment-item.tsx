@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PhotoGallery } from '@/attachments';
+import { LinkedNotesList } from '@/linkednotes';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge, statusColor } from '@/equipment/StatusBadge';
 import { statusLabel, typeInfo, type EquipmentLogEntry, type EquipmentWithLog } from '@/equipment/types';
@@ -33,7 +34,7 @@ function LogRow({ entry, last, c }: { entry: EquipmentLogEntry; last: boolean; c
   );
 }
 
-// One piece of equipment: its status, details, photos and log, with buttons to change its
+// One piece of equipment: its status, details, photos, linked notes and log, with buttons to change its
 // status or log a check.
 export default function EquipmentItem() {
   const c = usePalette();
@@ -157,6 +158,8 @@ export default function EquipmentItem() {
           </View>
         </View>
       ) : null}
+
+      <LinkedNotesList noteIds={item.noteIds} notes={item.notes} locationId={item.locationId} c={c} />
 
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>LOG</Text>

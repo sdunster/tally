@@ -1,3 +1,5 @@
+import type { LinkedNote } from '@/linkednotes/types';
+
 // Mirrors SESLogin's On Call GraphQL types. Timestamps are Unix seconds.
 
 export type OnCallLocation = { id: string; name: string };
@@ -19,18 +21,24 @@ export type OnCallRole = {
   secondaries: OnCallPerson[];
   // When the people in the role last changed; null while nobody is in it.
   membersChangedAt: number | null;
+  // Linked notes of the unit, in order, by title; ones deleted since are left out of `notes`
+  // but stay in `noteIds`.
+  notes: LinkedNote[];
+  noteIds: string[];
   version: number;
   updatedBy: string | null;
   updatedAt: number;
 };
 
-// The editable fields of a role. Every field is sent on save, so null clears it.
+// The editable fields of a role. Every field but `noteIds` is sent on save, so null clears it.
 export type OnCallRoleInput = {
   name: string;
   description: string;
   phone: string | null;
   primaryPersonId: string | null;
   secondaryPersonIds: string[];
+  // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
+  noteIds?: string[];
 };
 
 export type OnCallApi = {

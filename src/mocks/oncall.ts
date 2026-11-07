@@ -2,6 +2,8 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type { OnCallApi, OnCallPerson, OnCallRole, OnCallRoleInput } from '@/oncall/types';
 
 import { mockContact } from './contacts';
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
 
 // An in-memory stand-in for SESLogin's On Call API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "On Call"), so
@@ -13,7 +15,7 @@ const ME = 'alex.morgan@example.com';
 let nextId = 1;
 const id = () => `mock-role-${nextId++}`;
 
-type Row = Omit<OnCallRole, 'primary' | 'secondaries'> & {
+type Row = Omit<OnCallRole, 'primary' | 'secondaries' | 'notes'> & {
   primaryPersonId: string | null;
   secondaryPersonIds: string[];
 };
@@ -32,10 +34,16 @@ function present(r: Row): OnCallRole {
     .map(person)
     .filter((p): p is OnCallPerson => p != null)
     .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName));
-  return { ...rest, primary: primaryPersonId ? person(primaryPersonId) : null, secondaries };
+  return {
+    ...rest,
+    primary: primaryPersonId ? person(primaryPersonId) : null,
+    secondaries,
+    notes: mockLinkedNotes(r.noteIds),
+  };
 }
 
-function check(input: OnCallRoleInput): OnCallRoleInput {
+// The validated fields; `noteIds` is checked apart, against the role's unit.
+function check(input: OnCallRoleInput): Omit<OnCallRoleInput, 'noteIds'> {
   const name = input.name.trim();
   if (!name) throw new GraphQLRequestError('An on-call role needs a name', 'BAD_REQUEST');
   const phone = input.phone?.trim() || null;
@@ -64,6 +72,7 @@ function seed(locationId: string, input: OnCallRoleInput, hoursAgo: number) {
     id: id(),
     locationId,
     ...check(input),
+    noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
     membersChangedAt: input.primaryPersonId ? at : null,
     version: 1,
     updatedBy: 'sam.lee@example.com',
@@ -79,6 +88,7 @@ seed(
     phone: '0400 111 222',
     primaryPersonId: 'm3',
     secondaryPersonIds: ['m7'],
+    noteIds: [mockNoteIdByTitle('Radio channels')],
   },
   50,
 );
@@ -129,6 +139,7 @@ export const mockOnCallApi: OnCallApi = {
       id: id(),
       locationId,
       ...check(input),
+      noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       membersChangedAt: input.primaryPersonId ? at : null,
       version: 1,
       updatedBy: null,
@@ -148,6 +159,7 @@ export const mockOnCallApi: OnCallApi = {
       next.primaryPersonId === row.primaryPersonId && sameSet(next.secondaryPersonIds, row.secondaryPersonIds);
     Object.assign(row, {
       ...next,
+      noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
       membersChangedAt: !next.primaryPersonId ? null : unchanged ? row.membersChangedAt : now(),
       version: row.version + 1,
       updatedBy: ME,

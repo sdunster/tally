@@ -7,6 +7,7 @@ const EQUIPMENT = `
   id type name description status statusChangedAt lastCheckedAt locationId version
   createdBy updatedBy createdAt updatedAt
   photos { ${ASSET_FIELDS} } photoAssetIds
+  notes { id title } noteIds
 `;
 
 const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
@@ -35,11 +36,11 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
       const data = await request<{ createEquipment: Equipment }>(
         `mutation TallyCreateEquipment(
           $locationId: ID!, $type: EquipmentType!, $name: String!, $description: String,
-          $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!]
+          $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!], $noteIds: [ID!]
         ) {
           createEquipment(
             locationId: $locationId, type: $type, name: $name, description: $description,
-            status: $status, comment: $comment, photoAssetIds: $photoAssetIds
+            status: $status, comment: $comment, photoAssetIds: $photoAssetIds, noteIds: $noteIds
           ) { ${EQUIPMENT} }
         }`,
         { locationId, ...input, status, comment },
@@ -51,11 +52,11 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
       const data = await request<{ updateEquipment: Equipment }>(
         `mutation TallyUpdateEquipment(
           $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!,
-          $photoAssetIds: [ID!]
+          $photoAssetIds: [ID!], $noteIds: [ID!]
         ) {
           updateEquipment(
             id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description,
-            photoAssetIds: $photoAssetIds
+            photoAssetIds: $photoAssetIds, noteIds: $noteIds
           ) { ${EQUIPMENT} }
         }`,
         { id, expectedVersion, ...input },
