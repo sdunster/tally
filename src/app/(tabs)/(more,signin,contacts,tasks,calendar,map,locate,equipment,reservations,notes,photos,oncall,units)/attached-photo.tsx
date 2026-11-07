@@ -16,7 +16,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { attachedPhotosToView } from '@/attachments/viewer';
-import { SavePhotoButton } from '@/photos/components/SavePhotoButton';
+import { PHOTO_ACTIONS_WIDTH, PhotoActions } from '@/photos/components/PhotoActions';
 import { ZoomableImage } from '@/photos/components/ZoomableImage';
 import { formatWhen } from '@/photos/time';
 
@@ -93,19 +93,21 @@ export default function AttachedPhotoViewer() {
             style={[styles.top, { paddingTop: insets.top + 8 }]}
             pointerEvents="box-none"
           >
-            <Pressable
-              onPress={close}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              hitSlop={10}
-              style={styles.close}
-            >
-              <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
-            </Pressable>
+            <View style={styles.side}>
+              <Pressable
+                onPress={close}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                hitSlop={10}
+                style={styles.close}
+              >
+                <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
+              </Pressable>
+            </View>
             <Text style={styles.count}>
               {index + 1} of {assets.length}
             </Text>
-            <SavePhotoButton asset={current} />
+            <PhotoActions asset={current} />
           </Animated.View>
           {current.takenAt ? (
             <Animated.View
@@ -138,6 +140,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
+  side: { width: PHOTO_ACTIONS_WIDTH },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   count: { color: OVERLAY_TEXT, fontSize: 15, fontWeight: '600' },
   bottom: {
