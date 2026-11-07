@@ -21,7 +21,7 @@ This first version sets up the base:
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
-- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
+- **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
 
 Built with [Expo](https://expo.dev) SDK 58, Expo Router (native tabs) and TypeScript. iOS is the primary target for now, but nothing is iOS-only.
@@ -175,6 +175,17 @@ Tasks, map pins, equipment, calendar events and on-call roles can each link to u
 - **Mock mode:** the mock tasks, pins, equipment, events and roles (`src/mocks/linkednotes.ts`) follow the same rules, and some are seeded with links to the mock notes.
 
 The code is in `src/linkednotes/`: the form's link list (`useLinkedNotes`, with its rules in `logic.ts`), the form section (`LinkedNotes`), the picker (`NotePicker`) and the read-only list for detail screens (`LinkedNotesList`).
+
+## SOP notes
+
+A unit can link one of its notes to each tool, holding the unit's standard operating procedure (SOP) for it. The links are stored in SESLogin (`TallyLocation.sopNotes` and `setSopNote`, with `SopPlace`) and are shared by everyone at the unit, so they need a SESLogin with that API. The places are On Call, Equipment, Borrowing equipment (when a piece of equipment is changed to Borrowed), Tasks, Calendar, Map, Reservations, Notes and Photos.
+
+- **Setting up:** **Profile › Unit Settings** (More › Settings, or the avatar). With more than one unit shown (see [Choosing units](#choosing-units)) it lists them first; with one it opens that unit. **Standard operating procedures** lists each place with its linked note's title, or None. Tap one to choose a note from the unit's Notes (with search), make a **New Note** (titled with the unit and place, like "Kiama Unit Equipment SOP", linked and opened for writing in), **Open Linked Note** or **Remove Link**. Saving a note opened from here comes back to these settings (Profile reopens with them on top), as does cancelling a new one. Anyone who can use the unit in Tally can change them, like its notes.
+- **Showing them:** each tool will show its note's title and first line at the top (not built yet; coming in a later change). `useSopNote(locationId, place)` reads one place and `firstLine(content)` makes the preview.
+- **Older SESLogin:** SOP notes are read in their own request, like Profile's developer check, so a SESLogin without them never breaks a screen: the tools show nothing and Unit Settings says they aren't available yet.
+- **Mock mode:** `src/mocks/sopnotes.ts` checks links against the mock notes like SESLogin does (a live note of the same unit) and links Kiama's Equipment and On Call to two of its notes.
+
+The code is in `src/sopnotes/`: the API (`api.ts`), the per-unit cache and hooks (`SopNotesContext`, mounted at the root so Profile can use it), the places and `preview` (`logic.ts`) and the note picker (`components/SopNotePicker`). The screens are `src/app/profile/unit-settings.tsx` and `unit-sop.tsx`.
 
 ## Notifications
 
@@ -407,7 +418,7 @@ src/app/                 Expo Router routes
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
-  profile/               Profile modal (own stack): index (name, Units, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices
+  profile/               Profile modal (own stack): index (name, Units, Unit Settings, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices, unit-settings and unit-sop (SOP notes)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
 src/auth/                OAuth flow, token storage, the signed-in member
 src/contacts/            Local contacts and units database, search and SESLogin sync
@@ -418,6 +429,7 @@ src/notes/               Notes: API operations, selected unit/folder, title sear
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
 src/attachments/         Photos attached to tasks, equipment and pins: the form section and its uploads, the unit Photos picker, the gallery and viewer
+src/sopnotes/            SOP notes: API operations, per-unit cache and hooks, the places, first-line preview, note picker
 src/linkednotes/         Notes linked from tasks, pins, equipment, events and roles: the form section, the unit Notes picker, the link list and the read-only list
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
@@ -435,7 +447,7 @@ src/directory/           Units (the statewide unit directory): types, the direct
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    Specs for the SESLogin APIs Tally needs

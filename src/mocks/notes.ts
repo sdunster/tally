@@ -103,7 +103,9 @@ seed('kiama', { title: 'Shed alarm code', content: 'Ask the unit commander.', fo
 seed('ku-ring-gai', { title: 'Training night plan', content: '', folderId: null }, 5);
 
 // A live mock note, for the items that link to notes (see ./linkednotes).
-export function mockNoteRow(noteId: string): { id: string; title: string; locationId: string } | undefined {
+export function mockNoteRow(
+  noteId: string,
+): { id: string; title: string; content: string; locationId: string } | undefined {
   return rows.find((r) => r.id === noteId);
 }
 
