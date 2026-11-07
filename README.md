@@ -114,6 +114,7 @@ Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and
   - All dates are Sydney days.
 - **Assigning:** a task can be assigned to one or more members (up to 20), from any unit, under **Assigned to** when adding or editing it: search for a member, or **Assign to me**. Unassigned, it's for anyone at the unit. Assigning doesn't limit who can see or complete it. Each row shows who it's assigned to, with **You** first and highlighted when it's yours, and members newly assigned get a notification that opens the task (see [Notifications](#notifications)).
 - **Photos:** a task can have up to 10 photos; see [Attached photos](#attached-photos). A task with photos shows the first one, with how many there are, at the end of its row; tap it to see them.
+- **Notes:** a task can link up to 10 of its unit's notes; see [Linked notes](#linked-notes). The task form's **Notes** section lists them (tap one to read it), with **Link note** and **New note**.
 - **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, SESLogin refuses the change and Tally says so instead of completing the task twice.
 
 When running SESLogin locally (`make dev-local` serves GraphQL at the root, not `/graphql`), point Tally at it with `EXPO_PUBLIC_GRAPHQL_URL=http://localhost:8000/`.
@@ -127,6 +128,7 @@ Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SE
 - **Search:** the search bar filters the notes shown by title, ignoring case.
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
 - **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
+- **Linked from elsewhere:** tasks and map pins can link to notes (Equipment, Calendar events and On Call will follow); see [Linked notes](#linked-notes). Linking, unlinking or deleting the task or pin never changes the note.
 - SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Photos
@@ -154,6 +156,20 @@ Tasks, equipment and map pins can each have up to 10 photos, shown in the order 
 - **Mock mode:** the mock tasks, equipment and pins (`src/mocks/attachments.ts`) follow the same rules, and can attach the mock unit's photos or new uploads.
 
 The code is in `src/attachments/`: the form's photo list and its uploads (`useAttachedPhotos`), the form section (`PhotoAttachments`), the unit Photos picker, a read-only row (`PhotoGallery`) and the viewer (`attached-photo`).
+
+## Linked notes
+
+Tasks and map pins can each link to up to 10 existing notes from the same unit (Equipment, Calendar events and On Call will follow, using the same code). The links are stored in SESLogin (`noteIds` and `notes` on `Task` and `MapPin`; SESLogin's `api/README.md` has a "Linked notes" section), and everyone who can see the item can see them. They need a SESLogin with that API.
+
+- **Linking:** **Notes** on the task or pin form lists the linked notes by title, in the order they were linked. **Link note** opens the unit's notes, with a search box (by title), to tick one or more; notes already linked show as linked and can't be chosen again. Ten is the most, and the buttons go when it's reached.
+- **Reading and editing:** tap a linked note to read it, with an **Edit** button for changing it. Back on the form, the list shows the note's new title, or drops it if it has been deleted meanwhile.
+- **Unlinking:** × on a note, after a confirmation, takes it off the item when you save. The note itself stays in Notes, and deleting a task or pin never deletes its notes.
+- **New note:** **New note** is available once the form has a title. It makes a note with that title straight away, so it shows in the unit's Notes, links it to the form and opens it to write in. The link is saved with the rest of the form. If you then leave the form without saving, the note stays in Notes, unlinked.
+- **Deleted notes:** SESLogin keeps a link to a note deleted since it was linked. Tally doesn't show it but sends its ID back on save, so saving never fails over it; it counts towards the 10.
+- **Saving:** Tally only sends the links when they've changed, so editing the rest of an item never touches them.
+- **Mock mode:** the mock tasks and pins (`src/mocks/linkednotes.ts`) follow the same rules, and some are seeded with links to the mock notes.
+
+The code is in `src/linkednotes/`: the form's link list (`useLinkedNotes`, with its rules in `logic.ts`), the form section (`LinkedNotes`) and the picker (`NotePicker`).
 
 ## Notifications
 
@@ -226,6 +242,7 @@ The Map shows places shared by everyone at a unit: staging areas, hazards, sandb
 - **Pins** have a position, a one-line title, an optional address (free text; Tally doesn't look it up) and an optional longer note.
 - **Pin types:** a pin can have a type, which shows as its icon on the map and on the pin's details: **Access** (a lock: gates, padlocks, key safes), **Entry** (a door: the way into a site), **Flood** (water) or **Hazard** (a warning sign). The icon sits in a circle of the pin's layer colour. A pin with no type (**Plain**) is an ordinary map pin. Choose the type under **Type** when adding or editing a pin.
 - **Photos:** a pin can have up to 10 photos, such as the gate or the hazard itself, added under **Photos** when adding or editing it; see [Attached photos](#attached-photos).
+- **Notes:** a pin can link up to 10 of its unit's notes, such as the gate code, under **Notes** when adding or editing it; see [Linked notes](#linked-notes).
 - **Tapping a pin** shows its details and photos with **Edit** and **Directions** (opens Apple Maps or Google Maps).
 - **Adding a pin:** **+** opens a new pin where the map is centred, on the layer being shown. Tap the small map to move the pin to the right spot, then fill in the title. Editing a pin works the same way.
 - **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
@@ -392,6 +409,7 @@ src/notes/               Notes: API operations, selected unit/folder, title sear
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
 src/attachments/         Photos attached to tasks, equipment and pins: the form section and its uploads, the unit Photos picker, the gallery and viewer
+src/linkednotes/         Notes linked from tasks and pins: the form section, the unit Notes picker and the link list
 src/notifications/       Notifications: API operations, the unread count and list provider, row styles, tap targets, relative times
 src/map/                 Map: API operations, selected unit/layer, the map view (native and web stand-in), camera and colour rules
 src/locate/              Locate: API operations, the sharer that sends this device's position (foreground and background task), stop notifications, share details

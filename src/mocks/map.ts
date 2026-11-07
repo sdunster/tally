@@ -2,6 +2,8 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type { MapApi, MapLayer, MapPin, MapPinInput } from '@/map/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
 
 // An in-memory stand-in for SESLogin's Map API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the same rules as the server (see SESLogin's api/README.md "Map"), so the
@@ -17,7 +19,7 @@ const layers: MapLayer[] = [
   { id: 'resources', name: 'Resources', locationId: 'kiama' },
 ];
 
-type Row = Omit<MapPin, 'layer' | 'photos'> & { layerId: string | null };
+type Row = Omit<MapPin, 'layer' | 'photos' | 'notes'> & { layerId: string | null };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -29,6 +31,7 @@ function present(r: Row): MapPin {
     ...rest,
     layer: layer ? { id: layer.id, name: layer.name } : null,
     photos: mockAttachedPhotos(r.photoAssetIds),
+    notes: mockLinkedNotes(r.noteIds),
   };
 }
 
@@ -39,6 +42,7 @@ function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
     locationId,
     ...input,
     photoAssetIds: [],
+    noteIds: input.noteIds ?? [],
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: 'sam.lee@example.com',
@@ -57,6 +61,7 @@ seed(
     address: 'Car park behind the unit shed',
     note: 'Room for four vehicles. The gate code is in Notes.',
     layerId: 'resources',
+    noteIds: [mockNoteIdByTitle('Shed alarm code')],
   },
   3,
 );
@@ -181,6 +186,7 @@ export const mockMapApi: MapApi = {
       locationId,
       ...check(input),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
+      noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -199,6 +205,7 @@ export const mockMapApi: MapApi = {
     Object.assign(row, {
       ...check(input),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
+      noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
       version: row.version + 1,
       updatedBy: ME,
       updatedAt: now(),

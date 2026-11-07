@@ -4,6 +4,8 @@ import type { Task, TaskInput, TaskList, TaskMember, TasksApi } from '@/tasks/ty
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { mockContact } from './contacts';
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
 
 // An in-memory stand-in for SESLogin's Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server (see SESLogin's api/README.md "Tasks"), so
@@ -21,7 +23,10 @@ const lists: TaskList[] = [
   { id: 'shed', name: 'Shed', locationId: 'kiama' },
 ];
 
-type Row = Omit<Task, 'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer' | 'photos'> & {
+type Row = Omit<
+  Task,
+  'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer' | 'photos' | 'notes'
+> & {
   listId: string | null;
   createdOn: string;
 };
@@ -64,6 +69,7 @@ function present(r: Row): Task {
       .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
     assignedToViewer: r.assigneeIds.includes(ME_MEMBER.id),
     photos: mockAttachedPhotos(r.photoAssetIds),
+    notes: mockLinkedNotes(r.noteIds),
   };
 }
 
@@ -79,6 +85,7 @@ function seed(locationId: string, input: TaskInput) {
     recurrence: input.recurrence,
     assigneeIds: input.assigneeIds ?? [],
     photoAssetIds: input.photoAssetIds ?? [],
+    noteIds: input.noteIds ?? [],
     open: true,
     version: 1,
     createdBy: 'sam.lee@example.com',
@@ -96,6 +103,7 @@ function seed(locationId: string, input: TaskInput) {
     listId: null,
     dueDate: addDays(today, -2),
     recurrence: null,
+    noteIds: [mockNoteIdByTitle('Radio channels')],
   });
   seed('kiama', {
     title: 'Wash and refuel KMA48',
@@ -104,6 +112,7 @@ function seed(locationId: string, input: TaskInput) {
     dueDate: addDays(today, -3),
     recurrence: { every: 1, unit: 'WEEKS' },
     assigneeIds: ['m3', 'm7'],
+    noteIds: [mockNoteIdByTitle('KMA48 pre-start checklist'), mockNoteIdByTitle('Shed alarm code')],
   });
   seed('kiama', {
     title: 'Restock first aid kits',
@@ -193,6 +202,7 @@ export const mockTasksApi: TasksApi = {
       recurrence: input.recurrence,
       assigneeIds: checkAssignees(input.assigneeIds, []) ?? [],
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
+      noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       open: true,
       version: 1,
       createdBy: ME,
@@ -215,6 +225,7 @@ export const mockTasksApi: TasksApi = {
       recurrence: input.recurrence,
       assigneeIds: checkAssignees(input.assigneeIds, row.assigneeIds) ?? row.assigneeIds,
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
+      noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
       version: row.version + 1,
     });
     return present(row);

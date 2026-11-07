@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -7,7 +7,7 @@ import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
 import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
 import { useNotesContext } from '@/notes/NotesContext';
-import type { Note } from '@/notes/types';
+import type { Note, NoteFolder } from '@/notes/types';
 import { formatEdited } from '@/notes/useNotes';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
@@ -27,10 +27,20 @@ function Section({ title, children, c }: { title?: string; children: React.React
   );
 }
 
+// How many screens at the top of the stack show this note (its editor, and its own screen
+// if it was opened from there), so deleting it goes back to wherever it was opened from:
+// the Notes list, or an item it was linked from without losing that item's unsaved edits.
+function noteScreensOnTop(routes: readonly { name: string }[]): number {
+  let count = 0;
+  for (let i = routes.length - 1; i >= 0 && (routes[i].name === 'note' || routes[i].name === 'note-item'); i--) count++;
+  return Math.max(count, 1);
+}
+
 export default function EditNote() {
   const c = usePalette();
+  const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { api, location, folders, folder: selectedFolder, changed } = useNotesContext();
+  const { api, location, locations, folders: unitFolders, folder: selectedFolder, changed } = useNotesContext();
   const [existing, setExisting] = useState<Note | null>(null);
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
@@ -44,6 +54,13 @@ export default function EditNote() {
   const [forcedSelection, setForcedSelection] = useState<Selection | undefined>();
   const selection = useRef<Selection>({ start: 0, end: 0 });
   const contentInput = useRef<TextInputInstance>(null);
+  // A note opened from a task or pin can be at another unit than the one Notes shows: its
+  // folders, and where it saves, are that unit's.
+  const [otherUnitFolders, setOtherUnitFolders] = useState<NoteFolder[]>([]);
+  const locationId = existing?.locationId ?? location?.id;
+  const otherUnit = !!existing && !!location && existing.locationId !== location.id;
+  const folders = otherUnit ? otherUnitFolders : unitFolders;
+  const unitName = (otherUnit ? locations?.find((l) => l.id === existing.locationId) : location)?.name;
   const [folderId, setFolderId] = useState<string | null>(id ? null : (selectedFolder?.id ?? null));
 
   useEffect(() => {
@@ -63,6 +80,18 @@ export default function EditNote() {
       })
       .finally(() => setLoading(false));
   }, [api, id]);
+
+  useEffect(() => {
+    if (!otherUnit || !existing) return;
+    let cancelled = false;
+    api
+      .noteFolders(existing.locationId)
+      .catch(() => [])
+      .then((l) => !cancelled && setOtherUnitFolders(l));
+    return () => {
+      cancelled = true;
+    };
+  }, [api, otherUnit, existing]);
 
   useEffect(() => {
     if (!forcedSelection) return;
@@ -95,12 +124,12 @@ export default function EditNote() {
   const canSave = title.trim().length > 0 && !saving && !loading;
 
   const save = async () => {
-    if (!canSave || !location) return;
+    if (!canSave || !locationId) return;
     setSaving(true);
     const input = { title: title.trim(), content, folderId };
     try {
       if (existing) await api.updateNote(existing.id, existing.version, input);
-      else await api.createNote(location.id, input);
+      else await api.createNote(locationId, input);
       changed();
       router.back();
     } catch (e) {
@@ -122,7 +151,7 @@ export default function EditNote() {
           await api.deleteNote(existing.id);
           changed();
           // Past the note's own screen too, which has nothing left to show.
-          router.dismissTo('/notes');
+          router.dismiss(noteScreensOnTop(navigation.getState()?.routes ?? []));
         } catch (e) {
           showError('Couldn’t delete the note', e);
         }
@@ -228,7 +257,7 @@ export default function EditNote() {
             })}
           </View>
           <Text style={[styles.hint, { color: c.textMuted }]}>
-            Every note shows under All notes for {location?.name ?? 'the unit'}. A folder is an extra way to group them.
+            Every note shows under All notes for {unitName ?? 'the unit'}. A folder is an extra way to group them.
           </Text>
         </Section>
 
