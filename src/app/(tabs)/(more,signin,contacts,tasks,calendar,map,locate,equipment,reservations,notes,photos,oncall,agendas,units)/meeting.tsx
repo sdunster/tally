@@ -4,9 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAgendas } from '@/agendas/AgendasContext';
+import { onAgendaKeys, topicForRows } from '@/agendas/addItems';
+import { AddItemsSheet } from '@/agendas/components/AddItemsSheet';
 import { StatusChip } from '@/agendas/components/StatusChip';
+import { linkSummary, MAX_LINKS, type LinkRow } from '@/agendas/links';
 import { fullWhen, itemTitle, moveItem, orderItems, sameOrder, topicByline } from '@/agendas/logic';
 import type { AgendaItemSummary, Meeting } from '@/agendas/types';
+import { GraphQLRequestError } from '@/api/graphql';
 import { NoteContent } from '@/notes/NoteContent';
 import { preview } from '@/sopnotes/logic';
 import { showError } from '@/tasks/confirm';
@@ -35,6 +39,7 @@ function TopicRow({
   // Tapping the text opens it out in place, in full and formatted; tapping again closes it.
   const [expanded, setExpanded] = useState(false);
   const byline = topicByline(item);
+  const links = linkSummary(item);
   const { more } = preview(item.text);
   const title = itemTitle(item, number);
   const open = expanded && !reordering && !!item.text.trim();
@@ -56,6 +61,14 @@ function TopicRow({
         <Text style={[styles.topicBy, { color: c.textMuted }]} numberOfLines={1}>
           {byline}
         </Text>
+        {links ? (
+          <View style={styles.topicLinks}>
+            <Ionicons name="link" size={13} color={c.textMuted} />
+            <Text style={[styles.topicLinkText, { color: c.textMuted }]} numberOfLines={1}>
+              {links}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </>
   );
@@ -92,7 +105,7 @@ function TopicRow({
         onPress={() => setExpanded((e) => !e)}
         disabled={!item.text.trim()}
         accessibilityRole="button"
-        accessibilityLabel={`${number}. ${title}, ${byline}`}
+        accessibilityLabel={`${number}. ${title}, ${byline}${links ? `, links ${links}` : ''}`}
         accessibilityHint={item.text.trim() ? (open ? 'Collapses the topic' : 'Shows the whole topic') : undefined}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.topicTap, { opacity: pressed ? 0.6 : 1 }]}
@@ -123,7 +136,9 @@ export default function MeetingScreen() {
   // While reordering: the agenda's topic IDs in the order being set; null otherwise.
   const [order, setOrder] = useState<string[] | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [adding, setAdding] = useState(false);
   const agenda = useMemo(() => orderItems(meeting?.items ?? []), [meeting]);
+  const onAgenda = useMemo(() => onAgendaKeys(meeting?.items ?? []), [meeting]);
 
   const load = useCallback(
     () =>
@@ -170,9 +185,35 @@ export default function MeetingScreen() {
       setOrder(null);
       changed();
     } catch (e) {
-      showError('Couldn’t save the order', e);
+      if (e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
+        // Someone changed a topic meanwhile, and SESLogin may have moved some topics before it
+        // noticed. What's on screen is no longer the order anyone has: drop it and show the
+        // server's.
+        setOrder(null);
+        changed();
+        showError(
+          'The agenda was changed',
+          new Error('Someone else changed the agenda while you were reordering. It now shows the current order.'),
+        );
+      } else {
+        showError('Couldn’t save the order', e);
+      }
     } finally {
       setSavingOrder(false);
+    }
+  };
+
+  // Add items: one topic made at once from everything ticked, its text naming them, with the member
+  // as presenter and all those links. The sheet stays open for more.
+  const addItems = async (picked: LinkRow[]): Promise<boolean> => {
+    if (!meeting || picked.length === 0) return false;
+    try {
+      await api.createItem(meeting.id, topicForRows(picked));
+      changed();
+      return true;
+    } catch (e) {
+      showError('Couldn’t add the topic', e);
+      return false;
     }
   };
 
@@ -291,6 +332,33 @@ export default function MeetingScreen() {
           <Ionicons name="add-circle" size={22} color={c.accent} />
           <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add a topic</Text>
         </Pressable>
+        <Pressable
+          onPress={() => setAdding(true)}
+          disabled={order !== null}
+          accessibilityRole="button"
+          accessibilityLabel="Add items"
+          style={({ pressed }) => [
+            styles.add,
+            { backgroundColor: c.surface, opacity: order !== null ? 0.4 : pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Ionicons name="albums-outline" size={22} color={c.accent} />
+          <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add items</Text>
+        </Pressable>
+        <Text style={[styles.linkCaption, { color: c.textMuted }]}>
+          Tick tasks, equipment, on-call roles, notes and photos and they become one topic straight away, with you as
+          presenter. Tap the topic later to write more about it or change what it links.
+        </Text>
+        <AddItemsSheet
+          visible={adding}
+          onClose={() => setAdding(false)}
+          locationId={meeting.locationId}
+          mode="add"
+          remaining={() => MAX_LINKS}
+          onAgenda={onAgenda}
+          onSubmit={addItems}
+          c={c}
+        />
       </View>
 
       {meeting.createdBy ? (
@@ -324,7 +392,10 @@ const styles = StyleSheet.create({
   topicBody: { flex: 1, gap: 4 },
   topicTitle: { fontSize: 16, fontWeight: '600' },
   topicBy: { fontSize: 14 },
+  topicLinks: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  topicLinkText: { fontSize: 13, flexShrink: 1 },
   noTopics: { fontSize: 15, marginHorizontal: 12, marginBottom: 4 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 12 },
+  linkCaption: { fontSize: 13, marginHorizontal: 12 },
   footnote: { fontSize: 13, textAlign: 'center' },
 });

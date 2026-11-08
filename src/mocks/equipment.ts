@@ -229,3 +229,11 @@ export const mockEquipmentApi: EquipmentApi = {
     return withLog(row);
   },
 };
+
+// The ID of a seeded piece of equipment, by name: for the mock items that link to equipment
+// (see ./agendas).
+export function mockEquipmentIdByName(name: string): string {
+  const row = rows.find((r) => r.name === name);
+  if (!row) throw new Error(`No mock equipment called ${name}`);
+  return row.id;
+}

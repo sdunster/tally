@@ -1,0 +1,64 @@
+import type { Equipment } from '@/equipment/types';
+import { statusLabel } from '@/equipment/types';
+import type { Note } from '@/notes/types';
+import type { OnCallRole } from '@/oncall/types';
+import { personName } from '@/oncall/types';
+import type { Task } from '@/tasks/types';
+
+import { equipmentRow, noteRow, roleRow, taskRow, type LinkRow } from './links';
+
+// One choice in the task, equipment and on-call role pickers.
+export type PickOption = { id: string; title: string; detail: string | null; row: LinkRow };
+
+export function taskOptions(tasks: Task[]): PickOption[] {
+  // Open tasks only, soonest due first (an undated one last), then by title.
+  return tasks
+    .filter((t) => t.open)
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.title.localeCompare(b.title))
+    .map((t) => {
+      const row = taskRow({
+        id: t.id,
+        title: t.title,
+        open: t.open,
+        dueDate: t.dueDate,
+        assignees: t.assignees,
+      });
+      return { id: t.id, title: t.title, detail: row.detail, row };
+    });
+}
+
+export function equipmentOptions(items: Equipment[]): PickOption[] {
+  return [...items]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((e) => ({
+      id: e.id,
+      title: e.name,
+      detail: statusLabel(e.status),
+      row: equipmentRow({ id: e.id, name: e.name, status: e.status }),
+    }));
+}
+
+export function roleOptions(roles: OnCallRole[]): PickOption[] {
+  return [...roles]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({
+      id: r.id,
+      title: r.name,
+      detail: r.primary ? personName(r.primary) || 'A member' : 'Nobody on call',
+      row: roleRow({ id: r.id, name: r.name, primary: r.primary }),
+    }));
+}
+
+export function noteOptions(notes: Note[]): PickOption[] {
+  return [...notes]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((n) => ({ id: n.id, title: n.title, detail: n.folder?.name ?? null, row: noteRow(n) }));
+}
+
+// Options matching what was typed in the picker's search box, by title or detail, ignoring case.
+export function matchingOptions(options: PickOption[], query: string): PickOption[] {
+  const q = query.trim().toLowerCase();
+  return q
+    ? options.filter((o) => o.title.toLowerCase().includes(q) || (o.detail ?? '').toLowerCase().includes(q))
+    : options;
+}

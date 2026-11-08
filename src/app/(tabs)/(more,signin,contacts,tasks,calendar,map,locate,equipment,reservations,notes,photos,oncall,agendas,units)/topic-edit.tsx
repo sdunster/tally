@@ -4,9 +4,25 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, Vi
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { useAgendas } from '@/agendas/AgendasContext';
+import { AddItemsSheet } from '@/agendas/components/AddItemsSheet';
+import { LinkRowView } from '@/agendas/components/LinkedItems';
+import {
+  changedLinks,
+  emptyLinkIds,
+  linkedIds,
+  linkIdsOf,
+  linkState,
+  remainingFor,
+  shownRows,
+  withoutRow,
+  withRows,
+  type LinkState,
+} from '@/agendas/links';
 import { itemProblem, itemTitle, MAX_ITEM_TEXT } from '@/agendas/logic';
-import type { AgendaItem, AgendaItemInput } from '@/agendas/types';
+import type { AgendaItem, AgendaItemInput, LinkIds } from '@/agendas/types';
+import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
@@ -17,6 +33,8 @@ import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 import { GraphQLRequestError } from '@/api/graphql';
+
+const NO_LINKS = { ...emptyLinkIds(), tasks: [], equipment: [], onCallRoles: [], photos: [], notes: [] };
 
 type TextInputInstance = ComponentRef<typeof TextInput>;
 
@@ -44,7 +62,7 @@ function Section({
 export default function TopicEdit() {
   const c = usePalette();
   const { id, meetingId } = useLocalSearchParams<{ id?: string; meetingId?: string }>();
-  const { api, changed } = useAgendas();
+  const { api, changed, location } = useAgendas();
   const { user } = useAuth();
   const [existing, setExisting] = useState<AgendaItem | null>(null);
   const [loading, setLoading] = useState(!!id);
@@ -60,6 +78,15 @@ export default function TopicEdit() {
   // Null on a new topic means the member adding it.
   const [presenter, setPresenter] = useState<OnCallPerson | null>(null);
   const [picking, setPicking] = useState(false);
+  // The unit the topic's meeting is at, whose items it links. A new topic reads it from its meeting.
+  const [meetingLocationId, setMeetingLocationId] = useState<string | null>(null);
+  const locationId = existing?.locationId ?? meetingLocationId ?? (id ? null : (location?.id ?? null));
+  // Tasks, equipment, on-call roles and notes; the photos are kept by `photos`, which also uploads.
+  const [links, setLinks] = useState<LinkState>(() => linkState(NO_LINKS));
+  const [savedLinks, setSavedLinks] = useState<LinkIds>(emptyLinkIds);
+  const [linking, setLinking] = useState(false);
+  const photos = useAttachedPhotos(locationId);
+  const { reset: resetPhotos } = photos;
 
   const load = useCallback(
     () =>
@@ -70,18 +97,35 @@ export default function TopicEdit() {
           setExisting(found);
           setText(found.text);
           setPresenter(found.presenter ?? { id: found.presenterId, firstName: 'A member', lastName: '' });
+          setLinks(linkState({ ...found, photos: [], photoAssetIds: [] }));
+          setSavedLinks({ ...linkIdsOf(found), photoAssetIds: [] });
+          resetPhotos(found.photos);
         })
         .catch((e) => {
           showError('Couldn’t open the topic', e);
           router.back();
         })
         .finally(() => setLoading(false)),
-    [api, id],
+    [api, id, resetPhotos],
   );
 
   useEffect(() => {
     if (id) load();
   }, [id, load]);
+
+  useEffect(() => {
+    if (id || !meetingId) return;
+    let cancelled = false;
+    api.get(meetingId).then(
+      (m) => !cancelled && m && setMeetingLocationId(m.locationId),
+      () => {
+        // The unit shown stands in.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [api, id, meetingId]);
 
   useEffect(() => {
     if (!forcedSelection) return;
@@ -112,12 +156,19 @@ export default function TopicEdit() {
   };
 
   const targetMeetingId = existing?.meetingId ?? (id ? null : (meetingId ?? null));
+  // A new topic sends every list; a change only the ones that differ, so lists nobody touched
+  // (deleted items' IDs included) stay as they are.
+  const { photoAssetIds: _kept, ...linkEdits } = changedLinks(links, savedLinks);
   const input: AgendaItemInput = {
     text: text.trim(),
     presenterId: presenter?.id ?? null,
+    ...(existing
+      ? { ...linkEdits, ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}) }
+      : { ...links.ids, photoAssetIds: photos.assetIds }),
   };
-  const problem = itemProblem(input);
-  const canSave = !problem && !saving && !loading && !!targetMeetingId;
+  const hasLinks = Object.values(links.ids).some((ids) => ids.length > 0) || photos.assetIds.length > 0;
+  const problem = itemProblem(input, hasLinks);
+  const canSave = !problem && !saving && !loading && !!targetMeetingId && !photos.blocking;
 
   const save = async () => {
     if (!canSave || !targetMeetingId) return;
@@ -204,6 +255,7 @@ export default function TopicEdit() {
     );
   }
 
+  const rows = shownRows(links).filter((r) => r.kind !== 'photo');
   const isMe = presenter === null || (!!user?.id && presenter.id === user.id);
   const shownName = presenter ? personName(presenter) || 'A member' : (user?.name ?? 'You');
 
@@ -257,7 +309,46 @@ export default function TopicEdit() {
           </View>
         </Section>
 
-        {problem && text.trim() ? <Text style={[styles.problem, { color: c.danger }]}>{problem}</Text> : null}
+        <Section
+          title="LINKED"
+          footer={`Optional. Link up to 10 each of the unit’s tasks, photos, equipment, on-call roles and notes. Linking doesn’t change them.`}
+          c={c}
+        >
+          {rows.map((row, i) => (
+            <LinkRowView
+              key={`${row.kind}:${row.id}`}
+              row={row}
+              first={i === 0}
+              onRemove={() =>
+                confirm(
+                  `Unlink “${row.title}”?`,
+                  'It stays where it is. It’s only taken off this topic.',
+                  'Unlink',
+                  () => setLinks((prev) => withoutRow(prev, row.kind, row.id)),
+                )
+              }
+              c={c}
+            />
+          ))}
+          <PhotoAttachments photos={photos} locationId={locationId} c={c} />
+          <Pressable
+            onPress={() => setLinking(true)}
+            disabled={!locationId}
+            accessibilityRole="button"
+            accessibilityLabel="Link"
+            style={({ pressed }) => [
+              styles.linkAction,
+              { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Ionicons name="link" size={16} color={c.accent} />
+            <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>Link…</Text>
+          </Pressable>
+        </Section>
+
+        {problem && (text.trim() || hasLinks) ? (
+          <Text style={[styles.problem, { color: c.danger }]}>{problem}</Text>
+        ) : null}
 
         {existing ? (
           <>
@@ -277,6 +368,24 @@ export default function TopicEdit() {
               <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete topic</Text>
             </Pressable>
           </>
+        ) : null}
+
+        {locationId ? (
+          <AddItemsSheet
+            visible={linking}
+            onClose={() => setLinking(false)}
+            locationId={locationId}
+            mode="link"
+            linked={(kind) => (kind === 'photo' ? photos.assetIds : linkedIds(links, kind))}
+            remaining={(kind) => (kind === 'photo' ? photos.remaining : remainingFor(links, kind))}
+            onSubmit={(picked) => {
+              const assets = picked.flatMap((r) => (r.asset ? [r.asset] : []));
+              if (assets.length > 0) photos.addAssets(assets);
+              setLinks((prev) => withRows(prev, picked));
+              return true;
+            }}
+            c={c}
+          />
         ) : null}
 
         <PersonPicker
@@ -311,4 +420,5 @@ const styles = StyleSheet.create({
   presenterSub: { fontSize: 13, marginTop: 1 },
   footnote: { fontSize: 13, textAlign: 'center' },
   delete: { alignItems: 'center', padding: 14, borderRadius: 12 },
+  linkAction: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
 });

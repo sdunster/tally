@@ -5,12 +5,13 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useAgendas } from '@/agendas/AgendasContext';
 import { presenterName } from '@/agendas/logic';
 import type { AgendaItem } from '@/agendas/types';
+import { LinkedItems } from '@/agendas/components/LinkedItems';
 import { Avatar } from '@/components/Avatar';
 import { NoteContent } from '@/notes/NoteContent';
 import { usePalette } from '@/theme/useTheme';
 
-// One topic of a meeting: its presenter, who added it and its text (Markdown, as in Notes).
-// Edit changes it.
+// One topic of a meeting: its presenter, who added it, its text (Markdown, as in Notes) and
+// what it links to. Edit changes it.
 export default function TopicScreen() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -115,7 +116,7 @@ export default function TopicScreen() {
         </View>
       ) : null}
 
-      {/* Linked tasks, equipment, notes and photos go here. */}
+      <LinkedItems item={item} c={c} />
     </ScrollView>
   );
 }

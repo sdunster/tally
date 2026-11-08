@@ -3,13 +3,21 @@ import type {
   AgendaItem,
   AgendaItemInput,
   AgendaItemSummary,
+  LinkIds,
   Meeting,
   MeetingInput,
   MeetingsApi,
 } from '@/agendas/types';
+import { MAX_LINKS } from '@/agendas/links';
 import type { OnCallPerson } from '@/oncall/types';
 
+import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { mockContact } from './contacts';
+import { mockEquipmentApi, mockEquipmentIdByName } from './equipment';
+import { checkNoteIds, mockLinkedNotes } from './linkednotes';
+import { mockNoteIdByTitle } from './notes';
+import { mockOnCallApi, mockRoleIdByName } from './oncall';
+import { mockTaskIdByTitle, mockTasksApi } from './tasks';
 
 // An in-memory stand-in for SESLogin's Agendas API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the server's rules (see SESLogin's api/README.md "Agendas"), so the screens can
@@ -25,7 +33,9 @@ const newId = () => `mock-meeting-${nextId++}`;
 // A meeting as stored: its topics are kept apart and added on the way out.
 type Row = Omit<Meeting, 'items'>;
 const rows: Row[] = [];
-const itemRows: AgendaItem[] = [];
+// A topic as stored: its linked items are looked up when it is read.
+type ItemRow = Omit<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes'>;
+const itemRows: ItemRow[] = [];
 const delay = () => new Promise((r) => setTimeout(r, 150));
 const now = () => Math.floor(Date.now() / 1000);
 let nextItemId = 1;
@@ -74,7 +84,7 @@ function seed() {
   // Topics for the first meeting: one added by someone else for another presenter, and a
   // note of what was decided on the last.
   const first = rows[0].id;
-  const topic = (text: string, presenter: string, createdBy: string, extra: Partial<AgendaItem> = {}) =>
+  const topic = (text: string, presenter: string, createdBy: string, extra: Partial<ItemRow> = {}) =>
     itemRows.push({
       id: newItemId(),
       meetingId: first,
@@ -83,6 +93,7 @@ function seed() {
       presenter: person(presenter),
       presenterId: presenter,
       position: itemRows.filter((i) => i.meetingId === first).length + 1,
+      ...NO_LINKS,
       version: 1,
       createdAt: now(),
       createdBy: person(createdBy) ? personName(person(createdBy)!) : null,
@@ -95,9 +106,17 @@ function seed() {
     '## Vehicle servicing schedule\n\nThe Cat 1 is due for its **12-month service**. Who can drive it to the dealer?\n\n- Book it in for December\n- Check the loan vehicle',
     'm1',
     ME_ID,
+    {
+      taskIds: [mockTaskIdByTitle('Book vehicle service')],
+      equipmentIds: [mockEquipmentIdByName('KMA45')],
+      photoAssetIds: ['mock-asset-seed-mock-photo-1', 'mock-asset-seed-mock-photo-2'],
+    },
   );
-  topic('On-call roster for December', ME_ID, ME_ID);
-  topic('Storeroom clean-up', 'm2', 'm1');
+  topic('On-call roster for December', ME_ID, ME_ID, {
+    onCallRoleIds: [mockRoleIdByName('Duty Officer')],
+    noteIds: [mockNoteIdByTitle('Radio channels')],
+  });
+  topic('Storeroom clean-up', 'm2', 'm1', { photoAssetIds: ['mock-asset-seed-mock-photo-3'] });
 }
 
 function live(id: string): Row {
@@ -132,7 +151,9 @@ function personName(p: OnCallPerson): string {
   return `${p.firstName} ${p.lastName}`.trim();
 }
 
-const summary = (i: AgendaItem): AgendaItemSummary => ({
+const NO_LINKS: LinkIds = { taskIds: [], equipmentIds: [], onCallRoleIds: [], photoAssetIds: [], noteIds: [] };
+
+const summary = (i: ItemRow): AgendaItemSummary => ({
   id: i.id,
   meetingId: i.meetingId,
   text: i.text,
@@ -143,10 +164,15 @@ const summary = (i: AgendaItem): AgendaItemSummary => ({
   createdById: i.createdById,
   createdAt: i.createdAt,
   version: i.version,
+  taskIds: i.taskIds,
+  equipmentIds: i.equipmentIds,
+  onCallRoleIds: i.onCallRoleIds,
+  photoAssetIds: i.photoAssetIds,
+  noteIds: i.noteIds,
 });
 
 // The meeting's live topics, in order.
-function itemsOf(meetingId: string): AgendaItem[] {
+function itemsOf(meetingId: string): ItemRow[] {
   return itemRows.filter((i) => i.meetingId === meetingId).sort((a, b) => a.position - b.position);
 }
 
@@ -159,20 +185,85 @@ function change(row: Row, fields: Partial<Row>): Meeting {
   return view(row);
 }
 
-function liveItem(id: string): AgendaItem {
+function liveItem(id: string): ItemRow {
   seed();
   const row = itemRows.find((i) => i.id === id);
   if (!row) throw new GraphQLRequestError('Agenda item not found', 'NOT_FOUND');
   return row;
 }
 
-function checkItem(input: AgendaItemInput) {
+// An item needs some text or at least one link, as SESLogin requires.
+function checkItem(input: AgendaItemInput, links: LinkIds) {
   const text = input.text.trim();
-  if (!text) throw new GraphQLRequestError('A topic needs some text', 'BAD_REQUEST');
+  const linked = Object.values(links).some((ids) => ids.length > 0);
+  if (!text && !linked) throw new GraphQLRequestError('A topic needs some text or a link', 'BAD_REQUEST');
   if (text.length > 20000) throw new GraphQLRequestError('The text is too long', 'BAD_REQUEST');
   const presenter = input.presenterId ? person(input.presenterId) : null;
   if (input.presenterId && !presenter) throw new GraphQLRequestError('That member wasn’t found', 'NOT_FOUND');
   return { text, presenter };
+}
+
+// A topic with its linked items looked up from the other mock apps, the way SESLogin lists
+// them: in the stored order, those deleted since left out.
+async function present(row: ItemRow): Promise<AgendaItem> {
+  const [tasks, equipment, roles] = await Promise.all([
+    Promise.all(row.taskIds.map((id) => mockTasksApi.task(id))),
+    Promise.all(row.equipmentIds.map((id) => mockEquipmentApi.get(id))),
+    Promise.all(row.onCallRoleIds.map((id) => mockOnCallApi.role(id))),
+  ]);
+  return {
+    ...row,
+    tasks: tasks.flatMap((t) =>
+      t ? [{ id: t.id, title: t.title, open: t.open, dueDate: t.dueDate, assignees: t.assignees }] : [],
+    ),
+    equipment: equipment.flatMap((e) => (e ? [{ id: e.id, name: e.name, status: e.status }] : [])),
+    onCallRoles: roles.flatMap((r) => (r ? [{ id: r.id, name: r.name, primary: r.primary }] : [])),
+    photos: mockAttachedPhotos(row.photoAssetIds),
+    notes: mockLinkedNotes(row.noteIds),
+  };
+}
+
+// Checks the link lists of a create or update the way SESLogin does (api/README.md "Agendas"):
+// at most 10 of each, each once, new ones live at the meeting's unit; ones already linked may
+// stay. A list left out is unchanged (`current`).
+async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId: string): Promise<LinkIds> {
+  const dupes = (ids: string[], what: string) => {
+    if (ids.length > MAX_LINKS)
+      throw new GraphQLRequestError(`At most ${MAX_LINKS} ${what} can be linked`, 'BAD_REQUEST');
+    if (new Set(ids).size !== ids.length)
+      throw new GraphQLRequestError(`The same ${what.slice(0, -1)} is linked twice`, 'BAD_REQUEST');
+  };
+  const live = async (
+    ids: string[] | undefined,
+    was: string[],
+    what: string,
+    found: (id: string) => Promise<boolean>,
+  ) => {
+    if (!ids) return was;
+    dupes(ids, what);
+    for (const id of ids) {
+      if (!was.includes(id) && !(await found(id))) {
+        throw new GraphQLRequestError(`${what.slice(0, -1)} with ID ${id} missing`, 'BAD_REQUEST');
+      }
+    }
+    return ids;
+  };
+  return {
+    taskIds: await live(input.taskIds, current.taskIds, 'tasks', async (id) => {
+      const t = await mockTasksApi.task(id);
+      return !!t && t.locationId === locationId;
+    }),
+    equipmentIds: await live(input.equipmentIds, current.equipmentIds, 'equipment', async (id) => {
+      const e = await mockEquipmentApi.get(id);
+      return !!e && e.locationId === locationId;
+    }),
+    onCallRoleIds: await live(input.onCallRoleIds, current.onCallRoleIds, 'on-call roles', async (id) => {
+      const r = await mockOnCallApi.role(id);
+      return !!r && r.locationId === locationId;
+    }),
+    photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, current.photoAssetIds) ?? current.photoAssetIds,
+    noteIds: checkNoteIds(input.noteIds, current.noteIds, locationId) ?? current.noteIds,
+  };
 }
 
 export const mockMeetingsApi: MeetingsApi = {
@@ -246,16 +337,17 @@ export const mockMeetingsApi: MeetingsApi = {
     await delay();
     seed();
     const row = itemRows.find((i) => i.id === id);
-    return row ? { ...row } : null;
+    return row ? present(row) : null;
   },
 
   async createItem(meetingId, input) {
     await delay();
     const meeting = live(meetingId);
-    const { text, presenter } = checkItem(input);
+    const links = await checkLinks(input, NO_LINKS, meeting.locationId);
+    const { text, presenter } = checkItem(input, links);
     const who = presenter ?? person(ME_ID)!;
     const last = Math.max(0, ...itemsOf(meetingId).map((i) => i.position));
-    const row: AgendaItem = {
+    const row: ItemRow = {
       id: newItemId(),
       meetingId,
       locationId: meeting.locationId,
@@ -263,6 +355,7 @@ export const mockMeetingsApi: MeetingsApi = {
       presenter: who,
       presenterId: who.id,
       position: last + 1,
+      ...links,
       version: 1,
       createdAt: now(),
       createdBy: personName(person(ME_ID)!),
@@ -271,7 +364,7 @@ export const mockMeetingsApi: MeetingsApi = {
       updatedBy: null,
     };
     itemRows.push(row);
-    return { ...row };
+    return present(row);
   },
 
   async updateItem(id, expectedVersion, input) {
@@ -280,15 +373,17 @@ export const mockMeetingsApi: MeetingsApi = {
     if (row.version !== expectedVersion) {
       throw new GraphQLRequestError('This topic was changed by someone else. Reload it and try again.', 'CONFLICT');
     }
-    const { text, presenter } = checkItem(input);
+    const links = await checkLinks(input, row, row.locationId);
+    const { text, presenter } = checkItem(input, links);
     Object.assign(row, {
       text,
+      ...links,
       ...(presenter ? { presenter, presenterId: presenter.id } : {}),
       version: row.version + 1,
       updatedAt: now(),
       updatedBy: personName(person(ME_ID)!),
     });
-    return { ...row };
+    return present(row);
   },
 
   async removeItem(id) {
