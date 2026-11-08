@@ -14,12 +14,13 @@ This first version sets up the base:
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
 - **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
 - **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
+- **Agendas** (from More): a unit's meetings, upcoming and past, from SESLogin; see [Agendas](#agendas).
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
 - **Map** (from More): a shared map of pins for each unit, from SESLogin; see [Map](#map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
 - **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -69,7 +70,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -257,6 +258,16 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
 - SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
+## Agendas
+
+Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings; topics, minutes and starting a meeting come in later releases.
+
+- **Who can use it:** any member signed in to Tally who is a member of the unit (or a user with access to it). Everyone can plan, change and delete any of the unit's meetings.
+- **The screen:** **Upcoming** (today and later, soonest first) and **Past** (the latest 30, newest first) for the selected unit. A meeting that is under way is always first under Upcoming, with an **In progress** badge. Pull to refresh. Tap the unit name to switch unit; Tally remembers the last one.
+- **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, SESLogin refuses your save, and Tally says so and reloads their version instead of overwriting it.
+- **Times** are shown in the device's time zone, the same as the date and time pickers.
+- Agendas needs a SESLogin with the meetings API (`test.seslogin.com` or a local SESLogin until it is released).
+
 ## Map
 
 The Map shows places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
@@ -322,7 +333,7 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your primary unit, plus any your SESLogin user can see:
 
 - **All units** is on to begin with, except for a super user, who starts with just their primary unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
-- **Tasks, Notes, Photos, On Call, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
+- **Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** offers the chosen units in its unit picker too, but always keeps your primary unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their primary unit again at their next sign-in.
 
@@ -380,7 +391,7 @@ EXPO_PUBLIC_MOCK_UNLINKED=1 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start              
 
 ## Tab bar
 
-Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Map, Locate, Equipment, Reservations, Notes, Photos and On Call. Any of them that isn't in the tab bar opens from More.
+Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the last. The slots between them, 3 on phones and 4 on wider iPad and web windows (5 tabs is the most iOS shows before adding its own "More", and the most Android's bottom navigation allows), or one more of each with the Feed hidden, hold apps that can be tabs: Sign in, Contacts, Tasks, Calendar, Map, Locate, Equipment, Reservations, Notes, Photos, On Call and Agendas. Any of them that isn't in the tab bar opens from More.
 
 - **Automatic (the default):** each slot goes to an app you open often. Opening an app, from its tab or from More, counts as a visit; opening it again within 30 minutes is the same visit. Visits fade with a 10-day half-life, so the tabs follow what you use these days. With no visits yet the tabs are Sign in, Contacts, Map and Equipment (the first three when there are only three slots).
 - **Steady on purpose:** automatic tabs are only reconsidered at launch and when Tally comes back after 4 hours or more in the background, never while you use it. An app takes over an automatic slot only after about 3 recent visits and 1.5 times the use of the app it replaces, one slot at a time, in place, and never the tab you're on.
@@ -418,7 +429,8 @@ src/app/                 Expo Router routes
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
-                         Calendar (calendar, calendar-event, calendar-select, calendar-calendars)
+                         Calendar (calendar, calendar-event, calendar-select, calendar-calendars),
+                         Agendas (agendas, agendas-select, meeting, meeting-edit),
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
@@ -442,6 +454,7 @@ src/oncall/              On Call: API operations, selected unit and its roles, r
 src/sharedcontacts/      Shared contacts: API operations, the selected unit's and statewide contacts, search, contact row
 src/equipment/           Equipment: API operations, selected unit, types and statuses, search
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
+src/agendas/             Agendas: API operations, selected unit and its meetings, Upcoming/Past split and date text
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
