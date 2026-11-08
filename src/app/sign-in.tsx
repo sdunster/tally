@@ -57,7 +57,7 @@ export default function SignIn() {
           {busy ? (
             <ActivityIndicator color={c.accentText} />
           ) : (
-            <Text style={[styles.buttonText, { color: c.accentText }]}>Sign in via SES email code</Text>
+            <Text style={[styles.buttonText, { color: c.accentText }]}>Sign in via email/passkey</Text>
           )}
         </Pressable>
         <Pressable onPress={openPrivacyPolicy} accessibilityRole="link" hitSlop={8}>
