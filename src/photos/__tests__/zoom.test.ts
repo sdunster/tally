@@ -2,6 +2,7 @@ import {
   clamp,
   DOUBLE_TAP_ZOOM,
   doubleTapTo,
+  fitRect,
   fitSize,
   MAX_ZOOM,
   maxTranslation,
@@ -88,5 +89,17 @@ describe('shouldDismiss / clamp', () => {
   it('clamps', () => {
     expect(clamp(5, 0, 3)).toBe(3);
     expect(clamp(-1, 0, 3)).toBe(0);
+  });
+});
+
+describe('fitRect', () => {
+  const page = { width: 400, height: 800 };
+
+  it('centres the picture on the page', () => {
+    expect(fitRect(page, 2)).toEqual({ x: 0, y: 300, width: 400, height: 200 });
+  });
+
+  it('is the whole page when the shape is unknown', () => {
+    expect(fitRect(page, null)).toEqual({ x: 0, y: 0, width: 400, height: 800 });
   });
 });

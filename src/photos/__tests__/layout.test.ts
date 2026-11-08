@@ -1,4 +1,4 @@
-import { buildItems, cellSize, columnsFor, GRID_GAP } from '../layout';
+import { buildItems, cellSize, columnsFor, exactCellSize, GRID_GAP } from '../layout';
 import { groupByDay } from '../time';
 import { local, photo } from '../testing/fixtures';
 
@@ -16,6 +16,13 @@ describe('cellSize', () => {
     const size = cellSize(390, 3);
     expect(size * 3 + GRID_GAP * 2).toBeLessThanOrEqual(390);
     expect(size * 3 + GRID_GAP * 2).toBeGreaterThan(386);
+  });
+});
+
+describe('exactCellSize', () => {
+  it('fills the width exactly, so there is no gap at either edge', () => {
+    expect(exactCellSize(390, 3) * 3 + GRID_GAP * 2).toBeCloseTo(390);
+    expect(exactCellSize(1024, 6) * 6 + GRID_GAP * 5).toBeCloseTo(1024);
   });
 });
 

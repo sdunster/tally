@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { ProfileButton } from '@/components/ProfileButton';
 
@@ -68,7 +69,12 @@ export default function AppsLayout() {
       />
       <Stack.Screen
         name="photo"
-        options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }}
+        // On iOS it's a push, for the zoom out of the grid and the native bottom toolbar.
+        options={
+          Platform.OS === 'ios'
+            ? { headerShown: false, title: 'Photo' }
+            : { presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }
+        }
       />
       <Stack.Screen
         name="attached-photo"

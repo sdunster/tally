@@ -12,6 +12,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { apiConfig } from '@/api/config';
+import { clearSharedPhotos } from '@/photos/savePhoto';
 import { forgetPhotoWarnings } from '@/photos/warnings';
 
 import { authConfig, mockAuth } from './config';
@@ -118,6 +119,7 @@ async function persist(tokens: TokenResponse, user: User) {
 
 async function clear() {
   // The photo viewers' "don't ask me again" belongs to the member, so the next one is asked.
+  clearSharedPhotos();
   await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY), forgetPhotoWarnings()]);
 }
 

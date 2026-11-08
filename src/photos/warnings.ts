@@ -1,14 +1,15 @@
 import { deleteItem, getItem, setItem } from '@/auth/storage';
 
-// Whether the member chose "don't ask me again" on the viewers' warning before saving or
-// copying a photo. Remembered on this phone, separately for each action, until they log
+// Whether the member chose "don't ask me again" on the warning before saving, copying or
+// sharing a photo. Remembered on this phone, separately for each action, until they log
 // out (AuthContext forgets it with the session, so the next member is asked again).
 
-export type PhotoWarning = 'save' | 'copy';
+export type PhotoWarning = 'save' | 'copy' | 'share';
 
 const KEYS: Record<PhotoWarning, string> = {
   save: 'tally.photos.skipSaveWarning',
   copy: 'tally.photos.skipCopyWarning',
+  share: 'tally.photos.skipShareWarning',
 };
 
 // Asks again if the setting can't be read: the warning is the safe default.

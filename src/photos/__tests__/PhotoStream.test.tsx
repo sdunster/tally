@@ -12,6 +12,20 @@ jest.mock('@/api/config', () => ({ apiConfig: { graphqlUrl: 'https://api.example
 // The icon font isn't in Jest's asset registry; the icons don't matter here.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 
+const mockLinks: unknown[] = [];
+const mockZoomStyles: unknown[] = [];
+jest.mock('expo-router', () => {
+  const Link = ({ href, children }: { href: unknown; children: React.ReactNode }) => {
+    mockLinks.push(href);
+    return children;
+  };
+  Link.AppleZoom = ({ children }: { children: React.ReactElement<{ style: unknown }> }) => {
+    mockZoomStyles.push(children.props.style);
+    return children;
+  };
+  return { Link };
+});
+
 const NOW = new Date(2026, 10, 2, 15, 30);
 const noop = () => {};
 
@@ -46,6 +60,35 @@ describe('<PhotoStream />', () => {
     await render(<PhotoStream {...props} photos={photos} onOpen={onOpen} />);
     await fireEvent.press(screen.getAllByRole('imagebutton')[1]);
     expect(onOpen).toHaveBeenCalledWith(photos[1]);
+  });
+
+  it('marks the selected photos and still reports taps in selection mode', async () => {
+    const onOpen = jest.fn();
+    const photos = [photo('a', local(2026, 11, 2, 14)), photo('b', local(2026, 11, 2, 9))];
+    await render(<PhotoStream {...props} photos={photos} onOpen={onOpen} selected={new Set(['b'])} />);
+    const [first, second] = screen.getAllByRole('imagebutton');
+    expect(first).not.toBeSelected();
+    expect(second).toBeSelected();
+    await fireEvent.press(first);
+    expect(onOpen).toHaveBeenCalledWith(photos[0]);
+  });
+
+  it('leaves opening to the link when a thumbnail zooms open', async () => {
+    const onOpen = jest.fn();
+    const photos = [photo('a', local(2026, 11, 2, 14))];
+    await render(
+      <PhotoStream
+        {...props}
+        photos={photos}
+        onOpen={onOpen}
+        zoomHref={(p) => ({ pathname: '/photo', params: { id: p.id } })}
+      />,
+    );
+    expect(mockLinks).toEqual([{ pathname: '/photo', params: { id: 'a' } }]);
+    // The real Link drops a style function, leaving a thumbnail with no size.
+    expect(mockZoomStyles[0]).toEqual(expect.objectContaining({ width: expect.any(Number) }));
+    await fireEvent.press(screen.getByRole('imagebutton'));
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('explains the empty stream', async () => {
@@ -124,6 +167,16 @@ describe('<AddPhotoMenu />', () => {
     expect(screen.getByText('Take photo')).toBeOnTheScreen();
     expect(screen.getByText('Choose from library')).toBeOnTheScreen();
     expect(screen.getByText('Choose file')).toBeOnTheScreen();
+  });
+
+  it('does nothing for a disabled option', async () => {
+    const onChoose = jest.fn();
+    const options = [
+      { source: 'camera', label: 'Add from camera', icon: 'camera', sf: 'camera', disabled: true } as const,
+    ];
+    await render(<AddPhotoMenu visible onChoose={onChoose} onClose={noop} c={light} options={[...options]} />);
+    await fireEvent.press(screen.getByText('Add from camera'));
+    expect(onChoose).not.toHaveBeenCalled();
   });
 
   it('closes, then chooses once the sheet has gone', async () => {
