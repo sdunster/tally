@@ -25,7 +25,13 @@ export function buildItems(days: PhotoDay[], columns: number): StreamItem[] {
   return items;
 }
 
-// The side of a square cell so `columns` of them and their gaps fill `width`.
+// The exact side of a square cell, for rows that don't wrap: the outer cells reach both edges.
+export function exactCellSize(width: number, columns: number): number {
+  return (width - GRID_GAP * (columns - 1)) / columns;
+}
+
+// The side of a square cell so `columns` of them and their gaps fit in `width`, in whole points
+// so that wrapping grids can't overflow a row.
 export function cellSize(width: number, columns: number): number {
-  return Math.floor((width - GRID_GAP * (columns - 1)) / columns);
+  return Math.floor(exactCellSize(width, columns));
 }

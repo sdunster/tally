@@ -34,6 +34,9 @@ type TabBarContextValue = {
   defaultSlots: () => Slot[];
   // Forgets how often every app was opened, so automatic tabs start learning again.
   forgetUsage: () => void;
+  // Whether a screen has taken the tab bar's place, like Photos' selection mode.
+  tabBarHidden: boolean;
+  setTabBarHidden: (hidden: boolean) => void;
 };
 
 const TabBarContext = createContext<TabBarContextValue | null>(null);
@@ -49,6 +52,7 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
   const focused = segments[0] === '(tabs)' ? segments[1]?.replace(/^\((.*)\)$/, '$1') : undefined;
 
   const [slots, setSlotsState] = useState<Slot[] | null>(null);
+  const [tabBarHidden, setTabBarHidden] = useState(false);
   // The same slots, for callbacks that run outside render.
   const slotsRef = useRef<Slot[] | null>(null);
   const usage = useRef<Usage>({});
@@ -228,8 +232,10 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
       automaticSlots,
       defaultSlots,
       forgetUsage,
+      tabBarHidden,
+      setTabBarHidden,
     }),
-    [slots, openApp, pinApp, removeApp, setSlots, automaticSlots, defaultSlots, forgetUsage],
+    [slots, openApp, pinApp, removeApp, setSlots, automaticSlots, defaultSlots, forgetUsage, tabBarHidden],
   );
 
   return <TabBarContext value={value}>{children}</TabBarContext>;

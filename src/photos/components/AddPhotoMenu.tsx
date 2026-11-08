@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { SFSymbol } from 'expo-symbols';
-import { useRef, type ComponentProps } from 'react';
+import { Fragment, useRef, type ComponentProps } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Palette } from '@/theme/colors';
@@ -8,8 +8,16 @@ import type { PhotoSource } from '@/uploads';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-// `sf` is the icon in the native menu that iOS shows in place of the sheet.
-export type AddOption<S extends string = PhotoSource> = { source: S; label: string; icon: IconName; sf: SFSymbol };
+// `sf` is the icon in the native menu that iOS shows in place of the sheet. `dividerBefore`
+// sets the option apart from the ones above it.
+export type AddOption<S extends string = PhotoSource> = {
+  source: S;
+  label: string;
+  icon: IconName;
+  sf: SFSymbol;
+  disabled?: boolean;
+  dividerBefore?: boolean;
+};
 
 export const ADD_OPTIONS: AddOption[] = [
   { source: 'camera', label: 'Take photo', icon: 'camera', sf: 'camera' },
@@ -61,18 +69,22 @@ export function AddPhotoMenu<S extends string = PhotoSource>({
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button">
         <View style={[styles.sheet, { backgroundColor: c.surface }]} accessibilityViewIsModal>
           {options.map((option) => (
-            <Pressable
-              key={option.source}
-              onPress={() => choose(option.source)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.option,
-                { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface },
-              ]}
-            >
-              <Ionicons name={option.icon} size={22} color={c.accent} />
-              <Text style={[styles.label, { color: c.text }]}>{option.label}</Text>
-            </Pressable>
+            <Fragment key={option.source}>
+              {option.dividerBefore ? <View style={[styles.divider, { backgroundColor: c.surfaceAlt }]} /> : null}
+              <Pressable
+                onPress={() => choose(option.source)}
+                disabled={option.disabled}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !!option.disabled }}
+                style={({ pressed }) => [
+                  styles.option,
+                  { borderColor: c.border, backgroundColor: pressed ? c.surfaceAlt : c.surface },
+                ]}
+              >
+                <Ionicons name={option.icon} size={22} color={option.disabled ? c.textMuted : c.accent} />
+                <Text style={[styles.label, { color: option.disabled ? c.textMuted : c.text }]}>{option.label}</Text>
+              </Pressable>
+            </Fragment>
           ))}
           <Pressable onPress={onClose} accessibilityRole="button" style={styles.cancel}>
             <Text style={[styles.label, { color: c.accent, fontWeight: '600' }]}>Cancel</Text>
@@ -101,6 +113,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  divider: { height: 8 },
   cancel: { alignItems: 'center', paddingVertical: 16 },
   label: { fontSize: 17 },
 });

@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { type Href, Link } from 'expo-router';
 import { useMemo, type ReactElement } from 'react';
 import {
   ActivityIndicator,
@@ -14,27 +16,66 @@ import {
 import type { Palette } from '@/theme/colors';
 
 import { thumbSource } from '../images';
-import { buildItems, cellSize, columnsFor, GRID_GAP, type StreamItem } from '../layout';
+import { buildItems, columnsFor, exactCellSize, GRID_GAP, type StreamItem } from '../layout';
 import type { PendingUpload } from '../pending';
 import { formatWhen, groupByDay } from '../time';
 import type { Photo } from '../types';
+import { fitRect } from '../zoom';
 import { PendingUploads } from './PendingUploads';
 
-function Thumb({ photo, size, onOpen, c }: { photo: Photo; size: number; onOpen: (photo: Photo) => void; c: Palette }) {
+function Thumb({
+  photo,
+  size,
+  onOpen,
+  selected,
+  zoomHref,
+  page,
+  c,
+}: {
+  photo: Photo;
+  size: number;
+  onOpen: (photo: Photo) => void;
+  zoomHref?: (photo: Photo) => Href;
+  page: { width: number; height: number };
+  // Undefined outside selection mode.
+  selected?: boolean;
+  c: Palette;
+}) {
   const source = thumbSource(photo);
-  return (
+  const { width, height } = photo.asset;
+  const thumb = (
     <Pressable
-      onPress={() => onOpen(photo)}
+      onPress={zoomHref ? undefined : () => onOpen(photo)}
       accessibilityRole="imagebutton"
       accessibilityLabel={`Photo from ${formatWhen(photo.sortTime)}`}
-      style={({ pressed }) => [
-        { width: size, height: size, backgroundColor: c.surfaceAlt, opacity: pressed ? 0.7 : 1 },
-      ]}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      // Link's asChild can only merge a plain style: a function loses its size, and with it the photo.
+      style={
+        zoomHref
+          ? { width: size, height: size, backgroundColor: c.surfaceAlt }
+          : ({ pressed }) => [{ width: size, height: size, backgroundColor: c.surfaceAlt, opacity: pressed ? 0.7 : 1 }]
+      }
     >
       {source ? (
         <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={photo.id} />
       ) : null}
+      {selected ? <View style={[StyleSheet.absoluteFill, styles.dim]} /> : null}
+      {selected === undefined ? null : (
+        <View style={styles.check}>
+          <Ionicons
+            name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+            size={24}
+            color={selected ? c.accent : '#FFFFFF'}
+          />
+        </View>
+      )}
     </Pressable>
+  );
+  if (!zoomHref) return thumb;
+  return (
+    <Link href={zoomHref(photo)} asChild>
+      <Link.AppleZoom alignmentRect={fitRect(page, width && height ? width / height : null)}>{thumb}</Link.AppleZoom>
+    </Link>
   );
 }
 
@@ -52,6 +93,9 @@ export function PhotoStream({
   onOpen,
   onRetry,
   onDismiss,
+  selected,
+  zoomHref,
+  bottomPadding = 0,
   c,
   now,
 }: {
@@ -69,12 +113,19 @@ export function PhotoStream({
   onOpen: (photo: Photo) => void;
   onRetry: (id: string) => void;
   onDismiss: (id: string) => void;
+  // The selected photos' ids in selection mode, where a tap on a photo still calls onOpen.
+  selected?: ReadonlySet<string> | null;
+  // Where a thumbnail leads when it should zoom open with the system's transition, in place
+  // of onOpen.
+  zoomHref?: (photo: Photo) => Href;
+  // Extra room at the end for something laid over the list.
+  bottomPadding?: number;
   c: Palette;
   now?: Date;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const columns = columnsFor(width);
-  const size = cellSize(width, columns);
+  const size = exactCellSize(width, columns);
   const items = useMemo(() => buildItems(groupByDay(photos ?? [], now), columns), [photos, columns, now]);
 
   const renderItem = ({ item }: { item: StreamItem }) =>
@@ -85,7 +136,16 @@ export function PhotoStream({
     ) : (
       <View style={styles.row}>
         {item.photos.map((photo) => (
-          <Thumb key={photo.id} photo={photo} size={size} onOpen={onOpen} c={c} />
+          <Thumb
+            key={photo.id}
+            photo={photo}
+            size={size}
+            onOpen={onOpen}
+            selected={selected ? selected.has(photo.id) : undefined}
+            zoomHref={zoomHref}
+            page={{ width, height }}
+            c={c}
+          />
         ))}
       </View>
     );
@@ -94,8 +154,9 @@ export function PhotoStream({
     <FlatList
       style={{ backgroundColor: c.background }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, { paddingBottom: styles.list.paddingBottom + bottomPadding }]}
       data={items}
+      extraData={selected}
       keyExtractor={(item) => item.key}
       renderItem={renderItem}
       refreshControl={<RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} />}
@@ -130,5 +191,7 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 32 },
   day: { fontSize: 15, fontWeight: '600', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
   row: { flexDirection: 'row', gap: GRID_GAP, marginBottom: GRID_GAP },
+  dim: { backgroundColor: 'rgba(0,0,0,0.25)' },
+  check: { position: 'absolute', right: 4, bottom: 4 },
   empty: { textAlign: 'center', fontSize: 15, marginTop: 32, paddingHorizontal: 24, lineHeight: 21 },
 });

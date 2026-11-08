@@ -42,6 +42,7 @@ export function ZoomableImage({
   onTap,
   onZoomChange,
   onDismiss,
+  dragToDismiss = true,
 }: {
   asset: Asset;
   width: number;
@@ -51,6 +52,8 @@ export function ZoomableImage({
   onTap: () => void;
   onZoomChange: (zoomed: boolean) => void;
   onDismiss: () => void;
+  // Off where the system's own transition handles dragging away.
+  dragToDismiss?: boolean;
 }) {
   const scale = useSharedValue(1);
   const tx = useSharedValue(0);
@@ -121,7 +124,7 @@ export function ZoomableImage({
 
   // Drags the unzoomed picture down (or up) to close. Horizontal drags are left to the pager.
   const dismiss = usePanGesture({
-    enabled: !zoomed,
+    enabled: dragToDismiss && !zoomed,
     maxPointers: 1,
     activeOffsetY: [-12, 12],
     failOffsetX: [-12, 12],

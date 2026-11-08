@@ -1,8 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
-import { File } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 import { ImageManipulator } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import { Alert, Linking, Platform } from 'react-native';
+import Share from 'react-native-share';
 
 import { asset } from '../testing/fixtures';
 import {
@@ -10,6 +11,9 @@ import {
   canSavePhotos,
   confirmAndCopyPhoto,
   confirmAndSavePhoto,
+  confirmAndSavePhotos,
+  confirmAndSavePhotosToFiles,
+  confirmAndSharePhotos,
   COPY_CONFIRM_ACTION,
   COPY_CONFIRM_MESSAGE,
   COPY_CONFIRM_SKIP_ACTION,
@@ -28,6 +32,8 @@ jest.mock('@/api/config', () => ({ apiConfig: { graphqlUrl: 'https://api.example
 
 const mockDeleted: string[] = [];
 const mockCreated: string[] = [];
+const mockDirsDeleted: string[] = [];
+const mockWritten: [string, unknown][] = [];
 jest.mock('expo-file-system', () => {
   class File {
     uri: string;
@@ -38,10 +44,33 @@ jest.mock('expo-file-system', () => {
     delete() {
       mockDeleted.push(this.uri);
     }
+    copy() {}
+    write(bytes: unknown) {
+      mockWritten.push([this.uri, bytes]);
+    }
+    async bytes() {
+      return 'jpeg-bytes';
+    }
     static downloadFileAsync = jest.fn(async (_url: string, dest: unknown) => dest);
   }
-  return { File, Paths: { cache: { uri: 'file:///cache' } } };
+  class Directory {
+    uri: string;
+    exists = true;
+    constructor(...parts: unknown[]) {
+      this.uri = parts.map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri)).join('/');
+    }
+    create() {}
+    delete() {
+      mockDirsDeleted.push(this.uri);
+    }
+    createFile(name: string) {
+      return new File(this.uri, name);
+    }
+    static pickDirectoryAsync = jest.fn(async () => new Directory('content://folder'));
+  }
+  return { File, Directory, Paths: { cache: { uri: 'file:///cache' } } };
 });
+jest.mock('react-native-share', () => ({ __esModule: true, default: { open: jest.fn() } }));
 jest.mock('expo-image-manipulator', () => ({
   ImageManipulator: { manipulate: jest.fn() },
   SaveFormat: { JPEG: 'jpeg' },
@@ -63,6 +92,8 @@ const manipulate = ImageManipulator.manipulate as jest.Mock;
 const requestPermissions = MediaLibrary.requestPermissionsAsync as jest.Mock;
 const create = MediaLibrary.Asset.create as jest.Mock;
 const setImage = Clipboard.setImageAsync as jest.Mock;
+const shareOpen = Share.open as jest.Mock;
+const pickDirectory = Directory.pickDirectoryAsync as jest.Mock;
 const GRANTED = { granted: true, canAskAgain: true };
 const flush = () => new Promise((r) => setImmediate(r));
 
@@ -71,6 +102,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockDeleted.length = 0;
   mockCreated.length = 0;
+  mockDirsDeleted.length = 0;
+  mockWritten.length = 0;
+  shareOpen.mockResolvedValue({ success: true, message: '' });
   mockStore.clear();
   order = [];
   requestPermissions.mockImplementation(async () => (order.push('permission'), GRANTED));
@@ -335,6 +369,132 @@ describe('confirmAndCopyPhoto', () => {
     await flush();
     expect(alertMock()).toHaveBeenCalledWith('Couldn’t copy the photo', expect.stringContaining('downloaded'));
     expect(onCopying).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('the selection’s actions', () => {
+  const assets = [asset({ id: 'a1' }), asset({ id: 'a2' })];
+  const warned = () => {
+    const [title, message, buttons] = alertMock().mock.calls[0];
+    alertMock().mockClear();
+    return { title, message, confirm: buttons[0].onPress as () => void, skip: buttons[1].onPress as () => void };
+  };
+
+  it('warns about all the photos before doing anything', async () => {
+    await confirmAndSharePhotos(assets);
+    const { title, message } = warned();
+    expect(title).toBe('Share 2 photos?');
+    expect(message).toContain('Only share these photos if you understand');
+    expect(download).not.toHaveBeenCalled();
+    expect(shareOpen).not.toHaveBeenCalled();
+  });
+
+  it('prepares every photo, then opens the share sheet with them all and cleans up', async () => {
+    const onBusy = jest.fn();
+    const onDone = jest.fn();
+    await confirmAndSharePhotos(assets, { onBusy, onDone });
+    warned().confirm();
+    await flush();
+    expect(shareOpen).toHaveBeenCalledTimes(1);
+    expect(shareOpen).toHaveBeenCalledWith({
+      urls: ['file:///cache/shared-photos/photo-a1.jpg', 'file:///cache/shared-photos/photo-a2.jpg'],
+      type: 'image/jpeg',
+      failOnCancel: false,
+    });
+    expect(order).toEqual(['download', 'convert', 'download', 'convert']);
+    expect(onBusy.mock.calls).toEqual([['Preparing 1 of 2…'], ['Preparing 2 of 2…'], [null]]);
+    expect(onDone).toHaveBeenCalled();
+    expect(mockDirsDeleted).toContain('file:///cache/shared-photos');
+  });
+
+  it('keeps the selection if the sheet is closed without sharing', async () => {
+    shareOpen.mockResolvedValue({ success: false, dismissedAction: true, message: '' });
+    const onDone = jest.fn();
+    await confirmAndSharePhotos(assets, { onDone });
+    warned().confirm();
+    await flush();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(alertMock()).not.toHaveBeenCalled();
+  });
+
+  it('leaves the files for the chosen app on Android', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'android';
+    await confirmAndSharePhotos(assets);
+    warned().confirm();
+    await flush();
+    // Only the clear-out before starting.
+    expect(mockDirsDeleted).toEqual(['file:///cache/shared-photos']);
+    Platform.OS = original;
+  });
+
+  it('remembers "don’t ask me again" for sharing separately', async () => {
+    await confirmAndSharePhotos(assets);
+    warned().skip();
+    await flush();
+    shareOpen.mockClear();
+    await confirmAndSharePhotos(assets);
+    await flush();
+    expect(alertMock()).not.toHaveBeenCalled();
+    expect(shareOpen).toHaveBeenCalledTimes(1);
+    await confirmAndSavePhotos(assets);
+    expect(warned().title).toBe('Save 2 photos?');
+  });
+
+  it('stops and reports it if one photo can’t be prepared', async () => {
+    download.mockRejectedValue(new Error('offline'));
+    const onDone = jest.fn();
+    await confirmAndSharePhotos(assets, { onDone });
+    warned().confirm();
+    await flush();
+    expect(shareOpen).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(alertMock()).toHaveBeenCalledWith('Couldn’t share the photos', expect.stringContaining('downloaded'));
+  });
+
+  it('saves every photo to the library', async () => {
+    const onDone = jest.fn();
+    await confirmAndSavePhotos(assets, { onDone });
+    expect(warned().title).toBe('Save 2 photos?');
+    await confirmAndSavePhotos(assets, { onDone });
+    warned().confirm();
+    await flush();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(onDone).toHaveBeenCalled();
+    expect(alertMock()).toHaveBeenCalledWith('2 photos saved', expect.any(String));
+  });
+
+  it('stops saving when library access is denied', async () => {
+    requestPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    const onDone = jest.fn();
+    await confirmAndSavePhotos(assets, { onDone });
+    warned().confirm();
+    await flush();
+    expect(download).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(alertMock()).toHaveBeenCalledWith('Photo not saved', expect.any(String));
+  });
+
+  it('writes every photo to the chosen folder', async () => {
+    await confirmAndSavePhotosToFiles(assets);
+    warned().confirm();
+    await flush();
+    expect(mockWritten).toEqual([
+      ['content://folder/photo-a1.jpg', 'jpeg-bytes'],
+      ['content://folder/photo-a2.jpg', 'jpeg-bytes'],
+    ]);
+    expect(alertMock()).toHaveBeenCalledWith('2 photos saved', expect.any(String));
+  });
+
+  it('does nothing if the folder picker is cancelled', async () => {
+    pickDirectory.mockRejectedValueOnce(new Error('cancelled'));
+    const onDone = jest.fn();
+    await confirmAndSavePhotosToFiles(assets, { onDone });
+    warned().confirm();
+    await flush();
+    expect(download).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(alertMock()).not.toHaveBeenCalled();
   });
 });
 

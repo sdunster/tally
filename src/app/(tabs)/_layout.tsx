@@ -18,7 +18,7 @@ import { usePalette } from '@/theme/useTheme';
 
 export default function TabsLayout() {
   const c = usePalette();
-  const { tabs } = useTabBar();
+  const { tabs, tabBarHidden } = useTabBar();
   // Read from the device's database at launch, which takes a moment.
   if (!tabs) return null;
 
@@ -38,7 +38,7 @@ export default function TabsLayout() {
                         <PhotosProvider>
                           <DirectoryProvider>
                             {/* Apps without a trigger here are hidden from the tab bar. */}
-                            <NativeTabs tintColor={c.accent}>
+                            <NativeTabs tintColor={c.accent} hidden={tabBarHidden}>
                               <NativeTabs.Trigger name="(feed)" hidden={HIDE_FEED}>
                                 <NativeTabs.Trigger.Icon
                                   sf={{ default: 'newspaper', selected: 'newspaper.fill' }}

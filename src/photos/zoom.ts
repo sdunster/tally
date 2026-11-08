@@ -10,6 +10,12 @@ export const UPGRADE_SCALE = 1.15;
 export type Size = { width: number; height: number };
 
 // The size a picture of this aspect ratio is drawn at, "contained" in the page.
+// Where a photo sits on screen in the viewer, for the transition that zooms it out of the grid.
+export function fitRect(page: Size, aspect: number | null) {
+  const fit = fitSize(page, aspect);
+  return { x: (page.width - fit.width) / 2, y: (page.height - fit.height) / 2, ...fit };
+}
+
 export function fitSize(page: Size, aspect: number | null): Size {
   'worklet';
   if (!aspect || !isFinite(aspect) || aspect <= 0) return page;

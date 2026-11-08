@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,15 +17,20 @@ import {
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PHOTO_ACTIONS_WIDTH, PhotoActions } from '@/photos/components/PhotoActions';
+import { PhotoViewerActions } from '@/photos/components/PhotoViewerActions';
 import { ZoomableImage } from '@/photos/components/ZoomableImage';
 import { usePhotosContext } from '@/photos/PhotosContext';
 import { expiresIn, formatWhen } from '@/photos/time';
 import type { Photo } from '@/photos/types';
 import { useUploaderName } from '@/photos/useMemberNames';
+import { useTabBar } from '@/tabs/TabBarContext';
 import { confirm, showError } from '@/tasks/confirm';
 
 const OVERLAY_TEXT = '#FFFFFF';
+// On iOS the back button, position and actions are in the native header and toolbar.
+const NATIVE_BARS = Platform.OS === 'ios';
+// Room for the toolbar, which iOS lays over the bottom of the screen.
+const TOOLBAR_ROOM = NATIVE_BARS ? 52 : 0;
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -32,7 +38,8 @@ function close() {
 }
 
 // The viewer: swipe between the stream's photos, pinch or double-tap to zoom, drag down or
-// press the close button to leave. One tap shows or hides the details and the delete button.
+// press the close button to leave (on iOS the drag is the system's zoom back into the grid).
+// One tap shows or hides the details and the actions.
 export default function PhotoViewer() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { photos, hasMore, loadMore, hidePhoto } = usePhotosContext();
@@ -45,6 +52,16 @@ export default function PhotoViewer() {
   const [hiding, setHiding] = useState(false);
   const backdrop = useSharedValue(1);
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }));
+  const { setTabBarHidden } = useTabBar();
+
+  // On iOS this is a push within the tab, so the tab bar has to get out of the way.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'ios') return;
+      setTabBarHidden(true);
+      return () => setTabBarHidden(false);
+    }, [setTabBarHidden]),
+  );
 
   // Start on the photo that was opened; the stream may shift (and shrink) underneath.
   const [start, setStart] = useState<number | null>(null);
@@ -59,6 +76,7 @@ export default function PhotoViewer() {
   const at = Math.min(index ?? start ?? 0, Math.max(0, (photos?.length ?? 1) - 1));
   const current = photos?.[at] ?? null;
   const uploader = useUploaderName(current?.createdBy ?? null);
+  const position = `${at + 1} of ${photos?.length}${hasMore ? '+' : ''}`;
 
   // Nothing left to show: the stream is empty.
   useEffect(() => {
@@ -104,7 +122,25 @@ export default function PhotoViewer() {
 
   return (
     <View style={styles.root}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen
+        options={
+          NATIVE_BARS
+            ? {
+                // Follows the details: one tap hides both.
+                headerShown: overlay,
+                headerTransparent: true,
+                headerLargeTitle: false,
+                headerBackButtonDisplayMode: 'minimal',
+                headerRight: undefined,
+                headerTintColor: OVERLAY_TEXT,
+                headerTitleStyle: { color: OVERLAY_TEXT },
+                title: current ? position : 'Photo',
+                // Without this, dragging a zoomed-in photo around would close it.
+                gestureEnabled: !zoomed,
+              }
+            : { headerShown: false }
+        }
+      />
       <StatusBar style="light" />
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
       {photos && photos.length > 0 ? (
@@ -135,6 +171,7 @@ export default function PhotoViewer() {
               onTap={onTap}
               onZoomChange={setZoomed}
               onDismiss={close}
+              dragToDismiss={Platform.OS !== 'ios'}
             />
           )}
         />
@@ -143,33 +180,32 @@ export default function PhotoViewer() {
       )}
       {overlay && current ? (
         <>
+          {NATIVE_BARS ? null : (
+            <Animated.View
+              entering={FadeIn.duration(150)}
+              exiting={FadeOut.duration(150)}
+              style={[styles.top, { paddingTop: insets.top + 8 }]}
+              pointerEvents="box-none"
+            >
+              <View style={styles.side}>
+                <Pressable
+                  onPress={close}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  hitSlop={10}
+                  style={styles.close}
+                >
+                  <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
+                </Pressable>
+              </View>
+              <Text style={styles.count}>{position}</Text>
+              <View style={styles.side} />
+            </Animated.View>
+          )}
           <Animated.View
             entering={FadeIn.duration(150)}
             exiting={FadeOut.duration(150)}
-            style={[styles.top, { paddingTop: insets.top + 8 }]}
-            pointerEvents="box-none"
-          >
-            <View style={styles.side}>
-              <Pressable
-                onPress={close}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-                hitSlop={10}
-                style={styles.close}
-              >
-                <Ionicons name="close" size={24} color={OVERLAY_TEXT} />
-              </Pressable>
-            </View>
-            <Text style={styles.count}>
-              {at + 1} of {photos?.length}
-              {hasMore ? '+' : ''}
-            </Text>
-            <PhotoActions asset={current.asset} />
-          </Animated.View>
-          <Animated.View
-            entering={FadeIn.duration(150)}
-            exiting={FadeOut.duration(150)}
-            style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}
+            style={[styles.bottom, { paddingBottom: insets.bottom + 16 + TOOLBAR_ROOM }]}
             pointerEvents="box-none"
           >
             <View style={styles.info}>
@@ -179,16 +215,7 @@ export default function PhotoViewer() {
               </Text>
               <Text style={styles.lineMuted}>{expiresIn(current.expiresAt)}</Text>
             </View>
-            <Pressable
-              onPress={markForDeletion}
-              disabled={hiding}
-              accessibilityRole="button"
-              accessibilityLabel="Mark for deletion"
-              style={({ pressed }) => [styles.delete, { opacity: pressed || hiding ? 0.6 : 1 }]}
-            >
-              <Ionicons name="trash" size={18} color="#FF6B6B" />
-              <Text style={styles.deleteText}>Mark for deletion</Text>
-            </Pressable>
+            <PhotoViewerActions asset={current.asset} onDelete={markForDeletion} deleting={hiding} />
           </Animated.View>
         </>
       ) : null}
@@ -211,7 +238,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  side: { width: PHOTO_ACTIONS_WIDTH },
+  side: { width: 36 },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   count: { color: OVERLAY_TEXT, fontSize: 15, fontWeight: '600' },
   bottom: {
@@ -227,6 +254,4 @@ const styles = StyleSheet.create({
   info: { gap: 3 },
   line: { color: OVERLAY_TEXT, fontSize: 15 },
   lineMuted: { color: 'rgba(255,255,255,0.7)', fontSize: 14 },
-  delete: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingVertical: 6 },
-  deleteText: { color: '#FF6B6B', fontSize: 16, fontWeight: '600' },
 });
