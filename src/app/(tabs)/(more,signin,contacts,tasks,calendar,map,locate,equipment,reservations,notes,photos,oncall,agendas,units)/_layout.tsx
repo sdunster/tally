@@ -22,6 +22,7 @@ export const unstable_settings = {
   notes: { anchor: 'notes' },
   photos: { anchor: 'photos' },
   oncall: { anchor: 'oncall' },
+  agendas: { anchor: 'agendas' },
   units: { anchor: 'units' },
 };
 
@@ -86,6 +87,16 @@ export default function AppsLayout() {
       <Stack.Screen
         name="oncall-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
+      />
+      <Stack.Screen name="agendas" options={{ title: 'Agendas' }} />
+      <Stack.Screen name="meeting" options={{ headerLargeTitle: false, title: 'Meeting' }} />
+      <Stack.Screen
+        name="meeting-edit"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Meeting' }}
+      />
+      <Stack.Screen
+        name="agendas-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show agendas for' }}
       />
       <Stack.Screen name="equipment" options={{ title: 'Equipment' }} />
       <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />

@@ -111,6 +111,14 @@ export const apps: MiniApp[] = [
     screen: 'oncall',
     tab: { sf: { default: 'phone', selected: 'phone.fill' }, md: 'call' },
   },
+  {
+    id: 'agendas',
+    name: 'Agendas',
+    icon: 'clipboard',
+    color: '#F47B20',
+    screen: 'agendas',
+    tab: { sf: { default: 'list.clipboard', selected: 'list.clipboard.fill' }, md: 'assignment' },
+  },
   { id: 'wifi', name: 'WiFi', icon: 'wifi', color: '#3B5BDB', screen: 'wifi' },
   {
     id: 'units',
