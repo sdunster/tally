@@ -94,8 +94,17 @@ export function LinkRowView({
 // The read-only LINKED section of a topic: its tasks, equipment, on-call roles and notes,
 // each opening its own screen, and its photos as a row that opens the photo viewer. Not
 // shown when nothing is linked; items deleted since they were linked are left out.
-export function LinkedItems({ item, c }: { item: AgendaItem; c: Palette }) {
-  const rows = shownRows(linkState(item));
+export function LinkedItems({
+  item,
+  c,
+  exclude = [],
+}: {
+  item: AgendaItem;
+  c: Palette;
+  // Kinds shown elsewhere (the running meeting shows on-call roles with their Change button).
+  exclude?: LinkRow['kind'][];
+}) {
+  const rows = shownRows(linkState(item)).filter((r) => !exclude.includes(r.kind));
   const others = rows.filter((r) => r.kind !== 'photo');
   if (rows.length === 0) return null;
   return (
@@ -107,7 +116,7 @@ export function LinkedItems({ item, c }: { item: AgendaItem; c: Palette }) {
         {others.map((row, i) => (
           <LinkRowView key={`${row.kind}:${row.id}`} row={row} first={i === 0} c={c} />
         ))}
-        {item.photos.length > 0 ? (
+        {item.photos.length > 0 && !exclude.includes('photo') ? (
           <View style={others.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
             <PhotoGallery assets={item.photos} c={c} />
           </View>

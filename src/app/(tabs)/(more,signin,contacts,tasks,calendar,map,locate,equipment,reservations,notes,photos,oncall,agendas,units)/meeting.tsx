@@ -1,19 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { useAgendas } from '@/agendas/AgendasContext';
 import { onAgendaKeys, topicForRows } from '@/agendas/addItems';
 import { AddItemsSheet } from '@/agendas/components/AddItemsSheet';
+import { RunningTopic } from '@/agendas/components/RunningTopic';
 import { StatusChip } from '@/agendas/components/StatusChip';
+import type { ToolbarHandler } from '@/agendas/components/TopicTextEditor';
 import { linkSummary, MAX_LINKS, type LinkRow } from '@/agendas/links';
 import { fullWhen, itemTitle, moveItem, orderItems, sameOrder, topicByline } from '@/agendas/logic';
-import type { AgendaItemSummary, Meeting } from '@/agendas/types';
+import { mergeMeeting, meetingActions, POLL_MS, runLine, withItem } from '@/agendas/run';
+import type { AgendaItem, AgendaItemSummary, Meeting } from '@/agendas/types';
+import { usePolling } from '@/agendas/usePolling';
 import { GraphQLRequestError } from '@/api/graphql';
+import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
 import { NoteContent } from '@/notes/NoteContent';
 import { preview } from '@/sopnotes/logic';
-import { showError } from '@/tasks/confirm';
+import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -125,7 +132,7 @@ function TopicRow({
 }
 
 // One meeting: its title, status, time and description, then its agenda: the topics members
-// have added, in one list.
+// have added, in one list. While it is under way each topic opens into a card to write in.
 export default function MeetingScreen() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -137,6 +144,19 @@ export default function MeetingScreen() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
   const [adding, setAdding] = useState(false);
+  // The topic open in the running meeting (one at a time), and a count that goes up whenever the
+  // meeting is re-read, so the open card re-reads its topic too.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [statusBusy, setStatusBusy] = useState(false);
+  // Native: the formatting toolbar shown over the keyboard for the text field in focus.
+  const [toolbar, setToolbar] = useState<{ handler: ToolbarHandler } | null>(null);
+  const onToolbar = useCallback(
+    (active: boolean, handler: ToolbarHandler) =>
+      setToolbar((prev) => (active ? { handler } : prev?.handler === handler ? null : prev)),
+    [],
+  );
+  const actions = meetingActions(meeting?.status ?? 'PLANNED');
   const agenda = useMemo(() => orderItems(meeting?.items ?? []), [meeting]);
   const onAgenda = useMemo(() => onAgendaKeys(meeting?.items ?? []), [meeting]);
 
@@ -145,7 +165,8 @@ export default function MeetingScreen() {
       api.get(id).then(
         (found) => {
           if (found) {
-            setMeeting(found);
+            // Never back to an older topic than this device has saved.
+            setMeeting((prev) => mergeMeeting(prev, found));
             setError(null);
           } else {
             setMeeting(null);
@@ -164,8 +185,59 @@ export default function MeetingScreen() {
   const refresh = async () => {
     setRefreshing(true);
     await load();
+    setReloadKey((k) => k + 1);
     setRefreshing(false);
   };
+
+  // A meeting under way is re-read every 15 seconds while this screen is in front, and when
+  // it comes back in front (say from an on-call role's page): other members write and
+  // add topics at the same time. What this member is typing is never replaced (TopicTextEditor).
+  const poll = useCallback(async () => {
+    await load();
+    setReloadKey((k) => k + 1);
+  }, [load]);
+  usePolling(actions.running, poll, POLL_MS);
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) poll();
+      focusedBefore.current = true;
+    }, [poll]),
+  );
+
+  // Start, reopen or finish the meeting. Whatever goes wrong, the screen then shows the meeting
+  // as it is now.
+  const move = async (act: (m: Meeting) => Promise<Meeting>, failed: string) => {
+    if (!meeting) return;
+    setStatusBusy(true);
+    try {
+      setMeeting(await act(meeting));
+      changed();
+    } catch (e) {
+      load();
+      if (e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
+        showError(
+          'The meeting was changed',
+          new Error('Someone else changed the meeting. It now shows the latest; try again.'),
+        );
+      } else {
+        showError(failed, e);
+      }
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+  const start = () => move((m) => api.start(m.id, m.version), 'Couldn’t start the meeting');
+  const finish = () =>
+    confirm(
+      'Finish the meeting?',
+      'It ends the meeting for everyone. You can reopen it later to add more.',
+      'Finish',
+      () => move((m) => api.finish(m.id, m.version), 'Couldn’t finish the meeting'),
+    );
+
+  // A topic saved from its card: the meeting lists it as it is now.
+  const itemSaved = useCallback((item: AgendaItem) => setMeeting((m) => (m ? withItem(m, item) : m)), []);
 
   const agendaIds = agenda.map((i) => i.id);
   const shown = order ? order.map((id) => agenda.find((i) => i.id === id)).filter((i) => !!i) : agenda;
@@ -223,13 +295,20 @@ export default function MeetingScreen() {
         title: 'Meeting',
         headerRight: () =>
           meeting ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/meeting-edit', params: { id: meeting.id } })}
-              accessibilityRole="button"
-              hitSlop={8}
-            >
-              <Text style={{ color: c.accent, fontSize: 17 }}>Edit</Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/meeting-edit', params: { id: meeting.id } })}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <Text style={{ color: c.accent, fontSize: 17 }}>Edit</Text>
+              </Pressable>
+              {actions.canFinish ? (
+                <Pressable onPress={finish} disabled={statusBusy} accessibilityRole="button" hitSlop={8}>
+                  <Text style={{ color: c.accent, fontSize: 17, fontWeight: '600' }}>Finish</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null,
       }}
     />
@@ -253,126 +332,214 @@ export default function MeetingScreen() {
     );
   }
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-    >
-      {screen}
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: c.text }]} accessibilityRole="header" selectable>
-          {meeting.title}
-        </Text>
-        <View style={styles.meta}>
-          <StatusChip status={meeting.status} c={c} />
-          <Text style={[styles.when, { color: c.textMuted }]}>{fullWhen(meeting.startsAt)}</Text>
-        </View>
-      </View>
-      {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-      {meeting.description ? (
-        <View style={[styles.card, { backgroundColor: c.surface }]}>
-          <Text style={[styles.description, { color: c.text }]} selectable>
-            {meeting.description}
-          </Text>
-        </View>
-      ) : null}
+  const running = actions.running;
+  const line = runLine(meeting);
 
-      <View style={styles.group}>
-        <View style={styles.groupHead}>
-          <Text style={[styles.groupTitle, { color: c.textMuted }]} accessibilityRole="header">
-            AGENDA
-          </Text>
-          {agenda.length > 1 ? (
-            <Pressable
-              onPress={order ? finishReorder : startReorder}
-              disabled={savingOrder}
-              accessibilityRole="button"
-              hitSlop={8}
-            >
-              {savingOrder ? (
-                <ActivityIndicator color={c.accent} />
-              ) : (
-                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{order ? 'Done' : 'Reorder'}</Text>
-              )}
-            </Pressable>
-          ) : null}
-        </View>
-        {shown.length > 0 ? (
-          <View style={[styles.card, { backgroundColor: c.surface }]}>
-            {shown.map((item, i) => (
-              <TopicRow
-                key={item.id}
-                item={item}
-                number={i + 1}
-                last={i === shown.length - 1}
-                reordering={order !== null}
-                canUp={i > 0 && !savingOrder}
-                canDown={i < shown.length - 1 && !savingOrder}
-                onMove={(d) => setOrder((o) => moveItem(o ?? agendaIds, i, d))}
-                c={c}
-              />
-            ))}
-          </View>
-        ) : (
-          <Text style={[styles.noTopics, { color: c.textMuted }]}>
-            No topics yet. Add one so everyone knows what the meeting will cover.
-          </Text>
-        )}
-        <Pressable
-          onPress={() => router.push({ pathname: '/topic-edit', params: { meetingId: meeting.id } })}
-          disabled={order !== null}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.add,
-            { backgroundColor: c.surface, opacity: order !== null ? 0.4 : pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Ionicons name="add-circle" size={22} color={c.accent} />
-          <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add a topic</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setAdding(true)}
-          disabled={order !== null}
-          accessibilityRole="button"
-          accessibilityLabel="Add items"
-          style={({ pressed }) => [
-            styles.add,
-            { backgroundColor: c.surface, opacity: order !== null ? 0.4 : pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Ionicons name="albums-outline" size={22} color={c.accent} />
-          <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add items</Text>
-        </Pressable>
-        <Text style={[styles.linkCaption, { color: c.textMuted }]}>
-          Tick tasks, equipment, on-call roles, notes and photos and they become one topic straight away, with you as
-          presenter. Tap the topic later to write more about it or change what it links.
-        </Text>
-        <AddItemsSheet
-          visible={adding}
-          onClose={() => setAdding(false)}
-          locationId={meeting.locationId}
-          mode="add"
-          remaining={() => MAX_LINKS}
-          onAgenda={onAgenda}
-          onSubmit={addItems}
+  const addButtons = (
+    <View style={styles.adds}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/topic-edit', params: { meetingId: meeting.id } })}
+        disabled={order !== null}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.add,
+          { backgroundColor: c.surface, opacity: order !== null ? 0.4 : pressed ? 0.6 : 1 },
+        ]}
+      >
+        <Ionicons name="add-circle" size={22} color={c.accent} />
+        <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add a topic</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => setAdding(true)}
+        disabled={order !== null}
+        accessibilityRole="button"
+        accessibilityLabel="Add items"
+        style={({ pressed }) => [
+          styles.add,
+          { backgroundColor: c.surface, opacity: order !== null ? 0.4 : pressed ? 0.6 : 1 },
+        ]}
+      >
+        <Ionicons name="albums-outline" size={22} color={c.accent} />
+        <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>Add items</Text>
+      </Pressable>
+      <Text style={[styles.linkCaption, { color: c.textMuted }]}>
+        Tick tasks, equipment, on-call roles, notes and photos and they become one topic straight away, naming them,
+        with you as presenter. Tap the topic later to write more about it or change what it links.
+      </Text>
+      <AddItemsSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        locationId={meeting.locationId}
+        mode="add"
+        remaining={() => MAX_LINKS}
+        onAgenda={onAgenda}
+        onSubmit={addItems}
+        c={c}
+      />
+    </View>
+  );
+
+  const runningRows = (items: AgendaItemSummary[]) => (
+    <View style={[styles.card, { backgroundColor: c.surface }]}>
+      {items.map((item, i) => (
+        <RunningTopic
+          key={item.id}
+          item={item}
+          number={i + 1}
+          last={i === items.length - 1}
+          expanded={expandedId === item.id}
+          onToggle={() => setExpandedId((prev) => (prev === item.id ? null : item.id))}
+          reloadKey={reloadKey}
+          api={api}
+          onSaved={itemSaved}
+          onToolbar={onToolbar}
           c={c}
         />
-      </View>
+      ))}
+    </View>
+  );
 
-      {meeting.createdBy ? (
-        <Text style={[styles.footnote, { color: c.textMuted }]}>
-          {[`Planned by ${meeting.createdBy}`, meeting.updatedBy ? `last changed by ${meeting.updatedBy}` : null]
-            .filter(Boolean)
-            .join(', ')}
-        </Text>
+  return (
+    <View style={styles.root}>
+      <KeyboardAwareScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={styles.container}
+        bottomOffset={24 + TOOLBAR_HEIGHT}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+      >
+        {screen}
+        <View style={styles.head}>
+          <Text style={[styles.title, { color: c.text }]} accessibilityRole="header" selectable>
+            {meeting.title}
+          </Text>
+          <View style={styles.meta}>
+            <StatusChip status={meeting.status} c={c} />
+            <Text style={[styles.when, { color: c.textMuted }]}>{fullWhen(meeting.startsAt)}</Text>
+          </View>
+          {line ? (
+            <Text style={[styles.when, { color: running ? c.accent : c.textMuted }]}>
+              {running ? `In progress · ${line}` : line}
+            </Text>
+          ) : null}
+        </View>
+        {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
+        {meeting.description ? (
+          <View style={[styles.card, { backgroundColor: c.surface }]}>
+            <Text style={[styles.description, { color: c.text }]} selectable>
+              {meeting.description}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.group}>
+          <View style={styles.groupHead}>
+            <Text style={[styles.groupTitle, { color: c.textMuted }]} accessibilityRole="header">
+              AGENDA
+            </Text>
+            {agenda.length > 1 ? (
+              <Pressable
+                onPress={order ? finishReorder : startReorder}
+                disabled={savingOrder}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                {savingOrder ? (
+                  <ActivityIndicator color={c.accent} />
+                ) : (
+                  <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{order ? 'Done' : 'Reorder'}</Text>
+                )}
+              </Pressable>
+            ) : null}
+          </View>
+          {shown.length > 0 ? (
+            running && order === null ? (
+              runningRows(shown)
+            ) : (
+              <View style={[styles.card, { backgroundColor: c.surface }]}>
+                {shown.map((item, i) => (
+                  <TopicRow
+                    key={item.id}
+                    item={item}
+                    number={i + 1}
+                    last={i === shown.length - 1}
+                    reordering={order !== null}
+                    canUp={i > 0 && !savingOrder}
+                    canDown={i < shown.length - 1 && !savingOrder}
+                    onMove={(d) => setOrder((o) => moveItem(o ?? agendaIds, i, d))}
+                    c={c}
+                  />
+                ))}
+              </View>
+            )
+          ) : (
+            <Text style={[styles.noTopics, { color: c.textMuted }]}>
+              No topics yet. Add one so everyone knows what the meeting will cover.
+            </Text>
+          )}
+          {running ? null : addButtons}
+        </View>
+
+        {running ? addButtons : null}
+
+        {actions.canStart || actions.canReopen ? (
+          <Pressable
+            onPress={start}
+            disabled={statusBusy}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.primary,
+              actions.canStart
+                ? { backgroundColor: c.accent }
+                : { backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+              { opacity: statusBusy ? 0.5 : pressed ? 0.7 : 1 },
+            ]}
+          >
+            {statusBusy ? (
+              <ActivityIndicator color={actions.canStart ? c.accentText : c.accent} />
+            ) : (
+              <>
+                <Ionicons
+                  name={actions.canStart ? 'play' : 'refresh'}
+                  size={20}
+                  color={actions.canStart ? c.accentText : c.accent}
+                />
+                <Text style={{ color: actions.canStart ? c.accentText : c.accent, fontSize: 17, fontWeight: '700' }}>
+                  {actions.canStart ? 'Start meeting' : 'Reopen meeting'}
+                </Text>
+              </>
+            )}
+          </Pressable>
+        ) : null}
+
+        {meeting.createdBy ? (
+          <Text style={[styles.footnote, { color: c.textMuted }]}>
+            {[`Planned by ${meeting.createdBy}`, meeting.updatedBy ? `last changed by ${meeting.updatedBy}` : null]
+              .filter(Boolean)
+              .join(', ')}
+          </Text>
+        ) : null}
+      </KeyboardAwareScrollView>
+      {Platform.OS !== 'web' && toolbar ? (
+        <KeyboardStickyView>
+          <FormatToolbar onAction={toolbar.handler} c={c} />
+        </KeyboardStickyView>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  adds: { gap: 6 },
+  primary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 16,
+    borderRadius: 14,
+  },
   container: { padding: 16, gap: 16, paddingBottom: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   empty: { textAlign: 'center', fontSize: 15 },
@@ -386,9 +553,9 @@ const styles = StyleSheet.create({
   groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 12 },
   groupTitle: { fontSize: 13, fontWeight: '500' },
   topic: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  topicTap: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   number: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   numberText: { fontSize: 14, fontWeight: '700' },
+  topicTap: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   topicBody: { flex: 1, gap: 4 },
   topicTitle: { fontSize: 16, fontWeight: '600' },
   topicBy: { fontSize: 14 },

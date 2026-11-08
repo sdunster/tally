@@ -107,3 +107,65 @@ describe('mock agenda item links', () => {
     expect(read.taskIds).toEqual([made.id]);
   });
 });
+
+describe('mock meeting running', () => {
+  it('starts, finishes and reopens a meeting, keeping when it first started', async () => {
+    const meeting = await mockMeetingsApi.create('kiama', {
+      title: 'Run me',
+      description: '',
+      startsAt: 1_900_000_000,
+    });
+    const started = await mockMeetingsApi.start(meeting.id, meeting.version);
+    expect(started.status).toBe('IN_PROGRESS');
+    const finished = await mockMeetingsApi.finish(started.id, started.version);
+    expect(finished.status).toBe('FINISHED');
+    const reopened = await mockMeetingsApi.start(finished.id, finished.version);
+    expect(reopened.status).toBe('IN_PROGRESS');
+    expect(reopened.startedAt).toBe(started.startedAt);
+    expect(reopened.finishedAt).toBeNull();
+  });
+
+  it('changes a topic’s text with a patch that leaves everything else alone, and conflicts on a stale version', async () => {
+    const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
+    const topic = await mockMeetingsApi.createItem(meeting.id, { text: 'Minutes', presenterId: null });
+    const saved = await mockMeetingsApi.patchItem(topic.id, topic.version, { text: 'Agreed.' });
+    expect(saved).toMatchObject({ text: 'Agreed.', presenterId: topic.presenterId, version: topic.version + 1 });
+    const listed = (await mockMeetingsApi.get(meeting.id))!.items.find((i) => i.id === topic.id)!;
+    expect(listed.text).toBe('Agreed.');
+    await expect(mockMeetingsApi.patchItem(topic.id, topic.version, { text: 'Late' })).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    // Clearing the text of a topic with no links leaves it with nothing.
+    await expect(mockMeetingsApi.patchItem(topic.id, saved.version, { text: '' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('puts a topic added in a meeting under way on the one list, last', async () => {
+    const meeting = await mockMeetingsApi.create('kiama', { title: 'Live', description: '', startsAt: 1_900_000_000 });
+    const first = await mockMeetingsApi.createItem(meeting.id, { text: 'One', presenterId: null });
+    const started = await mockMeetingsApi.start(meeting.id, meeting.version);
+    const second = await mockMeetingsApi.createItem(started.id, { text: 'Two', presenterId: null });
+    expect([first.position, second.position]).toEqual([1, 2]);
+    const read = (await mockMeetingsApi.get(meeting.id))!;
+    expect(read.items.map((i) => i.text)).toEqual(['One', 'Two']);
+  });
+
+  it('links a created task to the topic with a patch that keeps the existing ones', async () => {
+    const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
+    const existing = await aTask('Test generator');
+    const topic = await mockMeetingsApi.createItem(meeting.id, { ...oneItem('task', existing.id, 'x') });
+    const created = await mockTasksApi.createTask('kiama', {
+      title: 'Follow up',
+      description: null,
+      listId: null,
+      dueDate: null,
+      recurrence: null,
+    });
+    const linked = await mockMeetingsApi.patchItem(topic.id, topic.version, {
+      taskIds: [...topic.taskIds, created.id],
+    });
+    expect(linked.taskIds).toEqual([existing.id, created.id]);
+    expect(linked.tasks.map((t) => t.title)).toEqual(['Test generator', 'Follow up']);
+  });
+});
