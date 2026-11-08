@@ -1,6 +1,9 @@
 import { dayText, timeText } from '@/calendar/time';
 
-import type { Meeting, MeetingInput, MeetingStatus } from './types';
+import { personName } from '@/oncall/types';
+import { preview } from '@/sopnotes/logic';
+
+import type { AgendaItemInput, AgendaItemSummary, Meeting, MeetingInput, MeetingStatus } from './types';
 
 export const MAX_TITLE = 200;
 export const MAX_DESCRIPTION = 5000;
@@ -77,5 +80,69 @@ export function meetingProblem(input: MeetingInput): string | null {
   if (input.description.trim().length > MAX_DESCRIPTION) {
     return `The description can be at most ${MAX_DESCRIPTION} characters.`;
   }
+  return null;
+}
+
+// Agenda topics.
+
+// SESLogin's limit on a topic's text; the Markdown counts toward it.
+export const MAX_ITEM_TEXT = 20000;
+
+// How much of a topic's first line names it where there is little room (SESLogin's rule too).
+const TITLE_CHARS = 100;
+
+// A meeting's topics in agenda order: by position, then when they were added.
+export function orderItems<T extends Pick<AgendaItemSummary, 'id' | 'position' | 'createdAt'>>(items: T[]): T[] {
+  return [...items].sort((a, b) => a.position - b.position || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+}
+
+// `ids` with the one at `index` moved one place up (-1) or down (1); unchanged at either end.
+export function moveItem(ids: string[], index: number, direction: -1 | 1): string[] {
+  const to = index + direction;
+  if (index < 0 || index >= ids.length || to < 0 || to >= ids.length) return ids;
+  const next = [...ids];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+export function sameOrder(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+// "1 topic", "4 topics"; null for none.
+export function topicCount(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1 ? '1 topic' : `${count} topics`;
+}
+
+// A meeting's row on the list: "Tue 7:30 pm · 4 topics".
+export function rowWhen(meeting: Meeting): string {
+  return [shortWhen(meeting.startsAt), topicCount(meeting.items.length)].filter(Boolean).join(' · ');
+}
+
+// The name shown for a topic's presenter.
+export function presenterName(item: Pick<AgendaItemSummary, 'presenter'>): string {
+  return item.presenter ? personName(item.presenter) || 'A member' : 'A member';
+}
+
+// "Bob Brown · added by Alice Anderson": the presenter, and who added the topic unless they
+// are the same member.
+export function topicByline(item: AgendaItemSummary): string {
+  const added = item.createdBy && item.createdById !== item.presenterId ? `added by ${item.createdBy}` : null;
+  return [presenterName(item), added].filter(Boolean).join(' · ');
+}
+
+// What a topic is called where only a name fits (a label, a confirmation): the first line of
+// its text as plain text, cut at 100 characters; "Topic 3" when it has no text.
+export function itemTitle(item: Pick<AgendaItemSummary, 'text'>, number: number): string {
+  const { line } = preview(item.text);
+  if (!line) return `Topic ${number}`;
+  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;
+}
+
+// What's wrong with a topic, if anything: SESLogin's rules, checked before saving.
+export function itemProblem(input: Pick<AgendaItemInput, 'text'>): string | null {
+  if (!input.text.trim()) return 'Write something about the topic.';
+  if (input.text.trim().length > MAX_ITEM_TEXT) return `The topic can be at most ${MAX_ITEM_TEXT} characters.`;
   return null;
 }

@@ -71,14 +71,21 @@ export default function MeetingEdit() {
       changed();
       router.back();
     } catch (e) {
-      if (e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
-        // Someone else saved first: show what they saved, and say so.
-        showError(
-          'The meeting was changed',
-          new Error('Someone else changed this meeting first. It has been reloaded.'),
-        );
-        setLoading(true);
-        await load();
+      if (existing && e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
+        // Someone else saved first. Keep what was typed, and take their version's number so
+        // saving again goes through (and replaces their change).
+        const latest = await api.get(existing.id).catch(() => null);
+        if (latest) {
+          setExisting(latest);
+          showError(
+            'The meeting was changed',
+            new Error(
+              'Someone else changed this meeting first. Your changes are still here; save again to replace theirs.',
+            ),
+          );
+        } else {
+          showError('The meeting was changed', new Error('Someone else changed or deleted this meeting first.'));
+        }
         changed();
       } else {
         showError('Couldn’t save the meeting', e);
