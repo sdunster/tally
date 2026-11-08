@@ -1,4 +1,4 @@
-import type { Equipment } from '@/equipment/types';
+import type { Equipment, EquipmentStatus } from '@/equipment/types';
 import { statusLabel } from '@/equipment/types';
 import type { Note } from '@/notes/types';
 import type { OnCallRole } from '@/oncall/types';
@@ -7,8 +7,9 @@ import type { Task } from '@/tasks/types';
 
 import { equipmentRow, noteRow, roleRow, taskRow, type LinkRow } from './links';
 
-// One choice in the task, equipment and on-call role pickers.
-export type PickOption = { id: string; title: string; detail: string | null; row: LinkRow };
+// One choice in the task, equipment and on-call role pickers. Equipment also has its `status`,
+// shown as a badge in place of the `detail`, which still names it for search.
+export type PickOption = { id: string; title: string; detail: string | null; status?: EquipmentStatus; row: LinkRow };
 
 export function taskOptions(tasks: Task[]): PickOption[] {
   // Open tasks only, soonest due first (an undated one last), then by title.
@@ -34,6 +35,7 @@ export function equipmentOptions(items: Equipment[]): PickOption[] {
       id: e.id,
       title: e.name,
       detail: statusLabel(e.status),
+      status: e.status,
       row: equipmentRow({ id: e.id, name: e.name, status: e.status }),
     }));
 }

@@ -29,6 +29,7 @@ describe('equipmentOptions and roleOptions', () => {
     ] as Equipment[]);
     expect(equipment.map((o) => o.title)).toEqual(['KMA56', 'Zodiac']);
     expect(equipment[0].detail).toBe('Has an issue');
+    expect(equipment[0].status).toBe('HAS_ISSUE');
     expect(equipment[0].row.kind).toBe('equipment');
 
     const roles = roleOptions([
