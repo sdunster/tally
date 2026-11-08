@@ -1,7 +1,7 @@
 import type { GraphQLRequest } from '@/api/graphql';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { AgendaItem, AgendaItemPatch, Meeting, MeetingsApi } from './types';
+import type { AgendaItem, AgendaItemPatch, Meeting, MeetingMinutes, MeetingsApi } from './types';
 
 const PERSON = 'id firstName lastName';
 
@@ -71,6 +71,14 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     async get(id) {
       const data = await request<{ meeting: Meeting | null }>(
         `query TallyMeeting($id: ID!) { meeting(id: $id) { ${MEETING} } }`,
+        { id },
+      );
+      return data.meeting;
+    },
+
+    async minutes(id) {
+      const data = await request<{ meeting: MeetingMinutes | null }>(
+        'query TallyMeetingMinutes($id: ID!) { meeting(id: $id) { id locationId title startsAt status minutes } }',
         { id },
       );
       return data.meeting;

@@ -95,6 +95,17 @@ export type Meeting = {
   updatedBy: string | null;
 };
 
+// A meeting with its minutes (Markdown), as the minutes screen reads it. `locationId` and `startsAt` are for saving
+// the minutes as a note at the meeting's unit, titled by its date.
+export type MeetingMinutes = {
+  id: string;
+  locationId: string;
+  title: string;
+  startsAt: number;
+  status: MeetingStatus;
+  minutes: string;
+};
+
 export type MeetingInput = {
   title: string;
   description: string;
@@ -109,6 +120,9 @@ export type MeetingsApi = {
     options: { startsAfter?: number; startsBefore?: number; newestFirst?: boolean; limit?: number },
   ): Promise<Meeting[]>;
   get(id: string): Promise<Meeting | null>;
+  // The meeting's minutes as Markdown, or null if it's gone. Fetched only for the minutes screen: SESLogin
+  // resolves every link to write them.
+  minutes(id: string): Promise<MeetingMinutes | null>;
   create(locationId: string, input: MeetingInput): Promise<Meeting>;
   update(id: string, expectedVersion: number, input: MeetingInput): Promise<Meeting>;
   remove(id: string): Promise<void>;

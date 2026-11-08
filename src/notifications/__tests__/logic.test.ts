@@ -80,6 +80,13 @@ describe('notificationRoute', () => {
       params: { id: 't1' },
     });
   });
+  it('opens an agenda item’s topic', () => {
+    expect(notificationRoute({ targetType: 'agenda_item', targetId: 'i1' })).toEqual({
+      pathname: '/(tabs)/(more)/topic',
+      params: { id: 'i1' },
+    });
+    expect(notificationRoute({ targetType: 'agenda_item', targetId: null })).toBeNull();
+  });
   it('has no route for unknown or missing targets', () => {
     expect(notificationRoute({ targetType: 'note', targetId: 'n1' })).toBeNull();
     expect(notificationRoute({ targetType: null, targetId: null })).toBeNull();
