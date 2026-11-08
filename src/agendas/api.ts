@@ -1,4 +1,5 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { AgendaItem, Meeting, MeetingsApi } from './types';
 
@@ -8,9 +9,24 @@ const PERSON = 'id firstName lastName';
 const ITEM_SUMMARY = `
   id meetingId text presenter { ${PERSON} } presenterId position
   createdBy createdById createdAt version
+  taskIds equipmentIds onCallRoleIds photoAssetIds noteIds
 `;
 
-const ITEM = `${ITEM_SUMMARY} locationId updatedAt updatedBy`;
+// The linked items, by what the topic's Linked section shows of each.
+const LINKED = `
+  tasks { id title open dueDate assignees { ${PERSON} } }
+  equipment { id name status }
+  onCallRoles { id name primary { ${PERSON} } }
+  photos { ${ASSET_FIELDS} }
+  notes { id title }
+`;
+
+const ITEM = `${ITEM_SUMMARY} locationId updatedAt updatedBy ${LINKED}`;
+
+const LINK_ARGS =
+  '$taskIds: [ID!], $equipmentIds: [ID!], $onCallRoleIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!]';
+const LINK_VALUES =
+  'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
 
 const MEETING = `
   id locationId title description startsAt startedAt finishedAt status version
@@ -101,10 +117,10 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async createItem(meetingId, input) {
-      // No presenter means the caller.
+      // No presenter means the caller; link lists left out mean none.
       const data = await request<{ createAgendaItem: AgendaItem }>(
-        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterId: ID) {
-          createAgendaItem(meetingId: $meetingId, text: $text, presenterId: $presenterId) {
+        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterId: ID, ${LINK_ARGS}) {
+          createAgendaItem(meetingId: $meetingId, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
             ${ITEM}
           }
         }`,
@@ -114,10 +130,10 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async updateItem(id, expectedVersion, input) {
-      // A null presenter is left out, which keeps them.
+      // A null presenter is left out, which keeps them, as do link lists left out.
       const data = await request<{ updateAgendaItem: AgendaItem }>(
-        `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID) {
-          updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId) {
+        `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID, ${LINK_ARGS}) {
+          updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
             ${ITEM}
           }
         }`,

@@ -139,6 +139,11 @@ function topic(id: string, position: number, extra: Partial<AgendaItemSummary> =
     createdById: 'bob',
     createdAt: 100,
     version: 1,
+    taskIds: [],
+    equipmentIds: [],
+    onCallRoleIds: [],
+    photoAssetIds: [],
+    noteIds: [],
     ...extra,
   };
 }
@@ -191,11 +196,13 @@ describe('topics', () => {
     expect(itemTitle({ text: '**Roster** for [December](https://example.com)' }, 2)).toBe('Roster for December');
     expect(itemTitle({ text: 'x'.repeat(150) }, 2)).toBe(`${'x'.repeat(100)}…`);
     expect(itemTitle({ text: '  \n ' }, 3)).toBe('Topic 3');
+    expect(itemTitle({ text: '', equipment: [{ name: 'KMA45' }] }, 3)).toBe('KMA45');
   });
 
   it('checks a topic against SESLogin’s limits', () => {
     expect(itemProblem({ text: 'Roster' })).toBeNull();
     expect(itemProblem({ text: '  ' })).toMatch(/something/);
+    expect(itemProblem({ text: '  ' }, true)).toBeNull();
     expect(itemProblem({ text: 'x'.repeat(20001) })).toMatch(/20000/);
   });
 });

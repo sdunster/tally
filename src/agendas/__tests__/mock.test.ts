@@ -1,0 +1,109 @@
+import { mockMeetingsApi } from '@/mocks/agendas';
+import { mockTasksApi } from '@/mocks/tasks';
+
+import { topicForRows } from '../addItems';
+import type { LinkKind } from '../links';
+
+const oneItem = (kind: LinkKind, id: string, title: string) =>
+  topicForRows([{ kind, id, title, detail: null, asset: null }]);
+
+// The in-memory Agendas API follows SESLogin's link rules, so the screens can be tried (and
+// these tests can pin what the app relies on) without a server.
+
+// The first upcoming meeting, which has the seeded topics.
+async function firstMeeting() {
+  const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
+  return meeting;
+}
+
+async function aTask(title: string) {
+  const [due, scheduled] = await Promise.all([
+    mockTasksApi.tasks('kiama', 'DUE', null),
+    mockTasksApi.tasks('kiama', 'SCHEDULED', null),
+  ]);
+  return [...due, ...scheduled].find((t) => t.title === title)!;
+}
+
+describe('mock agenda item links', () => {
+  it('lists a topic’s links as objects, and the meeting lists their IDs', async () => {
+    const meeting = await firstMeeting();
+    const summary = meeting.items.find((i) => i.text.startsWith('## Vehicle servicing schedule'))!;
+    expect(summary.taskIds).toHaveLength(1);
+    expect(summary.photoAssetIds).toHaveLength(2);
+    const item = (await mockMeetingsApi.getItem(summary.id))!;
+    expect(item.tasks.map((t) => t.title)).toEqual(['Book vehicle service']);
+    expect(item.equipment.map((e) => e.name)).toEqual(['KMA45']);
+    expect(item.photos).toHaveLength(2);
+  });
+
+  it('makes a topic from one item, as Add items does for one item', async () => {
+    const meeting = await firstMeeting();
+    const task = await aTask('Test generator');
+    const item = await mockMeetingsApi.createItem(meeting.id, oneItem('task', task.id, task.title));
+    expect(item.text).toBe('Test generator');
+    expect(item.presenterId).toBe('mock-me');
+    expect(item.taskIds).toEqual([task.id]);
+    expect(item.tasks).toHaveLength(1);
+    expect(item.equipmentIds).toEqual([]);
+  });
+
+  it('keeps links an update leaves out, and replaces or clears the ones it sends', async () => {
+    const meeting = await firstMeeting();
+    const task = await aTask('Test generator');
+    const made = await mockMeetingsApi.createItem(meeting.id, oneItem('task', task.id, 'x'));
+    const same = await mockMeetingsApi.updateItem(made.id, made.version, {
+      text: 'Renamed',
+      presenterId: null,
+    });
+    expect(same.taskIds).toEqual([task.id]);
+    const cleared = await mockMeetingsApi.updateItem(same.id, same.version, {
+      text: 'Renamed',
+      presenterId: null,
+      taskIds: [],
+    });
+    expect(cleared.taskIds).toEqual([]);
+  });
+
+  it('refuses too many, the same one twice, and items from another unit', async () => {
+    const meeting = await firstMeeting();
+    const base = { text: 'Topic', presenterId: null };
+    const task = await aTask('Test generator');
+    await expect(
+      mockMeetingsApi.createItem(meeting.id, { ...base, taskIds: [task.id, task.id] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      mockMeetingsApi.createItem(meeting.id, { ...base, taskIds: Array.from({ length: 11 }, (_, i) => `t${i}`) }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    const [other] = await mockTasksApi.tasks('ku-ring-gai', 'DUE', null);
+    const [otherScheduled] = other ? [other] : await mockTasksApi.tasks('ku-ring-gai', 'SCHEDULED', null);
+    await expect(
+      mockMeetingsApi.createItem(meeting.id, { ...base, taskIds: [otherScheduled.id] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('wants some text or a link', async () => {
+    const meeting = await firstMeeting();
+    await expect(mockMeetingsApi.createItem(meeting.id, { text: '  ', presenterId: null })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    const task = await aTask('Test generator');
+    const linked = await mockMeetingsApi.createItem(meeting.id, { text: '', presenterId: null, taskIds: [task.id] });
+    expect(linked.text).toBe('');
+  });
+
+  it('leaves out a task deleted since, but keeps its ID', async () => {
+    const meeting = await firstMeeting();
+    const made = await mockTasksApi.createTask('kiama', {
+      title: 'Short lived',
+      description: null,
+      listId: null,
+      dueDate: null,
+      recurrence: null,
+    });
+    const item = await mockMeetingsApi.createItem(meeting.id, oneItem('task', made.id, made.title));
+    await mockTasksApi.deleteTask(made.id);
+    const read = (await mockMeetingsApi.getItem(item.id))!;
+    expect(read.tasks).toEqual([]);
+    expect(read.taskIds).toEqual([made.id]);
+  });
+});

@@ -172,3 +172,10 @@ export const mockOnCallApi: OnCallApi = {
     rows.splice(rows.indexOf(find(roleId)), 1);
   },
 };
+
+// The ID of a seeded role, by name: for the mock items that link to on-call roles (see ./agendas).
+export function mockRoleIdByName(name: string): string {
+  const row = rows.find((r) => r.name === name);
+  if (!row) throw new Error(`No mock role called ${name}`);
+  return row.id;
+}
