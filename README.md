@@ -260,7 +260,7 @@ The Calendar holds a unit's events: training nights, meetings, open days and so 
 
 ## Agendas
 
-Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings, lets members build each agenda from topics and link tasks, photos, equipment, on-call roles and notes to them, and runs the meeting itself: starting it and writing in each topic as it is discussed. The finished minutes screen, sharing and saving them as a note come in a later release.
+Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings, lets members build each agenda from topics and link tasks, photos, equipment, on-call roles and notes to them, and runs the meeting itself: starting it and writing in each topic as it is discussed. Its minutes can be read, shared and saved as a note.
 
 - **Who can use it:** any member signed in to Tally who is a member of the unit (or a user with access to it). Everyone can plan, change and delete any of the unit's meetings.
 - **The screen:** **Upcoming** (today and later, soonest first) and **Past** (the latest 30, newest first) for the selected unit. A meeting that is under way is always first under Upcoming, with an **In progress** badge. Pull to refresh. Tap the unit name to switch unit; Tally remembers the last one.
@@ -279,9 +279,11 @@ Agendas is for getting organised for a unit's meetings. It is stored in SESLogin
 - **Topics added in the meeting:** **Add a topic** and **Add items** work while the meeting is under way too, and the new topic joins the same list, last. **Reorder** is available at any time, running or not.
 - **Staying current:** a meeting under way is re-read every 15 seconds while its screen is in front and Tally is open (not in the background), when you come back to the screen, and on pull to refresh, so topics and text others add show up. A topic you have unsaved text in is never replaced.
 - **Saving a topic or meeting:** if someone else saved it after you opened it, SESLogin refuses your save; Tally says so, keeps your edits on screen and loads the new version, so saving again replaces theirs.
+- **Minutes:** a finished meeting's screen has a **Minutes** button (and a meeting under way has **Minutes so far**); **Finish** opens the minutes straight away. SESLogin writes them from the agenda as Markdown (title, unit and date, then each topic in agenda order as a numbered heading with "Presented by", its text and its linked items), shown as in Notes, with pull to refresh. Tally reads them only on this screen, because SESLogin looks up every linked item to write them. **Share** (also the icon in the header) opens the share sheet with the text, with the meeting's title as the subject; **Copy** puts it on the clipboard; **Save as note** makes a note called "Minutes: Monthly unit meeting (18 Nov 2026)" at the **meeting's unit** (whichever unit Notes is showing), outside any folder, and offers to open it.
+- **Notifications:** when someone makes you the presenter of a topic, the notification opens that topic (target `agenda_item`).
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else), linked to the mock tasks, equipment, roles, notes and photos, and follows SESLogin's link rules (at most 10 of each, each once, from the meeting's unit); start, finish, writing in a topic and linking a created task all work.
-- Agendas needs a SESLogin with the meetings, agenda items and agenda item links APIs (the last, SESLogin PR 582, also carries what linking from a running meeting uses) (`test.seslogin.com` or a local SESLogin until it is released).
+- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else), linked to the mock tasks, equipment, roles, notes and photos, and follows SESLogin's link rules (at most 10 of each, each once, from the meeting's unit); start, finish, writing in a topic, linking a created task and the written-up minutes (with Save as note) all work.
+- Agendas needs a SESLogin with the meetings, agenda items and agenda item links APIs (the last, SESLogin PR 582, also carries what linking from a running meeting uses), `Meeting.minutes` (SESLogin PR 583) and, for the presenter notification, the presenter-notification release (`test.seslogin.com` or a local SESLogin until it is released).
 
 ## Map
 
@@ -445,7 +447,7 @@ src/app/                 Expo Router routes
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
                          Reservations (reservations, reservation, reservation-select),
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars),
-                         Agendas (agendas, agendas-select, meeting, meeting-edit, topic, topic-edit, topic-task),
+                         Agendas (agendas, agendas-select, meeting, meeting-edit, meeting-minutes, topic, topic-edit, topic-task),
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)

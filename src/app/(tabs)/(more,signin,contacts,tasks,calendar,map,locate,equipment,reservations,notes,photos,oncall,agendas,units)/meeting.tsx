@@ -211,8 +211,11 @@ export default function MeetingScreen() {
     if (!meeting) return;
     setStatusBusy(true);
     try {
-      setMeeting(await act(meeting));
+      const next = await act(meeting);
+      setMeeting(next);
       changed();
+      // A finished meeting goes straight to its minutes.
+      if (next.status === 'FINISHED') router.push({ pathname: '/meeting-minutes', params: { id: next.id } });
     } catch (e) {
       load();
       if (e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
@@ -480,6 +483,19 @@ export default function MeetingScreen() {
         </View>
 
         {running ? addButtons : null}
+
+        {actions.canReopen || running ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/meeting-minutes', params: { id: meeting.id } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.add, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="document-text-outline" size={22} color={c.accent} />
+            <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>
+              {running ? 'Minutes so far' : 'Minutes'}
+            </Text>
+          </Pressable>
+        ) : null}
 
         {actions.canStart || actions.canReopen ? (
           <Pressable

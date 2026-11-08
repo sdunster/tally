@@ -19,6 +19,7 @@ import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockOnCallApi, mockRoleIdByName } from './oncall';
 import { mockTaskIdByTitle, mockTasksApi } from './tasks';
+import { mockUnits } from './units';
 
 // An in-memory stand-in for SESLogin's Agendas API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
 // follows the server's rules (see SESLogin's api/README.md "Agendas"), so the screens can
@@ -291,6 +292,40 @@ async function patchItem(id: string, expectedVersion: number, input: AgendaItemP
   return present(row);
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat('en-AU', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+// The minutes as SESLogin writes them (api/src/agendas.rs): title, unit and date, then each
+// topic in order as a numbered heading with its presenter, its text and its links.
+async function minutesOf(row: Row): Promise<string> {
+  const unit = mockUnits.find((u) => u.id === row.locationId)?.name ?? row.locationId;
+  const topics = await Promise.all(itemsOf(row.id).map(present));
+  const lines: string[] = [`# ${row.title}`, '', `${unit} · ${DAY_FORMAT.format(new Date(row.startsAt * 1000))}`];
+  if (row.description) lines.push('', row.description);
+  const links = (t: AgendaItem) => [
+    ...t.tasks.map((k) => {
+      const who = k.assignees.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(', ');
+      return `- Task: ${[k.title, who, k.dueDate ? `due ${k.dueDate}` : ''].filter(Boolean).join(' — ')}${k.open ? '' : ' (done)'}`;
+    }),
+    ...t.equipment.map((k) => `- Equipment: ${k.name} — ${k.status}`),
+    ...t.onCallRoles.map((k) => `- On call: ${k.name}${k.primary ? ` — ${personName(k.primary)}` : ''}`),
+    ...t.notes.map((k) => `- Note: ${k.title}`),
+    ...(t.photos.length ? [`- Photos: ${t.photos.length} attached`] : []),
+  ];
+  topics.forEach((t, i) => {
+    lines.push('', `## ${i + 1}.`);
+    if (t.presenter) lines.push('', `Presented by ${personName(t.presenter)}`);
+    if (t.text.trim()) lines.push('', t.text.trim());
+    const l = links(t);
+    if (l.length) lines.push('', ...l);
+  });
+  return `${lines.join('\n')}\n`;
+}
+
 export const mockMeetingsApi: MeetingsApi = {
   async list(locationId, { startsAfter, startsBefore, newestFirst, limit }) {
     await delay();
@@ -311,6 +346,15 @@ export const mockMeetingsApi: MeetingsApi = {
     seed();
     const row = rows.find((m) => m.id === id);
     return row ? view(row) : null;
+  },
+
+  async minutes(id) {
+    await delay();
+    seed();
+    const row = rows.find((m) => m.id === id);
+    if (!row) return null;
+    const { locationId, title, startsAt, status } = row;
+    return { id, locationId, title, startsAt, status, minutes: await minutesOf(row) };
   },
 
   async create(locationId, input) {
