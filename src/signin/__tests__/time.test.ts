@@ -12,6 +12,12 @@ describe('formatClock', () => {
   it('never goes negative', () => {
     expect(formatClock(-5)).toBe('00:00:00');
   });
+
+  it('switches to days, hours and minutes at 24 hours', () => {
+    expect(formatClock(24 * HOUR - 1)).toBe('23:59:59');
+    expect(formatClock(24 * HOUR)).toBe('1d 00h 00m');
+    expect(formatClock(93725)).toBe('1d 02h 02m');
+  });
 });
 
 describe('formatDuration', () => {
