@@ -1,5 +1,22 @@
-import { defaultStart, fullWhen, meetingProblem, shortWhen, splitMeetings, startOfDay, tileParts } from '../logic';
-import type { Meeting } from '../types';
+import {
+  defaultStart,
+  fullWhen,
+  itemProblem,
+  itemTitle,
+  meetingProblem,
+  moveItem,
+  orderItems,
+  presenterName,
+  rowWhen,
+  sameOrder,
+  shortWhen,
+  splitMeetings,
+  startOfDay,
+  tileParts,
+  topicByline,
+  topicCount,
+} from '../logic';
+import type { AgendaItemSummary, Meeting } from '../types';
 
 // Local times, so the tests pass in any time zone.
 const at = (month: number, day: number, hour = 19, minute = 30) =>
@@ -16,6 +33,7 @@ function meeting(id: string, startsAt: number, extra: Partial<Meeting> = {}): Me
     startedAt: null,
     finishedAt: null,
     status: 'PLANNED',
+    items: [],
     version: 1,
     createdBy: null,
     updatedBy: null,
@@ -106,5 +124,78 @@ describe('meetingProblem', () => {
   it('keeps to SESLogin’s limits', () => {
     expect(meetingProblem({ ...ok, title: 'x'.repeat(201) })).toMatch(/200/);
     expect(meetingProblem({ ...ok, description: 'x'.repeat(5001) })).toMatch(/5000/);
+  });
+});
+
+function topic(id: string, position: number, extra: Partial<AgendaItemSummary> = {}): AgendaItemSummary {
+  return {
+    id,
+    meetingId: 'm',
+    text: id,
+    presenter: { id: 'bob', firstName: 'Bob', lastName: 'Brown' },
+    presenterId: 'bob',
+    position,
+    createdBy: 'Bob Brown',
+    createdById: 'bob',
+    createdAt: 100,
+    version: 1,
+    ...extra,
+  };
+}
+
+describe('topics', () => {
+  it('orders by position, then when they were added', () => {
+    const items = [topic('c', 2, { createdAt: 5 }), topic('b', 2, { createdAt: 3 }), topic('a', 1)];
+    expect(orderItems(items).map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(items.map((i) => i.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('moves a topic up or down one place, and stops at the ends', () => {
+    const ids = ['a', 'b', 'c'];
+    expect(moveItem(ids, 1, -1)).toEqual(['b', 'a', 'c']);
+    expect(moveItem(ids, 1, 1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(ids, 0, -1)).toBe(ids);
+    expect(moveItem(ids, 2, 1)).toBe(ids);
+    expect(ids).toEqual(['a', 'b', 'c']);
+  });
+
+  it('compares orders', () => {
+    expect(sameOrder(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(sameOrder(['a', 'b'], ['b', 'a'])).toBe(false);
+    expect(sameOrder(['a'], ['a', 'b'])).toBe(false);
+  });
+
+  it('counts topics', () => {
+    expect(topicCount(0)).toBeNull();
+    expect(topicCount(1)).toBe('1 topic');
+    expect(topicCount(4)).toBe('4 topics');
+  });
+
+  it('adds the topic count to a meeting’s time', () => {
+    const none = meeting('a', at(11, 17));
+    expect(rowWhen(none)).toBe('Tue 7:30 pm');
+    expect(rowWhen({ ...none, items: [topic('a', 1), topic('b', 2)] })).toBe('Tue 7:30 pm · 2 topics');
+  });
+
+  it('names the presenter, and who added the topic only if someone else did', () => {
+    expect(topicByline(topic('a', 1))).toBe('Bob Brown');
+    expect(topicByline(topic('a', 1, { createdBy: 'Alice Anderson', createdById: 'alice' }))).toBe(
+      'Bob Brown · added by Alice Anderson',
+    );
+    expect(topicByline(topic('a', 1, { createdBy: null, createdById: null }))).toBe('Bob Brown');
+    expect(presenterName({ presenter: null })).toBe('A member');
+  });
+
+  it('names a topic by the first line of its text', () => {
+    expect(itemTitle({ text: '## Vehicle servicing\n\nWho drives it?' }, 2)).toBe('Vehicle servicing');
+    expect(itemTitle({ text: '**Roster** for [December](https://example.com)' }, 2)).toBe('Roster for December');
+    expect(itemTitle({ text: 'x'.repeat(150) }, 2)).toBe(`${'x'.repeat(100)}…`);
+    expect(itemTitle({ text: '  \n ' }, 3)).toBe('Topic 3');
+  });
+
+  it('checks a topic against SESLogin’s limits', () => {
+    expect(itemProblem({ text: 'Roster' })).toBeNull();
+    expect(itemProblem({ text: '  ' })).toMatch(/something/);
+    expect(itemProblem({ text: 'x'.repeat(20001) })).toMatch(/20000/);
   });
 });
