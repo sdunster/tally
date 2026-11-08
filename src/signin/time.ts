@@ -20,10 +20,13 @@ function pad(n: number) {
   return String(n).padStart(2, '0');
 }
 
-// 3725 -> "01:02:05".
+// 3725 -> "01:02:05", or from a day up 93725 -> "1d 02h 02m".
 export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
-  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h >= 24) return `${Math.floor(h / 24)}d ${pad(h % 24)}h ${pad(m)}m`;
+  return `${pad(h)}:${pad(m)}:${pad(s % 60)}`;
 }
 
 // 12300 -> "3 h 25 min".

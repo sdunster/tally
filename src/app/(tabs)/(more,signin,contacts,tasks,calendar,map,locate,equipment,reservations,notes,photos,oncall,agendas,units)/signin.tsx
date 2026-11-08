@@ -154,10 +154,13 @@ export default function SignIn() {
       ) : open ? (
         <View style={styles.main}>
           <Text style={[styles.message, { color: c.textMuted }]}>
-            Signed in at {status.location.name} since {formatSince(open.startTime)}
+            Signed in at {status.location.name} since{'\n'}
+            <Text style={styles.since}>{formatSince(open.startTime)}</Text>
           </Text>
           <Text
             style={[styles.timer, { color: c.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
             accessibilityRole="timer"
             accessibilityLabel={`Signed in for ${formatClock(now - open.startTime)}`}
           >
@@ -224,6 +227,7 @@ const styles = StyleSheet.create({
   pickerTitle: { flex: 1, fontSize: 16, fontWeight: '600' },
   title: { fontSize: 22, fontWeight: '600', textAlign: 'center' },
   message: { fontSize: 16, textAlign: 'center' },
+  since: { fontWeight: '700' },
   timer: { fontSize: 56, fontWeight: '300', fontVariant: ['tabular-nums'] },
   button: {
     flexDirection: 'row',
