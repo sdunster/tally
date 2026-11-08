@@ -2,6 +2,7 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type {
   AgendaItem,
   AgendaItemInput,
+  AgendaItemPatch,
   AgendaItemSummary,
   LinkIds,
   Meeting,
@@ -266,6 +267,30 @@ async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId:
   };
 }
 
+// Changes the fields given (partial update: left out means unchanged), the way SESLogin's
+// updateAgendaItem does.
+async function patchItem(id: string, expectedVersion: number, input: AgendaItemPatch): Promise<AgendaItem> {
+  await delay();
+  const row = liveItem(id);
+  if (row.version !== expectedVersion) {
+    throw new GraphQLRequestError('This topic was changed by someone else. Reload it and try again.', 'CONFLICT');
+  }
+  const links = await checkLinks(input, row, row.locationId);
+  const { text, presenter } = checkItem(
+    { text: input.text ?? row.text, presenterId: input.presenterId ?? null },
+    links,
+  );
+  Object.assign(row, {
+    text,
+    ...links,
+    ...(presenter ? { presenter, presenterId: presenter.id } : {}),
+    version: row.version + 1,
+    updatedAt: now(),
+    updatedBy: personName(person(ME_ID)!),
+  });
+  return present(row);
+}
+
 export const mockMeetingsApi: MeetingsApi = {
   async list(locationId, { startsAfter, startsBefore, newestFirst, limit }) {
     await delay();
@@ -368,23 +393,10 @@ export const mockMeetingsApi: MeetingsApi = {
   },
 
   async updateItem(id, expectedVersion, input) {
-    await delay();
-    const row = liveItem(id);
-    if (row.version !== expectedVersion) {
-      throw new GraphQLRequestError('This topic was changed by someone else. Reload it and try again.', 'CONFLICT');
-    }
-    const links = await checkLinks(input, row, row.locationId);
-    const { text, presenter } = checkItem(input, links);
-    Object.assign(row, {
-      text,
-      ...links,
-      ...(presenter ? { presenter, presenterId: presenter.id } : {}),
-      version: row.version + 1,
-      updatedAt: now(),
-      updatedBy: personName(person(ME_ID)!),
-    });
-    return present(row);
+    return patchItem(id, expectedVersion, input);
   },
+
+  patchItem: (id, expectedVersion, patch) => patchItem(id, expectedVersion, patch),
 
   async removeItem(id) {
     await delay();

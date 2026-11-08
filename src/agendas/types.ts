@@ -72,6 +72,10 @@ export type AgendaItemInput = Partial<LinkIds> & {
   presenterId: string | null;
 };
 
+// Some fields of a topic to change, the rest left as they are: what writing in the running
+// meeting and linking from it send.
+export type AgendaItemPatch = Partial<AgendaItemInput>;
+
 export type Meeting = {
   id: string;
   locationId: string;
@@ -108,7 +112,7 @@ export type MeetingsApi = {
   create(locationId: string, input: MeetingInput): Promise<Meeting>;
   update(id: string, expectedVersion: number, input: MeetingInput): Promise<Meeting>;
   remove(id: string): Promise<void>;
-  // Start (or reopen a finished meeting) and finish it. Nothing in the app calls these yet.
+  // Start (or reopen a finished meeting) and finish it.
   start(id: string, expectedVersion: number): Promise<Meeting>;
   finish(id: string, expectedVersion: number): Promise<Meeting>;
   getItem(id: string): Promise<AgendaItem | null>;
@@ -116,6 +120,9 @@ export type MeetingsApi = {
   // Link lists left out mean none; on a change they mean unchanged, and a list replaces.
   createItem(meetingId: string, input: AgendaItemInput): Promise<AgendaItem>;
   updateItem(id: string, expectedVersion: number, input: AgendaItemInput): Promise<AgendaItem>;
+  // Changes only the fields given: the text, links, … The text (Markdown, at most 20000
+  // characters) replaces the old; an empty string clears it (if the topic keeps a link).
+  patchItem(id: string, expectedVersion: number, patch: AgendaItemPatch): Promise<AgendaItem>;
   removeItem(id: string): Promise<void>;
   // Sets the order: `itemIds` must be every one of the meeting's topics.
   reorderItems(meetingId: string, itemIds: string[]): Promise<void>;
