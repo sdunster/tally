@@ -1,7 +1,7 @@
 import type { GraphQLRequest } from '@/api/graphql';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { AgendaItem, Meeting, MeetingsApi } from './types';
+import type { AgendaItem, AgendaItemPatch, Meeting, MeetingsApi } from './types';
 
 const PERSON = 'id firstName lastName';
 
@@ -28,6 +28,12 @@ const LINK_ARGS =
 const LINK_VALUES =
   'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
 
+const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID, ${LINK_ARGS}) {
+  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
+    ${ITEM}
+  }
+}`;
+
 const MEETING = `
   id locationId title description startsAt startedAt finishedAt status version
   createdBy updatedBy items { ${ITEM_SUMMARY} }
@@ -36,6 +42,17 @@ const MEETING = `
 // SESLogin's Agendas API (`TallyLocation.meetings`, `createMeeting`, …; its api/README.md
 // "Agendas"). An update leaves out what it doesn't send, so every field is sent.
 export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
+  // A null presenter is left out, which keeps them, as do fields and link lists left out.
+  const patch = async (id: string, expectedVersion: number, fields: AgendaItemPatch) => {
+    const data = await request<{ updateAgendaItem: AgendaItem }>(UPDATE_ITEM, {
+      id,
+      expectedVersion,
+      ...fields,
+      presenterId: fields.presenterId ?? undefined,
+    });
+    return data.updateAgendaItem;
+  };
+
   return {
     async list(locationId, { startsAfter, startsBefore, newestFirst = false, limit }) {
       const data = await request<{ tallyLocation: { meetings: Meeting[] } }>(
@@ -130,17 +147,10 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async updateItem(id, expectedVersion, input) {
-      // A null presenter is left out, which keeps them, as do link lists left out.
-      const data = await request<{ updateAgendaItem: AgendaItem }>(
-        `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID, ${LINK_ARGS}) {
-          updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
-            ${ITEM}
-          }
-        }`,
-        { id, expectedVersion, ...input, presenterId: input.presenterId ?? undefined },
-      );
-      return data.updateAgendaItem;
+      return patch(id, expectedVersion, input);
     },
+
+    patchItem: (id, expectedVersion, fields) => patch(id, expectedVersion, fields),
 
     async removeItem(id) {
       await request('mutation TallyDeleteAgendaItem($id: ID!) { deleteAgendaItem(id: $id) }', { id });
