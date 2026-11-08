@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
+import { StatusBadge } from '@/equipment/StatusBadge';
 import { useNotesContext } from '@/notes/NotesContext';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { assetThumbSource } from '@/photos/images';
@@ -43,8 +44,8 @@ const EMPTY: SheetSection[] = [
   { kind: 'task', status: 'loading', options: [], photos: [], hasMore: false },
   { kind: 'equipment', status: 'loading', options: [], photos: [], hasMore: false },
   { kind: 'role', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'note', status: 'loading', options: [], photos: [], hasMore: false },
   { kind: 'photo', status: 'loading', options: [], photos: [], hasMore: false },
+  { kind: 'note', status: 'loading', options: [], photos: [], hasMore: false },
 ];
 
 type Props = {
@@ -68,7 +69,7 @@ type Props = {
   c: Palette;
 };
 
-// "Add items" / "Link items": the unit's tasks, equipment, on-call roles, notes and photos in
+// "Add items" / "Link items": the unit's tasks, equipment, on-call roles, photos and notes in
 // one searchable list with circle ticks, to pick any mix of them for a topic. Mounted only
 // while open, so each opening starts afresh and the apps it reads from aren't woken before.
 export function AddItemsSheet(props: Props) {
@@ -271,7 +272,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[styles.root, { backgroundColor: c.background, paddingBottom: insets.bottom }]}>
+      <View style={[styles.root, { backgroundColor: c.background }]}>
         <View style={[styles.header, { borderColor: c.border, backgroundColor: c.surface }]}>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8}>
             <Text style={{ color: c.accent, fontSize: 17 }}>{mode === 'add' ? 'Done' : 'Cancel'}</Text>
@@ -293,34 +294,39 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
             )}
           </Pressable>
         </View>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search tasks, equipment, roles and notes"
-          placeholderTextColor={c.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          accessibilityLabel="Search items"
-          style={[styles.search, { color: c.text, backgroundColor: c.surfaceAlt }]}
-        />
-        <Text style={[styles.hint, { color: c.textMuted }]}>
-          {mode === 'add'
-            ? 'Tick any mix of items and tap Add: they become one topic on the agenda, named after them, with you as presenter. Adding doesn’t change the items.'
-            : 'Linking doesn’t change the items.'}
-        </Text>
         <FlatList
           data={rows}
           keyExtractor={(r) => r.key}
           renderItem={renderRow}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          stickyHeaderIndices={rows.flatMap((r, i) => (r.type === 'header' ? [i] : []))}
+          // The list counts its ListHeaderComponent as index 0.
+          stickyHeaderIndices={rows.flatMap((r, i) => (r.type === 'header' ? [i + 1] : []))}
+          ListHeaderComponent={
+            <>
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search tasks, equipment, roles and notes"
+                placeholderTextColor={c.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                returnKeyType="search"
+                accessibilityLabel="Search items"
+                style={[styles.search, { color: c.text, backgroundColor: c.surfaceAlt }]}
+              />
+              <Text style={[styles.hint, { color: c.textMuted }]}>
+                {mode === 'add'
+                  ? 'Tick any mix of items and tap Add: they become one topic on the agenda, named after them, with you as presenter. Adding doesn’t change the items.'
+                  : 'Linking doesn’t change the items.'}
+              </Text>
+            </>
+          }
           ListEmptyComponent={
             <Text style={[styles.empty, { color: c.textMuted }]}>Nothing matches “{query.trim()}”.</Text>
           }
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         />
       </View>
     </Modal>
@@ -362,14 +368,20 @@ function OptionRow({
         <Text style={{ color: c.text, fontSize: 16 }} numberOfLines={1}>
           {option.title}
         </Text>
-        {option.detail ? (
+        {option.status ? (
+          <StatusBadge status={option.status} c={c} />
+        ) : option.detail ? (
           <Text style={{ color: c.textMuted, fontSize: 13 }} numberOfLines={1}>
             {option.detail}
           </Text>
         ) : null}
       </View>
       {linked ? <Text style={{ color: c.textMuted, fontSize: 13 }}>Linked</Text> : null}
-      {onAgenda && !linked ? <Text style={{ color: c.textMuted, fontSize: 13 }}>On agenda</Text> : null}
+      {onAgenda && !linked ? (
+        <View style={[styles.onAgenda, { backgroundColor: c.orange }]}>
+          <Text style={[styles.onAgendaText, { color: c.surface }]}>On agenda</Text>
+        </View>
+      ) : null}
       <Ionicons
         name={linked || picked ? 'checkmark-circle' : 'ellipse-outline'}
         size={24}
@@ -412,8 +424,8 @@ function PhotoCell({
     >
       {source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {onAgenda && !linked ? (
-        <View style={[styles.badge, { backgroundColor: c.textMuted }]}>
-          <Text style={styles.badgeText}>On agenda</Text>
+        <View style={[styles.badge, { backgroundColor: c.orange }]}>
+          <Text style={[styles.badgeText, { color: c.surface }]}>On agenda</Text>
         </View>
       ) : null}
       <View
@@ -465,6 +477,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowText: { flex: 1, gap: 2 },
+  onAgenda: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  onAgendaText: { fontSize: 12, fontWeight: '600' },
   photoRow: { flexDirection: 'row', gap: GRID_GAP, marginBottom: GRID_GAP },
   tick: {
     position: 'absolute',
@@ -479,5 +493,5 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   badge: { position: 'absolute', left: 4, bottom: 4, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  badgeText: { fontSize: 11, fontWeight: '600' },
 });

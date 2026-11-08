@@ -21,8 +21,8 @@ export const SHEET_KINDS: { kind: LinkKind; title: string; noun: string }[] = [
   { kind: 'task', title: 'Tasks', noun: 'tasks' },
   { kind: 'equipment', title: 'Equipment', noun: 'equipment' },
   { kind: 'role', title: 'On-call roles', noun: 'on-call roles' },
-  { kind: 'note', title: 'Notes', noun: 'notes' },
   { kind: 'photo', title: 'Photos', noun: 'photos' },
+  { kind: 'note', title: 'Notes', noun: 'notes' },
 ];
 
 export const kindTitle = (kind: LinkKind): string => SHEET_KINDS.find((k) => k.kind === kind)!.title;
