@@ -14,13 +14,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ADD_OPTIONS, type AddOption, AddPhotoMenu } from '@/photos/components/AddPhotoMenu';
+import { ADD_OPTIONS, type AddOption, AddPhotoMenu, CLIPBOARD_OPTION } from '@/photos/components/AddPhotoMenu';
 import { PhotoStream } from '@/photos/components/PhotoStream';
 import { SELECTION_BAR_HEIGHT, type SelectionAction, SelectionBar } from '@/photos/components/SelectionBar';
 import { pickAndAdd } from '@/photos/pickAndAdd';
 import { remainingMessage } from '@/photos/pending';
 import { confirmAndHidePhotos } from '@/photos/hidePhotos';
 import { usePhotosContext } from '@/photos/PhotosContext';
+import { useClipboardHasImage } from '@/photos/useClipboardHasImage';
 import {
   type BatchCallbacks,
   canSharePhotos,
@@ -43,6 +44,7 @@ const ADD_LABELS: Record<PhotoSource, string> = {
   camera: 'Add from camera',
   library: 'Add from photo library',
   files: 'Add from files',
+  clipboard: 'Add from clipboard',
 };
 
 type MenuChoice = PhotoSource | 'select';
@@ -73,6 +75,7 @@ export default function Photos() {
   const { setTabBarHidden } = useTabBar();
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState(false);
+  const [clipboardHasImage, checkClipboard] = useClipboardHasImage();
   // The ids picked in selection mode, or null outside it.
   const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -140,11 +143,13 @@ export default function Photos() {
   const notice = remainingMessage(remainingToday);
   const hasPhotos = !!photos && photos.length > 0;
 
-  const addOptions: AddOption<MenuChoice>[] = ADD_OPTIONS.map((option) => ({
-    ...option,
-    label: ADD_LABELS[option.source],
-    disabled: !canAdd,
-  }));
+  const addOptions: AddOption<MenuChoice>[] = [...ADD_OPTIONS, ...(clipboardHasImage ? [CLIPBOARD_OPTION] : [])].map(
+    (option) => ({
+      ...option,
+      label: ADD_LABELS[option.source],
+      disabled: !canAdd,
+    }),
+  );
   const selectOption: AddOption<MenuChoice> = {
     source: 'select',
     label: 'Select photos',
@@ -206,7 +211,12 @@ export default function Photos() {
                     </Pressable>
                   ) : location ? (
                     <Pressable
-                      onPress={() => setMenu(true)}
+                      onPress={() => {
+                        // Android can refuse clipboard access just as the app comes back to the
+                        // front, so the check made then may have missed the image.
+                        checkClipboard();
+                        setMenu(true);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel="Photo options"
                       hitSlop={8}
