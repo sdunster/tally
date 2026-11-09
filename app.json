@@ -78,7 +78,7 @@
         {
           "photosPermission": false,
           "savePhotosPermission": "Allow Tally to save photos to your library.",
-          "granularPermissions": ["photo"]
+          "granularPermissions": []
         }
       ],
       "expo-task-manager",
