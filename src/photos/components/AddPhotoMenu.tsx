@@ -25,6 +25,13 @@ export const ADD_OPTIONS: AddOption[] = [
   { source: 'files', label: 'Choose file', icon: 'folder-open', sf: 'folder' },
 ];
 
+export const CLIPBOARD_OPTION: AddOption = {
+  source: 'clipboard',
+  label: 'Paste from clipboard',
+  icon: 'clipboard',
+  sf: 'doc.on.clipboard',
+};
+
 // A bottom sheet of ways to add photos: the same on iOS and Android, where an action sheet
 // holds fewer buttons. Choosing closes the sheet and calls onChoose once it has gone: on iOS
 // a picker presented while the sheet is still dismissing never appears. `options` adds to or

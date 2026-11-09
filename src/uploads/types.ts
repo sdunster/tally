@@ -67,7 +67,7 @@ export type PhotoMetadata = {
   cameraModel?: string;
 };
 
-export type PhotoSource = 'camera' | 'library' | 'files';
+export type PhotoSource = 'camera' | 'library' | 'files' | 'clipboard';
 
 export type PhotoMimeType = 'image/jpeg' | 'image/heic' | 'image/webp';
 
