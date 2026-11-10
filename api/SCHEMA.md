@@ -1,0 +1,56 @@
+# Database schema
+
+DynamoDB, one table per entity, named `{DB_PREFIX}_{name}`. `src/bin/local-tables.rs` is the list of tables and indexes. Optional attributes are omitted rather than stored as Null.
+
+Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_log`, `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, so a migration can copy them. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
+
+## Who can use what
+
+```
+instance 1─* location 1─* location_member *─1 person *─1 user
+                instance 1─* person
+```
+
+A user has at most one person per instance, and a person belongs to locations only in that instance. A location is in exactly one instance, so a request naming a location names its instance too. OAuth tokens belong to the user and span instances.
+
+### `instance`
+
+`id` (PK), `name`, `created_at`, `updated_at`. NSW SES has the fixed ID `nsw-ses` (`cli seed-nsw-ses`).
+
+### `user`
+
+The sign-in account. Passkeys and OAuth grants are bound to it.
+
+`id` (PK), `email`, `email_key` (normalised; GSI `email_key-index`), `enabled`, `super`, `is_dev`, `created_at`, `updated_at`.
+
+Rows with an `id` of `email#<email_key>` have no other attributes. They exist only to reserve an email: `create_user` writes one in the same transaction as the user.
+
+### `person`
+
+A user within an instance: the name they entered, and later any other contact details they add. Everything recorded as done by someone (`created_by`, assignees, notification inboxes) is a person ID.
+
+`id` (PK), `user_id` (GSI `user_id-index`), `instance_id`, `name`, `created_at`, `updated_at`, `deleted`.
+
+Rows with an `id` of `user_instance#<user_id>#<instance_id>` reserve the user's one person in that instance, as the `email#` rows do.
+
+### `location`
+
+A unit: a name typed in by a person, and its settings.
+
+`id` (PK), `instance_id` (GSI `instance_id-index`), `name`, `enabled`, `created_at`, `updated_at`, and `sop_note_*`, the note linked as the unit's SOP for each Tally screen.
+
+### `location_member`
+
+Who belongs to a location. `user_id` and `instance_id` are copied from the person, so one query finds everything a user can use; this is read on every request.
+
+`location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `role` (`ADMIN` or `MEMBER`), `created_at`, `updated_at`.
+
+### `location_invite`
+
+An emailed invitation. `id` is the SHA-256 of the token in the link, so the token is never stored. See `src/invites.rs`.
+
+`id` (PK), `location_id` (GSI `location_id-index`), `instance_id`, `email`, `email_key` (GSI `email_key-index`), `role`, `invited_by_person_id`, `created_at`, `expires_at` (TTL).
+
+## Sign-in state
+
+`login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) as in SESLogin.

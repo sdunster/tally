@@ -1,0 +1,139 @@
+//! Operator commands for what has no UI yet: instances, the first super user, and the
+//! photo sweep the deployed scheduler runs.
+
+use anyhow::{Result, anyhow};
+use clap::{Parser, Subcommand};
+
+use tally_api::db::{self, Handler as _};
+use tally_api::dynamodb;
+
+/// The fixed ID of the NSW SES instance, which later migrations refer to.
+const NSW_SES_INSTANCE_ID: &str = "nsw-ses";
+
+#[derive(Parser)]
+struct Cli {
+    /// Table prefix, e.g. `tally_test`.
+    #[arg(long, env = "DB_PREFIX")]
+    db_prefix: String,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Create the NSW SES instance, if it doesn't exist.
+    SeedNswSes,
+    /// Create an instance with a generated ID.
+    CreateInstance { name: String },
+    /// Create a location. Its first Admin is invited through GraphQL (`createLocation`)
+    /// or added by `add-member`.
+    CreateLocation { instance_id: String, name: String },
+    /// Create a user and mark them a super user, or promote an existing one.
+    MakeSuper { email: String },
+    /// Add a user to a location as an Admin, without an invite, naming them if new to the
+    /// instance.
+    AddMember {
+        email: String,
+        location_id: String,
+        name: String,
+    },
+    /// Soft-delete photos past their lifetime.
+    SweepPhotos {
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tally_api::load_cli_env();
+    tracing_subscriber::fmt::init();
+    let cli = Cli::parse();
+    let db = dynamodb::Handler::new(&cli.db_prefix, false).await;
+    match cli.command {
+        Command::SeedNswSes => {
+            let existing = db.get_instances(&[NSW_SES_INSTANCE_ID]).await?;
+            if existing.into_iter().flatten().next().is_some() {
+                println!("{NSW_SES_INSTANCE_ID} already exists");
+            } else {
+                let instance = db
+                    .create_instance(Some(NSW_SES_INSTANCE_ID), "NSW SES")
+                    .await?;
+                println!("created {}", instance.id);
+            }
+        }
+        Command::CreateInstance { name } => {
+            println!("{}", db.create_instance(None, &name).await?.id);
+        }
+        Command::CreateLocation { instance_id, name } => {
+            db.get_instances(std::slice::from_ref(&instance_id))
+                .await?
+                .into_iter()
+                .flatten()
+                .next()
+                .ok_or_else(|| anyhow!("No instance {instance_id}"))?;
+            println!("{}", db.create_location(&instance_id, &name).await?.id);
+        }
+        Command::MakeSuper { email } => {
+            let id = match db.get_user_id_by_email(&email).await? {
+                Some(id) => id,
+                None => db.create_user(&email, true).await?.id,
+            };
+            db.update_user(
+                &id,
+                db::UserUpdate {
+                    is_super: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            println!("{id} is a super user");
+        }
+        Command::AddMember {
+            email,
+            location_id,
+            name,
+        } => {
+            let location = db
+                .get_locations(std::slice::from_ref(&location_id))
+                .await?
+                .into_iter()
+                .flatten()
+                .next()
+                .ok_or_else(|| anyhow!("No location {location_id}"))?;
+            let user_id = match db.get_user_id_by_email(&email).await? {
+                Some(id) => id,
+                None => db.create_user(&email, false).await?.id,
+            };
+            let existing = db
+                .list_persons_for_user(&user_id)
+                .await?
+                .into_iter()
+                .find(|p| p.instance_id == location.instance_id);
+            let person = match existing {
+                Some(person) => person,
+                None => {
+                    db.create_person(&user_id, &location.instance_id, &name)
+                        .await?
+                }
+            };
+            let now = tally_api::clock::now_sec();
+            db.put_location_member(&db::LocationMember {
+                location_id: location.id,
+                person_id: person.id.clone(),
+                user_id,
+                instance_id: location.instance_id,
+                role: db::LocationRole::Admin,
+                created_at: now,
+                updated_at: now,
+            })
+            .await?;
+            println!("added person {}", person.id);
+        }
+        Command::SweepPhotos { dry_run } => {
+            let report = tally_api::photos::sweep(&db, tally_api::clock::now_sec(), dry_run).await?;
+            println!("{report:?}");
+        }
+    }
+    Ok(())
+}

@@ -80,7 +80,7 @@
     "format:check": "prettier --check .",
     "test": "jest",
     "test:watch": "jest --watch",
-    "prepare": "husky",
+    "prepare": "cd .. && husky app/.husky",
     "postinstall": "patch-package"
   },
   "private": true,
