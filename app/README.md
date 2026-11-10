@@ -64,7 +64,7 @@ Tally signs in to its own API (`tally.sdunster.com`, in `api/`) unless you're a 
 
 ### Instance features
 
-Some parts of Tally only exist for some instances: **Sign in** (`SIGN_IN`), **WiFi** (`WIFI`) and the member directory in Contacts (`CONTACT_SYNC`). The API lists the ones the user's instance turns on in `tallyViewer.instance.features` (set with `setInstanceFeatures` or `cli set-instance-features`), and `src/instance/` keeps them on the device. An app whose `feature` (in `src/apps/registry.ts`) is off is left out of More and the tab bar, WiFi isn't downloaded, and with no directory Contacts shows only on-call and shared contacts, deletes any directory already on the device and has no Offline Data in Profile. A feature counts as off until it's known, so nothing appears and then vanishes. The SESLogin environments have every feature.
+Some parts of Tally only exist for some instances: **Sign in** (`SIGN_IN`), **WiFi** (`WIFI`) and the member and unit directories (`CONTACT_SYNC`), which are in Contacts and **Units**. The API lists the ones the user's instance turns on in `tallyViewer.instance.features` (set with `setInstanceFeatures` or `cli set-instance-features`), and `src/instance/` keeps them on the device. An app whose `feature` (in `src/apps/registry.ts`) is off is left out of More and the tab bar (Units goes with `CONTACT_SYNC`, since its list comes from the same sync), WiFi isn't downloaded, and with no directory Contacts shows only on-call and shared contacts, deletes any directory already on the device and has no Offline Data in Profile. A feature counts as off until it's known, so nothing appears and then vanishes. The SESLogin environments have every feature.
 
 ### Trying the UI without SESLogin
 

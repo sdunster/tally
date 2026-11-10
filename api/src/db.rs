@@ -102,7 +102,7 @@ pub enum InstanceFeature {
     SignIn,
     /// The unit's WiFi networks (the WiFi app).
     Wifi,
-    /// Downloading the member directory into Contacts.
+    /// Downloading the member and unit directories into Contacts and Units.
     ContactSync,
 }
 
