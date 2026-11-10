@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 
 import { HIDE_UNBUILT_APPS } from '@/flags';
+import type { InstanceFeature } from '@/instance/features';
 
 export type MiniApp = {
   id: string;
@@ -16,6 +17,8 @@ export type MiniApp = {
   href?: Href;
   // Apps that can sit in the tab bar. That group's folder name must list `(<id>)` for each.
   tab?: { sf: SFSymbol | { default: SFSymbol; selected: SFSymbol }; md: AndroidSymbol };
+  // Shown only when the user's instance turns this on.
+  feature?: InstanceFeature;
 };
 
 // The tools Tally will grow into. Apps with a screen or href work; the rest are placeholders.
@@ -27,6 +30,7 @@ export const apps: MiniApp[] = [
     color: '#2F9E44',
     screen: 'signin',
     tab: { sf: { default: 'clock', selected: 'clock.fill' }, md: 'schedule' },
+    feature: 'SIGN_IN',
   },
   {
     id: 'contacts',
@@ -119,7 +123,7 @@ export const apps: MiniApp[] = [
     screen: 'agendas',
     tab: { sf: { default: 'list.clipboard', selected: 'list.clipboard.fill' }, md: 'assignment' },
   },
-  { id: 'wifi', name: 'WiFi', icon: 'wifi', color: '#3B5BDB', screen: 'wifi' },
+  { id: 'wifi', name: 'WiFi', icon: 'wifi', color: '#3B5BDB', screen: 'wifi', feature: 'WIFI' },
   {
     id: 'units',
     name: 'Units',
@@ -136,6 +140,11 @@ export const apps: MiniApp[] = [
 export const moreApps = HIDE_UNBUILT_APPS ? apps.filter((app) => app.screen || app.href) : apps;
 
 export const tabApps = apps.filter((app) => app.screen && app.tab);
+
+// Leaves out apps the user's instance doesn't turn on.
+export function enabledApps(list: MiniApp[], has: (feature: InstanceFeature) => boolean): MiniApp[] {
+  return list.filter((app) => !app.feature || has(app.feature));
+}
 
 export function findApp(id: string): MiniApp | undefined {
   return apps.find((app) => app.id === id);

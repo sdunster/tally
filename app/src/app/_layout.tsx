@@ -13,6 +13,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
+import { InstanceFeaturesProvider } from '@/instance/InstanceFeaturesContext';
 import { LocateProvider } from '@/locate/LocateContext';
 import { screenshotRoute } from '@/mocks/screenshots';
 import '@/locate/task';
@@ -72,23 +73,25 @@ export default function RootLayout() {
       <KeyboardProvider>
         <ThemeProvider value={theme}>
           <AuthProvider>
-            <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
-              <ContactsProvider>
-                <UnitsProvider>
-                  <LocateProvider>
-                    <TabBarProvider>
-                      <WifiProvider>
-                        <NotificationsProvider>
-                          <SopNotesProvider>
-                            <RootStack />
-                          </SopNotesProvider>
-                        </NotificationsProvider>
-                      </WifiProvider>
-                    </TabBarProvider>
-                  </LocateProvider>
-                </UnitsProvider>
-              </ContactsProvider>
-            </SQLiteProvider>
+            <InstanceFeaturesProvider>
+              <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
+                <ContactsProvider>
+                  <UnitsProvider>
+                    <LocateProvider>
+                      <TabBarProvider>
+                        <WifiProvider>
+                          <NotificationsProvider>
+                            <SopNotesProvider>
+                              <RootStack />
+                            </SopNotesProvider>
+                          </NotificationsProvider>
+                        </WifiProvider>
+                      </TabBarProvider>
+                    </LocateProvider>
+                  </UnitsProvider>
+                </ContactsProvider>
+              </SQLiteProvider>
+            </InstanceFeaturesProvider>
           </AuthProvider>
           <StatusBar style="auto" />
         </ThemeProvider>

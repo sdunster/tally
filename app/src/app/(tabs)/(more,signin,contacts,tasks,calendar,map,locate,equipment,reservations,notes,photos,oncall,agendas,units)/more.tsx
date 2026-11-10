@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { moreApps, type MiniApp } from '@/apps/registry';
+import { enabledApps, moreApps, type MiniApp } from '@/apps/registry';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import { useTabBar } from '@/tabs/TabBarContext';
 import { usePalette } from '@/theme/useTheme';
 
@@ -13,6 +14,7 @@ export default function More() {
   const { width } = useWindowDimensions();
   const tile = Math.min(76, (width - 32) / COLUMNS - 36);
   const { slots, openApp, pinApp, removeApp } = useTabBar();
+  const { has } = useInstanceFeatures();
 
   const onPress = (app: MiniApp) => {
     if (app.screen || app.href) {
@@ -56,7 +58,7 @@ export default function More() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.grid}
       contentInsetAdjustmentBehavior="automatic"
-      data={moreApps}
+      data={enabledApps(moreApps, has)}
       numColumns={COLUMNS}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={

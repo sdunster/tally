@@ -495,6 +495,24 @@ enum ImageVariant {
 	FULL
 }
 
+"""
+An optional part of Tally, off unless an instance turns it on.
+"""
+enum InstanceFeature {
+	"""
+	Signing in and out of a unit (the Sign in app).
+	"""
+	SIGN_IN
+	"""
+	The unit's WiFi networks (the WiFi app).
+	"""
+	WIFI
+	"""
+	Downloading the member directory into Contacts.
+	"""
+	CONTACT_SYNC
+}
+
 type Location {
 	id: ID!
 	name: String!
@@ -841,6 +859,10 @@ type MutationRoot {
 	Create an instance. Super users only.
 	"""
 	createInstance(name: String!): TallyInstance!
+	"""
+	Replace the optional parts of Tally an instance turns on. Super users only.
+	"""
+	setInstanceFeatures(instanceId: ID!, features: [InstanceFeature!]!): TallyInstance!
 	"""
 	Create a location in an instance and invite its first Admin. Super users only.
 	"""
@@ -1725,6 +1747,11 @@ input TallyAuthorizationInput {
 type TallyInstance {
 	id: ID!
 	name: String!
+	"""
+	The optional parts of Tally turned on for this instance, which a client offers
+	only when listed.
+	"""
+	features: [InstanceFeature!]!
 }
 
 """
@@ -1962,6 +1989,10 @@ type TallyViewer {
 	Whether the user is a developer, so Tally offers them its environment picker.
 	"""
 	isDev: Boolean!
+	"""
+	The chosen instance, with its features; null if the user belongs nowhere.
+	"""
+	instance: TallyInstance
 	"""
 	The instances the user has access to, by name. A client offering a choice shows
 	this when there is more than one.

@@ -393,6 +393,13 @@ impl TryInto<db::Instance> for Item {
             name: self
                 .string_field("name")?
                 .ok_or_else(|| anyhow!("Instance missing name"))?,
+            // Unknown names are skipped rather than failing the row, so rolling the API
+            // back past a new feature doesn't break every request that reads instances.
+            features: self
+                .string_list_field("features")?
+                .iter()
+                .filter_map(|f| db::InstanceFeature::parse(f))
+                .collect(),
             created_at: self
                 .i64_field("created_at")?
                 .ok_or_else(|| anyhow!("Instance missing created_at"))?
@@ -2016,6 +2023,7 @@ impl db::Handler for Handler {
         let row = db::Instance {
             id: id.map_or_else(new_id, str::to_string),
             name: name.to_string(),
+            features: Default::default(),
             created_at: now,
             updated_at: now,
         };
@@ -2049,6 +2057,42 @@ impl db::Handler for Handler {
             self.client.scan().table_name(self.table_name("instance"))
         })
         .await
+    }
+
+    async fn set_instance_features(
+        &self,
+        id: &str,
+        features: &std::collections::BTreeSet<db::InstanceFeature>,
+    ) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let names: Vec<String> = features.iter().map(|f| f.as_str().to_string()).collect();
+        let now = AttributeValue::N(crate::clock::now_sec().to_string());
+        let base = self
+            .client
+            .update_item()
+            .table_name(self.table_name("instance"))
+            .key("id", AttributeValue::S(id.to_string()))
+            .condition_expression("attribute_exists(id)")
+            .expression_attribute_values(":updated_at", now)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let req = match string_list_value(&names) {
+            Some(list) => base
+                .update_expression("SET features = :features, updated_at = :updated_at")
+                .expression_attribute_values(":features", list),
+            None => base.update_expression("SET updated_at = :updated_at REMOVE features"),
+        };
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| map_update_err(e, format!("Instance {id} not found")))?;
+        record_capacity(
+            "set_instance_features",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
     }
 
     // ── Users and people ──────────────────────────────────────────────────────

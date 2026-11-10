@@ -80,6 +80,9 @@ pub trait HasID {
 pub struct Instance {
     pub id: String,
     pub name: String,
+    /// The optional parts of Tally turned on for this instance. Stored as the
+    /// `features` list; absent means none.
+    pub features: std::collections::BTreeSet<InstanceFeature>,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -87,6 +90,38 @@ pub struct Instance {
 impl HasID for Instance {
     fn id(&self) -> &str {
         &self.id
+    }
+}
+
+/// A part of Tally an instance can turn on. All are off for a new instance. The API
+/// doesn't serve these itself (they came from SESLogin, NSW SES's attendance system), so
+/// the flag tells the app whether to offer them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum InstanceFeature {
+    /// Signing in and out of a unit (the Sign in app).
+    SignIn,
+    /// The unit's WiFi networks (the WiFi app).
+    Wifi,
+    /// Downloading the member directory into Contacts.
+    ContactSync,
+}
+
+impl InstanceFeature {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            InstanceFeature::SignIn => "SIGN_IN",
+            InstanceFeature::Wifi => "WIFI",
+            InstanceFeature::ContactSync => "CONTACT_SYNC",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "SIGN_IN" => Some(InstanceFeature::SignIn),
+            "WIFI" => Some(InstanceFeature::Wifi),
+            "CONTACT_SYNC" => Some(InstanceFeature::ContactSync),
+            _ => None,
+        }
     }
 }
 
@@ -1783,6 +1818,12 @@ pub trait Handler: Sync {
         ids: &[T],
     ) -> impl Future<Output = Result<Vec<Option<Instance>>>> + Send;
     fn list_instances(&self) -> impl Future<Output = Result<Vec<Instance>>> + Send;
+    /// Replaces the instance's features. `NotFound` if there's no such instance.
+    fn set_instance_features(
+        &self,
+        id: &str,
+        features: &std::collections::BTreeSet<InstanceFeature>,
+    ) -> impl Future<Output = Result<()>> + Send;
 
     // ── Users and people ──────────────────────────────────────────────────────
 

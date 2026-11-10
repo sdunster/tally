@@ -3,9 +3,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, useWindowDimensions } from 'react-native';
 
-import { findApp, tabApps, type MiniApp } from '@/apps/registry';
+import { enabledApps, findApp, tabApps, type MiniApp } from '@/apps/registry';
 import { useAuth } from '@/auth/AuthContext';
 import { HIDE_FEED } from '@/flags';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 
 import { clearAllUsage, clearTabBar, clearUsage, readTabBar, writeSlots, writeUsage } from './db';
 import { nextSlots, pin, sameSlots, slotCount, visit, type Slot, type Usage } from './slots';
@@ -13,8 +14,6 @@ import { nextSlots, pin, sameSlots, slotCount, visit, type Slot, type Usage } fr
 // Automatic slots are only reconsidered at launch and when coming back to the app after
 // this long, never while it's in use.
 const RECONSIDER_AFTER_MS = 4 * 60 * 60 * 1000;
-
-const ELIGIBLE = tabApps.map((app) => app.id);
 
 type TabBarContextValue = {
   // The apps after Feed and before More, or null until loaded.
@@ -50,6 +49,9 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
   const count = slotCount(Platform.OS, width, !HIDE_FEED);
   const segments = useSegments() as string[];
   const focused = segments[0] === '(tabs)' ? segments[1]?.replace(/^\((.*)\)$/, '$1') : undefined;
+  // Apps the instance doesn't turn on can't have a tab; a change here re-fits the slots.
+  const { has } = useInstanceFeatures();
+  const eligible = useMemo(() => enabledApps(tabApps, has).map((app) => app.id), [has]);
 
   const [slots, setSlotsState] = useState<Slot[] | null>(null);
   const [tabBarHidden, setTabBarHidden] = useState(false);
@@ -78,14 +80,14 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
         nextSlots({
           slots: current,
           count,
-          eligible: ELIGIBLE,
+          eligible,
           usage: usage.current,
           now: Date.now(),
           keep: focusedRef.current,
           swap,
         }),
       ),
-    [commit, count],
+    [commit, count, eligible],
   );
 
   useEffect(() => {
@@ -148,8 +150,8 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
 
   // Switching to an app's tab is a visit.
   useEffect(() => {
-    if (focused && ELIGIBLE.includes(focused)) recordVisit(focused);
-  }, [focused, recordVisit]);
+    if (focused && eligible.includes(focused)) recordVisit(focused);
+  }, [focused, eligible, recordVisit]);
 
   const openApp = useCallback(
     (app: MiniApp) => {
@@ -185,14 +187,14 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
       const next = nextSlots({
         slots: slotsRef.current.filter((slot) => slot.app !== id),
         count,
-        eligible: ELIGIBLE.filter((app) => app !== id),
+        eligible: eligible.filter((app) => app !== id),
         usage: usage.current,
         now: Date.now(),
         swap: false,
       });
       commit(next);
     },
-    [commit, count, db],
+    [commit, count, db, eligible],
   );
 
   // From the Edit screen. Fitted to the current number of slots, in case that changed while
@@ -200,19 +202,19 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
   const setSlots = useCallback(
     (next: Slot[]) => {
       if (!slotsRef.current) return;
-      commit(nextSlots({ slots: next, count, eligible: ELIGIBLE, usage: usage.current, now: Date.now(), swap: false }));
+      commit(nextSlots({ slots: next, count, eligible, usage: usage.current, now: Date.now(), swap: false }));
     },
-    [commit, count],
+    [commit, count, eligible],
   );
 
   const automaticSlots = useCallback(
-    () => nextSlots({ slots: [], count, eligible: ELIGIBLE, usage: usage.current, now: Date.now(), swap: false }),
-    [count],
+    () => nextSlots({ slots: [], count, eligible, usage: usage.current, now: Date.now(), swap: false }),
+    [count, eligible],
   );
 
   const defaultSlots = useCallback(
-    () => nextSlots({ slots: [], count, eligible: ELIGIBLE, usage: {}, now: Date.now(), swap: false }),
-    [count],
+    () => nextSlots({ slots: [], count, eligible, usage: {}, now: Date.now(), swap: false }),
+    [count, eligible],
   );
 
   const forgetUsage = useCallback(() => {

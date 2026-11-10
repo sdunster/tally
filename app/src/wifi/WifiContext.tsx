@@ -6,6 +6,7 @@ import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { deleteItem, getItem, setItem } from '@/auth/storage';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import { mockWifiApi } from '@/mocks/wifi';
 
 import { createWifiApi } from './api';
@@ -40,6 +41,7 @@ const LAUNCH_DELAY_MS = 10 * 1000;
 export function WifiProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { status, getAccessToken } = useAuth();
+  const enabled = useInstanceFeatures().has('WIFI');
   const api = useMemo(
     () => (mockAuth ? mockWifiApi : createWifiApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
@@ -101,7 +103,8 @@ export function WifiProvider({ children }: { children: ReactNode }) {
         });
       return;
     }
-    if (status !== 'signedIn') return;
+    // Nothing to download when the instance doesn't have WiFi.
+    if (status !== 'signedIn' || !enabled) return;
     let cancelled = false;
     checkedAt.current = getItem(CHECKED_KEY)
       .then((raw) => (raw ? Number(raw) : null))
@@ -126,7 +129,7 @@ export function WifiProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [status, db, refreshIfStale]);
+  }, [status, enabled, db, refreshIfStale]);
 
   const value = useMemo(
     () => ({ networks, error, refreshing, refresh, refreshIfStale }),

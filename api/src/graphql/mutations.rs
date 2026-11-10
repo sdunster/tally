@@ -15,7 +15,7 @@ use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
 use super::map::{self, MapLayer, MapPin, MapPinType};
 use super::meetings::{self, Meeting};
-use super::membership::{self, LocationRoleInput, PendingInvite, TallyInstance};
+use super::membership::{self, InstanceFeature, LocationRoleInput, PendingInvite, TallyInstance};
 use super::notes::{self, Note, NoteFolder};
 use super::notifications::{self, MarkNotificationsReadPayload};
 use super::on_call::{self, OnCallRole};
@@ -133,6 +133,16 @@ impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot
     #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
     async fn create_instance(&self, name: String) -> Result<TallyInstance> {
         membership::create_instance(self.app.as_ref(), &name).await
+    }
+
+    /// Replace the optional parts of Tally an instance turns on. Super users only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn set_instance_features(
+        &self,
+        instance_id: ID,
+        features: Vec<InstanceFeature>,
+    ) -> Result<TallyInstance> {
+        membership::set_instance_features(self.app.as_ref(), &instance_id, features).await
     }
 
     /// Create a location in an instance and invite its first Admin. Super users only.
