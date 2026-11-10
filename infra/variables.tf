@@ -16,6 +16,12 @@ variable "github_repo" {
   default     = "sdunster/tally"
 }
 
+variable "github_repo_immutable" {
+  description = "The same repo in GitHub's immutable OIDC subject form, `owner@<owner id>/name@<repo id>` (the `sub_claim_prefix` from GET /repos/{repo}/actions/oidc/customization/sub, without `repo:`)."
+  type        = string
+  default     = "sdunster@964295/tally@1429108617"
+}
+
 variable "db_prefix" {
   description = "DynamoDB table name prefix (tables are `<prefix>_<name>`). `tally_prod` is what the API treats as production (api/src/environment.rs)."
   type        = string
