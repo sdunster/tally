@@ -11,7 +11,7 @@ variable "domain" {
 }
 
 variable "github_repo" {
-  description = "`owner/name` of the repo whose main-branch pushes may deploy (github.tf)."
+  description = "`owner/name` of the repo whose prod-branch pushes may deploy (github.tf)."
   type        = string
   default     = "sdunster/tally"
 }
