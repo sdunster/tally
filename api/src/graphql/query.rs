@@ -1,0 +1,281 @@
+use anyhow::Result;
+use async_graphql::{Context, ID, Object};
+use std::sync::Arc;
+
+use crate::app::{App, HasDb, HasStorage};
+use crate::db;
+
+use super::agenda_items::{self, AgendaItem};
+use super::auth::{AuthGuard, AuthRequirement};
+use super::calendar::{self, CalendarEvent};
+use super::equipment::{self, Equipment};
+use super::location_share::{self, LocationShare};
+use super::map::{self, MapPin};
+use super::meetings::{self, Meeting};
+use super::membership::{self, TallyInvite, TallyInstance};
+use super::notes::{self, Note};
+use super::notifications::{self, NotificationConnection};
+use super::on_call::{self, OnCallRole};
+use super::reservations::{self, EquipmentReservation};
+use super::shared_contacts::{self, SharedContact};
+use super::tally::{self, TallyViewer};
+use super::tasks::{self, Task};
+
+/// Someone Tally knows by name: a user's identity within one instance.
+pub struct Person<A: App + HasDb + Send + Sync> {
+    pub(super) rec: db::Person,
+    _marker: std::marker::PhantomData<A>,
+}
+
+impl<A: App + HasDb + Send + Sync> Person<A> {
+    pub fn new(rec: db::Person) -> Self {
+        Self {
+            rec,
+            _marker: Default::default(),
+        }
+    }
+}
+
+impl<A: App + HasDb + Send + Sync> Clone for Person<A> {
+    fn clone(&self) -> Self {
+        Self::new(self.rec.clone())
+    }
+}
+
+#[Object]
+impl<A: App + HasDb + Send + Sync + 'static> Person<A> {
+    async fn id(&self) -> ID {
+        ID(self.rec.id.clone())
+    }
+
+    /// The name they entered.
+    async fn name(&self) -> &str {
+        &self.rec.name
+    }
+
+    /// The first word of `name`, for clients that show names in two parts.
+    async fn first_name(&self) -> &str {
+        tally::split_name(&self.rec.name).0
+    }
+
+    /// The rest of `name` after its first word.
+    async fn last_name(&self) -> &str {
+        tally::split_name(&self.rec.name).1
+    }
+
+    async fn instance_id(&self) -> ID {
+        ID(self.rec.instance_id.clone())
+    }
+}
+
+/// A unit, as other Tally types link to it.
+pub struct Location<A: App + HasDb + Send + Sync> {
+    pub(super) rec: db::Location,
+    _marker: std::marker::PhantomData<A>,
+}
+
+impl<A: App + HasDb + Send + Sync> Location<A> {
+    pub fn new(rec: db::Location) -> Self {
+        Self {
+            rec,
+            _marker: Default::default(),
+        }
+    }
+}
+
+impl<A: App + HasDb + Send + Sync> Clone for Location<A> {
+    fn clone(&self) -> Self {
+        Self::new(self.rec.clone())
+    }
+}
+
+#[Object]
+impl<A: App + HasDb + Send + Sync + 'static> Location<A> {
+    async fn id(&self) -> ID {
+        ID(self.rec.id.clone())
+    }
+
+    async fn name(&self) -> &str {
+        &self.rec.name
+    }
+
+    async fn instance_id(&self) -> ID {
+        ID(self.rec.instance_id.clone())
+    }
+}
+
+pub struct QueryRoot<A: App + HasDb + Send + Sync> {
+    _marker: std::marker::PhantomData<A>,
+}
+
+impl<A: App + HasDb + Send + Sync> QueryRoot<A> {
+    pub fn new() -> Self {
+        Self {
+            _marker: Default::default(),
+        }
+    }
+}
+
+impl<A: App + HasDb + Send + Sync> Default for QueryRoot<A> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[Object]
+impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
+    /// Every instance, for a super user managing them.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn instances(&self, ctx: &Context<'_>) -> Result<Vec<TallyInstance>> {
+        membership::instances::<A>(ctx).await
+    }
+
+    /// What an invite link is for, and whether accepting it will need a name. Open to
+    /// anyone holding the link: it is how someone with no account starts.
+    async fn tally_invite(&self, ctx: &Context<'_>, token: String) -> Result<Option<TallyInvite>> {
+        membership::invite::<A>(ctx, &token).await
+    }
+
+    /// The member signed in to Tally, and the units they can use there. Tally members
+    /// only; see `graphql::tally`.
+    async fn tally_viewer(&self, ctx: &Context<'_>,
+        instance_id: Option<ID>,
+    ) -> Result<TallyViewer<A>> {
+        tally::viewer(ctx, instance_id.as_ref().map(|id| id.as_str())).await
+    }
+
+    /// One unit's shared Tally tools — tasks, notes, map, calendar, equipment, on call
+    /// and who is sharing their position. Tally members only, at a unit they can use.
+    async fn tally_location(&self, ctx: &Context<'_>, id: ID) -> Result<tally::TallyLocation<A>> {
+        tally::location(ctx, &id).await
+    }
+
+    /// One task, open or completed; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn task(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Task<A>>> {
+        tasks::task(ctx, &id).await
+    }
+
+    /// One note; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn note(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Note<A>>> {
+        notes::note(ctx, &id).await
+    }
+
+    /// One piece of equipment; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn equipment(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Equipment<A>>> {
+        equipment::equipment(ctx, &id).await
+    }
+
+    /// One equipment reservation; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn equipment_reservation(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+    ) -> Result<Option<EquipmentReservation<A>>> {
+        reservations::reservation(ctx, &id).await
+    }
+
+    /// One map pin; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn map_pin(&self, ctx: &Context<'_>, id: ID) -> Result<Option<MapPin<A>>> {
+        map::map_pin(ctx, &id).await
+    }
+
+    /// One calendar event; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn calendar_event(&self, ctx: &Context<'_>, id: ID) -> Result<Option<CalendarEvent<A>>> {
+        calendar::calendar_event(ctx, &id).await
+    }
+
+    /// One meeting (Agendas); null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn meeting(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Meeting<A>>> {
+        meetings::meeting(ctx, &id).await
+    }
+
+    /// One agenda item (Agendas topic); null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn agenda_item(&self, ctx: &Context<'_>, id: ID) -> Result<Option<AgendaItem<A>>> {
+        agenda_items::agenda_item(ctx, &id).await
+    }
+
+    /// The caller's own location share while it still shows (until 7 minutes after its
+    /// latest position); null otherwise.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn my_location_share(&self, ctx: &Context<'_>) -> Result<Option<LocationShare<A>>> {
+        location_share::my_location_share(ctx).await
+    }
+
+    /// The caller's in-app notifications, newest first. `unreadOnly` lists just the ones
+    /// not yet read. At most 200 per page, 50 by default; a notification about a location
+    /// the caller can no longer access is left out.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn my_notifications(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+        unread_only: Option<bool>,
+        instance_id: Option<ID>,
+    ) -> Result<NotificationConnection> {
+        notifications::my_notifications::<A>(
+            ctx,
+            first,
+            after,
+            unread_only,
+            instance_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+    }
+
+    /// How many notifications the caller has unread, counting no further than 100 (show
+    /// "99+" above 99).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn my_unread_notification_count(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: Option<ID>,
+    ) -> Result<i32> {
+        notifications::my_unread_notification_count::<A>(
+            ctx,
+            instance_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+    }
+
+    /// One on-call role; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn on_call_role(&self, ctx: &Context<'_>, id: ID) -> Result<Option<OnCallRole<A>>> {
+        on_call::on_call_role(ctx, &id).await
+    }
+
+    /// The statewide contacts added by hand (the SOC, the EAP, peer support, …), by name.
+    /// Every member signed in to Tally may read them; only super users change them. A
+    /// unit's own are `TallyLocation.sharedContacts`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn state_contacts(&self, ctx: &Context<'_>, instance_id: Option<ID>) -> Result<Vec<SharedContact<A>>> {
+        shared_contacts::state_contacts(ctx, instance_id.as_ref().map(|id| id.as_str())).await
+    }
+
+    /// One shared contact, a unit's or statewide; null if it does not exist or was
+    /// deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn shared_contact(&self, ctx: &Context<'_>, id: ID) -> Result<Option<SharedContact<A>>> {
+        shared_contacts::shared_contact(ctx, &id).await
+    }
+
+    /// Check the link the Tally sign-in page was opened with: a member sign-in client
+    /// and one of its redirects. Needs no sign-in.
+    async fn tally_sign_in_request(
+        &self,
+        ctx: &Context<'_>,
+        client_id: String,
+        redirect_uri: String,
+    ) -> Result<super::tally_sign_in::TallySignInRequest> {
+        let app = ctx.data_unchecked::<Arc<A>>();
+        super::tally_sign_in::sign_in_request(&**app, &client_id, &redirect_uri)
+    }
+}

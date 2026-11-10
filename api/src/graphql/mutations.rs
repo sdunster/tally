@@ -1,0 +1,1481 @@
+use anyhow::{Result, anyhow};
+use async_graphql::{Context, ID, MaybeUndefined, Object};
+use std::sync::Arc;
+
+use crate::app::{App, HasDb, HasMail, HasStorage};
+use crate::db::Handler as _;
+
+use super::agenda_items::{self, AgendaItem};
+use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};
+use super::auth::{AuthGuard, AuthRequirement};
+use super::calendar::{self, Calendar, CalendarColor, CalendarEvent, EventRepeat};
+use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
+use super::location_share::{self, LocationShare, LocationSharePositionInput};
+use super::map::{self, MapLayer, MapPin, MapPinType};
+use super::meetings::{self, Meeting};
+use super::membership::{self, LocationRoleInput, PendingInvite, TallyInstance};
+use super::notes::{self, Note, NoteFolder};
+use super::notifications::{self, MarkNotificationsReadPayload};
+use super::on_call::{self, OnCallRole};
+use super::photos::{self, Photo};
+use super::reservations::{self, EquipmentReservation};
+use super::shared_contacts::{self, SharedContact};
+use super::sop_notes;
+use super::tally::TallyLocation;
+use super::tasks::{self, Task, TaskList, TaskRecurrenceInput};
+
+#[derive(async_graphql::SimpleObject)]
+struct PasskeyChallenge {
+    challenge_id: String,
+    options_json: String,
+}
+
+pub struct MutationRoot<A: App + HasDb + HasMail + HasStorage + Send + Sync> {
+    pub(super) app: Arc<A>,
+}
+
+#[Object]
+impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot<A> {
+    /// Email an invitation to join a location. Admins only. Inviting the same email again
+    /// replaces the earlier link.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn invite_to_location(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        email: String,
+        #[graphql(default_with = "LocationRoleInput::Member")] role: LocationRoleInput,
+    ) -> Result<PendingInvite> {
+        membership::invite_to_location(ctx, self.app.as_ref(), &location_id, &email, role).await
+    }
+
+    /// Withdraw an invitation. Admins only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn revoke_location_invite(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        membership::revoke_invite(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Email a code to prove the inbox an invite link was sent to. Needs no sign-in.
+    async fn send_tally_invite_code(&self, token: String) -> Result<bool> {
+        crate::invites::send_code(self.app.as_ref(), &token).await?;
+        Ok(true)
+    }
+
+    /// Accept an invitation: `code` proves the inbox, and `name` is required when the
+    /// invite's `needsName` is true. Returns the location's name. Needs no sign-in.
+    async fn accept_tally_invite(
+        &self,
+        token: String,
+        code: String,
+        name: Option<String>,
+    ) -> Result<String> {
+        let location =
+            crate::invites::accept(self.app.db(), &token, &code, name.as_deref()).await?;
+        Ok(location.name)
+    }
+
+    /// Change someone's role at a location. Admins only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn set_location_member_role(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        person_id: ID,
+        role: LocationRoleInput,
+    ) -> Result<ID> {
+        membership::set_member_role(ctx, self.app.as_ref(), &location_id, &person_id, role).await
+    }
+
+    /// Remove someone from a location: an Admin removing anyone, or anyone leaving. A
+    /// location's last Admin can't be removed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn remove_location_member(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        person_id: ID,
+    ) -> Result<ID> {
+        membership::remove_member(ctx, self.app.as_ref(), &location_id, &person_id).await
+    }
+
+    /// Rename a location. Admins only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_location_name(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+    ) -> Result<ID> {
+        membership::update_location_name(ctx, self.app.as_ref(), &location_id, &name).await
+    }
+
+    /// Change the name the caller goes by in an instance. `instanceId` may be left out by
+    /// someone with only one.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_my_name(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: Option<ID>,
+        name: String,
+    ) -> Result<ID> {
+        membership::update_my_name(
+            ctx,
+            self.app.as_ref(),
+            instance_id.as_ref().map(|id| id.as_str()),
+            &name,
+        )
+        .await
+    }
+
+    /// Create an instance. Super users only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn create_instance(&self, name: String) -> Result<TallyInstance> {
+        membership::create_instance(self.app.as_ref(), &name).await
+    }
+
+    /// Create a location in an instance and invite its first Admin. Super users only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn create_location(
+        &self,
+        instance_id: ID,
+        name: String,
+        first_admin_email: String,
+    ) -> Result<ID> {
+        membership::create_location(self.app.as_ref(), &instance_id, &name, &first_admin_email)
+            .await
+    }
+
+    /// Email a Tally sign-in code, if that email can sign in to Tally (see
+    /// `tally_sign_in`). Always returns true to avoid email enumeration. Requires a
+    /// valid Cloudflare Turnstile token.
+    async fn request_tally_sign_in_code(
+        &self,
+        ctx: &Context<'_>,
+        email: String,
+        turnstile_token: String,
+    ) -> bool {
+        super::tally_sign_in::request_code(ctx, &*self.app, &email, &turnstile_token).await
+    }
+
+    /// Redeem a Tally sign-in code and authorize the app that opened the sign-in page,
+    /// returning the URL (its redirect, with `code` and `state`) to send the browser
+    /// to. Fails the same way for any wrong, expired or used-up code.
+    async fn complete_tally_sign_in(
+        &self,
+        email: String,
+        code: String,
+        request: crate::tally_sign_in::AuthorizationRequest,
+    ) -> Result<String> {
+        super::tally_sign_in::complete(&*self.app, &email, &code, request).await
+    }
+
+    /// Redeem a Tally sign-in code. With `canSavePasskey` (the browser can make a
+    /// passkey), someone with no passkey yet is offered one first: the answer is a
+    /// `passkeyTicket` instead of the `redirectUrl`. Fails as `completeTallySignIn`
+    /// does for a wrong code.
+    async fn redeem_tally_sign_in_code(
+        &self,
+        email: String,
+        code: String,
+        request: crate::tally_sign_in::AuthorizationRequest,
+        can_save_passkey: bool,
+    ) -> Result<super::tally_sign_in::TallySignInStep> {
+        crate::tally_sign_in::redeem(&*self.app, &email, &code, request, can_save_passkey)
+            .await
+            .map(Into::into)
+    }
+
+    /// Start saving a passkey with a sign-in ticket from `redeemTallySignInCode`:
+    /// the user's who signed in, else the member's. Returns the options for
+    /// `navigator.credentials.create`.
+    async fn begin_tally_passkey_registration(
+        &self,
+        ctx: &Context<'_>,
+        ticket: String,
+    ) -> Result<PasskeyChallenge> {
+        let webauthn = ctx.data_unchecked::<Arc<webauthn_rs::prelude::Webauthn>>();
+        let challenge =
+            crate::tally_sign_in::begin_passkey_registration(&*self.app, webauthn, &ticket).await?;
+        Ok(PasskeyChallenge {
+            challenge_id: challenge.challenge_id,
+            options_json: challenge.options_json,
+        })
+    }
+
+    /// Finish saving a passkey with a sign-in ticket. The ticket still has to be
+    /// exchanged with `continueTallySignIn`.
+    async fn finish_tally_passkey_registration(
+        &self,
+        ctx: &Context<'_>,
+        ticket: String,
+        challenge_id: String,
+        credential_json: String,
+    ) -> Result<bool> {
+        let webauthn = ctx.data_unchecked::<Arc<webauthn_rs::prelude::Webauthn>>();
+        crate::tally_sign_in::finish_passkey_registration(
+            &*self.app,
+            webauthn,
+            &ticket,
+            &challenge_id,
+            &credential_json,
+        )
+        .await?;
+        Ok(true)
+    }
+
+    /// Exchange a sign-in ticket for the URL to send the browser back to the app
+    /// with, as `completeTallySignIn` returns. Uses the ticket up.
+    async fn continue_tally_sign_in(&self, ticket: String) -> Result<String> {
+        crate::tally_sign_in::continue_sign_in(&*self.app, &ticket).await
+    }
+
+    /// Sign in to Tally with a passkey: verify the assertion for a challenge from
+    /// `beginPasskeyLogin` and authorize the app that opened the sign-in page as the
+    /// passkey's owner, returning the URL to send the browser to as
+    /// `completeTallySignIn` does. A user's passkey signs in as the member that
+    /// user's email would.
+    async fn complete_tally_passkey_sign_in(
+        &self,
+        ctx: &Context<'_>,
+        challenge_id: String,
+        credential_json: String,
+        request: crate::tally_sign_in::AuthorizationRequest,
+    ) -> Result<String> {
+        let webauthn = ctx.data_unchecked::<Arc<webauthn_rs::prelude::Webauthn>>();
+        crate::tally_sign_in::complete_with_passkey(
+            &*self.app,
+            webauthn,
+            &challenge_id,
+            &credential_json,
+            request,
+        )
+        .await
+    }
+
+    /// Rename one of the passkeys that sign the signed-in member in to Tally
+    /// (`TallyViewer.passkeys`). Tally members only; anyone else's passkey is
+    /// `NOT_FOUND`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn rename_tally_passkey(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: String,
+    ) -> Result<super::tally_passkeys::TallyPasskey> {
+        super::tally_passkeys::rename(ctx, self.app.as_ref(), &id, &name).await
+    }
+
+    /// Delete one of the passkeys that sign the signed-in member in to Tally
+    /// (`TallyViewer.passkeys`). A user's passkey then no longer signs in to the
+    /// SESLogin site either. Returns its ID. Tally members only; anyone else's
+    /// passkey is `NOT_FOUND`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_tally_passkey(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        super::tally_passkeys::delete(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Sign one of the member's devices out of Tally (`TallyViewer.signIns`): its
+    /// grant is deleted, so it can't refresh, and its access token stops working.
+    /// This device's own may be revoked too. Returns its ID. Tally members only;
+    /// anyone else's sign-in is `NOT_FOUND`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn revoke_tally_sign_in(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        super::tally_sign_ins::revoke(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// A single-use, 10-minute ticket for adding a passkey from Tally: Tally opens
+    /// `/tally/passkey#<ticket>` on its SESLogin site, which confirms an email with
+    /// a code (`sendTallyPasskeySetupCode`, `verifyTallyPasskeySetupCode`) and then
+    /// saves the passkey with `beginTallyPasskeySetup` and `finishTallyPasskeySetup`.
+    /// The passkey is the SESLogin user's when the confirmed email is an enabled
+    /// user's, else the member's own. Tally members only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn start_tally_passkey_setup(&self, ctx: &Context<'_>) -> Result<String> {
+        super::tally_passkeys::start_setup(ctx, self.app.as_ref()).await
+    }
+
+    /// Email a Tally sign-in code to `email` for a ticket from
+    /// `startTallyPasskeySetup`, if that email signs in as the ticket's member.
+    /// Always `true` for a live ticket, so the answer says nothing about the email;
+    /// `BAD_REQUEST` once the ticket has expired, been used, or its Tally sign-in has
+    /// been revoked.
+    async fn send_tally_passkey_setup_code(
+        &self,
+        ticket: String,
+        email: String,
+    ) -> Result<bool> {
+        super::tally_passkeys::send_setup_code(&*self.app, &ticket, &email).await
+    }
+
+    /// Confirm the email for a passkey setup ticket with the code
+    /// `sendTallyPasskeySetupCode` sent. `BAD_REQUEST` for a wrong, expired or
+    /// used-up code.
+    async fn verify_tally_passkey_setup_code(
+        &self,
+        ticket: String,
+        email: String,
+        code: String,
+    ) -> Result<bool> {
+        super::tally_passkeys::verify_setup_code(&*self.app, &ticket, &email, &code).await
+    }
+
+    /// Start saving a passkey with a ticket from `startTallyPasskeySetup`, once its
+    /// email is confirmed (`BAD_REQUEST` before). Returns
+    /// the options for `navigator.credentials.create`. The ticket is the
+    /// authority; `BAD_REQUEST` once it has expired, been used, or its Tally
+    /// sign-in has been revoked.
+    async fn begin_tally_passkey_setup(
+        &self,
+        ctx: &Context<'_>,
+        ticket: String,
+    ) -> Result<PasskeyChallenge> {
+        let webauthn = ctx.data_unchecked::<Arc<webauthn_rs::prelude::Webauthn>>();
+        let challenge = super::tally_passkeys::begin_setup(&*self.app, webauthn, &ticket).await?;
+        Ok(PasskeyChallenge {
+            challenge_id: challenge.challenge_id,
+            options_json: challenge.options_json,
+        })
+    }
+
+    /// Finish saving a passkey with a ticket from `startTallyPasskeySetup`. Uses
+    /// the ticket up and returns the URL to send the browser back to Tally with.
+    async fn finish_tally_passkey_setup(
+        &self,
+        ctx: &Context<'_>,
+        ticket: String,
+        challenge_id: String,
+        credential_json: String,
+    ) -> Result<String> {
+        let webauthn = ctx.data_unchecked::<Arc<webauthn_rs::prelude::Webauthn>>();
+        super::tally_passkeys::finish_setup(
+            &*self.app,
+            webauthn,
+            &ticket,
+            &challenge_id,
+            &credential_json,
+        )
+        .await
+    }
+
+    /// Add a task to a location's shared to-do list. Any member who can use the
+    /// unit in Tally may. `dueDate` (`YYYY-MM-DD`, Sydney) hides the
+    /// task until that day; a recurring task with no date is due today.
+    /// `assigneeIds` assigns it to members (by person ID, from any unit, at most 20),
+    /// who are notified; with none it is the whole unit's.
+    /// `photoAssetIds` attaches up to 10 photos, in order: ready images uploaded for this
+    /// unit (with `createAssetUpload`), or ones from its photo stream.
+    /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_task(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        title: String,
+        description: Option<String>,
+        list_id: Option<ID>,
+        due_date: Option<String>,
+        recurrence: Option<TaskRecurrenceInput>,
+        assignee_ids: Option<Vec<ID>>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<Task<A>> {
+        tasks::create_task(
+            ctx,
+            self.app.as_ref(),
+            tasks::CreateTaskArgs {
+                location_id,
+                title,
+                description,
+                list_id,
+                due_date,
+                recurrence,
+                assignee_ids,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Change an open task. Omitted arguments are left as they are; `null` clears
+    /// `description`, `listId`, `dueDate` or `recurrence`. `assigneeIds` replaces who
+    /// it is assigned to (an empty list unassigns everyone); members newly assigned
+    /// are notified. Fails with `CONFLICT` if the task is no longer at
+    /// `expectedVersion`.
+    /// `photoAssetIds` replaces the attached photos (an empty list removes them all;
+    /// omitted, they are left as they are).
+    /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
+    /// are left as they are). The notes themselves are never changed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_task(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        title: Option<String>,
+        description: MaybeUndefined<String>,
+        list_id: MaybeUndefined<ID>,
+        due_date: MaybeUndefined<String>,
+        recurrence: MaybeUndefined<TaskRecurrenceInput>,
+        assignee_ids: Option<Vec<ID>>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<Task<A>> {
+        tasks::update_task(
+            ctx,
+            self.app.as_ref(),
+            tasks::UpdateTaskArgs {
+                id,
+                expected_version,
+                title,
+                description,
+                list_id,
+                due_date,
+                recurrence,
+                assignee_ids,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Complete a task. A recurring task stays open, due again its interval after
+    /// today; any other task is done. Fails with `CONFLICT` if someone else completed
+    /// or changed it since `expectedVersion` was read.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn complete_task(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+    ) -> Result<Task<A>> {
+        tasks::complete_task(ctx, self.app.as_ref(), &id, expected_version).await
+    }
+
+    /// Delete a task. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_task(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        tasks::delete_task(ctx, self.app.as_ref(), &id).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_task_list(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+    ) -> Result<TaskList<A>> {
+        tasks::create_task_list(ctx, self.app.as_ref(), &location_id, &name).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn rename_task_list(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: String,
+    ) -> Result<TaskList<A>> {
+        tasks::rename_task_list(ctx, self.app.as_ref(), &id, &name).await
+    }
+
+    /// Delete a task list. Its tasks stay on the location. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_task_list(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        tasks::delete_task_list(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Start uploading a JPEG or WebP image from Tally: creates a pending asset and
+    /// returns a form to POST the file to (fields in order, then the file as a part
+    /// named `file` last). Call `completeAssetUpload` once it is posted. Fails
+    /// `RATE_LIMITED` after 200 uploads in a Sydney day, and `BAD_REQUEST` for a file
+    /// type or size that isn't accepted or on an environment with no upload storage.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_asset_upload(
+        &self,
+        ctx: &Context<'_>,
+        input: CreateAssetUploadInput,
+    ) -> Result<AssetUpload<A>> {
+        assets::create_asset_upload(ctx, self.app.as_ref(), input).await
+    }
+
+    /// Check the file arrived intact and make the asset ready. Completing an asset that
+    /// is already ready returns it. `BAD_REQUEST` if the file hasn't arrived or isn't
+    /// the image that was described.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn complete_asset_upload(&self, ctx: &Context<'_>, id: ID) -> Result<Asset<A>> {
+        assets::complete_asset_upload(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a ready image the caller uploaded to a unit's photo stream. `NOT_FOUND` for
+    /// an unknown asset, `BAD_REQUEST` if it isn't complete or belongs to another unit,
+    /// `FORBIDDEN` if someone else uploaded it, `RATE_LIMITED` after 100 photos at the
+    /// unit in a Sydney day.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_photo(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        asset_id: ID,
+    ) -> Result<Photo<A>> {
+        photos::create_photo(ctx, self.app.as_ref(), &location_id, &asset_id).await
+    }
+
+    /// Remove a photo from the stream for everyone now; it is deleted within seven days.
+    /// There is no undo. `NOT_FOUND` if it is unknown or already hidden.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn hide_photo(&self, ctx: &Context<'_>, id: ID) -> Result<Photo<A>> {
+        photos::hide_photo(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a note to a location's shared notebook. Any member who can use the
+    /// unit in Tally may.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_note(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        title: String,
+        content: Option<String>,
+        folder_id: Option<ID>,
+    ) -> Result<Note<A>> {
+        notes::create_note(
+            ctx,
+            self.app.as_ref(),
+            notes::CreateNoteArgs {
+                location_id,
+                title,
+                content,
+                folder_id,
+            },
+        )
+        .await
+    }
+
+    /// Change a note. Omitted arguments are left as they are; `null` takes it out of
+    /// its folder. Fails with `CONFLICT` if the note is no longer at
+    /// `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_note(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        title: Option<String>,
+        content: Option<String>,
+        folder_id: MaybeUndefined<ID>,
+    ) -> Result<Note<A>> {
+        notes::update_note(
+            ctx,
+            self.app.as_ref(),
+            notes::UpdateNoteArgs {
+                id,
+                expected_version,
+                title,
+                content,
+                folder_id,
+            },
+        )
+        .await
+    }
+
+    /// Link one of the unit's notes as its standard operating procedure for a Tally
+    /// screen, replacing any note linked there, or unlink the place with `noteId: null`.
+    /// `BAD_REQUEST` if the note does not exist, is deleted or is another unit's. Any
+    /// member who can use the unit in Tally may. Returns the unit, for `sopNotes`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn set_sop_note(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        place: sop_notes::SopPlace,
+        note_id: Option<ID>,
+    ) -> Result<TallyLocation<A>> {
+        sop_notes::set_sop_note(ctx, self.app.as_ref(), &location_id, place.into(), note_id).await
+    }
+
+    /// Delete a note. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_note(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        notes::delete_note(ctx, self.app.as_ref(), &id).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_note_folder(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+    ) -> Result<NoteFolder<A>> {
+        notes::create_note_folder(ctx, self.app.as_ref(), &location_id, &name).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn rename_note_folder(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: String,
+    ) -> Result<NoteFolder<A>> {
+        notes::rename_note_folder(ctx, self.app.as_ref(), &id, &name).await
+    }
+
+    /// Delete a note folder. Its notes stay on the location. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_note_folder(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        notes::delete_note_folder(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a piece of equipment to a location's register, logged in `status` (in
+    /// service unless given) with an optional `comment`. Any member who can use the
+    /// unit in Tally may.
+    /// `photoAssetIds` attaches up to 10 photos, in order: ready images uploaded for this
+    /// unit (with `createAssetUpload`), or ones from its photo stream.
+    /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_equipment(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        #[graphql(name = "type")] equipment_type: EquipmentType,
+        name: String,
+        description: Option<String>,
+        #[graphql(default_with = "EquipmentStatus::InService")] status: EquipmentStatus,
+        comment: Option<String>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<Equipment<A>> {
+        equipment::create_equipment(
+            ctx,
+            self.app.as_ref(),
+            equipment::CreateEquipmentArgs {
+                location_id,
+                equipment_type,
+                name,
+                description,
+                status,
+                comment,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Edit a piece of equipment's type, name, description or photos; omitted arguments
+    /// are left as they are. The status is changed with `changeEquipmentStatus`. Fails
+    /// with `CONFLICT` if it is no longer at `expectedVersion`.
+    /// `photoAssetIds` replaces the attached photos (an empty list removes them all;
+    /// omitted, they are left as they are).
+    /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
+    /// are left as they are). The notes themselves are never changed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_equipment(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        #[graphql(name = "type")] equipment_type: Option<EquipmentType>,
+        name: Option<String>,
+        description: Option<String>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<Equipment<A>> {
+        equipment::update_equipment(
+            ctx,
+            self.app.as_ref(),
+            equipment::UpdateEquipmentArgs {
+                id,
+                expected_version,
+                equipment_type,
+                name,
+                description,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Delete a piece of equipment. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_equipment(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        equipment::delete_equipment(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Change a piece of equipment's status, logging it with `comment` saying why
+    /// (required). Fails with `CONFLICT` if someone else changed it at the same moment.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn change_equipment_status(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        status: EquipmentStatus,
+        comment: String,
+    ) -> Result<Equipment<A>> {
+        equipment::change_equipment_status(ctx, self.app.as_ref(), &id, status, &comment).await
+    }
+
+    /// Log that you have checked a piece of equipment, with an optional comment. The
+    /// status is unchanged.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn check_equipment(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        comment: Option<String>,
+    ) -> Result<Equipment<A>> {
+        equipment::check_equipment(ctx, self.app.as_ref(), &id, comment.as_deref()).await
+    }
+
+    /// Reserve one or more pieces of a location's equipment from `startTime` to
+    /// `endTime` (Unix seconds; the end must be in the future). It is for the members in
+    /// `reservedForMemberIds` (any unit's, the caller among them or not), or for whoever
+    /// `reservedFor` names, such as someone outside the organisation; with neither, the
+    /// caller. Members and text together are refused. Overlapping another
+    /// reservation is allowed: read `conflicts` on the result to warn about it. Any member
+    /// who can use the unit in Tally may.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_equipment_reservation(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        equipment_ids: Vec<ID>,
+        start_time: i64,
+        end_time: i64,
+        reserved_for: Option<String>,
+        reserved_for_member_ids: Option<Vec<ID>>,
+        description: Option<String>,
+    ) -> Result<EquipmentReservation<A>> {
+        reservations::create_reservation(
+            ctx,
+            self.app.as_ref(),
+            reservations::CreateReservationArgs {
+                location_id,
+                equipment_ids,
+                start_time,
+                end_time,
+                reserved_for,
+                reserved_for_member_ids,
+                description,
+            },
+        )
+        .await
+    }
+
+    /// Change a reservation; omitted arguments are left as they are. Who it is for
+    /// changes when `reservedFor` or `reservedForMemberIds` is given, decided by the two
+    /// as on create, so `reservedFor: null` or blank with no members makes it the
+    /// caller's. A changed time range must end in the future. Fails with `CONFLICT` if it is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_equipment_reservation(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        equipment_ids: Option<Vec<ID>>,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        reserved_for: MaybeUndefined<String>,
+        reserved_for_member_ids: Option<Vec<ID>>,
+        description: Option<String>,
+    ) -> Result<EquipmentReservation<A>> {
+        reservations::update_reservation(
+            ctx,
+            self.app.as_ref(),
+            reservations::UpdateReservationArgs {
+                id,
+                expected_version,
+                equipment_ids,
+                start_time,
+                end_time,
+                reserved_for,
+                reserved_for_member_ids,
+                description,
+            },
+        )
+        .await
+    }
+
+    /// Cancel (delete) a reservation. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_equipment_reservation(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        reservations::delete_reservation(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a pin to a location's shared map, optionally of a `type` (a plain pin
+    /// without). Any member who can use the unit in Tally may.
+    /// `photoAssetIds` attaches up to 10 photos, in order: ready images uploaded for this
+    /// unit (with `createAssetUpload`), or ones from its photo stream.
+    /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_map_pin(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        title: String,
+        latitude: f64,
+        longitude: f64,
+        address: Option<String>,
+        note: Option<String>,
+        layer_id: Option<ID>,
+        #[graphql(name = "type")] pin_type: Option<MapPinType>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<MapPin<A>> {
+        map::create_map_pin(
+            ctx,
+            self.app.as_ref(),
+            map::CreateMapPinArgs {
+                location_id,
+                title,
+                latitude,
+                longitude,
+                address,
+                note,
+                layer_id,
+                pin_type,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Change a map pin. Omitted arguments are left as they are; `layerId: null` takes
+    /// it off its layer and `type: null` makes it a plain pin. Fails with `CONFLICT` if the pin is no longer at
+    /// `expectedVersion`.
+    /// `photoAssetIds` replaces the attached photos (an empty list removes them all;
+    /// omitted, they are left as they are).
+    /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
+    /// are left as they are). The notes themselves are never changed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_map_pin(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        title: Option<String>,
+        latitude: Option<f64>,
+        longitude: Option<f64>,
+        address: Option<String>,
+        note: Option<String>,
+        layer_id: MaybeUndefined<ID>,
+        #[graphql(name = "type")] pin_type: MaybeUndefined<MapPinType>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<MapPin<A>> {
+        map::update_map_pin(
+            ctx,
+            self.app.as_ref(),
+            map::UpdateMapPinArgs {
+                id,
+                expected_version,
+                title,
+                latitude,
+                longitude,
+                address,
+                note,
+                layer_id,
+                pin_type,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Delete a map pin. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_map_pin(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        map::delete_map_pin(ctx, self.app.as_ref(), &id).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_map_layer(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+    ) -> Result<MapLayer<A>> {
+        map::create_map_layer(ctx, self.app.as_ref(), &location_id, &name).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn rename_map_layer(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: String,
+    ) -> Result<MapLayer<A>> {
+        map::rename_map_layer(ctx, self.app.as_ref(), &id, &name).await
+    }
+
+    /// Delete a map layer. Its pins stay on the location's map. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_map_layer(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        map::delete_map_layer(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add an event to a location's calendar, optionally in one of its calendars.
+    /// Timed events take `startTime` and `endTime` (Unix seconds); all-day ones take
+    /// `startDate` and optionally `endDate` (`YYYY-MM-DD`, inclusive; default one day).
+    /// `repeat` makes it repeat daily or weekly, through `repeatUntil` or forever. Any
+    /// member who can use the unit in Tally may.
+    /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_calendar_event(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        calendar_id: Option<ID>,
+        title: String,
+        description: Option<String>,
+        all_day: bool,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        start_date: Option<String>,
+        end_date: Option<String>,
+        repeat: Option<EventRepeat>,
+        repeat_until: Option<String>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<CalendarEvent<A>> {
+        calendar::create_event(
+            ctx,
+            self.app.as_ref(),
+            calendar::CreateEventArgs {
+                location_id,
+                calendar_id,
+                title,
+                description,
+                all_day,
+                start_time,
+                end_time,
+                start_date,
+                end_date,
+                repeat,
+                repeat_until,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Change an event, every occurrence of it. Omitted arguments are left as they are:
+    /// `calendarId: null` takes it out of its calendar, `repeat: null` stops it
+    /// repeating and `repeatUntil: null` makes it repeat forever. Giving a new start
+    /// without an end keeps its length; changing `allDay` needs the new start. Fails
+    /// with `CONFLICT` if it is no longer at `expectedVersion`.
+    /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
+    /// are left as they are). The notes themselves are never changed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_calendar_event(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        calendar_id: MaybeUndefined<ID>,
+        title: Option<String>,
+        description: Option<String>,
+        all_day: Option<bool>,
+        start_time: Option<i64>,
+        end_time: Option<i64>,
+        start_date: Option<String>,
+        end_date: Option<String>,
+        repeat: MaybeUndefined<EventRepeat>,
+        repeat_until: MaybeUndefined<String>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<CalendarEvent<A>> {
+        calendar::update_event(
+            ctx,
+            self.app.as_ref(),
+            calendar::UpdateEventArgs {
+                id,
+                expected_version,
+                calendar_id,
+                title,
+                description,
+                all_day,
+                start_time,
+                end_time,
+                start_date,
+                end_date,
+                repeat,
+                repeat_until,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Delete an event, every occurrence of it. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_calendar_event(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        calendar::delete_event(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a meeting (Agendas) to a unit, planned for `startsAt` (Unix seconds). Any
+    /// member who can use the unit in Tally may.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_meeting(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        title: String,
+        description: Option<String>,
+        starts_at: i64,
+    ) -> Result<Meeting<A>> {
+        meetings::create_meeting(
+            ctx,
+            self.app.as_ref(),
+            meetings::CreateMeetingArgs {
+                location_id,
+                title,
+                description,
+                starts_at,
+            },
+        )
+        .await
+    }
+
+    /// Change a meeting. Omitted arguments are left as they are. Fails with
+    /// `CONFLICT` if it is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_meeting(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        title: Option<String>,
+        description: Option<String>,
+        starts_at: Option<i64>,
+    ) -> Result<Meeting<A>> {
+        meetings::update_meeting(
+            ctx,
+            self.app.as_ref(),
+            meetings::UpdateMeetingArgs {
+                id,
+                expected_version,
+                title,
+                description,
+                starts_at,
+            },
+        )
+        .await
+    }
+
+    /// Delete a meeting. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_meeting(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        meetings::delete_meeting(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Start a meeting now: `startedAt` is set and its status becomes `IN_PROGRESS`. A
+    /// finished meeting is reopened, keeping its original `startedAt`. One already in
+    /// progress is refused with `BAD_REQUEST`. Fails with `CONFLICT` if it is no longer
+    /// at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn start_meeting(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+    ) -> Result<Meeting<A>> {
+        meetings::start_meeting(ctx, self.app.as_ref(), &id, expected_version).await
+    }
+
+    /// Finish a meeting that is in progress. Any other status is refused with
+    /// `BAD_REQUEST`. Fails with `CONFLICT` if it is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn finish_meeting(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+    ) -> Result<Meeting<A>> {
+        meetings::finish_meeting(ctx, self.app.as_ref(), &id, expected_version).await
+    }
+
+    /// Add a topic to a meeting's agenda (Agendas), at the end, at any status. `text`
+    /// (Markdown as in Notes) is what it is about; a topic needs text or at least one
+    /// link. `presenterId` defaults to the caller; the presenter may be a member of any
+    /// unit. It may link up to ten each of the unit's tasks, equipment, on-call roles,
+    /// photos (ready image assets) and notes (`taskIds`, `equipmentIds`,
+    /// `onCallRoleIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
+    /// `NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
+    /// that is not usable or a topic with neither text nor a link.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_agenda_item(
+        &self,
+        ctx: &Context<'_>,
+        meeting_id: ID,
+        text: Option<String>,
+        presenter_id: Option<ID>,
+        task_ids: Option<Vec<ID>>,
+        equipment_ids: Option<Vec<ID>>,
+        on_call_role_ids: Option<Vec<ID>>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<AgendaItem<A>> {
+        agenda_items::create_agenda_item(
+            ctx,
+            self.app.as_ref(),
+            agenda_items::CreateAgendaItemArgs {
+                meeting_id,
+                text,
+                presenter_id,
+                task_ids,
+                equipment_ids,
+                on_call_role_ids,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Change a topic. Omitted arguments are left as they are; the presenter cannot be
+    /// cleared. A list of links replaces the topic's (`[]` clears it); ones already
+    /// linked may stay whatever has become of them. A topic must keep text or at least
+    /// one link (else `BAD_REQUEST`). Fails with `CONFLICT` if it is no longer at
+    /// `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_agenda_item(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        text: Option<String>,
+        presenter_id: Option<ID>,
+        task_ids: Option<Vec<ID>>,
+        equipment_ids: Option<Vec<ID>>,
+        on_call_role_ids: Option<Vec<ID>>,
+        photo_asset_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<AgendaItem<A>> {
+        agenda_items::update_agenda_item(
+            ctx,
+            self.app.as_ref(),
+            agenda_items::UpdateAgendaItemArgs {
+                id,
+                expected_version,
+                text,
+                presenter_id,
+                task_ids,
+                equipment_ids,
+                on_call_role_ids,
+                photo_asset_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Delete a topic. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_agenda_item(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        agenda_items::delete_agenda_item(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Put a meeting's topics in the order of `itemIds`, which must name exactly its
+    /// live topics, each once (else `BAD_REQUEST`). Returns them in the new order.
+    /// Fails with `CONFLICT` if a topic changed while this ran.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn reorder_agenda_items(
+        &self,
+        ctx: &Context<'_>,
+        meeting_id: ID,
+        item_ids: Vec<ID>,
+    ) -> Result<Vec<AgendaItem<A>>> {
+        agenda_items::reorder_agenda_items(ctx, self.app.as_ref(), &meeting_id, item_ids).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_calendar(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+        color: CalendarColor,
+    ) -> Result<Calendar<A>> {
+        calendar::create_calendar(ctx, self.app.as_ref(), &location_id, &name, color).await
+    }
+
+    /// Rename a calendar or change its colour; omitted arguments are left as they are.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_calendar(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: Option<String>,
+        color: Option<CalendarColor>,
+    ) -> Result<Calendar<A>> {
+        calendar::update_calendar(ctx, self.app.as_ref(), &id, name.as_deref(), color).await
+    }
+
+    /// Delete a calendar. Its events stay, in no calendar. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_calendar(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        calendar::delete_calendar(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Share your position with a location's members for `durationMinutes` (5, 15, 30
+    /// or 60), saying how often you will send it (`intervalSeconds`, 60 to 300).
+    /// Replaces any share you already have. Any member who can use the unit in
+    /// Tally may.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn start_location_share(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        duration_minutes: i32,
+        interval_seconds: i32,
+        position: LocationSharePositionInput,
+    ) -> Result<LocationShare<A>> {
+        location_share::start_location_share(
+            ctx,
+            self.app.as_ref(),
+            location_share::StartLocationShareArgs {
+                location_id,
+                duration_minutes,
+                interval_seconds,
+                position,
+            },
+        )
+        .await
+    }
+
+    /// Send your latest position for your share. Fails with `NOT_FOUND` once it has
+    /// ended or been stopped: stop sending then.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_location_share(
+        &self,
+        ctx: &Context<'_>,
+        position: LocationSharePositionInput,
+    ) -> Result<LocationShare<A>> {
+        location_share::update_location_share(ctx, self.app.as_ref(), position).await
+    }
+
+    /// Stop sharing your position; it stops showing straight away. False if you
+    /// weren't sharing.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn stop_location_share(&self, ctx: &Context<'_>) -> Result<bool> {
+        location_share::stop_location_share(ctx, self.app.as_ref()).await
+    }
+
+    /// Mark some of your notifications read (at most 200 IDs). One that is already read,
+    /// or is not yours, is ignored. Returns how many you still have unread.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn mark_notifications_read(
+        &self,
+        ctx: &Context<'_>,
+        ids: Vec<ID>,
+        instance_id: Option<ID>,
+    ) -> Result<MarkNotificationsReadPayload> {
+        notifications::mark_notifications_read(
+            ctx,
+            self.app.as_ref(),
+            ids,
+            instance_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+    }
+
+    /// Mark all your notifications read. Returns how many you still have unread (usually
+    /// none).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn mark_all_notifications_read(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: Option<ID>,
+    ) -> Result<MarkNotificationsReadPayload> {
+        notifications::mark_all_notifications_read(
+            ctx,
+            self.app.as_ref(),
+            instance_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+    }
+
+    /// Add an on-call role (e.g. Duty Officer) to a location, optionally with the people
+    /// in it. Anyone in it needs a primary. Any member who can use the unit in
+    /// Tally may.
+    /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_on_call_role(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+        description: Option<String>,
+        phone: Option<String>,
+        primary_person_id: Option<ID>,
+        secondary_person_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<OnCallRole<A>> {
+        on_call::create_on_call_role(
+            ctx,
+            self.app.as_ref(),
+            on_call::CreateOnCallRoleArgs {
+                location_id,
+                name,
+                description,
+                phone,
+                primary_person_id,
+                secondary_person_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Change an on-call role, or who is in it. Omitted arguments are left as they are;
+    /// `phone: null` removes the number and `primaryPersonId: null` (with
+    /// `secondaryPersonIds: []`) empties the role. Fails with `CONFLICT` if the role is
+    /// no longer at `expectedVersion`.
+    /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
+    /// are left as they are). The notes themselves are never changed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_on_call_role(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        name: Option<String>,
+        description: Option<String>,
+        phone: MaybeUndefined<String>,
+        primary_person_id: MaybeUndefined<ID>,
+        secondary_person_ids: Option<Vec<ID>>,
+        note_ids: Option<Vec<ID>>,
+    ) -> Result<OnCallRole<A>> {
+        on_call::update_on_call_role(
+            ctx,
+            self.app.as_ref(),
+            on_call::UpdateOnCallRoleArgs {
+                id,
+                expected_version,
+                name,
+                description,
+                phone,
+                primary_person_id,
+                secondary_person_ids,
+                note_ids,
+            },
+        )
+        .await
+    }
+
+    /// Delete an on-call role. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_on_call_role(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        on_call::delete_on_call_role(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a contact by hand: to a location's contacts (its Duty Officer phone, …), or,
+    /// without `locationId`, to the statewide ones (the SOC, the EAP, …). Any member who
+    /// can use the unit in Tally may add a unit's; only super users a statewide one.
+    /// `phoneCanSms` is ignored without a phone.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_shared_contact(
+        &self,
+        ctx: &Context<'_>,
+        location_id: Option<ID>,
+        instance_id: Option<ID>,
+        name: String,
+        description: Option<String>,
+        phone: Option<String>,
+        phone_can_sms: Option<bool>,
+        email: Option<String>,
+    ) -> Result<SharedContact<A>> {
+        shared_contacts::create_shared_contact(
+            ctx,
+            self.app.as_ref(),
+            shared_contacts::CreateSharedContactArgs {
+                location_id,
+                instance_id,
+                name,
+                description,
+                phone,
+                phone_can_sms,
+                email,
+            },
+        )
+        .await
+    }
+
+    /// Change a shared contact. Omitted arguments are left as they are; `phone: null`
+    /// and `email: null` remove them, and removing the phone turns `phoneCanSms` off.
+    /// Fails with `CONFLICT` if the contact is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_shared_contact(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        name: Option<String>,
+        description: Option<String>,
+        phone: MaybeUndefined<String>,
+        phone_can_sms: Option<bool>,
+        email: MaybeUndefined<String>,
+    ) -> Result<SharedContact<A>> {
+        shared_contacts::update_shared_contact(
+            ctx,
+            self.app.as_ref(),
+            shared_contacts::UpdateSharedContactArgs {
+                id,
+                expected_version,
+                name,
+                description,
+                phone,
+                phone_can_sms,
+                email,
+            },
+        )
+        .await
+    }
+
+    /// Delete a shared contact. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_shared_contact(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        shared_contacts::delete_shared_contact(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Start a discoverable passkey login (no username required).
+    /// Returns a JSON challenge to pass to the browser's WebAuthn API.
+    async fn begin_passkey_login(&self, ctx: &Context<'_>) -> Result<PasskeyChallenge> {
+        use webauthn_rs::prelude::*;
+
+        let webauthn = ctx.data_unchecked::<Arc<Webauthn>>();
+        let (rcr, auth_state) = webauthn
+            .start_discoverable_authentication()
+            .map_err(|e| anyhow!("Failed to start passkey login: {}", e))?;
+
+        let options_json = serde_json::to_string(&rcr.public_key)
+            .map_err(|e| anyhow!("Failed to serialize login options: {}", e))?;
+        let state_json = serde_json::to_string(&auth_state)
+            .map_err(|e| anyhow!("Failed to serialize auth state: {}", e))?;
+
+        let challenge_id = nanoid::nanoid!(32);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let expires_at = now + 5 * 60;
+
+        self.app
+            .db()
+            .put_webauthn_state(
+                &challenge_id,
+                crate::passkey::LOGIN_STATE_KIND,
+                None,
+                &state_json,
+                expires_at,
+            )
+            .await?;
+
+        Ok(PasskeyChallenge {
+            challenge_id,
+            options_json,
+        })
+    }
+}
