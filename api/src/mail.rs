@@ -8,8 +8,8 @@
 use anyhow::Result;
 use std::future::Future;
 
-pub const FROM: &str = "no-reply@seslogin.com";
-pub const REPLY_TO: &str = "support@seslogin.com";
+pub const FROM: &str = "no-reply@tally.sdunster.com";
+pub const REPLY_TO: &str = "support@tally.sdunster.com";
 
 /// Redirect every outgoing email to this address instead of its real recipient.
 ///

@@ -191,12 +191,7 @@ impl<A: App + HasDb + Send + Sync + 'static> Task<A> {
     /// out, so this can be empty even when `assigneeIds` isn't.
     async fn assignees(&self, ctx: &Context<'_>) -> Result<Vec<Person<A>>> {
         let mut people = load_people(ctx, &self.rec.assignee_ids).await?;
-        people.sort_by_cached_key(|p| {
-            (
-                p.rec.name.to_lowercase(),
-                p.rec.id.clone(),
-            )
-        });
+        people.sort_by_cached_key(|p| (p.rec.name.to_lowercase(), p.rec.id.clone()));
         Ok(people)
     }
 
@@ -225,7 +220,8 @@ impl<A: App + HasDb + Send + Sync + 'static> Task<A> {
 
     /// Whether the member asking is one of those it is assigned to.
     async fn assigned_to_viewer(&self, ctx: &Context<'_>) -> bool {
-        caller_id(ctx, &self.rec.location_id).is_some_and(|me| self.rec.assignee_ids.iter().any(|p| p == me))
+        caller_id(ctx, &self.rec.location_id)
+            .is_some_and(|me| self.rec.assignee_ids.iter().any(|p| p == me))
     }
 
     /// False once a non-recurring task is completed, or any task deleted. A
@@ -495,14 +491,13 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
     if let Some(list_id) = &args.list_id {
         check_list_for(app.db(), list_id, &args.location_id).await?;
     }
-    let assignee_ids =
-        assignees(
-            app.db(),
-            &args.location_id,
-            args.assignee_ids.as_deref().unwrap_or(&[]),
-            &[],
-        )
-        .await?;
+    let assignee_ids = assignees(
+        app.db(),
+        &args.location_id,
+        args.assignee_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
     let photo_asset_ids = attached_photos::validate(
         app,
         &args.location_id,
@@ -722,7 +717,12 @@ pub(super) async fn delete_task<A: App + HasDb + Send + Sync + 'static>(
 ) -> Result<ID> {
     let rec = load_task(ctx, app.db(), id).await?;
     app.db()
-        .update_task(&rec.id, db::TaskUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) })
+        .update_task(
+            &rec.id,
+            db::TaskUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
+        )
         .await
         .map_err(|e| match e {
             db::Error::NotFound(_) => ApiError::not_found("Task", id).into(),

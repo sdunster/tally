@@ -149,4 +149,3 @@ fn recipients(people: &[Person], actor: Option<&str>) -> Vec<String> {
         .map(|p| p.id.clone())
         .collect()
 }
-

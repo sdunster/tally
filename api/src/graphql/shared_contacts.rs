@@ -360,7 +360,9 @@ pub(super) async fn delete_shared_contact<A: App + HasDb + Send + Sync + 'static
     app.db()
         .update_shared_contact(
             &rec.id,
-            db::SharedContactUpdateShape::Delete { by: caller_person(ctx, &rec) },
+            db::SharedContactUpdateShape::Delete {
+                by: caller_person(ctx, &rec),
+            },
         )
         .await
         .map_err(|e| match e {

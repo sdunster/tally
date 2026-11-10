@@ -26,9 +26,9 @@ pub mod linked_items;
 pub mod linked_notes;
 pub mod location_share;
 pub mod map;
-pub mod membership;
 pub mod meeting_minutes;
 pub mod meetings;
+pub mod membership;
 pub mod mutations;
 pub mod notes;
 pub mod notifications;
@@ -195,9 +195,7 @@ impl Extension for RequestMetricsExtImpl {
     }
 }
 
-pub fn build_schema<
-    A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static,
->(
+pub fn build_schema<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static>(
     app: Arc<A>,
     webauthn: Arc<webauthn_rs::prelude::Webauthn>,
 ) -> Schema<QueryRoot<A>, MutationRoot<A>, EmptySubscription> {
@@ -211,7 +209,6 @@ pub fn build_schema<
     .data(webauthn)
     .extension(RequestMetricsExt)
     .finish()
-
 }
 
 pub fn get_dataloader<A: App + HasDb + HasMail + Send + Sync + 'static>(

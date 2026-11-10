@@ -541,7 +541,9 @@ pub(super) async fn delete_map_pin<A: App + HasDb + Send + Sync + 'static>(
     app.db()
         .update_map_pin(
             &rec.id,
-            db::MapPinUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) },
+            db::MapPinUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
         )
         .await
         .map_err(|e| match e {

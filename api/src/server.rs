@@ -99,11 +99,12 @@ pub fn init() -> Result<Startup, Box<dyn Error>> {
     let var = env::var("JWT_SECRET").expect("JWT_SECRET must be set");
     let secret = ServerSecret::new(var.trim());
 
-    let dev_auth = cli.dev_auth_user.as_ref().map(|id_or_email| {
-        auth::DevAuthConfig::User {
+    let dev_auth = cli
+        .dev_auth_user
+        .as_ref()
+        .map(|id_or_email| auth::DevAuthConfig::User {
             id_or_email: id_or_email.clone(),
-        }
-    });
+        });
     if dev_auth.is_some() {
         tracing::warn!(
             "DEV AUTH OVERRIDE ENABLED: token verification is bypassed for all requests. \
@@ -295,8 +296,6 @@ async fn redirect_to_web(req: &poem::Request) -> poem::Response {
     .into_response()
 }
 
-
-
 #[handler]
 async fn oauth_token<H, M, S>(
     app: Data<&SharedApp<H, M, S>>,
@@ -319,7 +318,6 @@ where
     .emit();
     oauth_response(reply)
 }
-
 
 #[handler]
 async fn offline_sync<H, M, S>(
@@ -378,7 +376,6 @@ where
         .body(reply.body)
 }
 
-
 /// Serve the GraphQL API on :8000 until interrupted. `dev_routes`, if any, are mounted at `/dev`.
 pub async fn run<H, M, S>(
     startup: Startup,
@@ -399,13 +396,7 @@ where
         ..
     } = startup;
     let webauthn = Arc::new(app::build_webauthn()?);
-    let app = Arc::new(app::new(
-        db,
-        secret,
-        cli.response_lag_ms,
-        mailer,
-        storage,
-    ));
+    let app = Arc::new(app::new(db, secret, cli.response_lag_ms, mailer, storage));
     let schema = graphql::build_schema(app.clone(), webauthn);
     std::fs::write("schema.graphql", schema.sdl())?;
     let allow_cross_origin = Cors::new();

@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments)]
+
 use anyhow::{Result, anyhow};
 use async_graphql::{Context, ID, MaybeUndefined, Object};
 use std::sync::Arc;
@@ -299,11 +301,7 @@ impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot
     /// Always `true` for a live ticket, so the answer says nothing about the email;
     /// `BAD_REQUEST` once the ticket has expired, been used, or its Tally sign-in has
     /// been revoked.
-    async fn send_tally_passkey_setup_code(
-        &self,
-        ticket: String,
-        email: String,
-    ) -> Result<bool> {
+    async fn send_tally_passkey_setup_code(&self, ticket: String, email: String) -> Result<bool> {
         super::tally_passkeys::send_setup_code(&*self.app, &ticket, &email).await
     }
 

@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# openssl rand -hex 32
+jwt_secret = ""
+
+# From the Cloudflare Turnstile widget whose hostnames include tally.sdunster.com.
+turnstile_secret_key = ""
+
+# tally_review_sign_in   = "appreview@example.com:123456"
+# tally_review_notify_to = "you@example.com"

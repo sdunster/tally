@@ -126,7 +126,8 @@ impl<A: App + HasDb + Send + Sync + 'static> EquipmentReservation<A> {
 
     /// Whether the member asking is one of those it is for.
     async fn reserved_for_viewer(&self, ctx: &Context<'_>) -> bool {
-        caller_id(ctx, &self.rec.location_id).is_some_and(|me| self.rec.reserved_for_person_ids.iter().any(|p| p == me))
+        caller_id(ctx, &self.rec.location_id)
+            .is_some_and(|me| self.rec.reserved_for_person_ids.iter().any(|p| p == me))
     }
 
     /// Plain text; empty when there is none.
@@ -195,12 +196,7 @@ impl<A: App + HasDb + Send + Sync + 'static> EquipmentReservation<A> {
     /// The live members it is for, by name.
     async fn members(&self, ctx: &Context<'_>) -> Result<Vec<Person<A>>> {
         let mut people = load_people(ctx, &self.rec.reserved_for_person_ids).await?;
-        people.sort_by_cached_key(|p| {
-            (
-                p.rec.name.to_lowercase(),
-                p.rec.id.clone(),
-            )
-        });
+        people.sort_by_cached_key(|p| (p.rec.name.to_lowercase(), p.rec.id.clone()));
         Ok(people)
     }
 }
@@ -372,7 +368,10 @@ async fn reserved_for(
         }
         (true, Some(text)) => Ok((vec![], Some(text))),
         (true, None) => Ok((
-            caller_id(ctx, location_id).map(str::to_string).into_iter().collect(),
+            caller_id(ctx, location_id)
+                .map(str::to_string)
+                .into_iter()
+                .collect(),
             None,
         )),
     }
@@ -437,7 +436,11 @@ pub(super) async fn create_reservation<A: App + HasDb + Send + Sync + 'static>(
             created_by: caller_id(ctx, &args.location_id),
         })
         .await?;
-    let told = rules::newly_reserved_for(&[], &rec.reserved_for_person_ids, caller_id(ctx, &rec.location_id));
+    let told = rules::newly_reserved_for(
+        &[],
+        &rec.reserved_for_person_ids,
+        caller_id(ctx, &rec.location_id),
+    );
     rules::notify_reserved_for(app, &rec, &told).await;
     Ok(EquipmentReservation::new(rec))
 }
@@ -523,7 +526,11 @@ pub(super) async fn update_reservation<A: App + HasDb + Send + Sync + 'static>(
             db::Error::NotFound(_) => conflict(),
             e => e.into(),
         })?;
-    let told = rules::newly_reserved_for(&previous, &rec.reserved_for_person_ids, caller_id(ctx, &rec.location_id));
+    let told = rules::newly_reserved_for(
+        &previous,
+        &rec.reserved_for_person_ids,
+        caller_id(ctx, &rec.location_id),
+    );
     rules::notify_reserved_for(app, &rec, &told).await;
     Ok(EquipmentReservation::new(rec))
 }
@@ -537,7 +544,9 @@ pub(super) async fn delete_reservation<A: App + HasDb + Send + Sync + 'static>(
     app.db()
         .update_equipment_reservation(
             &rec.id,
-            db::EquipmentReservationUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) },
+            db::EquipmentReservationUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
         )
         .await
         .map_err(|e| match e {

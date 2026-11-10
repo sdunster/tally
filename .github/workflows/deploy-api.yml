@@ -1,0 +1,67 @@
+name: Deploy API
+
+# Checks, then deploys both Lambdas' code. Their configuration (environment,
+# memory, role) is Terraform's: see infra/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - api/**
+      - .github/actions/setup-rust/**
+      - .github/workflows/deploy-api.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  DEPLOY_ROLE_ARN: arn:aws:iam::410729354048:role/tally-github-deploy
+
+defaults:
+  run:
+    working-directory: api
+
+jobs:
+  check:
+    name: Format, clippy, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-rust
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --lib
+
+  deploy:
+    name: Deploy tally-api and tally-media
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-rust
+
+      - name: Install cargo-lambda
+        run: pip install cargo-lambda
+
+      - name: Build
+        run: cargo lambda build --release --locked --bin lambda --bin media-lambda
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # The functions exist (Terraform-managed with their roles), so this updates
+      # code only: no --role (no iam:PassRole) and no --env-var.
+      - name: Deploy tally-api
+        run: cargo lambda deploy --binary-name lambda tally-api
+
+      - name: Deploy tally-media
+        run: cargo lambda deploy --binary-name media-lambda tally-media

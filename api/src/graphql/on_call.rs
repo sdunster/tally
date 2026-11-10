@@ -120,12 +120,7 @@ impl<A: App + HasDb + Send + Sync + 'static> OnCallRole<A> {
     /// Everyone else in the role now, by name. Deleted people are left out.
     async fn secondaries(&self, ctx: &Context<'_>) -> Result<Vec<Person<A>>> {
         let mut people = load_people(ctx, &self.rec.secondary_person_ids).await?;
-        people.sort_by_cached_key(|p| {
-            (
-                p.rec.name.to_lowercase(),
-                p.rec.id.clone(),
-            )
-        });
+        people.sort_by_cached_key(|p| (p.rec.name.to_lowercase(), p.rec.id.clone()));
         Ok(people)
     }
 
@@ -497,7 +492,9 @@ pub(super) async fn delete_on_call_role<A: App + HasDb + Send + Sync + 'static>(
     app.db()
         .update_on_call_role(
             &rec.id,
-            db::OnCallRoleUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) },
+            db::OnCallRoleUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
         )
         .await
         .map_err(|e| match e {

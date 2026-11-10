@@ -1,0 +1,48 @@
+variable "aws_profile" {
+  description = "AWS CLI/SSO profile Terraform uses for all providers"
+  type        = string
+  default     = "tally"
+}
+
+variable "domain" {
+  description = "The host serving the web app, the API (/graphql, /api/*, /oauth/*) and media (/media/*). Also the SES sending domain and the WebAuthn RP ID. Its zone is in another account: see dns.tf."
+  type        = string
+  default     = "tally.sdunster.com"
+}
+
+variable "github_repo" {
+  description = "`owner/name` of the repo whose main-branch pushes may deploy (github.tf)."
+  type        = string
+  default     = "sdunster/tally"
+}
+
+variable "db_prefix" {
+  description = "DynamoDB table name prefix (tables are `<prefix>_<name>`). `tally_prod` is what the API treats as production (api/src/environment.rs)."
+  type        = string
+  default     = "tally_prod"
+}
+
+variable "jwt_secret" {
+  description = "Server secret: signs tokens and media URLs and derives the OAuth client id key (api/src/server_secret.rs). Changing it signs everyone out and breaks every media URL in circulation."
+  type        = string
+  sensitive   = true
+}
+
+variable "turnstile_secret_key" {
+  description = "Cloudflare Turnstile secret key for the widget that allows this domain. Sign-in code requests fail without it."
+  type        = string
+  sensitive   = true
+}
+
+variable "tally_review_sign_in" {
+  description = "The App Store review account's fixed sign-in code, as `<email>:<6 digits>`. Set only in the git-ignored terraform.tfvars. Empty means every code is random."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "tally_review_notify_to" {
+  description = "Emailed on each sign-in as the review account, so a leaked code is noticed. Empty sends nothing."
+  type        = string
+  default     = ""
+}

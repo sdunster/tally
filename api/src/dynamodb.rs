@@ -395,10 +395,12 @@ impl TryInto<db::Instance> for Item {
                 .ok_or_else(|| anyhow!("Instance missing name"))?,
             created_at: self
                 .i64_field("created_at")?
-                .ok_or_else(|| anyhow!("Instance missing created_at"))? as u64,
+                .ok_or_else(|| anyhow!("Instance missing created_at"))?
+                as u64,
             updated_at: self
                 .i64_field("updated_at")?
-                .ok_or_else(|| anyhow!("Instance missing updated_at"))? as u64,
+                .ok_or_else(|| anyhow!("Instance missing updated_at"))?
+                as u64,
         })
     }
 }
@@ -438,10 +440,12 @@ impl TryInto<Person> for Item {
             name: self.string_field("name")?.unwrap_or_default(),
             created_at: self
                 .i64_field("created_at")?
-                .ok_or_else(|| anyhow!("Person missing created_at"))? as u64,
+                .ok_or_else(|| anyhow!("Person missing created_at"))?
+                as u64,
             updated_at: self
                 .i64_field("updated_at")?
-                .ok_or_else(|| anyhow!("Person missing updated_at"))? as u64,
+                .ok_or_else(|| anyhow!("Person missing updated_at"))?
+                as u64,
             deleted: self.i64_field("deleted")?.map(|i| i as u64),
         })
     }
@@ -506,10 +510,12 @@ impl TryInto<db::LocationMember> for Item {
             role: role_field(&self)?,
             created_at: self
                 .i64_field("created_at")?
-                .ok_or_else(|| anyhow!("Member missing created_at"))? as u64,
+                .ok_or_else(|| anyhow!("Member missing created_at"))?
+                as u64,
             updated_at: self
                 .i64_field("updated_at")?
-                .ok_or_else(|| anyhow!("Member missing updated_at"))? as u64,
+                .ok_or_else(|| anyhow!("Member missing updated_at"))?
+                as u64,
         })
     }
 }
@@ -535,10 +541,12 @@ impl TryInto<db::LocationInvite> for Item {
             invited_by_person_id: self.string_field("invited_by_person_id")?,
             created_at: self
                 .i64_field("created_at")?
-                .ok_or_else(|| anyhow!("Invite missing created_at"))? as u64,
+                .ok_or_else(|| anyhow!("Invite missing created_at"))?
+                as u64,
             expires_at: self
                 .i64_field("expires_at")?
-                .ok_or_else(|| anyhow!("Invite missing expires_at"))? as u64,
+                .ok_or_else(|| anyhow!("Invite missing expires_at"))?
+                as u64,
         })
     }
 }
@@ -2170,7 +2178,10 @@ impl db::Handler for Handler {
         };
         let item = HashMap::from([
             ("id".to_string(), AttributeValue::S(person.id.clone())),
-            ("user_id".to_string(), AttributeValue::S(user_id.to_string())),
+            (
+                "user_id".to_string(),
+                AttributeValue::S(user_id.to_string()),
+            ),
             (
                 "instance_id".to_string(),
                 AttributeValue::S(instance_id.to_string()),
@@ -2199,7 +2210,10 @@ impl db::Handler for Handler {
                 .expression_attribute_values(":user_id", AttributeValue::S(user_id.to_string()))
         })
         .await?;
-        Ok(persons.into_iter().filter(|p| p.deleted.is_none()).collect())
+        Ok(persons
+            .into_iter()
+            .filter(|p| p.deleted.is_none())
+            .collect())
     }
 
     async fn update_person_name(&self, id: &str, name: &str) -> db::Result<()> {
@@ -6367,6 +6381,4 @@ impl db::Handler for Handler {
             None => Ok(0),
         }
     }
-
 }
-

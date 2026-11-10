@@ -18,7 +18,6 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use tracing::{error, info};
 
-
 use crate::app::{App, HasDb};
 use crate::auth::{self, AuthError, AuthInfo};
 use crate::db::{self, Handler};
@@ -256,4 +255,3 @@ fn json_reply(status: u16, body: Vec<u8>, accept_encoding: Option<&str>) -> Repl
         body,
     }
 }
-

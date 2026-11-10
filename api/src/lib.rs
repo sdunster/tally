@@ -53,7 +53,7 @@ pub fn load_cli_env() {
 }
 
 /// AWS SDK config loader with the project's default profile applied. Defaults to
-/// the new account's `seslogin` SSO profile for local/CLI use, but only when
+/// the `tally` SSO profile for local/CLI use, but only when
 /// `AWS_PROFILE` is unset *and* no credentials are already present in the
 /// environment — so an explicit `AWS_PROFILE`, the Lambda execution role, and
 /// CI's OIDC credentials (all of which set `AWS_ACCESS_KEY_ID`) take precedence.
@@ -62,7 +62,7 @@ pub fn aws_config_loader() -> aws_config::ConfigLoader {
     let mut loader = aws_config::defaults(aws_config::BehaviorVersion::latest());
     if std::env::var_os("AWS_PROFILE").is_none() && std::env::var_os("AWS_ACCESS_KEY_ID").is_none()
     {
-        loader = loader.profile_name("seslogin");
+        loader = loader.profile_name("tally");
     }
     loader
 }

@@ -1,0 +1,250 @@
+# The two Lambdas, both behind CloudFront (web.tf). Code is deployed separately
+# with `cargo lambda deploy` (see infra/README.md), so Terraform creates each from
+# placeholder.zip and then ignores the code.
+
+data "aws_iam_policy_document" "lambda_assume_role" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+# ── API (bin/lambda) ──────────────────────────────────────────────────────────
+
+resource "aws_iam_role" "api_lambda" {
+  name               = "tally-api-lambda-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+resource "aws_iam_role_policy_attachment" "api_lambda_logs" {
+  role       = aws_iam_role.api_lambda.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "api_lambda_dynamodb" {
+  name = "dynamodb"
+  role = aws_iam_role.api_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = local.dynamodb_actions
+      Resource = local.dynamodb_resources
+    }]
+  })
+}
+
+# Only as the one identity.
+resource "aws_iam_role_policy" "api_lambda_ses" {
+  name = "ses-send"
+  role = aws_iam_role.api_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail", "ses:SendRawEmail"]
+      Resource = "*"
+      Condition = {
+        StringLike = { "ses:FromAddress" = "*@${var.domain}" }
+      }
+    }]
+  })
+}
+
+# The API presigns uploads into pending/, then on completion reads the object back,
+# copies it to originals/ (CopyObject needs GetObject on the source and PutObject on
+# the destination) and deletes the pending one. Derived images are the media
+# Lambda's business, not the API's.
+resource "aws_iam_role_policy" "api_lambda_assets" {
+  name = "assets-access"
+  role = aws_iam_role.api_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.assets.arn}/pending/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = "${aws_s3_bucket.assets.arn}/originals/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.assets.arn
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "api" {
+  function_name = "tally-api"
+  role          = aws_iam_role.api_lambda.arn
+  runtime       = "provided.al2023"
+  handler       = "bootstrap"
+  timeout       = 30
+  memory_size   = 128
+  filename      = "${path.module}/placeholder.zip"
+
+  environment {
+    variables = {
+      JWT_SECRET             = var.jwt_secret
+      DB_PREFIX              = var.db_prefix
+      ASSET_BUCKET           = aws_s3_bucket.assets.bucket
+      READ_ONLY              = "false"
+      TURNSTILE_SECRET_KEY   = var.turnstile_secret_key
+      TALLY_REVIEW_SIGN_IN   = var.tally_review_sign_in
+      TALLY_REVIEW_NOTIFY_TO = var.tally_review_notify_to
+      WEBAUTHN_RP_ID         = var.domain
+      WEBAUTHN_RP_ORIGIN     = local.origin
+      WEB_BASE_URL           = local.origin
+      # OAuth issuer URL. Required behind CloudFront: Host isn't forwarded, so the
+      # fallback would name the Function URL's host instead.
+      API_BASE_URL = local.origin
+    }
+  }
+
+  logging_config {
+    log_format = "JSON"
+  }
+
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+}
+
+resource "aws_lambda_function_url" "api" {
+  function_name      = aws_lambda_function.api.function_name
+  authorization_type = "NONE"
+
+  cors {
+    allow_credentials = true
+    allow_headers     = ["authorization", "content-type", "x-client-version", "x-client-info"]
+    allow_methods     = ["GET", "POST"]
+    allow_origins     = [local.origin]
+    max_age           = 600
+  }
+}
+
+# ── Media (bin/media-lambda) ──────────────────────────────────────────────────
+# Serves GET /media/{asset_id}/{variant} behind CloudFront's /media/*. Needs only
+# the bucket and the server secret that signs media URLs: no DynamoDB.
+
+resource "aws_iam_role" "media_lambda" {
+  name               = "tally-media-lambda-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+resource "aws_iam_role_policy_attachment" "media_lambda_logs" {
+  role       = aws_iam_role.media_lambda.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# Originals are read, never written; derived images are read and written. ListBucket
+# turns a missing key into a 404 for the SDK instead of a 403.
+resource "aws_iam_role_policy" "media_lambda_assets" {
+  name = "assets-access"
+  role = aws_iam_role.media_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = ["${aws_s3_bucket.assets.arn}/originals/*", "${aws_s3_bucket.assets.arn}/derived/*"]
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = "${aws_s3_bucket.assets.arn}/derived/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.assets.arn
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "media" {
+  function_name = "tally-media"
+  role          = aws_iam_role.media_lambda.arn
+  runtime       = "provided.al2023"
+  handler       = "bootstrap"
+  timeout       = 30
+  # Decoding a large photo needs room: the 100-megapixel limit allows ~768 MiB of buffers.
+  memory_size = 2048
+  filename    = "${path.module}/placeholder.zip"
+
+  environment {
+    variables = {
+      JWT_SECRET   = var.jwt_secret
+      ASSET_BUCKET = aws_s3_bucket.assets.bucket
+    }
+  }
+
+  logging_config {
+    log_format = "JSON"
+  }
+
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+}
+
+resource "aws_lambda_function_url" "media" {
+  function_name      = aws_lambda_function.media.function_name
+  authorization_type = "NONE"
+}
+
+# ── Public Function URL permissions ───────────────────────────────────────────
+# AuthType=NONE URLs need the resource policy to grant both
+# lambda:InvokeFunctionUrl and lambda:InvokeFunction to all principals.
+# Creating a URL can add the InvokeFunctionUrl statement itself (it did for
+# media), hence the import.
+
+import {
+  to = aws_lambda_permission.media_url
+  id = "tally-media/FunctionURLAllowPublicAccess"
+}
+
+resource "aws_lambda_permission" "api_url" {
+  statement_id           = "FunctionURLAllowPublicAccess"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.api.function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+resource "aws_lambda_permission" "api_url_invoke" {
+  statement_id  = "FunctionURLAllowInvokeAction"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.api.function_name
+  principal     = "*"
+}
+
+resource "aws_lambda_permission" "media_url" {
+  statement_id           = "FunctionURLAllowPublicAccess"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.media.function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+resource "aws_lambda_permission" "media_url_invoke" {
+  statement_id  = "FunctionURLAllowInvokeAction"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.media.function_name
+  principal     = "*"
+}

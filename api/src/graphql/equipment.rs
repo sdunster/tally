@@ -554,7 +554,9 @@ pub(super) async fn delete_equipment<A: App + HasDb + Send + Sync + 'static>(
     app.db()
         .update_equipment(
             &rec.id,
-            db::EquipmentUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) },
+            db::EquipmentUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
         )
         .await
         .map_err(|e| match e {

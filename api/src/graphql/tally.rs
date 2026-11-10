@@ -18,8 +18,8 @@ use super::equipment::{self, Equipment};
 use super::error::ApiError;
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapLayer, MapPin};
-use super::membership::{self, LocationMemberEntry, PendingInvite, TallyInstance};
 use super::meetings::{self, Meeting};
+use super::membership::{self, LocationMemberEntry, PendingInvite, TallyInstance};
 use super::notes::{self, Note, NoteFolder};
 use super::on_call::{self, OnCallRole};
 use super::photos::{self, PhotoConnection};
@@ -50,7 +50,10 @@ pub(crate) fn require_member<'a>(ctx: &'a Context<'_>, location_id: &str) -> Res
 
 /// The caller's person for a request that names no location: the one in `instance_id`,
 /// or their [`default_person`](AuthInfo::default_person) without one.
-pub(crate) fn viewer_person<'a>(ctx: &'a Context<'_>, instance_id: Option<&str>) -> Option<&'a str> {
+pub(crate) fn viewer_person<'a>(
+    ctx: &'a Context<'_>,
+    instance_id: Option<&str>,
+) -> Option<&'a str> {
     let auth = ctx.data_opt::<AuthInfo>()?;
     match instance_id {
         Some(id) => auth.person_in_instance(id),
@@ -196,7 +199,13 @@ pub(super) async fn viewer<A: App + HasDb + Send + Sync + 'static>(
         .ok_or_else(|| ApiError::not_found("User", user_id))?;
     let person_id = viewer_person(ctx, instance_id);
     let person = match person_id {
-        Some(id) => app.db().get_persons(&[id]).await?.into_iter().next().flatten(),
+        Some(id) => app
+            .db()
+            .get_persons(&[id])
+            .await?
+            .into_iter()
+            .next()
+            .flatten(),
         None => None,
     };
     let mut person_location_ids: Vec<String> = memberships
@@ -215,7 +224,6 @@ pub(super) async fn viewer<A: App + HasDb + Send + Sync + 'static>(
         person_location_ids,
     })
 }
-
 
 // ── tallyLocation ────────────────────────────────────────────────────────────
 

@@ -586,7 +586,9 @@ pub(super) async fn delete_agenda_item<A: App + HasDb + Send + Sync + 'static>(
     app.db()
         .update_agenda_item(
             &rec.id,
-            db::AgendaItemUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) },
+            db::AgendaItemUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
         )
         .await
         .map_err(|e| match e {
