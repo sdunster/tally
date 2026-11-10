@@ -508,7 +508,7 @@ enum InstanceFeature {
 	"""
 	WIFI
 	"""
-	Downloading the member directory into Contacts.
+	Downloading the member and unit directories into Contacts and Units.
 	"""
 	CONTACT_SYNC
 }

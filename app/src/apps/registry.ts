@@ -131,6 +131,8 @@ export const apps: MiniApp[] = [
     color: '#862E9C',
     screen: 'units',
     tab: { sf: { default: 'building.2', selected: 'building.2.fill' }, md: 'apartment' },
+    // Its unit list comes from the same sync as the member directory.
+    feature: 'CONTACT_SYNC',
   },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
