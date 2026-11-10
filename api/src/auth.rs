@@ -78,9 +78,9 @@ impl AuthInfo {
     /// a client with several passes an `instanceId`.
     pub fn default_person(&self) -> Option<&Membership> {
         let AuthInfo::Member { memberships, .. } = self;
-        memberships.iter().min_by(|a, b| {
-            (&a.instance_id, &a.location_id).cmp(&(&b.instance_id, &b.location_id))
-        })
+        memberships
+            .iter()
+            .min_by(|a, b| (&a.instance_id, &a.location_id).cmp(&(&b.instance_id, &b.location_id)))
     }
 }
 

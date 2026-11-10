@@ -236,4 +236,3 @@ impl<A: App + HasDb + Send + Sync + 'static> Loader<MapLayerId> for DatabaseLoad
             .collect())
     }
 }
-

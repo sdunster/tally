@@ -12,7 +12,7 @@ use super::equipment::{self, Equipment};
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapPin};
 use super::meetings::{self, Meeting};
-use super::membership::{self, TallyInvite, TallyInstance};
+use super::membership::{self, TallyInstance, TallyInvite};
 use super::notes::{self, Note};
 use super::notifications::{self, NotificationConnection};
 use super::on_call::{self, OnCallRole};
@@ -138,7 +138,9 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
 
     /// The member signed in to Tally, and the units they can use there. Tally members
     /// only; see `graphql::tally`.
-    async fn tally_viewer(&self, ctx: &Context<'_>,
+    async fn tally_viewer(
+        &self,
+        ctx: &Context<'_>,
         instance_id: Option<ID>,
     ) -> Result<TallyViewer<A>> {
         tally::viewer(ctx, instance_id.as_ref().map(|id| id.as_str())).await
@@ -256,7 +258,11 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
     /// Every member signed in to Tally may read them; only super users change them. A
     /// unit's own are `TallyLocation.sharedContacts`.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
-    async fn state_contacts(&self, ctx: &Context<'_>, instance_id: Option<ID>) -> Result<Vec<SharedContact<A>>> {
+    async fn state_contacts(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: Option<ID>,
+    ) -> Result<Vec<SharedContact<A>>> {
         shared_contacts::state_contacts(ctx, instance_id.as_ref().map(|id| id.as_str())).await
     }
 

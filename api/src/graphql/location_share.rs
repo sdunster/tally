@@ -18,8 +18,8 @@ use super::dataloader::DatabaseLoader;
 use super::error::ApiError;
 use super::query::{Location, Person};
 use super::{LocationId, PersonId};
-use crate::auth::AuthInfo;
 use crate::app::{App, HasDb};
+use crate::auth::AuthInfo;
 use crate::db::{self, Handler};
 use crate::location_share::{self, PositionInput};
 

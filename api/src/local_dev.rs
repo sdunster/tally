@@ -266,4 +266,3 @@ async fn status(mail: Data<&crate::mockmail::Handler>) -> Json<DevStatus> {
             .map(|m| format!("To: {}\nSubject: {}\n\n{}", m.to, m.subject, m.body)),
     })
 }
-

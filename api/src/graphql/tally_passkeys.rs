@@ -177,9 +177,7 @@ fn setup_state_id(ticket: &str) -> String {
 /// Body of `startTallyPasskeySetup`: a ticket for the member's grant.
 pub(super) async fn start_setup<A: App + HasDb>(ctx: &Context<'_>, app: &A) -> Result<String> {
     let Some(AuthInfo::Member {
-        user_id,
-        grant_id,
-        ..
+        user_id, grant_id, ..
     }) = ctx.data_opt::<AuthInfo>()
     else {
         return Err(ApiError::forbidden("Only available in Tally").into());

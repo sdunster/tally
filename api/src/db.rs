@@ -1798,11 +1798,7 @@ pub trait Handler: Sync {
     /// Fails with [`Error::Conflict`] if a user already has this email.
     fn create_user(&self, email: &str, is_super: bool)
     -> impl Future<Output = Result<User>> + Send;
-    fn update_user(
-        &self,
-        id: &str,
-        change: UserUpdate,
-    ) -> impl Future<Output = Result<()>> + Send;
+    fn update_user(&self, id: &str, change: UserUpdate) -> impl Future<Output = Result<()>> + Send;
     fn get_persons<T: AsRef<str> + Sync>(
         &self,
         ids: &[T],
@@ -1819,11 +1815,7 @@ pub trait Handler: Sync {
         &self,
         user_id: &str,
     ) -> impl Future<Output = Result<Vec<Person>>> + Send;
-    fn update_person_name(
-        &self,
-        id: &str,
-        name: &str,
-    ) -> impl Future<Output = Result<()>> + Send;
+    fn update_person_name(&self, id: &str, name: &str) -> impl Future<Output = Result<()>> + Send;
 
     // ── Locations and membership ──────────────────────────────────────────────
 
@@ -2499,6 +2491,4 @@ pub trait Handler: Sync {
     fn get_daily_counter(&self, id: &str) -> impl Future<Output = Result<u64>> + Send;
 
     // ── Audit log ─────────────────────────────────────────────────────────────
-
 }
-

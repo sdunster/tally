@@ -653,4 +653,3 @@ pub async fn continue_sign_in<A: App + HasDb>(app: &A, ticket: &str) -> Result<S
     );
     authorize(app, identity, checked, payload.request).await
 }
-

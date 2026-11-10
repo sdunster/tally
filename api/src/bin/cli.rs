@@ -131,7 +131,8 @@ async fn main() -> Result<()> {
             println!("added person {}", person.id);
         }
         Command::SweepPhotos { dry_run } => {
-            let report = tally_api::photos::sweep(&db, tally_api::clock::now_sec(), dry_run).await?;
+            let report =
+                tally_api::photos::sweep(&db, tally_api::clock::now_sec(), dry_run).await?;
             println!("{report:?}");
         }
     }

@@ -2,6 +2,8 @@ mod errors;
 mod handler;
 
 use lambda_http::{Error, run, service_fn, tracing};
+use std::env;
+use std::sync::Arc;
 use tally_api::app;
 use tally_api::auth;
 use tally_api::db;
@@ -12,8 +14,6 @@ use tally_api::s3;
 use tally_api::server_secret::ServerSecret;
 use tally_api::sesmail;
 use tally_api::storage;
-use std::env;
-use std::sync::Arc;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

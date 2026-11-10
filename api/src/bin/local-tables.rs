@@ -163,9 +163,7 @@ const TABLES: &[Table] = &[
         hash: "id",
         range: None,
         attrs: &[Attr("id", S), Attr("user_id", S)],
-        gsis: &[
-            all("user_id-index", "user_id", None),
-        ],
+        gsis: &[all("user_id-index", "user_id", None)],
         ttl: None,
     },
     Table {

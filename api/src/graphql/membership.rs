@@ -210,9 +210,11 @@ pub(super) async fn invite_to_location<A: HasDb + HasMail>(
     let person_id = super::tally::member_id(ctx, location_id)
         .ok_or_else(|| ApiError::forbidden("Only a location admin can do that"))?;
     let inviter = first(app.db().get_persons(&[person_id]).await?);
-    Ok(invites::send(app, &location, inviter.as_ref(), email, role.into())
-        .await?
-        .into())
+    Ok(
+        invites::send(app, &location, inviter.as_ref(), email, role.into())
+            .await?
+            .into(),
+    )
 }
 
 /// Body of `revokeLocationInvite`. Returns the invite's ID.

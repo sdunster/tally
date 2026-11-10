@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex};
 use async_graphql::futures_util::future::BoxFuture;
 use tokio::task::JoinHandle;
 
-
 #[derive(Debug, Default)]
 pub struct RequestMetrics {
     read_units: Mutex<f64>,

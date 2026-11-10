@@ -417,4 +417,3 @@ async fn token_refresh<A: App + HasDb>(app: &A, params: &HashMap<String, String>
 
     token_response(&access_token, &new_refresh_token, &grant.scope)
 }
-

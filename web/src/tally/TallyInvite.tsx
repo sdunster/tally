@@ -63,9 +63,16 @@ export default function TallyInvite() {
   useEffect(() => {
     if (!token) return;
     graphql<{ tallyInvite: Invite | null }>(
-      `query TallyInvite($token: String!) {
-        tallyInvite(token: $token) { email locationName instanceName needsName }
-      }`,
+      `
+        query TallyInvite($token: String!) {
+          tallyInvite(token: $token) {
+            email
+            locationName
+            instanceName
+            needsName
+          }
+        }
+      `,
       { token },
     )
       .then((data) => setInvite(data.tallyInvite))
@@ -80,7 +87,11 @@ export default function TallyInvite() {
     setError(null);
     try {
       await graphql(
-        `mutation SendCode($token: String!) { sendTallyInviteCode(token: $token) }`,
+        `
+          mutation SendCode($token: String!) {
+            sendTallyInviteCode(token: $token)
+          }
+        `,
         { token },
       );
       setCodeSent(true);
@@ -97,9 +108,11 @@ export default function TallyInvite() {
     setError(null);
     try {
       const data = await graphql<{ acceptTallyInvite: string }>(
-        `mutation Accept($token: String!, $code: String!, $name: String) {
-          acceptTallyInvite(token: $token, code: $code, name: $name)
-        }`,
+        `
+          mutation Accept($token: String!, $code: String!, $name: String) {
+            acceptTallyInvite(token: $token, code: $code, name: $name)
+          }
+        `,
         { token, code: code.trim(), name: name.trim() || null },
       );
       setJoined(data.acceptTallyInvite);

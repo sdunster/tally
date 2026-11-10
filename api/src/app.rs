@@ -58,11 +58,7 @@ pub trait HasStorage {
 /// record/log instead of dispatching, and storage keeps files in a local directory). There is deliberately no runtime switch
 /// — a server that could be talked into mocking its own email by an
 /// environment variable is a worse thing to deploy than two binaries.
-pub struct MyApp<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
-> {
+pub struct MyApp<DBH: db::Handler, M: mail::Handler, S: storage::Handler> {
     pub db: DBH,
     pub server_secret: ServerSecret,
     pub response_lag: u64,
@@ -70,11 +66,7 @@ pub struct MyApp<
     pub storage: S,
 }
 
-pub fn new<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
->(
+pub fn new<DBH: db::Handler, M: mail::Handler, S: storage::Handler>(
     db: DBH,
     server_secret: ServerSecret,
     response_lag: u64,
@@ -90,12 +82,7 @@ pub fn new<
     }
 }
 
-impl<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
-> App for MyApp<DBH, M, S>
-{
+impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> App for MyApp<DBH, M, S> {
     fn server_secret(&self) -> &ServerSecret {
         &self.server_secret
     }
@@ -104,34 +91,19 @@ impl<
     }
 }
 
-impl<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
-> HasDb for MyApp<DBH, M, S>
-{
+impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasDb for MyApp<DBH, M, S> {
     fn db(&self) -> &impl db::Handler {
         &self.db
     }
 }
 
-impl<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
-> HasMail for MyApp<DBH, M, S>
-{
+impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasMail for MyApp<DBH, M, S> {
     fn mail(&self) -> &impl mail::Handler {
         &self.mail
     }
 }
 
-impl<
-    DBH: db::Handler,
-    M: mail::Handler,
-    S: storage::Handler,
-> HasStorage for MyApp<DBH, M, S>
-{
+impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasStorage for MyApp<DBH, M, S> {
     fn storage(&self) -> &impl storage::Handler {
         &self.storage
     }

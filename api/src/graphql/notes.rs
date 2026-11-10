@@ -341,7 +341,12 @@ pub(super) async fn delete_note<A: App + HasDb + Send + Sync + 'static>(
 ) -> Result<ID> {
     let rec = load_note(ctx, app.db(), id).await?;
     app.db()
-        .update_note(&rec.id, db::NoteUpdateShape::Delete { by: caller_id(ctx, &rec.location_id) })
+        .update_note(
+            &rec.id,
+            db::NoteUpdateShape::Delete {
+                by: caller_id(ctx, &rec.location_id),
+            },
+        )
         .await
         .map_err(|e| match e {
             db::Error::NotFound(_) => ApiError::not_found("Note", id).into(),

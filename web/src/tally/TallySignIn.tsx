@@ -96,8 +96,8 @@ function LinkProblem() {
       <PanelBox>
         <PanelTitle>Can't sign in here</PanelTitle>
         <PanelIntro>
-          This sign-in link isn't one Tally recognises. Open the Tally app
-          and sign in from there.
+          This sign-in link isn't one Tally recognises. Open the Tally app and
+          sign in from there.
         </PanelIntro>
       </PanelBox>
     </Panel>
@@ -505,8 +505,8 @@ export default function TallySignIn() {
             )}
             <form onSubmit={handleSendCode}>
               <PanelIntro>
-                Enter the email address you were invited with to receive a
-                login code.
+                Enter the email address you were invited with to receive a login
+                code.
               </PanelIntro>
               <TextInput
                 type="email"

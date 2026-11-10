@@ -106,11 +106,7 @@ pub async fn send<A: HasDb + HasMail>(
     );
     // Sent after the write, and not retried: an Admin can send the invite again.
     app.mail()
-        .send_plain_text(
-            &key,
-            &format!("Join {} on Tally", location.name),
-            &body,
-        )
+        .send_plain_text(&key, &format!("Join {} on Tally", location.name), &body)
         .await
         .map_err(|e| anyhow!("Failed to send the invite: {e:#}"))?;
     info!(location_id = %location.id, email = %key, "invites: sent");
@@ -171,9 +167,8 @@ async fn find_or_create_person<H: db::Handler>(
     instance_id: &str,
     name: Option<&str>,
 ) -> Result<db::Person> {
-    let existing = |persons: Vec<db::Person>| {
-        persons.into_iter().find(|p| p.instance_id == instance_id)
-    };
+    let existing =
+        |persons: Vec<db::Person>| persons.into_iter().find(|p| p.instance_id == instance_id);
     if let Some(person) = existing(db.list_persons_for_user(&user.id).await?) {
         return Ok(person);
     }
