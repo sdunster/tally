@@ -23,7 +23,13 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/prod"
+          # The repo uses immutable subjects (`repo:<owner>@<owner id>/<repo>@<repo id>`,
+          # see GET /repos/{repo}/actions/oidc/customization/sub), which survive a
+          # rename; the name-based form is accepted too in case that's ever switched off.
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repo}:ref:refs/heads/prod",
+            "repo:${var.github_repo_immutable}:ref:refs/heads/prod",
+          ]
         }
       }
     }]
