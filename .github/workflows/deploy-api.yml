@@ -4,7 +4,7 @@ name: Deploy API
 # memory, role) is Terraform's: see infra/.
 on:
   push:
-    branches: [main]
+    branches: [prod]
     paths:
       - api/**
       - .github/actions/setup-rust/**

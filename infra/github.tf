@@ -1,6 +1,6 @@
 # ── GitHub Actions OIDC deploy role ───────────────────────────────────────────
 # The deploy workflows (.github/workflows/deploy-*.yml) assume this role via
-# GitHub OIDC, so there are no long-lived access keys. Only pushes to main of
+# GitHub OIDC, so there are no long-lived access keys. Only pushes to prod of
 # this repo can assume it, and it can only do what a deploy needs: update the
 # Lambdas' code, sync the web bucket and invalidate CloudFront. Infra changes
 # are still applied by hand.
@@ -23,7 +23,7 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/prod"
         }
       }
     }]
