@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import { mockFetchPage } from '@/mocks/contacts';
 
 import { createFetchPage } from './api';
@@ -41,8 +42,11 @@ type ContactsContextValue = {
   status: ContactsSyncStatus;
   // Bumped whenever synced data is committed, so queries know to re-run.
   version: number;
-  // Starts a sync now, or joins the one already running.
+  // Starts a sync now, or joins the one already running. Does nothing when sync is off.
   syncNow: () => Promise<void>;
+  // Whether the user's instance has the member directory (CONTACT_SYNC). When it doesn't,
+  // nothing is downloaded and Contacts shows only shared contacts.
+  enabled: boolean;
 };
 
 const ContactsContext = createContext<ContactsContextValue | null>(null);
@@ -56,6 +60,8 @@ const LAUNCH_DELAY_MS = 12 * 1000;
 export function ContactsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { status: authStatus, getAccessToken } = useAuth();
+  const { has, loaded: featuresLoaded } = useInstanceFeatures();
+  const enabled = has('CONTACT_SYNC');
   const [status, setStatus] = useState<ContactsSyncStatus>(EMPTY_STATUS);
   const [version, setVersion] = useState(0);
   const running = useRef<Promise<void> | null>(null);
@@ -67,6 +73,7 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
   const fetchPage = useMemo(() => (mockAuth ? mockFetchPage : createFetchPage(getAccessToken)), [getAccessToken]);
 
   const syncNow = useCallback(() => {
+    if (!enabled) return Promise.resolve();
     running.current ??= (async () => {
       const controller = new AbortController();
       abort.current = controller;
@@ -95,7 +102,7 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
       }
     })();
     return running.current;
-  }, [db, fetchPage]);
+  }, [db, fetchPage, enabled]);
 
   const syncIfStale = useCallback(() => {
     const now = Date.now();
@@ -124,6 +131,19 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
+      if (!featuresLoaded) return;
+      if (!enabled) {
+        // The instance doesn't have the directory (or stopped having it): drop any copy.
+        abort.current?.abort();
+        await running.current?.catch(() => {});
+        if ((await countContacts(db)) > 0 || (await countUnits(db)) > 0) await clearContacts(db);
+        lastSuccess.current = null;
+        if (!cancelled) {
+          setStatus(EMPTY_STATUS);
+          setVersion((v) => v + 1);
+        }
+        return;
+      }
       notBefore.current = Date.now() + LAUNCH_DELAY_MS;
       const stored = await readStored(db);
       lastSuccess.current = stored.lastSyncedAt;
@@ -135,11 +155,11 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [authStatus, db, syncIfStale]);
+  }, [authStatus, db, syncIfStale, enabled, featuresLoaded]);
 
   // While signed in, check again on returning to the foreground and every so often.
   useEffect(() => {
-    if (authStatus !== 'signedIn') return;
+    if (authStatus !== 'signedIn' || !enabled) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') syncIfStale();
     });
@@ -150,9 +170,9 @@ export function ContactsProvider({ children }: { children: ReactNode }) {
       sub.remove();
       clearInterval(timer);
     };
-  }, [authStatus, syncIfStale]);
+  }, [authStatus, syncIfStale, enabled]);
 
-  const value = useMemo(() => ({ status, version, syncNow }), [status, version, syncNow]);
+  const value = useMemo(() => ({ status, version, syncNow, enabled }), [status, version, syncNow, enabled]);
   return <ContactsContext value={value}>{children}</ContactsContext>;
 }
 

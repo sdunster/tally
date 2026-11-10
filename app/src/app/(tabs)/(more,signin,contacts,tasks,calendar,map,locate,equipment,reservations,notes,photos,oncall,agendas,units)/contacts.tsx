@@ -130,7 +130,7 @@ function SharedContactsSection({
 export default function Contacts() {
   const c = usePalette();
   const [query, setQuery] = useState('');
-  const { status, syncNow } = useContactsSync();
+  const { status, syncNow, enabled: directory } = useContactsSync();
   const { rows, loading, loadMore } = useContactSearch(query);
   const { location, roles, refresh: refreshOnCall } = useOnCall();
   const roleContacts = useRoleContacts(roles);
@@ -159,14 +159,23 @@ export default function Contacts() {
 
   // The full list of members is only reached through search.
   let empty: ReactNode = null;
+  // Without the member directory (an instance that doesn't sync it), Contacts is just the
+  // on-call and shared contacts above, with nothing to download.
   if (!searching) {
-    if (status.syncing && !status.count) empty = <ActivityIndicator color={c.textMuted} />;
+    if (!directory) empty = null;
+    else if (status.syncing && !status.count) empty = <ActivityIndicator color={c.textMuted} />;
     else if (status.error && !status.count) empty = 'Pull down to try again.';
     // Just signed in: the first download starts shortly after (see ContactsContext).
     else if (!status.count && !status.lastSyncedAt) empty = 'Contacts will start downloading soon.';
     else empty = 'Search to find a member.';
   } else if (!shownRoles.length && !shownUnitContacts.length && !shownStateContacts.length) {
-    empty = loading ? <ActivityIndicator color={c.textMuted} /> : `No members match “${query.trim()}”.`;
+    empty = loading ? (
+      <ActivityIndicator color={c.textMuted} />
+    ) : directory ? (
+      `No members match “${query.trim()}”.`
+    ) : (
+      `Nothing matches “${query.trim()}”.`
+    );
   }
 
   return (

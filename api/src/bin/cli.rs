@@ -25,6 +25,12 @@ enum Command {
     SeedNswSes,
     /// Create an instance with a generated ID.
     CreateInstance { name: String },
+    /// Replace an instance's features (SIGN_IN, WIFI, CONTACT_SYNC); none turns them all
+    /// off.
+    SetInstanceFeatures {
+        instance_id: String,
+        features: Vec<String>,
+    },
     /// Create a location. Its first Admin is invited through GraphQL (`createLocation`)
     /// or added by `add-member`.
     CreateLocation { instance_id: String, name: String },
@@ -64,6 +70,20 @@ async fn main() -> Result<()> {
         }
         Command::CreateInstance { name } => {
             println!("{}", db.create_instance(None, &name).await?.id);
+        }
+        Command::SetInstanceFeatures {
+            instance_id,
+            features,
+        } => {
+            let features = features
+                .iter()
+                .map(|f| {
+                    db::InstanceFeature::parse(&f.to_uppercase())
+                        .ok_or_else(|| anyhow!("Unknown feature {f}"))
+                })
+                .collect::<Result<_>>()?;
+            db.set_instance_features(&instance_id, &features).await?;
+            println!("{instance_id}: {features:?}");
         }
         Command::CreateLocation { instance_id, name } => {
             db.get_instances(std::slice::from_ref(&instance_id))

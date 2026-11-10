@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/apps/AppIcon';
-import { findApp, tabApps } from '@/apps/registry';
+import { enabledApps, findApp, tabApps } from '@/apps/registry';
 import { HIDE_FEED } from '@/flags';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import type { Slot } from '@/tabs/slots';
 import { confirm } from '@/tasks/confirm';
 import { useTabBar } from '@/tabs/TabBarContext';
@@ -31,6 +32,7 @@ function FixedRow({ name, icon, c }: { name: string; icon: 'newspaper' | 'apps';
 export default function TabBarSettings() {
   const c = usePalette();
   const { slots, setSlots, automaticSlots, defaultSlots, forgetUsage } = useTabBar();
+  const { has } = useInstanceFeatures();
   const [draft, setDraftState] = useState<Slot[]>(slots);
   const [choosing, setChoosing] = useState<number | null>(null);
   const changed = useRef<Slot[] | null>(null);
@@ -175,7 +177,7 @@ export default function TabBarSettings() {
         <View>
           <Text style={[styles.sectionTitle, { color: c.textMuted }]}>CHOOSE AN APP FOR TAB {choosing + 1}</Text>
           <View style={styles.card}>
-            {tabApps.map((app, i) => {
+            {enabledApps(tabApps, has).map((app, i) => {
               const current = app.id === draft[choosing].app;
               const elsewhere = !current && draft.some((slot) => slot.app === app.id);
               return (

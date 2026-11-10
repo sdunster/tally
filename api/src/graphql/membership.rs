@@ -16,6 +16,9 @@ use crate::invites;
 pub struct TallyInstance {
     pub id: ID,
     pub name: String,
+    /// The optional parts of Tally turned on for this instance, which a client offers
+    /// only when listed.
+    pub features: Vec<InstanceFeature>,
 }
 
 impl From<db::Instance> for TallyInstance {
@@ -23,6 +26,38 @@ impl From<db::Instance> for TallyInstance {
         Self {
             id: ID(i.id),
             name: i.name,
+            features: i.features.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// An optional part of Tally, off unless an instance turns it on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+pub enum InstanceFeature {
+    /// Signing in and out of a unit (the Sign in app).
+    SignIn,
+    /// The unit's WiFi networks (the WiFi app).
+    Wifi,
+    /// Downloading the member directory into Contacts.
+    ContactSync,
+}
+
+impl From<InstanceFeature> for db::InstanceFeature {
+    fn from(f: InstanceFeature) -> Self {
+        match f {
+            InstanceFeature::SignIn => db::InstanceFeature::SignIn,
+            InstanceFeature::Wifi => db::InstanceFeature::Wifi,
+            InstanceFeature::ContactSync => db::InstanceFeature::ContactSync,
+        }
+    }
+}
+
+impl From<db::InstanceFeature> for InstanceFeature {
+    fn from(f: db::InstanceFeature) -> Self {
+        match f {
+            db::InstanceFeature::SignIn => InstanceFeature::SignIn,
+            db::InstanceFeature::Wifi => InstanceFeature::Wifi,
+            db::InstanceFeature::ContactSync => InstanceFeature::ContactSync,
         }
     }
 }
@@ -319,6 +354,21 @@ pub(super) async fn update_my_name<A: HasDb>(
 pub(super) async fn create_instance<A: HasDb>(app: &A, name: &str) -> Result<TallyInstance> {
     let name = invites::validate_name(name).map_err(ApiError::bad_request)?;
     Ok(app.db().create_instance(None, &name).await?.into())
+}
+
+/// Body of `setInstanceFeatures`: replace an instance's features.
+pub(super) async fn set_instance_features<A: HasDb>(
+    app: &A,
+    instance_id: &str,
+    features: Vec<InstanceFeature>,
+) -> Result<TallyInstance> {
+    let features = features.into_iter().map(Into::into).collect();
+    app.db()
+        .set_instance_features(instance_id, &features)
+        .await?;
+    first(app.db().get_instances(&[instance_id]).await?)
+        .map(Into::into)
+        .ok_or_else(|| ApiError::not_found("Instance", instance_id).into())
 }
 
 /// Body of `createLocation`: a new location in an instance, inviting its first Admin.

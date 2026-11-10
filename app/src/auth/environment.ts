@@ -1,17 +1,19 @@
 import { getItem, setItem } from './storage';
 
-// The SESLogin sites Tally can sign in to. Everyone uses prod; developers (SESLogin users
-// with `isDev`) can turn on a picker for the sign-in screen from Profile. See
+// The backends Tally can sign in to. Everyone uses prod, Tally's own API; developers
+// (users with `isDev`) can turn on a picker for the sign-in screen from Profile. The
+// SESLogin sites are the old backend, kept there while the move off it finishes. See
 // "Environments" in README.md.
-export type EnvironmentId = 'prod' | 'preprod' | 'qa' | 'test';
+export type EnvironmentId = 'prod' | 'seslogin' | 'preprod' | 'qa' | 'test';
 
 export type Environment = { id: EnvironmentId; label: string; issuer: string };
 
 export const ENVIRONMENTS: Environment[] = [
-  { id: 'prod', label: 'Prod', issuer: 'https://seslogin.com' },
-  { id: 'preprod', label: 'Preprod', issuer: 'https://preprod.seslogin.com' },
-  { id: 'qa', label: 'QA', issuer: 'https://qa.seslogin.com' },
-  { id: 'test', label: 'Test', issuer: 'https://test.seslogin.com' },
+  { id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' },
+  { id: 'seslogin', label: 'SESLogin', issuer: 'https://seslogin.com' },
+  { id: 'preprod', label: 'SESLogin preprod', issuer: 'https://preprod.seslogin.com' },
+  { id: 'qa', label: 'SESLogin QA', issuer: 'https://qa.seslogin.com' },
+  { id: 'test', label: 'SESLogin test', issuer: 'https://test.seslogin.com' },
 ];
 
 const PROD = ENVIRONMENTS[0];

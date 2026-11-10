@@ -53,7 +53,7 @@ The token endpoint comes from the issuer's `/.well-known/oauth-authorization-ser
 
 ### Environments
 
-Tally signs in to SESLogin prod (`seslogin.com`) unless you're a developer. A SESLogin user with **Dev** set (`isDev`, set by a super user on the user's edit page) sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, Preprod (`preprod.seslogin.com`), QA (`qa.seslogin.com`) or Test (`test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
+Tally signs in to its own API (`tally.sdunster.com`, in `api/`) unless you're a developer. A user with **Dev** set (`isDev`) sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, or the old SESLogin backend (`seslogin.com`, `preprod.seslogin.com`, `qa.seslogin.com` or `test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
 
 - **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the member's name, so a SESLogin site that doesn't have the field yet doesn't break sign-in (the last answer is kept).
 - **Choosing:** the picker only shows while signed out, because a session belongs to one site. Once turned on it stays on, across sign-outs, until **Hide environment selector at login** in Profile turns it off. Signing out already deletes everything synced from the old site.
@@ -61,6 +61,10 @@ Tally signs in to SESLogin prod (`seslogin.com`) unless you're a developer. A SE
 - **Seeing it:** Profile shows the site under the version number when it isn't prod.
 
 `EXPO_PUBLIC_GRAPHQL_URL` still overrides the GraphQL URL for a local SESLogin (see [Tasks](#tasks)).
+
+### Instance features
+
+Some parts of Tally only exist for some instances: **Sign in** (`SIGN_IN`), **WiFi** (`WIFI`) and the member directory in Contacts (`CONTACT_SYNC`). The API lists the ones the user's instance turns on in `tallyViewer.instance.features` (set with `setInstanceFeatures` or `cli set-instance-features`), and `src/instance/` keeps them on the device. An app whose `feature` (in `src/apps/registry.ts`) is off is left out of More and the tab bar, WiFi isn't downloaded, and with no directory Contacts shows only on-call and shared contacts, deletes any directory already on the device and has no Offline Data in Profile. A feature counts as off until it's known, so nothing appears and then vanishes. The SESLogin environments have every feature.
 
 ### Trying the UI without SESLogin
 

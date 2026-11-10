@@ -39,7 +39,9 @@ function syncFootnote(s: ContactsSyncStatus): string {
 // What the contacts and units sync has stored on the device.
 function OfflineData() {
   const c = usePalette();
-  const { status, syncNow } = useContactsSync();
+  const { status, syncNow, enabled } = useContactsSync();
+  // Nothing is synced for an instance without the member directory.
+  if (!enabled) return null;
   const rows: [string, string][] = [
     ['Members', status.count.toLocaleString()],
     ['Units', status.unitCount.toLocaleString()],

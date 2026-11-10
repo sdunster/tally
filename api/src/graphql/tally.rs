@@ -139,6 +139,22 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
         self.is_dev
     }
 
+    /// The chosen instance, with its features; null if the user belongs nowhere.
+    async fn instance(&self, ctx: &Context<'_>) -> Result<Option<TallyInstance>> {
+        let Some(person) = &self.person else {
+            return Ok(None);
+        };
+        let app = ctx.data_unchecked::<Arc<A>>();
+        Ok(app
+            .db()
+            .get_instances(&[&person.instance_id])
+            .await?
+            .into_iter()
+            .next()
+            .flatten()
+            .map(Into::into))
+    }
+
     /// The instances the user has access to, by name. A client offering a choice shows
     /// this when there is more than one.
     async fn instances(&self, ctx: &Context<'_>) -> Result<Vec<TallyInstance>> {
