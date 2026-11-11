@@ -43,6 +43,9 @@ enum Command {
     CreateLocation { instance_id: String, name: String },
     /// Create a user and mark them a super user, or promote an existing one.
     MakeSuper { email: String },
+    /// Mark an existing user a developer (`is_dev`), offering them the app's developer
+    /// options.
+    MakeDev { email: String },
     /// Add a user to a location as an Admin, without an invite, naming them if new to the
     /// instance.
     AddMember {
@@ -143,6 +146,21 @@ async fn main() -> Result<()> {
             )
             .await?;
             println!("{id} is a super user");
+        }
+        Command::MakeDev { email } => {
+            let id = db
+                .get_user_id_by_email(&email)
+                .await?
+                .ok_or_else(|| anyhow!("no user with the email {email}"))?;
+            db.update_user(
+                &id,
+                db::UserUpdate {
+                    is_dev: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            println!("{id} is a developer");
         }
         Command::AddMember {
             email,
