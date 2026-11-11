@@ -1,5 +1,7 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
+import type { Unit } from '@/units/types';
+
 import type { QuickPick, SignInApi, SignInCategory, SignInPeriod, SignInStatus } from './types';
 
 const CATEGORY = 'id name enabled groupName shortName icon';
@@ -63,6 +65,17 @@ export function createSignInApi(request: GraphQLRequest): SignInApi {
         input,
       );
       return data.selfSignOut;
+    },
+
+    async units() {
+      // Only these fields: the self sign-in token is refused anything else on `tallyViewer`.
+      const data = await request<{ tallyViewer: { locations: Unit[]; primaryLocationId: string | null } }>(
+        'query TallyUnits { tallyViewer { locations { id name } primaryLocationId } }',
+      );
+      return {
+        units: [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name)),
+        primaryUnitId: data.tallyViewer.primaryLocationId,
+      };
     },
   };
 }

@@ -19,15 +19,17 @@ type GraphQLResponse<T> = {
 };
 
 // A minimal typed client for the API's GraphQL endpoint (Tally's own, or SESLogin's): one POST per operation, with the
-// signed-in user's access token. Each caller writes its own document and result type.
+// signed-in user's access token. Each caller writes its own document and result type. It posts to the configured
+// API unless given a `url`, which may be a function for one only known once the token has been fetched (SESLogin's).
 export function createGraphQLRequest(
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>,
+  url: string | (() => string) = apiConfig.graphqlUrl,
 ): GraphQLRequest {
   return async <T>(query: string, variables?: Record<string, unknown>) => {
     const send = async (forceRefresh: boolean) => {
       const token = await getAccessToken(forceRefresh);
       if (!token) throw new GraphQLRequestError('Not signed in', 'UNAUTHENTICATED');
-      return fetch(apiConfig.graphqlUrl, {
+      return fetch(typeof url === 'function' ? url() : url, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
