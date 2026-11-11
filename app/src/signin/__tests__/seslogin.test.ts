@@ -39,14 +39,17 @@ describe('SESLogin token source', () => {
     expect(source.graphqlUrl()).toBe('https://seslogin.test/graphql');
   });
 
-  it('leaves the target out for Prod', async () => {
+  it('leaves the target, and its type, out for Prod', async () => {
     await createSesLoginToken(request as never).getAccessToken();
     expect(request.mock.calls[0][1]).toBeUndefined();
-    expect(request.mock.calls[0][0]).toContain('$target: SesLoginTarget');
+    // An API without the enum rejects a document that names it, even unused.
+    expect(request.mock.calls[0][0]).not.toContain('SesLoginTarget');
+    expect(request.mock.calls[0][0]).not.toContain('target');
   });
 
   it('sends the chosen target', async () => {
     await createSesLoginToken(request as never, 'PREPROD').getAccessToken();
+    expect(request.mock.calls[0][0]).toContain('$target: SesLoginTarget!');
     expect(request.mock.calls[0][1]).toEqual({ target: 'PREPROD' });
   });
 
