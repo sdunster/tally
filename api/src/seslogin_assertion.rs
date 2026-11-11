@@ -10,8 +10,8 @@
 //! shape, so changing a claim means changing it there too:
 //!
 //! - header `{"alg":"ES256","typ":"JWT","kid":"<KMS key id>"}`;
-//! - claims `iss` ([`ISSUER`], a constant, not the request host), `aud` (SESLogin's base
-//!   URL), `sub` (the Tally user ID), `email` (trimmed and lowercased), `instance`
+//! - claims `iss` ([`ISSUER`], a constant, not the request host), `aud` (the SESLogin base
+//!   URL it is for), `sub` (the Tally user ID), `email` (trimmed and lowercased), `instance`
 //!   ([`NSW_SES_INSTANCE_ID`]), `iat`, `exp` (`iat` + [`TTL_S`]) and `jti` (a fresh
 //!   nonce, so SESLogin can refuse a replay);
 //! - base64url without padding, signature over `header.claims`.
@@ -49,8 +49,9 @@ pub const ISSUER: &str = "https://tally.sdunster.com";
 pub const TTL_S: u64 = 120;
 /// The KMS key (ID or ARN) that signs assertions. Unset or blank turns the feature off.
 pub const KEY_ID_VAR: &str = "SESLOGIN_ASSERTION_KEY_ID";
-/// SESLogin's base URL, e.g. `https://seslogin.com`. It is the audience of every
-/// assertion. Unset or blank turns the feature off.
+/// SESLogin's base URL, e.g. `https://seslogin.com`. It is the audience of an assertion
+/// unless the caller picks another site (`graphql::seslogin_assertion::SesLoginTarget`).
+/// Unset or blank turns the feature off.
 pub const BASE_URL_VAR: &str = "SESLOGIN_BASE_URL";
 
 /// Something that can produce an ES256 signature: KMS in production, a local key in tests.
@@ -128,7 +129,7 @@ pub struct Assertion {
     pub expires_at: u64,
 }
 
-/// The signer and where SESLogin is. Built once at startup.
+/// The signer and the default SESLogin. Built once at startup.
 pub struct SesLoginAssertions {
     signer: Arc<dyn AssertionSigner>,
     base_url: String,
@@ -161,24 +162,36 @@ impl SesLoginAssertions {
         Some(Arc::new(Self::new(Arc::new(signer), &base_url)))
     }
 
-    /// SESLogin's `/oauth/token`, where the app exchanges the assertion.
-    pub fn token_url(&self) -> String {
-        format!("{}/oauth/token", self.base_url)
+    /// The SESLogin used when the caller doesn't choose one: `SESLOGIN_BASE_URL`.
+    pub fn default_base_url(&self) -> &str {
+        &self.base_url
     }
 
-    /// SESLogin's GraphQL endpoint, which the token it issues is good for.
-    pub fn graphql_url(&self) -> String {
-        format!("{}/graphql", self.base_url)
+    /// SESLogin's `/oauth/token` at `base_url`, where the app exchanges the assertion.
+    pub fn token_url(base_url: &str) -> String {
+        format!("{}/oauth/token", base_url.trim_end_matches('/'))
     }
 
-    /// Sign an assertion for `user_id` at Unix time `now`.
-    pub async fn issue(&self, user_id: &str, email: &str, now: u64) -> Result<Assertion> {
+    /// SESLogin's GraphQL endpoint at `base_url`, which the token it issues is good for.
+    pub fn graphql_url(base_url: &str) -> String {
+        format!("{}/graphql", base_url.trim_end_matches('/'))
+    }
+
+    /// Sign an assertion for `user_id` at Unix time `now`, for the SESLogin at
+    /// `base_url` (its `aud`). Callers must pass a trusted URL, not user input.
+    pub async fn issue(
+        &self,
+        base_url: &str,
+        user_id: &str,
+        email: &str,
+        now: u64,
+    ) -> Result<Assertion> {
         let jti = generate_nonce(16);
         let expires_at = now + TTL_S;
         let header = json!({"alg": "ES256", "typ": "JWT", "kid": self.signer.key_id()});
         let claims = json!({
             "iss": ISSUER,
-            "aud": self.base_url,
+            "aud": base_url.trim_end_matches('/'),
             "sub": user_id,
             "email": email.trim().to_lowercase(),
             "instance": NSW_SES_INSTANCE_ID,
@@ -292,7 +305,12 @@ mod tests {
     async fn header_and_claims_follow_the_contract() {
         let (a, _) = assertions();
         let out = a
-            .issue("user-1", "  Sam.Smith@SES.NSW.GOV.AU ", 1_000)
+            .issue(
+                a.default_base_url(),
+                "user-1",
+                "  Sam.Smith@SES.NSW.GOV.AU ",
+                1_000,
+            )
             .await
             .unwrap();
         let parts: Vec<&str> = out.jwt.split('.').collect();
@@ -322,15 +340,24 @@ mod tests {
     #[tokio::test]
     async fn each_assertion_has_its_own_jti() {
         let (a, _) = assertions();
-        let one = a.issue("u", "a@b.c", 1).await.unwrap();
-        let two = a.issue("u", "a@b.c", 1).await.unwrap();
+        let one = a
+            .issue(a.default_base_url(), "u", "a@b.c", 1)
+            .await
+            .unwrap();
+        let two = a
+            .issue(a.default_base_url(), "u", "a@b.c", 1)
+            .await
+            .unwrap();
         assert_ne!(one.jti, two.jti);
     }
 
     #[tokio::test]
     async fn the_signature_verifies_as_raw_es256() {
         let (a, verifying) = assertions();
-        let out = a.issue("user-1", "a@b.c", 5).await.unwrap();
+        let out = a
+            .issue(a.default_base_url(), "user-1", "a@b.c", 5)
+            .await
+            .unwrap();
         let (signing_input, sig) = out.jwt.rsplit_once('.').unwrap();
         let raw = BASE64_URL_SAFE_NO_PAD.decode(sig).unwrap();
         assert_eq!(raw.len(), 64);
@@ -376,8 +403,35 @@ mod tests {
     #[test]
     fn urls_trim_the_trailing_slash() {
         let (a, _) = assertions();
-        assert_eq!(a.token_url(), "https://seslogin.com/oauth/token");
-        assert_eq!(a.graphql_url(), "https://seslogin.com/graphql");
+        assert_eq!(a.default_base_url(), "https://seslogin.com");
+        let base = a.default_base_url();
+        assert_eq!(
+            SesLoginAssertions::token_url(base),
+            "https://seslogin.com/oauth/token"
+        );
+        assert_eq!(
+            SesLoginAssertions::graphql_url("https://seslogin.com/"),
+            "https://seslogin.com/graphql"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_audience_follows_the_base_url_given() {
+        let (a, _) = assertions();
+        let out = a
+            .issue("http://localhost:8000", "user-1", "a@b.c", 1)
+            .await
+            .unwrap();
+        let claims = decode(out.jwt.split('.').nth(1).unwrap());
+        assert_eq!(claims["aud"], "http://localhost:8000");
+        assert_eq!(
+            SesLoginAssertions::token_url("http://localhost:8000"),
+            "http://localhost:8000/oauth/token"
+        );
+        assert_eq!(
+            SesLoginAssertions::graphql_url("http://localhost:8000"),
+            "http://localhost:8000/graphql"
+        );
     }
 
     fn user(email: &str, enabled: bool) -> db::User {
