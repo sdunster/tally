@@ -1,5 +1,5 @@
-// The signed-in member, as Tally shows them. `id` is their SESLogin person ID; `email`
-// is the email of the SESLogin user signed in alongside them, if any.
+// The signed-in person, as Tally shows them. `id` is their person ID; `email` is the email
+// they sign in with.
 export type User = {
   id?: string;
   name: string;

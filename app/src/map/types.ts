@@ -4,10 +4,10 @@ import type { ComponentProps } from 'react';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
-// Mirrors SESLogin's Map GraphQL types. Timestamps are Unix seconds; positions are
+// Mirrors the API's Map GraphQL types. Timestamps are Unix seconds; positions are
 // WGS 84 degrees.
 
-// What a pin marks, shown as its icon. SESLogin may add more, so a pin can carry a
+// What a pin marks, shown as its icon. The API may add more, so a pin can carry a
 // type this build doesn't know; see pinTypeInfo.
 export type MapPinType = 'ACCESS' | 'ENTRY' | 'FLOOD' | 'HAZARD';
 

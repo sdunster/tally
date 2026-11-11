@@ -5,8 +5,7 @@ import type { Asset } from '@/uploads/types';
 import { mockStreamAsset } from './photos';
 import { mockAsset } from './uploads';
 
-// Photos attached to the mock tasks, equipment and pins, by the same rules as SESLogin (see
-// its api/README.md "Attached photos"): up to 10 ready images, each once.
+// Photos attached to the mock tasks, equipment and pins, by the same rules as the API: up to 10 ready images, each once.
 
 function find(id: string): Asset | undefined {
   return mockAsset(id) ?? mockStreamAsset(id);

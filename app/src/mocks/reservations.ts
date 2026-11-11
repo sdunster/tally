@@ -10,9 +10,9 @@ import type {
 import { mockContact } from './contacts';
 import { mockEquipmentApi } from './equipment';
 
-// An in-memory stand-in for SESLogin's equipment reservations API, used with
+// An in-memory stand-in for the equipment reservations API, used with
 // EXPO_PUBLIC_MOCK_AUTH=1. It reserves the mock Equipment API's equipment and follows the
-// same rules as the server (see SESLogin's api/README.md "Equipment reservations"),
+// same rules as the server,
 // including reporting overlaps without refusing them. State lasts until the app reloads.
 
 const ME: ReservationMember = { id: 'mock-me', firstName: 'Alex', lastName: 'Morgan' };

@@ -13,7 +13,7 @@ type Connection = {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
 };
 
-// SESLogin's notifications API (`myNotifications`, `markNotificationsRead`, …).
+// The notifications API (`myNotifications`, `markNotificationsRead`, …).
 export function createNotificationsApi(request: GraphQLRequest): NotificationsApi {
   return {
     async list(after) {

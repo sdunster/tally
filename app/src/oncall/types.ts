@@ -1,10 +1,10 @@
 import type { LinkedNote } from '@/linkednotes/types';
 
-// Mirrors SESLogin's On Call GraphQL types. Timestamps are Unix seconds.
+// Mirrors the API's On Call GraphQL types. Timestamps are Unix seconds.
 
 export type OnCallLocation = { id: string; name: string };
 
-// Someone in a role. `id` is their SESLogin person ID, which is also their contact ID,
+// Someone in a role. `id` is their person ID, which is also their contact ID,
 // so phone and email come from the local contacts database.
 export type OnCallPerson = { id: string; firstName: string; lastName: string };
 

@@ -146,7 +146,7 @@ describe('uploadPhoto', () => {
   it('retries complete on network/5xx but not on BAD_REQUEST, FORBIDDEN or RATE_LIMITED', async () => {
     const flaky = jest
       .fn()
-      .mockRejectedValueOnce(new GraphQLRequestError('SESLogin request failed (HTTP 502)'))
+      .mockRejectedValueOnce(new GraphQLRequestError('Request failed (HTTP 502)'))
       .mockRejectedValueOnce(new TypeError('Network request failed'))
       .mockResolvedValueOnce(asset({ ready: true }));
     await expect(uploadPhoto(fakeApi({ completeAssetUpload: flaky }), 'loc1', photo(), options)).resolves.toBeDefined();

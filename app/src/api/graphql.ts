@@ -1,6 +1,6 @@
 import { apiConfig } from './config';
 
-// A GraphQL error from SESLogin. `code` is its `extensions.code`, e.g. FORBIDDEN,
+// A GraphQL error from the API. `code` is its `extensions.code`, e.g. FORBIDDEN,
 // NOT_FOUND, CONFLICT or BAD_REQUEST.
 export class GraphQLRequestError extends Error {
   constructor(
@@ -18,7 +18,7 @@ type GraphQLResponse<T> = {
   errors?: { message: string; extensions?: { code?: string } }[];
 };
 
-// A minimal typed client for SESLogin's GraphQL API: one POST per operation, with the
+// A minimal typed client for the API's GraphQL endpoint (Tally's own, or SESLogin's): one POST per operation, with the
 // signed-in user's access token. Each caller writes its own document and result type.
 export function createGraphQLRequest(
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>,
@@ -41,12 +41,12 @@ export function createGraphQLRequest(
     let res = await send(false);
     // The access token may have been revoked or expired early; refresh once and retry.
     if (res.status === 401) res = await send(true);
-    if (!res.ok) throw new GraphQLRequestError(`SESLogin request failed (HTTP ${res.status})`);
+    if (!res.ok) throw new GraphQLRequestError(`Request failed (HTTP ${res.status})`);
 
     const body = (await res.json()) as GraphQLResponse<T>;
     const error = body.errors?.[0];
     if (error) throw new GraphQLRequestError(error.message, error.extensions?.code);
-    if (body.data == null) throw new GraphQLRequestError('Empty response from SESLogin');
+    if (body.data == null) throw new GraphQLRequestError('Empty response from the server');
     return body.data;
   };
 }

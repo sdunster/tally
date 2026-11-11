@@ -1,4 +1,4 @@
-// A device the member is signed in to Tally on, as SESLogin's `TallyViewer.signIns`
+// A device the member is signed in to Tally on, as the API's `TallyViewer.signIns`
 // lists it: one per sign-in. Timestamps are Unix seconds.
 export type SignIn = {
   id: string;

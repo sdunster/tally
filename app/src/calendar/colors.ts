@@ -1,6 +1,6 @@
 import type { CalendarColor } from './types';
 
-// How each of SESLogin's calendar colours looks. Mid-tones, so white text and dots read
+// How each of the API's calendar colours looks. Mid-tones, so white text and dots read
 // on them in both light and dark mode.
 export const CALENDAR_COLORS: { value: CalendarColor; label: string; hex: string }[] = [
   { value: 'RED', label: 'Red', hex: '#E03131' },

@@ -22,7 +22,7 @@ export type SharedContactSummary = {
   updatedAt: number;
 };
 
-// Mirrors SESLogin's `SharedContact` GraphQL type, which the editor reads and writes.
+// Mirrors the API's `SharedContact` GraphQL type, which the editor reads and writes.
 export type SharedContact = SharedContactSummary & {
   version: number;
   updatedBy: string | null;
@@ -54,7 +54,7 @@ export type SharedContactInput = {
   email: string | null;
 };
 
-// Reading the lists goes through the offline sync; this is the rest of SESLogin's API.
+// Reading the lists goes through the offline sync; this is the rest of the shared contacts API.
 export type SharedContactsApi = {
   contact(id: string): Promise<SharedContact | null>;
   // A unit's contact, or a statewide one when `locationId` is null.

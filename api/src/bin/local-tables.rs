@@ -382,7 +382,7 @@ const TABLES: &[Table] = &[
 ];
 
 #[derive(Parser)]
-#[command(about = "Create the seslogin tables in a local DynamoDB")]
+#[command(about = "Create the Tally tables in a local DynamoDB")]
 struct Cli {
     /// Delete and recreate every table, discarding all local data.
     #[arg(long)]

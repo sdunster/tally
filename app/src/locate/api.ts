@@ -10,8 +10,7 @@ const SHARE = `
 
 const POSITION_TYPE = 'LocationSharePositionInput!';
 
-// SESLogin's Locate API (`Location.locationShares`, `startLocationShare`, …). See its
-// api/README.md "Locate".
+// The Locate API (`Location.locationShares`, `startLocationShare`, …).
 export function createLocateApi(request: GraphQLRequest): LocateApi {
   return {
     async locationShares(locationId) {

@@ -1,4 +1,4 @@
-// Mirrors SESLogin's Notes GraphQL types. Timestamps are Unix seconds.
+// Mirrors the API's Notes GraphQL types. Timestamps are Unix seconds.
 
 export type NoteLocation = { id: string; name: string };
 

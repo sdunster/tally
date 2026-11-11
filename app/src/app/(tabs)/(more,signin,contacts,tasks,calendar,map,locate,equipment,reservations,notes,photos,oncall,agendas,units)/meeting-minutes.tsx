@@ -25,7 +25,7 @@ import { useNotesContext } from '@/notes/NotesContext';
 import { showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
 
-// A meeting's minutes, written by SESLogin from the agenda: shown as Markdown, with Share, Copy and
+// A meeting's minutes, written by the API from the agenda: shown as Markdown, with Share, Copy and
 // Save as note. They are read here and only here, because writing them reads every link.
 export default function MeetingMinutesScreen() {
   const c = usePalette();

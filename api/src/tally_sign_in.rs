@@ -368,9 +368,10 @@ fn log_refused_request(email: &str, e: &anyhow::Error) {
 /// whose challenge has expired.
 pub const PASSKEY_NOT_RECOGNISED: &str =
     "That passkey wasn't recognised. Try again, or sign in with your email.";
-/// Its answer to a passkey whose owner signs in to Tally as nobody: a user with no
-/// member, or a disabled one.
-pub const PASSKEY_NO_MEMBER: &str = "That passkey's account isn't linked to an SES member, so it can't sign in to Tally. Sign in with your email instead.";
+/// Its answer to a passkey whose owner signs in to Tally as nobody: a disabled or
+/// deleted user.
+pub const PASSKEY_NO_MEMBER: &str =
+    "That passkey's account can't sign in to Tally any more. Sign in with your email instead.";
 
 /// Verify a passkey sign-in (the challenge `beginPasskeyLogin` issued, and the
 /// browser's assertion) and mint an authorization code for `request` as whoever the
@@ -504,8 +505,7 @@ pub fn passkey_owner(identity: &Identity) -> db::PasskeyOwner {
     db::PasskeyOwner::User(identity.user.id.clone())
 }
 
-/// Whether `identity` has no passkey that signs in to Tally yet: none of the
-/// user's, and none of the member's.
+/// Whether `identity` has no passkey that signs in to Tally yet.
 async fn has_no_passkey<H: db::Handler>(db: &H, identity: &Identity) -> db::Result<bool> {
     Ok(db
         .count_webauthn_credentials_by_owner(&passkey_owner(identity))
@@ -557,8 +557,7 @@ pub async fn redeem<A: App + HasDb + HasMail>(
     Ok(SignInStep::OfferPasskey { ticket })
 }
 
-/// The ticket, and who it signs in as now: the member while still live, alongside
-/// the user while still enabled.
+/// The ticket, and who it signs in as now: its user, while still enabled.
 async fn read_ticket<H: db::Handler>(db: &H, ticket: &str) -> Result<(Ticket, Identity)> {
     let expired = || ApiError::bad_request(TICKET_EXPIRED);
     let state = db
@@ -600,8 +599,8 @@ pub async fn begin_passkey_registration<A: HasDb>(
     .await
 }
 
-/// Finish saving a passkey with a sign-in ticket, for the user who signed in or
-/// else the member ([`passkey_owner`]). The ticket stays good for
+/// Finish saving a passkey with a sign-in ticket, for the user who signed in
+/// ([`passkey_owner`]). The ticket stays good for
 /// [`continue_sign_in`].
 pub async fn finish_passkey_registration<A: HasDb>(
     app: &A,

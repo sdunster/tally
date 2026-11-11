@@ -1,7 +1,7 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { Asset, AssetUpload, UploadsApi } from '@/uploads/types';
 
-// A stand-in for SESLogin's asset upload API, used with EXPO_PUBLIC_MOCK_AUTH=1. Nothing
+// A stand-in for the asset upload API, used with EXPO_PUBLIC_MOCK_AUTH=1. Nothing
 // goes over the network: the "uploaded" file is the local file, and the asset's URLs are
 // its local uri. State lasts until the app reloads.
 

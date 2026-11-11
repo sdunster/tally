@@ -47,8 +47,7 @@ const EVENT_ARGS = `
   repeat: $repeat, repeatUntil: $repeatUntil, noteIds: $noteIds
 `;
 
-// SESLogin's Calendar API (`Location.calendarEvents`, `createCalendarEvent`, …; its
-// api/README.md "Calendar"), plus its equipment reservations for the Reservations
+// The Calendar API (`Location.calendarEvents`, `createCalendarEvent`, …), plus its equipment reservations for the Reservations
 // calendar.
 export function createCalendarApi(request: GraphQLRequest): CalendarApi {
   return {
@@ -83,7 +82,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
         }`,
         { locationId, from },
       );
-      // SESLogin lists everything still to finish; keep those starting in the window.
+      // The API lists everything still to finish; keep those starting in the window.
       return data.tallyLocation.equipmentReservations.filter((r) => r.startTime < to);
     },
 

@@ -7,8 +7,7 @@ export const PHOTO_FIELDS = `
   id locationId asset { ${ASSET_FIELDS} } takenAt sortTime createdAt createdBy expiresAt
 `;
 
-// SESLogin's Photos API (`TallyLocation.photos`, `createPhoto`, `hidePhoto`; see its
-// api/README.md "Photos"). The file itself goes up through the uploads library first.
+// The Photos API (`TallyLocation.photos`, `createPhoto`, `hidePhoto`). The file itself goes up through the uploads library first.
 export function createPhotosApi(request: GraphQLRequest): PhotosApi {
   return {
     async stream(locationId, first, after) {

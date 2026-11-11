@@ -1,7 +1,7 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { Passkey, PasskeysApi } from '@/passkeys/types';
 
-// An in-memory stand-in for SESLogin's Tally passkeys API, used with
+// An in-memory stand-in for the Tally passkeys API, used with
 // EXPO_PUBLIC_MOCK_AUTH=1. Like the server, names are trimmed and 1–100 characters.
 // The mock member has a SESLogin user alongside them (the mock sign-in gives them an
 // email), so one passkey is the user's. State lasts until the app reloads.

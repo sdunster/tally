@@ -1,7 +1,7 @@
 import { applyMarkAllRead, applyMarkRead } from '@/notifications/logic';
 import type { AppNotification, NotificationsApi } from '@/notifications/types';
 
-// An in-memory stand-in for SESLogin's notifications API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// An in-memory stand-in for the notifications API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // State lasts until the app reloads. The targets use the first mock equipment, role and
 // reservation ids, so tapping a row opens the sample data from those mocks.
 

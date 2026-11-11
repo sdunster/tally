@@ -17,8 +17,7 @@ export function mapGraphQLError(e: unknown): unknown {
   return e;
 }
 
-// SESLogin's asset upload API (`createAssetUpload`, `completeAssetUpload`; see its
-// api/README.md "Assets") and the direct POST of the file to the presigned URL.
+// The asset upload API (`createAssetUpload`, `completeAssetUpload`) and the direct POST of the file to the presigned URL.
 export function createUploadsApi(request: GraphQLRequest): UploadsApi {
   return {
     async createAssetUpload(input) {

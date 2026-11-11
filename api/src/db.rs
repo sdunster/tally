@@ -94,8 +94,9 @@ impl HasID for Instance {
 }
 
 /// A part of Tally an instance can turn on. All are off for a new instance. The API
-/// doesn't serve these itself (they came from SESLogin, NSW SES's attendance system), so
-/// the flag tells the app whether to offer them.
+/// doesn't serve these itself: they need NSW SES data that only SESLogin, NSW SES's
+/// attendance system, has, and this backend receives none. The flag tells the app
+/// whether to offer them, which only makes sense on SESLogin for now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum InstanceFeature {
     /// Signing in and out of a unit (the Sign in app).

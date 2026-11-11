@@ -22,7 +22,7 @@ export function isRetryable(e: unknown): boolean {
   if (e instanceof UploadHttpError) return e.status >= 500;
   if (e instanceof GraphQLRequestError) {
     if (e.code) return e.code === 'INTERNAL_SERVER_ERROR' || e.code === 'INTERNAL';
-    // The client's own "SESLogin request failed (HTTP 5xx)".
+    // The client's own "Request failed (HTTP 5xx)".
     return /\(HTTP 5\d\d\)/.test(e.message);
   }
   // fetch's own network failure.
@@ -51,7 +51,7 @@ async function withRetries<T>(fn: () => Promise<T>, delays: number[], signal?: A
   }
 }
 
-// Prepares a picked photo (HEIC becomes JPEG), asks SESLogin for an upload, sends the file
+// Prepares a picked photo (HEIC becomes JPEG), asks the API for an upload, sends the file
 // straight to storage and completes the upload. Returns the (ready) Asset. Throws the
 // errors in errors.ts, or a GraphQLRequestError for other server refusals.
 export async function uploadPhoto(

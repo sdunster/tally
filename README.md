@@ -1,5 +1,7 @@
 # Tally
 
+Tally is an app for NSW SES volunteers to run their unit. It runs on its own backend (`api/`, at `tally.sdunster.com`), independent of NSW SES: it receives no member, unit or attendance data from NSW SES or SESLogin. People, units and memberships are all created in Tally. The app can still sign in to SESLogin, NSW SES's attendance system and Tally's original backend, from a developer-only environment picker; see "Environments" in the app's README.
+
 - [`app/`](app/) is the Expo mobile app. See its README.
 - [`api/`](api/) is the Rust GraphQL backend. Its tables are in [`api/SCHEMA.md`](api/SCHEMA.md).
 - [`web/`](web/) is the small web app the API links to: sign-in, adding a passkey and accepting an invitation.

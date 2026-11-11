@@ -7,7 +7,7 @@ import type { SopNote, SopPlace } from './types';
 // A place a unit can link an SOP note to. `appId` is the app in the registry it shows in.
 export type PlaceInfo = { place: SopPlace; label: string; appId: string };
 
-// Every place this build knows, in SESLogin's order. Labels use the apps' names.
+// Every place this build knows, in the API's order. Labels use the apps' names.
 export const PLACES: PlaceInfo[] = [
   { place: 'ON_CALL', label: 'On Call', appId: 'oncall' },
   { place: 'EQUIPMENT', label: 'Equipment', appId: 'equipment' },

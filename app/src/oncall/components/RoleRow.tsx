@@ -23,7 +23,7 @@ export const RoleRow = memo(function RoleRow({
   contact: ContactRow | undefined;
   c: Palette;
 }) {
-  // The contacts database has the preferred name; SESLogin only has the legal one.
+  // The contacts database (SESLogin's directory) has the preferred name; the person record only has the one they signed up with.
   const name = role.primary ? (contact ? displayName(contact) : personName(role.primary)) : null;
   return (
     <Pressable

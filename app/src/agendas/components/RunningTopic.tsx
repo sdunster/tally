@@ -39,7 +39,7 @@ export function RunningTopic({
   // an on-call role changes without the topic changing).
   reloadKey: number;
   api: MeetingsApi;
-  // The topic as SESLogin has it after the card changed it.
+  // The topic as the API has it after the card changed it.
   onSaved: (item: AgendaItem) => void;
   onToolbar: (active: boolean, handler: ToolbarHandler) => void;
   c: Palette;

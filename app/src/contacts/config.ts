@@ -1,7 +1,7 @@
 import { authConfig } from '@/auth/config';
 
 export type ContactsConfig = {
-  // SESLogin's offline sync feed: contacts and units. See docs/sync-api.md.
+  // The offline sync feed: shared contacts, and on SESLogin the member and unit directories. See docs/sync-api.md.
   readonly syncUrl: string;
 };
 

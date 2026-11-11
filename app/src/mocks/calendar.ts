@@ -13,8 +13,8 @@ import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockReservationsApi } from './reservations';
 
-// An in-memory stand-in for SESLogin's Calendar API, used with EXPO_PUBLIC_MOCK_AUTH=1.
-// It follows the server's rules (see SESLogin's api/README.md "Calendar"), except that
+// An in-memory stand-in for the Calendar API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// It follows the server's rules, except that
 // repeats are worked out in the device's time zone rather than Sydney's. Reservations
 // come from the mock Reservations API. State lasts until the app reloads.
 

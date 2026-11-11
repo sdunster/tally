@@ -66,7 +66,7 @@ interface GraphQLReply<T> {
 
 /**
  * A refusal the server words for people (a passkey it doesn't know, or whose
- * account has no member), or null for anything else.
+ * account can't sign in), or null for anything else.
  */
 function refusalMessage(reply: GraphQLReply<unknown>): string | null {
   const err = reply.errors?.[0];
@@ -645,8 +645,8 @@ export default function TallySignIn() {
               </Button>
             </div>
             <Muted className="mt-4">
-              No code? Check the address, or ask your unit to check the email
-              SES has for you.
+              No code? Check the address, or ask an administrator of your unit
+              which email you were invited with.
             </Muted>
           </form>
         )}

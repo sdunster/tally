@@ -1,6 +1,6 @@
 import type { EquipmentStatus, EquipmentType } from '@/equipment/types';
 
-// Mirrors SESLogin's equipment reservation GraphQL types. Timestamps are Unix seconds.
+// Mirrors the API's equipment reservation GraphQL types. Timestamps are Unix seconds.
 
 export type ReservationLocation = { id: string; name: string };
 
@@ -12,7 +12,7 @@ export type ReservableEquipment = {
   status: EquipmentStatus;
 };
 
-// A member a reservation is for. `id` is their SESLogin person ID, which is also their
+// A member a reservation is for. `id` is their person ID, which is also their
 // contact ID.
 export type ReservationMember = { id: string; firstName: string; lastName: string };
 

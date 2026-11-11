@@ -5,8 +5,8 @@ import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 
-// An in-memory stand-in for SESLogin's Map API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
-// follows the same rules as the server (see SESLogin's api/README.md "Map"), so the
+// An in-memory stand-in for the Map API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
+// follows the same rules as the server, so the
 // screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';

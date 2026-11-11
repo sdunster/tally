@@ -1,7 +1,7 @@
 # ── Local stack against the real database ─────────────────────────────────────
 # `make dev` runs the API (the `poem` binary) on :8000 and the web app on :5173,
 # against tally_prod in the tally AWS account (`aws sso login --profile tally`).
-# Real data and real email: sign-in codes and invites go out through SES. Set
+# Real data and real email: sign-in codes and invites go out through Amazon SES. Set
 # MAIL_OVERRIDE_TO in api/.env to send every email to yourself instead.
 
 # Exported, so they win over api/.env (dotenvy never overrides a set variable);

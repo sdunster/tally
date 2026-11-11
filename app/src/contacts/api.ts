@@ -38,7 +38,7 @@ export function createFetchPage(getAccessToken: (forceRefresh?: boolean) => Prom
     if (res.status === 401) res = await request(true);
 
     if (res.status === 410) throw new CursorExpiredError('Sync cursor expired');
-    if (res.status === 503) throw new SyncHttpError(503, 'SESLogin is busy. Try again later.');
+    if (res.status === 503) throw new SyncHttpError(503, 'The server is busy. Try again later.');
     if (!res.ok) throw new SyncHttpError(res.status, `Sync failed (HTTP ${res.status})`);
 
     const body = (await res.json()) as Partial<SyncPage>;

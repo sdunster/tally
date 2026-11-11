@@ -47,7 +47,7 @@ export function useEquipment() {
 }
 
 // Whether equipment matches the search text: it appears in the name or description,
-// ignoring case and surrounding spaces — the same rule as SESLogin's
+// ignoring case and surrounding spaces — the same rule as the API's
 // `Location.equipment(search:)`.
 export function matches(item: Pick<Equipment, 'name' | 'description'>, search: string): boolean {
   const q = search.trim().toLowerCase();

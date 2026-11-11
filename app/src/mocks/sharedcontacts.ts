@@ -2,10 +2,9 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type { RemoteSharedContact } from '@/contacts/types';
 import type { SharedContact, SharedContactInput, SharedContactsApi } from '@/sharedcontacts/types';
 
-// An in-memory stand-in for SESLogin's shared contacts API, used with
-// EXPO_PUBLIC_MOCK_AUTH=1. It follows the same rules as the server (see SESLogin's
-// api/README.md "Shared contacts"), and the mock sync server (mocks/contacts.ts) sends
-// these contacts the way SESLogin's offline sync does. The mock member isn't a super user
+// An in-memory stand-in for the shared contacts API, used with
+// EXPO_PUBLIC_MOCK_AUTH=1. It follows the same rules as the server, and the mock sync server (mocks/contacts.ts) sends
+// these contacts the way the API's offline sync does. The mock member isn't a super user
 // (as in mocks/units.ts), so the statewide contacts are read only. Numbers and addresses
 // are invented. State lasts until the app reloads.
 

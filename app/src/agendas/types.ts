@@ -1,5 +1,4 @@
-// Mirrors SESLogin's Agendas GraphQL types (`Meeting`, `TallyLocation.meetings`, …; its
-// api/README.md "Agendas"). Timestamps are Unix seconds.
+// Mirrors the API's Agendas GraphQL types (`Meeting`, `TallyLocation.meetings`, …). Timestamps are Unix seconds.
 
 import type { LinkedNote } from '@/linkednotes/types';
 import type { EquipmentStatus } from '@/equipment/types';
@@ -11,7 +10,7 @@ export type AgendasLocation = { id: string; name: string };
 export type MeetingStatus = 'PLANNED' | 'IN_PROGRESS' | 'FINISHED';
 
 // What a topic links to, by ID, in the order shown: tasks, equipment, on-call roles, photos
-// (asset IDs) and notes of the meeting's unit, at most 10 of each. SESLogin lets an ID stay
+// (asset IDs) and notes of the meeting's unit, at most 10 of each. The API lets an ID stay
 // after what it names is deleted, so these can name more than the topic's objects list.
 export type LinkIds = {
   taskIds: string[];
@@ -29,7 +28,7 @@ export type AgendaItemSummary = LinkIds & {
   // What the topic is about, and what was discussed or decided: one Markdown text, as in
   // Notes; empty when there is none.
   text: string;
-  // Who will talk about it; null only if that member is gone from SESLogin.
+  // Who will talk about it; null only if that member is gone from the API.
   presenter: OnCallPerson | null;
   presenterId: string;
   // 1-based order on the agenda.
@@ -120,7 +119,7 @@ export type MeetingsApi = {
     options: { startsAfter?: number; startsBefore?: number; newestFirst?: boolean; limit?: number },
   ): Promise<Meeting[]>;
   get(id: string): Promise<Meeting | null>;
-  // The meeting's minutes as Markdown, or null if it's gone. Fetched only for the minutes screen: SESLogin
+  // The meeting's minutes as Markdown, or null if it's gone. Fetched only for the minutes screen: the API
   // resolves every link to write them.
   minutes(id: string): Promise<MeetingMinutes | null>;
   create(locationId: string, input: MeetingInput): Promise<Meeting>;

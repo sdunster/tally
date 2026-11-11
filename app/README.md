@@ -2,24 +2,26 @@
 
 A mobile app for NSW SES volunteers. Tally will become a home for unit tools: qualifications, contacts, chat, events, notices, a shared unit map, equipment and vehicle management, todo lists and on-call rosters.
 
+Tally runs on its own backend, the API in [`../api`](../api) at `tally.sdunster.com`. It is independent of NSW SES and receives no data from it: there is no member directory, no unit list and no attendance system behind it. Every user, unit and membership is created in Tally itself, and units are named by the people who create them. Earlier versions ran on SESLogin, NSW SES's attendance system, which is still reachable from the developer [environment picker](#environments); the parts of Tally that only SESLogin can serve (Sign in, WiFi, and the member and unit directories) are [instance features](#instance-features) that are off on Tally's own backend.
+
 This first version sets up the base:
 
-- **Sign in** with OAuth 2.0 + PKCE against [SESLogin](https://seslogin.com).
-- **Sign in**: sign in and out at your unit (or another unit you can use) from your phone, like the kiosk; see [Sign in and out](#sign-in-and-out).
-- **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications from SESLogin; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
-- **Contacts**: the member directory (about 12,000 people), stored on the device so search works offline. Members are found by searching; the tab opens on who is on call at your unit. You can call, SMS or email from the list, and tap a member for their phone numbers, units with ranks and roles, and capabilities. It syncs from SESLogin; see [Contacts and offline sync](#contacts-and-offline-sync). Contacts that aren't members, such as a unit's Duty Officer phone or the statewide EAP, can be added by hand; see [Shared contacts](#shared-contacts).
-- **Tasks**: a shared to-do list for each unit, from SESLogin; see [Tasks](#tasks).
-- **Notes** (from More): a shared notebook for each unit, from SESLogin; see [Notes](#notes).
+- **Sign in to Tally** with OAuth 2.0 + PKCE against Tally's API; see [Signing in](#signing-in).
+- **Sign in**: sign in and out at your unit (or another unit you can use) from your phone, like the kiosk; SESLogin only (see [Sign in and out](#sign-in-and-out)).
+- **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
+- **Contacts**: who is on call at your unit, and contacts added by hand, such as a unit's Duty Officer phone or the statewide EAP; see [Shared contacts](#shared-contacts). On SESLogin it also holds the NSW SES member directory (about 12,000 people), stored on the device so search works offline; see [Contacts and offline sync](#contacts-and-offline-sync).
+- **Tasks**: a shared to-do list for each unit; see [Tasks](#tasks).
+- **Notes** (from More): a shared notebook for each unit; see [Notes](#notes).
 - **Photos** (from More): a unit's photo stream, kept for 30 days and visible to everyone at the unit, with a viewer that zooms; see [Photos](#photos).
-- **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now, from SESLogin; see [On Call](#on-call).
-- **Equipment** (from More): each unit's equipment, its status and a log of every change, from SESLogin; see [Equipment](#equipment).
-- **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap, from SESLogin; see [Reservations](#reservations).
-- **Agendas** (from More): a unit's meetings, upcoming and past, with the topics members add to each agenda, and running the meeting, from SESLogin; see [Agendas](#agendas).
-- **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside, from SESLogin; see [Calendar](#calendar).
-- **Map** (from More): a shared map of pins for each unit, from SESLogin; see [Map](#map).
+- **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now; see [On Call](#on-call).
+- **Equipment** (from More): each unit's equipment, its status and a log of every change; see [Equipment](#equipment).
+- **Reservations** (from More): book a unit's equipment, such as a vehicle, for a time, with a warning when bookings overlap; see [Reservations](#reservations).
+- **Agendas** (from More): a unit's meetings, upcoming and past, with the topics members add to each agenda, and running the meeting; see [Agendas](#agendas).
+- **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside; see [Calendar](#calendar).
+- **Map** (from More): a shared map of pins for each unit; see [Map](#map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
-- **WiFi** (from More): WiFi networks from SESLogin, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
-- **Units** (from More): a directory of every unit in the state, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; see [Units](#units).
+- **WiFi** (from More): the unit's WiFi networks, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
+- **Units** (from More): a directory of every NSW SES unit, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; SESLogin only (see [Units](#units)).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
@@ -36,9 +38,9 @@ npx expo run:ios      # build and run a development build in the iOS simulator (
 
 Tally uses native modules (secure storage, native tabs) and a custom `tally://` URL scheme for the OAuth redirect, so use a development build, not Expo Go. You can also build in the cloud with `npx eas-cli@latest build --profile development --platform ios`.
 
-### Configuring SESLogin
+### Signing in
 
-OAuth settings live in `app.json` under `expo.extra.auth`; the issuer is the chosen [environment](#environments)'s SESLogin site:
+OAuth settings live in `app.json` under `expo.extra.auth`; the issuer is the chosen [environment](#environments)'s site:
 
 ```json
 "auth": {
@@ -47,26 +49,28 @@ OAuth settings live in `app.json` under `expo.extra.auth`; the issuer is the cho
 }
 ```
 
-SESLogin lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`) and signs people in to it as **members**, not users: anyone whose email SES has can sign in, at SESLogin's `/tally/sign-in` page, with a code emailed to them. Tally opens that page rather than the `authorization_endpoint` the metadata advertises (SESLogin's admin consent screen, which refuses Tally), on the same site. If the email is also a SESLogin user's, that user's units are added to the member's primary unit. A SESLogin user with no member can't sign in. See "Tally sign-in" in SESLogin's `api/README.md`.
+(`seslogin` is the scope's name on both backends, kept so one app build works with either.) The API lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`). Tally opens the web app's `/tally/sign-in` page (`web/`) rather than the `authorization_endpoint` the metadata advertises, and signs in with a code emailed to the person, or a passkey. Only an email that already has a Tally account is sent a code; accounts are made by accepting an invitation to a unit (see `api/src/invites.rs`) or by an operator with the CLI. See `api/src/tally_sign_in.rs`.
 
-The token endpoint comes from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the member's name (and the email of the SESLogin user signed in alongside them, if any) comes from SESLogin's `tallyViewer` query. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
+The token endpoint comes from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the person's name and email come from the `tallyViewer` query. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
+
+On the SESLogin environments the same page lives on SESLogin's site and signs people in as SESLogin **members**: anyone whose email NSW SES has. See "Tally sign-in" in SESLogin's `api/README.md`.
 
 ### Environments
 
 Tally signs in to its own API (`tally.sdunster.com`, in `api/`) unless you're a developer. A user with **Dev** set (`isDev`) sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, or the old SESLogin backend (`seslogin.com`, `preprod.seslogin.com`, `qa.seslogin.com` or `test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
 
-- **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the member's name, so a SESLogin site that doesn't have the field yet doesn't break sign-in (the last answer is kept).
+- **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the person's name, so an older SESLogin site without the field doesn't break sign-in (the last answer is kept).
 - **Choosing:** the picker only shows while signed out, because a session belongs to one site. Once turned on it stays on, across sign-outs, until **Hide environment selector at login** in Profile turns it off. Signing out already deletes everything synced from the old site.
 - **Persisting:** the environment, the dev flag and the picker setting (`tally.environment`, `tally.environment.dev` and `tally.environment.picker` in the keychain, or `localStorage` on web) are kept apart from the session, so they survive signing out and in. Anyone on an environment other than prod sees the picker even with it turned off, so they can always get back.
 - **Seeing it:** Profile shows the site under the version number when it isn't prod.
 
-`EXPO_PUBLIC_GRAPHQL_URL` still overrides the GraphQL URL for a local SESLogin (see [Tasks](#tasks)).
+`EXPO_PUBLIC_GRAPHQL_URL` overrides the GraphQL URL, for an API running locally (`make dev` in the repo root serves it at `http://localhost:8000/graphql`).
 
 ### Instance features
 
-Some parts of Tally only exist for some instances: **Sign in** (`SIGN_IN`), **WiFi** (`WIFI`) and the member and unit directories (`CONTACT_SYNC`), which are in Contacts and **Units**. The API lists the ones the user's instance turns on in `tallyViewer.instance.features` (set with `setInstanceFeatures` or `cli set-instance-features`), and `src/instance/` keeps them on the device. An app whose `feature` (in `src/apps/registry.ts`) is off is left out of More and the tab bar (Units goes with `CONTACT_SYNC`, since its list comes from the same sync), WiFi isn't downloaded, and with no directory Contacts shows only on-call and shared contacts and Profile has no Offline Data. The sync itself still runs without `CONTACT_SYNC`: shared contacts come down with it, and the server just sends no members or units. A feature counts as off until it's known, so nothing appears and then vanishes. The SESLogin environments have every feature.
+Some parts of Tally only exist for some instances: **Sign in** (`SIGN_IN`), **WiFi** (`WIFI`) and the member and unit directories (`CONTACT_SYNC`), which are in Contacts and **Units**. All three need data from NSW SES that only SESLogin has, so Tally's own API serves none of them and they stay off there. The API lists the ones the user's instance turns on in `tallyViewer.instance.features` (set with `setInstanceFeatures` or `cli set-instance-features`), and `src/instance/` keeps them on the device. An app whose `feature` (in `src/apps/registry.ts`) is off is left out of More and the tab bar (Units goes with `CONTACT_SYNC`, since its list comes from the same sync), WiFi isn't downloaded, and with no directory Contacts shows only on-call and shared contacts and Profile has no Offline Data. The sync itself still runs without `CONTACT_SYNC`: shared contacts come down with it, and the server just sends no members or units. A feature counts as off until it's known, so nothing appears and then vanishes. The SESLogin environments have every feature.
 
-### Trying the UI without SESLogin
+### Trying the UI without a backend
 
 In development builds you can skip the real OAuth flow and sign in as a mock member:
 
@@ -74,7 +78,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the SESLogin API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, as SESLogin's directory would, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -84,10 +88,10 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 
 ## Contacts and offline sync
 
-Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`):
+Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`). On Tally's own API the sync carries only [shared contacts](#shared-contacts): it has no member or unit directory, so `contacts` is always empty and `units` never sent. The member directory below is SESLogin's, and only fills on a SESLogin environment (`CONTACT_SYNC`; see [Instance features](#instance-features)).
 
 - **Search** uses an FTS5 full-text index over name, preferred name, units, ranks and roles, capabilities, member number, email and phone numbers. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
-- **Sync** pulls SESLogin's cursor-based change feed, `/api/v1/sync` on the chosen [environment](#environments), automatically once the local copy is more than 24 hours old, and straight away on pull-to-refresh or Profile → Update Now. It checks the copy's age 12 seconds after launch or sign-in (so it doesn't compete with the first screen's requests), when the app returns to the foreground and every minute while it's open; after a failure it waits at least a minute before trying again. Until the first sync starts, Contacts says the download will start soon. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
+- **Sync** pulls the API's cursor-based change feed, `/api/v1/sync` on the chosen [environment](#environments), automatically once the local copy is more than 24 hours old, and straight away on pull-to-refresh or Profile → Update Now. It checks the copy's age 12 seconds after launch or sign-in (so it doesn't compete with the first screen's requests), when the app returns to the foreground and every minute while it's open; after a failure it waits at least a minute before trying again. Until the first sync starts, Contacts says the download will start soon. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
 - **Browsing** is by search only: with the search box empty the tab shows who is on call at your unit (see [On Call](#on-call)) instead of all 12,000 members. Anyone in one of the unit's roles is marked "On call: …" in search results.
 - **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
@@ -96,20 +100,20 @@ The feed also carries the member's [shared contacts](#shared-contacts). The endp
 
 ## Shared contacts
 
-Shared contacts are contacts added by hand to Contacts, for numbers everyone should have that aren't a member: a unit's Duty Officer phone or shed landline, or statewide ones such as the SOC, the EAP or peer support. They are stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Shared contacts" section).
+Shared contacts are contacts added by hand to Contacts, for numbers everyone should have that aren't a member: a unit's Duty Officer phone or shed landline, or statewide ones such as the SOC, the EAP or peer support. They are stored by Tally's API (`api/`) and read through its GraphQL API.
 
 - **Where:** with the search box empty, Contacts shows the unit's contacts under its name (the same unit as On Call above it), then the **Statewide** ones. A search narrows both by name and description, alongside the members it finds.
 - **Offline:** they come with the contacts sync (see [Contacts and offline sync](#contacts-and-offline-sync)): each member gets the statewide ones and those of every unit they can use, stored in `tally.db`, so they show without a connection. Adding or editing needs one; after a save Tally syncs straight away so the change shows.
 - **Fields:** a name, and optionally a description, a phone number, whether that number can receive text messages, and an email address. Each contact has call, text (only when the number takes messages, so a landline only offers a call) and email buttons for whatever it has.
 - **Who can change them:** anyone who can use the unit can add, edit or delete its contacts: **Add a contact** at the end of its list, or tap a contact to edit it. Statewide contacts are shown to every member, but only a super user can add, edit or delete them; for anyone else they aren't tappable and there's no add button.
-- **Saving:** if someone else saved the same contact after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Saving:** if someone else saved the same contact after you opened it, the API refuses your save and Tally says so instead of overwriting their change.
 - **Mock mode:** `src/mocks/sharedcontacts.ts` has two Kiama Unit contacts and three statewide ones, with invented numbers. The mock member isn't a super user, so the statewide ones are read only.
 
 ## Tasks
 
-Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and read through its GraphQL API (`/graphql` on the chosen [environment](#environments); SESLogin's `api/README.md` has a "Tasks" section that describes the API).
+Tasks is a to-do list shared by everyone at a unit. It is stored by Tally's API (`api/`) and read through its GraphQL API (`/graphql` on the chosen [environment](#environments)).
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit, complete or delete a task, and manage the unit's lists.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit, complete or delete a task, and manage the unit's lists.
 - **Due** is the main view. It shows every task that is due today or earlier, overdue ones first. **Scheduled** shows tasks with a later start date, so they can be checked or changed before they appear.
 - **Units and lists:** tap the unit name at the top to switch unit, or to narrow the view to one list. Every task belongs to its unit and shows under **All tasks**. A list, such as Vehicles or Shed, is an optional extra way to group tasks. **Manage lists** adds, renames and deletes lists. Deleting a list doesn't delete its tasks. Tally remembers which unit and list you last looked at.
 - **Dates and repeats:**
@@ -120,25 +124,22 @@ Tasks is a to-do list shared by everyone at a unit. It is stored in SESLogin and
 - **Assigning:** a task can be assigned to one or more members (up to 20), from any unit, under **Assigned to** when adding or editing it: search for a member, or **Assign to me**. Unassigned, it's for anyone at the unit. Assigning doesn't limit who can see or complete it. Each row shows who it's assigned to, with **You** first and highlighted when it's yours, and members newly assigned get a notification that opens the task (see [Notifications](#notifications)).
 - **Photos:** a task can have up to 10 photos; see [Attached photos](#attached-photos). A task with photos shows the first one, with how many there are, at the end of its row; tap it to see them.
 - **Notes:** a task can link up to 10 of its unit's notes; see [Linked notes](#linked-notes). The task form's **Notes** section lists them (tap one to read it), with **Link note** and **New note**.
-- **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, SESLogin refuses the change and Tally says so instead of completing the task twice.
-
-When running SESLogin locally (`make dev-local` serves GraphQL at the root, not `/graphql`), point Tally at it with `EXPO_PUBLIC_GRAPHQL_URL=http://localhost:8000/`.
+- **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, the API refuses the change and Tally says so instead of completing the task twice.
 
 ## Notes
 
-Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Notes" section).
+Notes is a notebook shared by everyone at a unit. Like Tasks, it is stored by Tally's API (`api/`) and read through its GraphQL API.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a note, and manage the unit's folders.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a note, and manage the unit's folders.
 - **Units and folders:** tap the unit name at the top to switch unit, or to narrow the list to one folder. Every note belongs to its unit and shows under **All notes**. A folder is an optional extra way to group notes. **Manage folders** adds, renames and deletes folders. Deleting a folder doesn't delete its notes. Tally remembers which unit and folder you last looked at.
 - **Search:** the search bar filters the notes shown by title, ignoring case.
 - **Notes** have a one-line title and plain-text content. Most recently edited notes are listed first.
-- **Saving:** if someone else saved the same note after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
+- **Saving:** if someone else saved the same note after you opened it, the API refuses your save and Tally says so instead of overwriting their change. Your edits stay on screen so you can copy them.
 - **Linked from elsewhere:** tasks, map pins, equipment, calendar events and on-call roles can link to notes; see [Linked notes](#linked-notes). Linking, unlinking or deleting the item never changes the note.
-- SESLogin only has the Notes tables in its test environment so far, so Notes works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Photos
 
-Photos is a stream of photos shared by everyone at a unit, kept for 30 days. It is stored in SESLogin and read through its GraphQL API (`TallyLocation.photos`, `photoUploadsRemainingToday`, `createPhoto` and `hidePhoto`; SESLogin's `api/README.md` has a "Photos" section). The files themselves are uploaded by the library in `src/uploads/`.
+Photos is a stream of photos shared by everyone at a unit, kept for 30 days. It is stored by Tally's API (`api/`) and read through its GraphQL API (`TallyLocation.photos`, `photoUploadsRemainingToday`, `createPhoto` and `hidePhoto`). The files themselves are uploaded by the library in `src/uploads/`.
 
 - **Who can use it:** any signed-in member, at any unit they belong to. Tap the unit name at the top to switch unit; Tally remembers it.
 - **The stream:** thumbnails in a grid (3 columns on phones, more on wide screens), newest first, under a heading for each day: Today, Yesterday, then e.g. Monday 2 November. Days are by the phone's own clock, from when the photo was taken, or when it was uploaded if the file doesn't say. More load as you scroll, and pulling down refreshes. Thumbnails are cached by photo (not by their URL, which changes daily).
@@ -153,7 +154,7 @@ Photos is a stream of photos shared by everyone at a unit, kept for 30 days. It 
 
 ## Attached photos
 
-Tasks, equipment and map pins can each have up to 10 photos, shown in the order they were added. They are stored in SESLogin (`photos` and `photoAssetIds` on `Task`, `Equipment` and `MapPin`; SESLogin's `api/README.md` has an "Attached photos" section), and everyone who can see the item can see them.
+Tasks, equipment and map pins can each have up to 10 photos, shown in the order they were added. They are stored by Tally's API (`photos` and `photoAssetIds` on `Task`, `Equipment` and `MapPin`), and everyone who can see the item can see them.
 
 - **Adding:** **Photos** on the task, equipment or pin form has an **Add** tile, which offers **Take photo**, **Choose from library** (several at once), **Choose file** and **Choose from unit Photos**. The last opens the unit's photo stream (see [Photos](#photos)) to tick one or more; photos already attached show ticked. A photo chosen from the stream stays attached after the stream's 30 days are up.
 - **Uploading:** photos from the camera, library or Files upload straight away, for the item's unit, with their progress on the tile; HEIC is converted to JPEG as in Photos. Save waits until every photo is up. A failed upload shows why; tap it to try again, or × to remove it. Uploads count towards your 200 a day, but not towards the unit's 100 photos a day in Photos.
@@ -167,7 +168,7 @@ The code is in `src/attachments/`: the form's photo list and its uploads (`useAt
 
 ## Linked notes
 
-Tasks, map pins, equipment, calendar events and on-call roles can each link to up to 10 existing notes from the same unit. The links are stored in SESLogin (`noteIds` and `notes` on `Task`, `MapPin`, `Equipment`, `CalendarEvent` and `OnCallRole`; SESLogin's `api/README.md` has a "Linked notes" section), and everyone who can see the item can see them. They need a SESLogin with that API.
+Tasks, map pins, equipment, calendar events and on-call roles can each link to up to 10 existing notes from the same unit. The links are stored by Tally's API (`noteIds` and `notes` on `Task`, `MapPin`, `Equipment`, `CalendarEvent` and `OnCallRole`), and everyone who can see the item can see them.
 
 - **Linking:** **Notes** on the item's form (the task, pin, equipment, event or role form) lists the linked notes by title, in the order they were linked. **Link note** opens the unit's notes, with a search box (by title), to tick one or more; notes already linked show as linked and can't be chosen again. Ten is the most, and the buttons go when it's reached.
 - **Reading and editing:** tap a linked note to read it, with an **Edit** button for changing it. Back on the form, the list shows the note's new title, or drops it if it has been deleted meanwhile.
@@ -175,7 +176,7 @@ Tasks, map pins, equipment, calendar events and on-call roles can each link to u
 - **Repeating events:** a repeating calendar event is one event, so its notes are linked to every time it repeats.
 - **Unlinking:** × on a note, after a confirmation, takes it off the item when you save. The note itself stays in Notes, and deleting a task, pin, piece of equipment, event or role never deletes its notes.
 - **New note:** **New note** is available once the form has a title. It makes a note with that title straight away, so it shows in the unit's Notes, links it to the form and opens it to write in. The link is saved with the rest of the form. If you then leave the form without saving, the note stays in Notes, unlinked.
-- **Deleted notes:** SESLogin keeps a link to a note deleted since it was linked. Tally doesn't show it but sends its ID back on save, so saving never fails over it; it counts towards the 10.
+- **Deleted notes:** The API keeps a link to a note deleted since it was linked. Tally doesn't show it but sends its ID back on save, so saving never fails over it; it counts towards the 10.
 - **Saving:** Tally only sends the links when they've changed, so editing the rest of an item never touches them.
 - **Mock mode:** the mock tasks, pins, equipment, events and roles (`src/mocks/linkednotes.ts`) follow the same rules, and some are seeded with links to the mock notes.
 
@@ -183,7 +184,7 @@ The code is in `src/linkednotes/`: the form's link list (`useLinkedNotes`, with 
 
 ## SOP notes
 
-A unit can link one of its notes to each tool, holding the unit's standard operating procedure (SOP) for it. The links are stored in SESLogin (`TallyLocation.sopNotes` and `setSopNote`, with `SopPlace`) and are shared by everyone at the unit, so they need a SESLogin with that API. The places are On Call, Equipment, Borrowing equipment (when a piece of equipment is changed to Borrowed), Tasks, Calendar, Map, Reservations, Notes and Photos.
+A unit can link one of its notes to each tool, holding the unit's standard operating procedure (SOP) for it. The links are stored by Tally's API (`TallyLocation.sopNotes` and `setSopNote`, with `SopPlace`) and are shared by everyone at the unit. The places are On Call, Equipment, Borrowing equipment (when a piece of equipment is changed to Borrowed), Tasks, Calendar, Map, Reservations, Notes and Photos.
 
 - **Setting up:** **Profile › Unit Settings** (More › Settings, or the avatar). With more than one unit shown (see [Choosing units](#choosing-units)) it lists them first; with one it opens that unit. **Standard operating procedures** lists each place with its linked note's title, or None. Tap one to choose a note from the unit's Notes (with search), make a **New Note** (titled with the unit and place, like "Kiama Unit Equipment SOP", linked and opened for writing in), **Open Linked Note** or **Remove Link**. Saving a note opened from here comes back to these settings (Profile reopens with them on top), as does cancelling a new one. Anyone who can use the unit in Tally can change them, like its notes.
 - **Showing them:** each tool shows its note as a compact card (an info icon, the note's title and first line, and "Tap to read more" when the note has more than that line, or the line is likely cut short) that opens the note. It renders nothing when no note is linked. `SopNoteBanner` (`<SopNoteBanner locationId place />`) is the one component; `useSopNote(locationId, place)` reads one place and `preview(content)` makes the preview. It shows for the unit the screen is showing:
@@ -191,109 +192,104 @@ A unit can link one of its notes to each tool, holding the unit's standard opera
   - **Reservations and Calendar:** under the unit picker; Reservations shows it above both the List and Timeline views.
   - **Map:** overlaid under the unit picker at the top of the map, clear of the bottom controls and cards.
   - **Borrowing:** on **Change status**, once **Borrowed** is chosen, above the reason field, so the borrowing SOP is read before saving. An item that is already Borrowed also shows it on its screen, under the status.
-- **Older SESLogin:** SOP notes are read in their own request, like Profile's developer check, so a SESLogin without them never breaks a screen: the tools show nothing and Unit Settings says they aren't available yet.
-- **Mock mode:** `src/mocks/sopnotes.ts` checks links against the mock notes like SESLogin does (a live note of the same unit) and links Kiama's Equipment and On Call to two of its notes.
+- **Older SESLogin:** SOP notes are read in their own request, like Profile's developer check, so a SESLogin environment without them never breaks a screen: the tools show nothing and Unit Settings says they aren't available yet.
+- **Mock mode:** `src/mocks/sopnotes.ts` checks links against the mock notes like the API does (a live note of the same unit) and links Kiama's Equipment and On Call to two of its notes.
 
 The code is in `src/sopnotes/`: the API (`api.ts`), the per-unit cache and hooks (`SopNotesContext`, mounted at the root so Profile can use it), the places and `preview` (`logic.ts`) and the note picker (`components/SopNotePicker`). The screens are `src/app/profile/unit-settings.tsx` and `unit-sop.tsx`.
 
 ## Notifications
 
-Notifications are messages SESLogin sends you about things in the apps, such as a reservation made for you, a task assigned to you, being put on an on-call role, or a change to a piece of equipment's status. They are stored in SESLogin and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
+Notifications are messages Tally sends you about things in the apps, such as a reservation made for you, a task assigned to you, being put on an on-call role, or a change to a piece of equipment's status. They are stored by Tally's API and read through its GraphQL API (`myNotifications`, `myUnreadNotificationCount`, `markNotificationsRead` and `markAllNotificationsRead`).
 
 - **The bell:** at the top left of the Feed tab. A red badge shows how many are unread (99+ above 99) and disappears at zero. Tapping it opens the Notifications screen.
 - **Profile › Notifications:** opens the same screen, on the More tab, with the unread count beside it. While the Feed is hidden, the unread count shows on the profile picture at the top right instead of the bell.
 - **The list:** newest first, each with its app's icon and colour (the same as the Feed's), title, detail, and how long ago ("5m", "2h", "3d"). Unread ones have a dot and a bolder title. Pull down to refresh; more load as you scroll. A notification from an app Tally doesn't know yet shows with a plain bell.
 - **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation, a task one the task. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
-- **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count SESLogin returns). If a refresh fails, the badge keeps its last value.
+- **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count the API returns). If a refresh fails, the badge keeps its last value.
 - **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Notifications against `src/mocks/notifications.ts`: six sample notifications from the three apps, three of them unread, with marking read updating the badge. Their targets are the first mock equipment, role and reservation, so tapping opens those if the mocks hold them.
 
 ## On Call
 
-On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Controller, and who holds each one now. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "On Call" section). Scheduling who is on call each week will come later.
+On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Controller, and who holds each one now. It is stored by Tally's API (`api/`) and read through its GraphQL API. Scheduling who is on call each week will come later.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a role and change who is in it.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a role and change who is in it.
 - **Roles** have a name, an optional description and an optional phone number that reaches whoever is on call, such as a duty phone that diverts to them. The role's call and text buttons use that number.
 - **People:** a role with anyone in it has one **primary**, the first to contact, and any number of **secondaries**. Each shows call, text and email buttons for whatever the contacts database has for them, and the role shows when its people last changed. People are chosen by searching the contacts, so a member of another unit can cover a duty. Taking out the primary moves the first secondary up; **Make primary** swaps them.
 - **Units:** tap the unit name at the top to switch unit. Tally remembers the choice and otherwise starts at the unit of the member your account is linked to. The same unit's roles show at the top of Contacts, where a search also narrows them by role name.
-- **Saving:** if someone else saved the same role after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Saving:** if someone else saved the same role after you opened it, the API refuses your save and Tally says so instead of overwriting their change.
 - **Notes:** a role can link up to 10 of its unit's notes, such as a handover procedure, under **Notes** when adding or editing it, and they're listed on the role's page; see [Linked notes](#linked-notes).
-- SESLogin only has the On Call table in its test environment so far, so On Call works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Equipment
 
-Equipment is a register of a unit's gear, shared by everyone at the unit. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Equipment" section).
+Equipment is a register of a unit's gear, shared by everyone at the unit. Like Notes, it is stored by Tally's API (`api/`) and read through its GraphQL API.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete equipment, change its status and log a check.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete equipment, change its status and log a check.
 - **The list:** one flat list per unit, by name, showing each item's type, status and when it was last checked. Tap the unit name at the top to switch unit; Tally remembers the last one. The search bar filters by name or description, ignoring case.
-- **Equipment** has a type (vehicle, trailer, vessel, radio, device, bag, box or tool; SESLogin may add more, and Tally shows one it doesn't know by name), a one-line name, a plain-text description and a status: in service, has an issue (still usable, but something needs fixing), out of service, missing or borrowed.
+- **Equipment** has a type (vehicle, trailer, vessel, radio, device, bag, box or tool; the API may add more, and Tally shows one it doesn't know by name), a one-line name, a plain-text description and a status: in service, has an issue (still usable, but something needs fixing), out of service, missing or borrowed.
 - **The log:** tap an item to see its status and its log, newest first. **Change status** asks for the new status and a comment saying why, both required; the change and the comment go in the log. **I've checked it** adds a log entry saying you checked it, with an optional comment, and doesn't change the status. Adding equipment logs the status it starts in, with an optional comment.
 - **Getting it fixed:** after you mark an item as having an issue or out of service (or add it in one of those statuses), Tally offers to add a task to get it fixed, at the item's unit. The task's title, details (what happened, when, who by and why) and list (one named for the item's type, like "Vehicles", or a general one like "Equipment" or "Maintenance", if the unit has one) are filled in for you to change. **Skip** adds nothing.
 - **Photos:** a piece of equipment can have up to 10 photos, shown on its page above the log and added or removed under **Edit**; see [Attached photos](#attached-photos).
 - **Notes:** a piece of equipment can link up to 10 of its unit's notes, such as a pre-start checklist, under **Notes** when adding or editing it, and they're listed on its page; see [Linked notes](#linked-notes).
-- **Editing:** **Edit** changes the type, name, description, photos and linked notes, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, SESLogin refuses and Tally says so instead of overwriting their change.
-- SESLogin only has the Equipment tables in its test environment so far, so Equipment works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
+- **Editing:** **Edit** changes the type, name, description, photos and linked notes, or deletes the item. The status can only be changed through the log, so every change has a reason. If someone else saved the same item, or changed its status, after you opened it, the API refuses and Tally says so instead of overwriting their change.
 
 ## Reservations
 
-Reservations lets anyone at a unit book one or more pieces of the unit's equipment, most often a vehicle, for a time. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Equipment reservations" section). The equipment itself comes from [Equipment](#equipment).
+Reservations lets anyone at a unit book one or more pieces of the unit's equipment, most often a vehicle, for a time. It is stored by Tally's API (`api/`) and read through its GraphQL API. The equipment itself comes from [Equipment](#equipment).
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can make, change or cancel a reservation, including someone else's.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can make, change or cancel a reservation, including someone else's.
 - **The list:** the unit's upcoming reservations, soonest first, in sections by day (Today, Tomorrow, then dates). One already under way shows under Today, tagged **Now**. Each shows its times, the equipment and who it's for ("you" when it's for you alone, otherwise the members' names or the text). Pull to refresh. Tap the unit name at the top to switch unit; Tally remembers the last one.
 - **Timeline:** the **List** / **Timeline** switch under the unit name shows the same reservations as a grid: a column for each day from 4 weeks before today to 12 weeks after (today highlighted, weekends shaded), and a row for each piece of equipment that has a reservation in that time (equipment with none is left out). Each reservation is a bar sized and placed by its start and end time, labelled with who it's for (green while under way); a short one is kept wide enough to tap, and one reserving several pieces is in each of their rows. Overlapping reservations of the same equipment stack, so none is hidden. Tap a bar to open the reservation. The equipment names stay on the left while the days scroll sideways, and it opens with today at the left edge. Pull to refresh. Unlike the list, it includes reservations that have finished.
 - **Reserving:** **+** opens a new reservation. Tick the equipment (one or more; anything not in service shows its status), set when it starts and ends (from the next hour, for two hours, to begin with; moving the start keeps the length), and say who it's for: **Me** (the default); **Members**, one or more members chosen from the contacts (any unit's, you among them or not, with **Add me** to include yourself); or **Other**, a line of free text for anyone else, such as someone outside SES, an organisation or "Detailing / clean". Members you choose, other than you, get a notification that equipment was reserved for them. A description is optional. The end must be after the start and in the future, though it can already have started.
 - **Overlaps:** if the same equipment is already reserved for any of that time, the form says so as you fill it in, listing the other reservations, and asks "Save anyway?" when you save. Overlaps are never refused: the people involved sort it out. In the list, every reservation that overlaps another is marked **Overlaps N other reservations**.
-- **Changing:** tap a reservation to change any of it or **Cancel reservation**. Who it's for stays as it was unless you change it, so editing a reservation made for other members keeps them (even any deleted since). Members added in an edit are notified; those already on it aren't told again. If someone else saved the same reservation after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Changing:** tap a reservation to change any of it or **Cancel reservation**. Who it's for stays as it was unless you change it, so editing a reservation made for other members keeps them (even any deleted since). Members added in an edit are notified; those already on it aren't told again. If someone else saved the same reservation after you opened it, the API refuses your save and Tally says so instead of overwriting their change.
 - **Managing equipment:** the **Equipment** button next to the unit name, and **Manage equipment** under the equipment in the form, open the Equipment app on the same unit to add, edit or retire equipment.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- SESLogin only has the reservations table in its test environment so far, so Reservations works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Calendar
 
-The Calendar holds a unit's events: training nights, meetings, open days and so on. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Calendar" section).
+The Calendar holds a unit's events: training nights, meetings, open days and so on. It is stored by Tally's API (`api/`) and read through its GraphQL API.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, change or delete any event, and manage the unit's calendars.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, change or delete any event, and manage the unit's calendars.
 - **The screen:** a month at a time, Monday first, with a coloured dot on each day for what's on (up to three colours), and the picked day's events below: all-day ones first, then by start time. **‹ ›** move a month, **Today** comes back, and tapping a day shows it. Pull to refresh. Tap the unit name at the top to switch unit; Tally remembers the last one.
 - **Calendars:** a unit can have named calendars (say Training, Community, Unit admin), each with one of ten colours, and every event is in one of them or in none. Events show in their calendar's colour; events in none show in SES orange. **Calendars** (next to the unit name, and **Manage calendars** in the event form) adds, renames, recolours and deletes them. Deleting a calendar keeps its events, in no calendar.
 - **Picking calendars:** the chips under the unit name pick which calendars show; several can be picked. With **All** (nothing picked), everything shows: every event, in a calendar or not, and the unit's equipment reservations. Once any are picked, only those calendars' events show, so events in no calendar only show under All. **Reservations** is a calendar of its own, in the Reservations app's teal, that shows the unit's equipment reservations ([Reservations](#reservations)); pick it alongside others to see both. Tally remembers the picks, and starts again from All when you switch unit.
 - **Events:** **+** adds one on the picked day (from the next hour, for an hour, when that's today; otherwise 9 am). Give it a title, a calendar (preset to the one calendar picked, if just one is), when it starts and ends, and optionally a description. **All day** switches to whole days, a first and last day with no times; those dates mean the same day wherever you are. A timed event that runs past midnight shows on each day it covers, as "From …", "All day" and "Until …".
 - **Repeats:** **Daily** or **Weekly** (on the weekday it starts), either forever or, with **Stop repeating**, up to and including a last day. A repeating event can last at most one repeat (a day, or a week). Timed repeats keep their Sydney time across daylight saving. Changing or deleting a repeating event changes or deletes every time it repeats; there are no one-off exceptions yet.
 - **Notes:** an event can link up to 10 of its unit's notes under **Notes**, after its description; for a repeating event they apply to every time it repeats. See [Linked notes](#linked-notes).
-- **Changing:** tap an event to change any of it or **Delete event**. If someone else saved the same event after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change. Tapping a reservation opens it in Reservations.
+- **Changing:** tap an event to change any of it or **Delete event**. If someone else saved the same event after you opened it, the API refuses your save and Tally says so instead of overwriting their change. Tapping a reservation opens it in Reservations.
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- SESLogin only has the Calendar tables in its test environment so far, so the Calendar works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 ## Agendas
 
-Agendas is for getting organised for a unit's meetings. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has an "Agendas" section). So far it lists and plans meetings, lets members build each agenda from topics and link tasks, photos, equipment, on-call roles and notes to them, and runs the meeting itself: starting it and writing in each topic as it is discussed. Its minutes can be read, shared and saved as a note.
+Agendas is for getting organised for a unit's meetings. It is stored by Tally's API (`api/`) and read through its GraphQL API. So far it lists and plans meetings, lets members build each agenda from topics and link tasks, photos, equipment, on-call roles and notes to them, and runs the meeting itself: starting it and writing in each topic as it is discussed. Its minutes can be read, shared and saved as a note.
 
 - **Who can use it:** any member signed in to Tally who is a member of the unit (or a user with access to it). Everyone can plan, change and delete any of the unit's meetings.
 - **The screen:** **Upcoming** (today and later, soonest first) and **Past** (the latest 30, newest first) for the selected unit. A meeting that is under way is always first under Upcoming, with an **In progress** badge. Pull to refresh. Tap the unit name to switch unit; Tally remembers the last one.
-- **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, SESLogin refuses your save, and Tally says so, keeps what you typed and loads their version's number, so saving again replaces their change.
+- **Planning:** **+** asks for a title, when it starts (the next whole hour to begin with) and optionally a description (where, and what it's for). Tap a meeting to see it, and **Edit** to change it or **Delete meeting**. If someone else saved the same meeting after you opened it, the API refuses your save, and Tally says so, keeps what you typed and loads their version's number, so saving again replaces their change.
 - **Rows** show the start and, once it has any, how many topics the agenda has ("Tue 7:30 pm · 4 topics").
 - **The agenda:** a meeting's screen lists its **topics** in one numbered list, each with the first line of its text, its presenter and, unless they are the presenter, "added by" the member who added it. Tap a topic's text to open it out in place (the whole text, with its formatting), and tap again to close it; the **›** at the end of the row opens the topic's own screen. Anyone at the unit can **Add a topic**, **Edit** one and **Delete topic** (after a confirmation).
 - **A topic is one text:** the editor has a single box ("What's this topic about?") with the same formatting bar as Notes (bold, lists, headings, links…), so a topic can be a line or a page of Markdown. There is no separate title, details or minutes. A topic needs some text or at least one link.
 - **Presenter:** a new topic starts with you as presenter. **Change** opens a member search (members of any unit) to pick someone else, who will be the one talking about it.
-- **Reordering:** **Reorder** (above the topics) shows up and down buttons on each; **Done** saves the new order for everyone. If someone changed a topic while you were reordering, SESLogin refuses the order (it may have applied part of it), so Tally says so and shows the agenda as it is now instead of your order.
+- **Reordering:** **Reorder** (above the topics) shows up and down buttons on each; **Done** saves the new order for everyone. If someone changed a topic while you were reordering, the API refuses the order (it may have applied part of it), so Tally says so and shows the agenda as it is now instead of your order.
 - **Linking items:** a topic can link up to 10 each of the unit's **tasks, photos, equipment, on-call roles and notes**. A topic's screen lists them under **Linked**, and each opens its own screen (the task, the piece of equipment, the on-call role, the note; photos open in the photo viewer). On a topic's **Edit**, the **Linked** section lists them with a × to unlink (the item itself is never changed or deleted), a photo strip that also uploads new photos (camera, library, Files) or picks from the unit's Photos, and **Link…**, which opens the same sheet as **Add items** (below) in link mode: tick any mix of the unit's items (search, circle ticks; items already linked to the topic are greyed) and tap **Link**. The meeting's agenda shows what each topic links ("1 task · 2 photos"). An item deleted since it was linked is left out.
 - **Add items:** beside **Add a topic** on a meeting, **Add items** opens one sheet listing the unit's **tasks, equipment, on-call roles, photos and notes** in sections (with counts; photos as a grid), searchable (the search filters every section but Photos) and with circle ticks to pick any mix. Items already on one of the meeting's topics are marked **On agenda** but can still be picked. **Add (n)** makes one topic from everything ticked with a single `createAgendaItem` call: its text is the item's name ("Generator service + 2 more" for several, "3 photos" for photos alone), you are the presenter, and it holds all those links. The sheet stays open with the selection cleared and the new items marked, so more topics can be added; **Done** closes it. A topic links at most 10 of each kind, so a section stops accepting ticks at 10 and says so. Tap a topic later to write more or change what it links.
 - **Running a meeting:** the meeting's screen changes in place. A planned meeting has **Start meeting** at the bottom; a started one shows an **In progress · Started 7:32 pm** line, with **Finish** in the header (after a confirmation) and **Edit** beside it. A finished meeting shows when it started and finished and has **Reopen meeting**, which starts it again (keeping when it first started). Anyone at the unit can start, finish or reopen.
 - **Topics in the meeting:** while the meeting is under way, tap a topic to open its card (one at a time). The card has the topic's **text** to write in (what it's about, then what was discussed or decided, with the same formatting buttons and list continuation as Notes), each linked **on-call role** with who is on call now and a **Change** button (it opens the role's page; the card shows the new holder when you come back), the other linked items, **Create task**, **Link…** (the Add items sheet, in link mode, as in the topic editor) and **Topic** (the topic's own screen).
-- **Writing in a topic:** saved a moment after you stop typing, when you leave the field and when you close the card. If someone else saved the same topic first, SESLogin refuses the save; Tally keeps what you typed, takes the new version and offers **Use theirs** or **Save mine** (which replaces theirs), and never saves over them by itself.
+- **Writing in a topic:** saved a moment after you stop typing, when you leave the field and when you close the card. If someone else saved the same topic first, the API refuses the save; Tally keeps what you typed, takes the new version and offers **Use theirs** or **Save mine** (which replaces theirs), and never saves over them by itself.
 - **Create task:** opens a small form (title from the topic, details, who it's assigned to, an optional due date) and makes the task at the **meeting's unit**, whichever unit Tasks is showing, then links it to the topic. If linking fails the task still exists and Tally says so. A topic links at most 10 tasks.
 - **Topics added in the meeting:** **Add a topic** and **Add items** work while the meeting is under way too, and the new topic joins the same list, last. **Reorder** is available at any time, running or not.
 - **Staying current:** a meeting under way is re-read every 15 seconds while its screen is in front and Tally is open (not in the background), when you come back to the screen, and on pull to refresh, so topics and text others add show up. A topic you have unsaved text in is never replaced.
-- **Saving a topic or meeting:** if someone else saved it after you opened it, SESLogin refuses your save; Tally says so, keeps your edits on screen and loads the new version, so saving again replaces theirs.
-- **Minutes:** a finished meeting's screen has a **Minutes** button (and a meeting under way has **Minutes so far**); **Finish** opens the minutes straight away. SESLogin writes them from the agenda as Markdown (title, unit and date, then each topic in agenda order as a numbered heading with "Presented by", its text and its linked items), shown as in Notes, with pull to refresh. Tally reads them only on this screen, because SESLogin looks up every linked item to write them. **Share** (also the icon in the header) opens the share sheet with the text, with the meeting's title as the subject; **Copy** puts it on the clipboard; **Save as note** makes a note called "Minutes: Monthly unit meeting (18 Nov 2026)" at the **meeting's unit** (whichever unit Notes is showing), outside any folder, and offers to open it.
+- **Saving a topic or meeting:** if someone else saved it after you opened it, the API refuses your save; Tally says so, keeps your edits on screen and loads the new version, so saving again replaces theirs.
+- **Minutes:** a finished meeting's screen has a **Minutes** button (and a meeting under way has **Minutes so far**); **Finish** opens the minutes straight away. The API writes them from the agenda as Markdown (title, unit and date, then each topic in agenda order as a numbered heading with "Presented by", its text and its linked items), shown as in Notes, with pull to refresh. Tally reads them only on this screen, because the API looks up every linked item to write them. **Share** (also the icon in the header) opens the share sheet with the text, with the meeting's title as the subject; **Copy** puts it on the clipboard; **Save as note** makes a note called "Minutes: Monthly unit meeting (18 Nov 2026)" at the **meeting's unit** (whichever unit Notes is showing), outside any folder, and offers to open it.
 - **Notifications:** when someone makes you the presenter of a topic, the notification opens that topic (target `agenda_item`).
 - **Times** are shown in the device's time zone, the same as the date and time pickers.
-- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else), linked to the mock tasks, equipment, roles, notes and photos, and follows SESLogin's link rules (at most 10 of each, each once, from the meeting's unit); start, finish, writing in a topic, linking a created task and the written-up minutes (with Save as note) all work.
-- Agendas needs a SESLogin with the meetings, agenda items and agenda item links APIs (the last, SESLogin PR 582, also carries what linking from a running meeting uses), `Meeting.minutes` (SESLogin PR 583) and, for the presenter notification, the presenter-notification release (`test.seslogin.com` or a local SESLogin until it is released).
+- **Mock mode:** `src/mocks/agendas.ts` has four meetings at Kiama, the first with three topics (one for another presenter and added by someone else), linked to the mock tasks, equipment, roles, notes and photos, and follows the API's link rules (at most 10 of each, each once, from the meeting's unit); start, finish, writing in a topic, linking a created task and the written-up minutes (with Save as note) all work.
 
 ## Map
 
-The Map shows places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Map" section).
+The Map shows places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored by Tally's API (`api/`) and read through its GraphQL API.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. Anyone can add, edit or delete a pin, and manage the unit's layers.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a pin, and manage the unit's layers.
 - **Units and layers:** the bar at the top of the map shows the unit and how many pins are showing; tap it to switch unit, or to narrow the map to one of the unit's layers. Every pin belongs to its unit and shows under **All pins**. A layer, such as Hazards or Resources, is an optional extra way to group pins, and each layer's pins have their own colour. **Manage layers** adds, renames and deletes layers. Deleting a layer doesn't delete its pins. Tally remembers which unit and layer you last looked at. When they change, the map moves to fit their pins.
 - **Pins** have a position, a one-line title, an optional address (free text; Tally doesn't look it up) and an optional longer note.
 - **Pin types:** a pin can have a type, which shows as its icon on the map and on the pin's details: **Access** (a lock: gates, padlocks, key safes), **Entry** (a door: the way into a site), **Flood** (water) or **Hazard** (a warning sign). The icon sits in a circle of the pin's layer colour. A pin with no type (**Plain**) is an ordinary map pin. Choose the type under **Type** when adding or editing a pin.
@@ -301,30 +297,30 @@ The Map shows places shared by everyone at a unit: staging areas, hazards, sandb
 - **Notes:** a pin can link up to 10 of its unit's notes, such as the gate code, under **Notes** when adding or editing it; see [Linked notes](#linked-notes).
 - **Tapping a pin** shows its details and photos with **Edit** and **Directions** (opens Apple Maps or Google Maps).
 - **Adding a pin:** **+** opens a new pin where the map is centred, on the layer being shown. Tap the small map to move the pin to the right spot, then fill in the title. Editing a pin works the same way.
-- **Saving:** if someone else saved the same pin after you opened it, SESLogin refuses your save and Tally says so instead of overwriting their change.
+- **Saving:** if someone else saved the same pin after you opened it, the API refuses your save and Tally says so instead of overwriting their change.
 - **Your position:** the first time a map opens, Tally asks to use your location so the map can show where you are. Saying no just leaves it off.
 - **Members sharing their location** with the unit (see [Locate](#locate)) show as purple circles with their initials, with a shaded circle for how accurate the position is; tap one for its details and directions. The bar at the top counts them, and the map refreshes them every 30 seconds.
-- SESLogin only has the Map tables in its test environment so far, so the Map works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
 
 The map is drawn by `react-native-maps`: Apple Maps on iOS, which needs no key, and Google Maps on Android. Expo Go includes `react-native-maps`, so the Map works there. A development build needs a new build after pulling this change (`npx expo run:ios`, or an EAS development build), and an Android build needs a Google Maps API key before its map will show. The key isn't in the repo: `app.config.ts` reads it from `GOOGLE_MAPS_API_KEY`. For local builds, put `GOOGLE_MAPS_API_KEY=<your key>` in `.env.local` (git ignores it). EAS Build gets it from the project's EAS environment variable of the same name (`npx eas-cli@latest env:set --name GOOGLE_MAPS_API_KEY --value <key> --environment development --environment preview --environment production --visibility sensitive`). In Google Cloud, limit the key to the Maps SDK for Android and to package `com.sdunster.tally` with your signing certificates' SHA-1 fingerprints. The web preview has no map: it lists the pins instead.
 
 ## Locate
 
-Locate lets a member share where they are with their unit's members for a while, say on the way to a job or out on a search. It is stored in SESLogin and read through its GraphQL API (SESLogin's `api/README.md` has a "Locate" section).
+Locate lets a member share where they are with their unit's members for a while, say on the way to a job or out on a search. It is stored by Tally's API (`api/`) and read through its GraphQL API.
 
-- **Who can use it:** anyone with access to a unit in SESLogin, Admin or Read only. You share with one unit at a time; the screen says so before you start ("Your location will be shared with members of …"). It starts on the unit you last shared with, else your primary unit; tap the unit to change it.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. You share with one unit at a time; the screen says so before you start ("Your location will be shared with members of …"). It starts on the unit you last shared with, else your primary unit; tap the unit to change it.
 - **For how long:** 5 minutes, 15 minutes, 30 minutes or 1 hour. Starting another share replaces the one you have.
 - **How often:** every minute, 2 minutes or 5 minutes, each marked with its battery cost (higher, moderate, lower). On Android the phone only gets a fix that often. iOS keeps the GPS on for the whole share, so there the interval mostly changes how often Tally sends it.
 - **What others see:** you on the Map, as a purple circle with your initials and a shaded circle showing how accurate the position is, until 7 minutes after your last update. That covers a missed update or two; after that you drop off the map. Tapping you (or your row in Locate) shows when you last updated (and how long ago), how accurate it is, how often you update, until when you're sharing, and your speed, direction and altitude when the phone reported them. Someone who has missed an update is marked late; someone who has stopped but still shows is grey.
 - **While sharing:** Locate shows who you're sharing with, how long is left, and when Tally last sent your position, with **Stop sharing**. Stopping takes you off the map straight away. Locate also lists everyone sharing at the unit; tap one to see them on the map. The Map's bar counts how many are sharing.
 - **In the background:** in a development or store build, Tally keeps sending with the app in the background, using a background location task (`expo-location` with `expo-task-manager`). It only needs "while using" location permission, because you start it yourself: iOS shows the blue location indicator, and Android shows a "Sharing your location" notification. Expo Go can't run background tasks, so there Tally sends only while it's open, and catches up when you come back to it; Locate says to keep Tally open. Force-quitting Tally stops sending (you fade off the map 7 minutes later); opening it again before the share ends picks it up again.
 - **When it stops:** Tally shows a system notification, "Stopped sharing your location". The one for the time running out is scheduled when you start, so it appears on time even if Tally is suspended. Stopping yourself, signing out, or the share being stopped from another device shows one straight away. Tally asks for notification permission when you first share; saying no only means no notification.
-- **Privacy:** SESLogin only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Starting and stopping go in SESLogin's audit log; positions don't.
-- SESLogin only has the Locate table in its test environment so far, so Locate works against `test.seslogin.com` (pick Test; see [Environments](#environments)) and a local SESLogin.
+- **Privacy:** Tally only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Positions are never logged.
 
 `expo-location`, `expo-task-manager` and `expo-notifications` are all in Expo Go, so nothing here needs a custom native module. A development build needs a new build after pulling this change, for the background location mode (`UIBackgroundModes: location` on iOS, a location foreground service on Android, both set by the `expo-location` config plugin in `app.json`).
 
 ## WiFi
+
+WiFi is SESLogin only (`WIFI`; see [Instance features](#instance-features)): Tally's own API has no WiFi networks.
 
 WiFi lists networks by title. Tapping one shows its network name (SSID) and password, either of which copies when tapped, a QR code that another phone's camera joins the network from, and **Connect this device**:
 
@@ -340,7 +336,7 @@ With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (inven
 
 ## Units
 
-Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It comes in the same sync feed as the contacts (see [Contacts and offline sync](#contacts-and-offline-sync)), so it works offline. Zones and State Headquarters are listed too.
+Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It is SESLogin only (`CONTACT_SYNC`; see [Instance features](#instance-features)): the list is NSW SES's, which Tally's own API doesn't have. It comes in the same sync feed as the contacts (see [Contacts and offline sync](#contacts-and-offline-sync)), so it works offline. Zones and State Headquarters are listed too.
 
 - **Who can use it:** anyone signed in. It lists every unit in the state, not just the ones you have access to, and isn't narrowed by **Profile › Units**.
 - **The list:** every unit by name, with its code and suburb. The search box matches part of the name, ignoring case and punctuation (so "kuring" finds Ku-ring-gai), or the whole code (such as KMA). Pull to refresh.
@@ -351,33 +347,35 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 
 ## Choosing units
 
-Someone with access to many units, such as a super user who can see every unit in the state, can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you can access, from SESLogin's `tallyViewer { locations }`: your primary unit, plus any your SESLogin user can see:
+Someone who belongs to many units can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you belong to, from `tallyViewer { locations }`. (On SESLogin that is your primary unit plus any your SESLogin user can see, which for a super user is every unit in the state.)
 
-- **All units** is on to begin with, except for a super user, who starts with just their primary unit (the unit on their member record; SESLogin's `tallyViewer { isSuper }` says who is one). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
+- **All units** is on to begin with, except for a super user (`tallyViewer { isSuper }`), who starts with just their primary unit (`primaryLocationId`: the first of their units, or on SESLogin the unit on their member record). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
 - **Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
 - **Sign in** offers the chosen units in its unit picker too, but always keeps your primary unit in the list. Contact search covers every member, so it isn't filtered.
 - The choice is stored on the device only (`tally.units.selected` in the keychain, or `localStorage` on web) and is cleared on sign-out, so a super user starts on their primary unit again at their next sign-in.
 
 ## Passkeys
 
-**Profile › Passkeys** lists the passkeys that sign you in to Tally, from SESLogin's `tallyViewer { passkeys }`, most recently added first, with when each was added and last used. They are your member's own (saved at Tally sign-in when you have no SESLogin user) and, when a SESLogin user signs in alongside you, that user's, which also sign in to the SESLogin site and say so.
+**Profile › Passkeys** lists the passkeys that sign you in to Tally, from `tallyViewer { passkeys }`, most recently added first, with when each was added and last used. (On SESLogin, a passkey of the SESLogin user signed in alongside you also signs in to the SESLogin site, and says so: `signsInToSeslogin`, always false on Tally's own API.)
 
 - **Rename** a passkey by tapping its name and typing (1–100 characters); it saves when you finish editing (`renameTallyPasskey`).
 - **Delete** one with the bin, after confirming (`deleteTallyPasskey`). You can still sign in with a code sent to your email.
-- **Add a passkey** opens SESLogin's `/tally/passkey` page in the in-app browser, on the same site as sign-in. Tally first asks SESLogin for a single-use setup ticket (`startTallyPasskeySetup`), which goes in the URL fragment. The page asks for an email and sends it a code (only if that email signs in as you), then saves a passkey on the device. It then returns to the app at the OAuth redirect with `passkey=saved` (on Android that deep link lands on `oauth/callback`, which goes back to Passkeys). The passkey is your SESLogin user's when the code went to that user's email, so it signs in to SESLogin too, and your member's own (Tally only) otherwise. The list reloads whether or not one was saved.
+- **Add a passkey** opens the web app's `/tally/passkey` page in the in-app browser, on the same site as sign-in. Tally first asks the API for a single-use setup ticket (`startTallyPasskeySetup`), which goes in the URL fragment. The page asks for an email and sends it a code (only if that email signs in as you), then saves a passkey on the device. It then returns to the app at the OAuth redirect with `passkey=saved` (on Android that deep link lands on `oauth/callback`, which goes back to Passkeys). The list reloads whether or not one was saved.
 - **Mock mode:** `src/mocks/passkeys.ts` has two, one of them the user's. Add saves one straight away, with no browser.
 
 ## Signed-in devices
 
-**Profile › Signed-in Devices** lists every device you're signed in to Tally on, from SESLogin's `tallyViewer { signIns }`: this one first, then the most recently used. Each sign-in counts as a device, with when it signed in and was last active. A device you don't use for 30 days signs out by itself.
+**Profile › Signed-in Devices** lists every device you're signed in to Tally on, from `tallyViewer { signIns }`: this one first, then the most recently used. Each sign-in counts as a device, with when it signed in and was last active. A device you don't use for 30 days signs out by itself.
 
 - **Sign out** a device to make it sign in again (`revokeTallySignIn`). Its session stops working straight away.
 - **Sign out all other devices** does that for every device but this one.
 - **Log out** on this device's row logs out here, the same as Log out in Profile.
-- SESLogin can't tell what each device is (no device names yet), so rows show dates only.
+- The API can't tell what each device is (no device names yet), so rows show dates only.
 - **Mock mode:** `src/mocks/signins.ts` has this device and two others.
 
 ## Sign in and out
+
+Sign in is SESLogin only (`SIGN_IN`; see [Instance features](#instance-features)): it records attendance in SESLogin, NSW SES's attendance system, which Tally's own API has no part in.
 
 The Sign in app (a tab by default, and on More) lets a member sign in and out at their primary unit, or at another unit they can use, the same as typing their member number on that unit's kiosk. It uses SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`, with an optional `locationId` for a unit other than home) through the same GraphQL endpoint as Tasks, and it needs the signed-in account to be linked to a member in SESLogin. Without a link the tab says to ask your SESLogin administrator.
 
@@ -458,8 +456,8 @@ src/app/                 Expo Router routes
   profile/               Profile modal (own stack): index (name, Units, Unit Settings, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices, unit-settings and unit-sop (SOP notes)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
 src/auth/                OAuth flow, token storage, the signed-in member
-src/contacts/            Local contacts and units database, search and SESLogin sync
-src/api/                 Minimal typed GraphQL client for SESLogin
+src/contacts/            Local contacts and units database, search and the offline sync
+src/api/                 Minimal typed GraphQL client for the API
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/notes/               Notes: API operations, selected unit/folder, title search
@@ -488,7 +486,7 @@ src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileBu
 src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
-docs/                    Specs for the SESLogin APIs Tally needs
+docs/                    The offline sync feed's contract
 .github/workflows/       CI
 ```
 

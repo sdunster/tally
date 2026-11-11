@@ -5,8 +5,8 @@ import type { Photo, PhotosApi } from '@/photos/types';
 
 import { mockAsset } from './uploads';
 
-// An in-memory stand-in for SESLogin's Photos API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
-// follows the same rules as the server (see its api/README.md "Photos"): photos last 30
+// An in-memory stand-in for the Photos API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
+// follows the same rules as the server: photos last 30
 // days, hiding one leaves it for 7 more but removes it from the stream at once, and a
 // unit can add 100 a day. The seeded photos are small generated gradients, so there is
 // nothing to download. State lasts until the app reloads.

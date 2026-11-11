@@ -20,7 +20,7 @@ const TASK_INPUT_ARGS =
 const TASK_INPUT_VALUES =
   'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeIds: $assigneeIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
 
-// SESLogin's Tasks API (`Location.tasks`, `createTask`, …). See its api/README.md "Tasks".
+// The Tasks API (`Location.tasks`, `createTask`, …).
 export function createTasksApi(request: GraphQLRequest): TasksApi {
   return {
     async taskLists(locationId) {

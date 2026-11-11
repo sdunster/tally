@@ -5,7 +5,7 @@ function apiOrigin(): string {
   return /^(https?:\/\/[^/?#]+)/i.exec(apiConfig.graphqlUrl)?.[1] ?? '';
 }
 
-// Upload and media URLs from SESLogin may be relative (`/media/...`); this makes them
+// Upload and media URLs from the API may be relative (`/media/...`); this makes them
 // absolute against the API's origin. Absolute URLs are returned as they are.
 export function resolveApiUrl(relativeOrAbsolute: string): string;
 export function resolveApiUrl(relativeOrAbsolute: string | null | undefined): string | null;

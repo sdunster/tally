@@ -39,8 +39,7 @@ const MEETING = `
   createdBy updatedBy items { ${ITEM_SUMMARY} }
 `;
 
-// SESLogin's Agendas API (`TallyLocation.meetings`, `createMeeting`, …; its api/README.md
-// "Agendas"). An update leaves out what it doesn't send, so every field is sent.
+// The Agendas API (`TallyLocation.meetings`, `createMeeting`, …). An update leaves out what it doesn't send, so every field is sent.
 export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
   // A null presenter is left out, which keeps them, as do fields and link lists left out.
   const patch = async (id: string, expectedVersion: number, fields: AgendaItemPatch) => {

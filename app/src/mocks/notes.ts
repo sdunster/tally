@@ -1,8 +1,8 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { Note, NoteFolder, NoteInput, NotesApi } from '@/notes/types';
 
-// An in-memory stand-in for SESLogin's Notes API, used with EXPO_PUBLIC_MOCK_AUTH=1.
-// It follows the same rules as the server (see SESLogin's api/README.md "Notes"), so
+// An in-memory stand-in for the Notes API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// It follows the same rules as the server, so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';

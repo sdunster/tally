@@ -2,7 +2,7 @@
 //!
 //! Two kinds:
 //!
-//! - **Static** clients are SESLogin's own apps, listed in [`STATIC_CLIENTS`] and
+//! - **Static** clients are Tally's own apps, listed in [`STATIC_CLIENTS`] and
 //!   checked in. Adding one is a PR editing that list. Their redirect URIs are
 //!   matched exactly and are *not* run through [`oauth::validate_redirect_uri`],
 //!   which is how a custom scheme like `tally://` is allowed for them and nobody
@@ -48,7 +48,7 @@ pub struct StaticClient {
     pub member_sign_in: bool,
 }
 
-/// SESLogin's own OAuth clients.
+/// Tally's own OAuth clients.
 pub const STATIC_CLIENTS: &[StaticClient] = &[StaticClient {
     client_id: "tally",
     client_name: "Tally",
@@ -80,7 +80,7 @@ pub struct Client {
 }
 
 impl Client {
-    /// Whether this is one of SESLogin's own apps rather than a self-registered
+    /// Whether this is one of Tally's own apps rather than a self-registered
     /// client whose name nobody vouches for.
     pub fn is_first_party(&self) -> bool {
         self.kind == ClientKind::Static
@@ -139,7 +139,7 @@ impl Client {
 ///   userinfo, query or fragment.
 /// - **Visible**: the consent page warns that it is a development build and
 ///   names the address, and the grant shows that address under Connected apps
-///   rather than as SESLogin's own app.
+///   rather than as Tally's own app.
 pub fn is_dev_expo_redirect(uri: &str, paths: &[&str]) -> bool {
     let Ok(url) = url::Url::parse(uri) else {
         return false;

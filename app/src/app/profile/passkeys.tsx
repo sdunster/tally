@@ -193,8 +193,7 @@ export default function Passkeys() {
             </Pressable>
           </View>
           <Text style={[styles.hint, { color: c.textMuted }]}>
-            Opens SESLogin, which emails you a code to confirm it’s you, then saves a passkey on this device. If the
-            code goes to your SESLogin email, the passkey signs in to SESLogin too.
+            Opens the Tally website, which emails you a code to confirm it’s you, then saves a passkey on this device.
           </Text>
         </View>
       ) : null}

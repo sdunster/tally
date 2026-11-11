@@ -1,7 +1,7 @@
 import { authConfig } from '@/auth/config';
 
 export type ApiConfig = {
-  // SESLogin's GraphQL endpoint. Deployed sites serve it at /graphql; a local
+  // The API's GraphQL endpoint. Deployed sites serve it at /graphql; a local
   // `poem-local` serves it at the root (http://localhost:8000/).
   readonly graphqlUrl: string;
 };

@@ -13,7 +13,7 @@ import { createSopNotesApi } from './api';
 import { findSop } from './logic';
 import type { SopNote, SopNotesApi, SopPlace } from './types';
 
-// 'loading' until a unit's first answer; 'unavailable' when SESLogin couldn't give one (it may
+// 'loading' until a unit's first answer; 'unavailable' when the API couldn't give one (it may
 // not have SOP notes yet), in which case there are simply no SOP notes to show.
 export type SopStatus = 'loading' | 'ready' | 'unavailable';
 
@@ -27,7 +27,7 @@ type SopNotesContextValue = {
   // unavailable if nothing was.
   refresh: (locationId: string) => Promise<void>;
   // Links a note to a place, or unlinks it with null, and updates the unit's links. Rejects
-  // with SESLogin's error (e.g. BAD_REQUEST when the note can't be linked).
+  // with the API's error (e.g. BAD_REQUEST when the note can't be linked).
   set: (locationId: string, place: SopPlace, noteId: string | null) => Promise<void>;
 };
 
@@ -106,7 +106,7 @@ export function useSopNotesContext() {
 }
 
 // A unit's SOP notes (links with their notes), refreshed each time the calling screen is shown.
-// `notes` is empty until loaded and when SESLogin can't provide them, so a screen that only
+// `notes` is empty until loaded and when the API can't provide them, so a screen that only
 // wants to show them needs no error handling; `status` says which.
 export function useSopNotes(locationId: string | null | undefined): {
   notes: SopNote[];

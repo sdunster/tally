@@ -1,6 +1,6 @@
 import { createMeetingsApi } from '../api';
 
-// What the app sends SESLogin for running a meeting.
+// What the app sends the API for running a meeting.
 function recorder(data: unknown) {
   const calls: { query: string; variables: Record<string, unknown> }[] = [];
   const request = (async (query: string, variables: Record<string, unknown>) => {

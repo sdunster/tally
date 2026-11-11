@@ -22,7 +22,7 @@ export default function UnitSop() {
   const [picking, setPicking] = useState<PlaceInfo | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Runs a change, showing SESLogin's message if it refuses. Returns whether it worked.
+  // Runs a change, showing the API's message if it refuses. Returns whether it worked.
   const change = async (place: PlaceInfo, noteId: string | null): Promise<boolean> => {
     setBusy(true);
     try {
@@ -86,7 +86,7 @@ export default function UnitSop() {
         {status === 'unavailable' ? (
           <View style={[styles.group, styles.unavailable, { backgroundColor: c.surface }]}>
             <Text style={[styles.unavailableText, { color: c.textMuted }]}>
-              Standard operating procedures aren’t available yet. SESLogin may need updating, or you may be offline.
+              Standard operating procedures aren’t available yet. The server may need updating, or you may be offline.
             </Text>
             <Pressable onPress={() => void refresh()} accessibilityRole="button" hitSlop={8}>
               <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>Try again</Text>
