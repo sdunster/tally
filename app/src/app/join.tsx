@@ -26,11 +26,13 @@ export default function Join() {
   const token = tokenFromParams(params.token, Linking.useLinkingURL());
 
   if (status === 'loading') return null;
-  if (!token) return <Message text="This isn’t a valid join link. Scan the QR code your unit’s admin shows you." />;
   if (status === 'signedOut') {
-    pendingJoin.set(token);
+    // Signing out lands here with no token: Expo Router falls back to this screen, the only
+    // unguarded one, when the screen that was open is withheld. Sign-in is where they belong.
+    if (token) pendingJoin.set(token);
     return <Redirect href="/sign-in" />;
   }
+  if (!token) return <Message text="This isn’t a valid join link. Scan the QR code your unit’s admin shows you." />;
   return <ConfirmJoin token={token} />;
 }
 
