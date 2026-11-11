@@ -17,8 +17,9 @@
 //! it for the redirect ([`continue_sign_in`]).
 //!
 //! One email can be given a fixed code instead of a random one, through
-//! [`REVIEW_SIGN_IN_VAR`], so App Store reviewers can sign in without the inbox.
-//! Each sign-in with it is emailed to [`REVIEW_NOTIFY_VAR`], so a leaked code is noticed.
+//! [`REVIEW_SIGN_IN_VAR`], so App Store reviewers can sign in without the inbox. That
+//! code is never emailed. Each sign-in with it is emailed to [`REVIEW_NOTIFY_VAR`], so a
+//! leaked code is noticed.
 //!
 //! Every step logs its outcome (`tally sign-in: ...`), so someone who can't sign in can
 //! be traced from the logs: the page never learns why a code wasn't sent. The code
@@ -222,9 +223,7 @@ pub async fn deliver_code<A: HasDb + HasMail>(app: &A, email: &str) -> Result<()
 
     let review = std::env::var(REVIEW_SIGN_IN_VAR).unwrap_or_default();
     let fixed = review_code(&review, email);
-    if fixed.is_some() {
-        info!(email = %key, "tally sign-in: sending the review account's fixed code");
-    }
+    let is_review = fixed.is_some();
     let code = fixed.unwrap_or_else(|| crate::nonce::generate_code(6));
     // Only in debug builds, so codes never reach production logs.
     #[cfg(debug_assertions)]
@@ -232,6 +231,11 @@ pub async fn deliver_code<A: HasDb + HasMail>(app: &A, email: &str) -> Result<()
     app.db()
         .put_login_code(&key, &code_hash(&code), now + CODE_TTL_S, now)
         .await?;
+    // The reviewers already have the fixed code, and nobody reads the review inbox.
+    if is_review {
+        info!(email = %key, "tally sign-in: review account's fixed code set, not emailing it");
+        return Ok(());
+    }
 
     let body = format!(
         "Your Tally sign-in code is: {code}\n\nThis code expires in 10 minutes. Do not share it.\n\nIf you did not request this code, you can ignore this email."
