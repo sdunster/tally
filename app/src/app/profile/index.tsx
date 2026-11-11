@@ -96,6 +96,8 @@ export default function Profile() {
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
+  // My Details is the user's directory card, so it goes with the member directory.
+  const { enabled: directoryEnabled } = useContactsSync();
 
   // On a SESLogin environment the Sign in tab already talks to the chosen site, so the choice only matters on prod.
   const showSesLoginTarget = devOptions && environment.id === 'prod';
@@ -155,16 +157,18 @@ export default function Profile() {
         {user?.email ? <Text style={[styles.email, { color: c.textMuted }]}>{user.email}</Text> : null}
       </View>
 
-      <View style={[styles.group, { backgroundColor: c.surface }]}>
-        <Pressable
-          onPress={() => router.push('/profile/details')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.rowLabel, { color: c.text }]}>My Details</Text>
-          <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
-        </Pressable>
-      </View>
+      {directoryEnabled ? (
+        <View style={[styles.group, { backgroundColor: c.surface }]}>
+          <Pressable
+            onPress={() => router.push('/profile/details')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.rowLabel, { color: c.text }]}>My Details</Text>
+            <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable
