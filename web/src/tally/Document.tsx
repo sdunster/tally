@@ -28,10 +28,16 @@ export function Document({
         )}
         <div className="mt-6 text-lg/normal text-ink-panel">{children}</div>
         <nav className="mt-10 flex gap-6 border-t border-black/10 pt-4 text-ink-muted dark:border-white/10">
-          <a className="text-navy underline dark:text-accent-light" href="/support">
+          <a
+            className="text-navy underline dark:text-accent-light"
+            href="/support"
+          >
             Support
           </a>
-          <a className="text-navy underline dark:text-accent-light" href="/privacy">
+          <a
+            className="text-navy underline dark:text-accent-light"
+            href="/privacy"
+          >
             Privacy policy
           </a>
         </nav>

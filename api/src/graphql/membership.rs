@@ -1,16 +1,18 @@
 //! Instances, who belongs to a location, and invitations to join one. The rules for
-//! accepting an invite are in [`crate::invites`].
+//! accepting an invite are in [`crate::invites`]; creating and joining units without
+//! one (join requests and join codes) are in [`crate::join`].
 
 use anyhow::Result;
-use async_graphql::{Context, Enum, ID, SimpleObject};
+use async_graphql::{Context, Enum, ID, Object, SimpleObject};
 use std::sync::Arc;
 
 use super::auth::{require_location_admin, require_member_location};
 use super::error::ApiError;
+use super::query::Person;
 use crate::app::{App, HasDb, HasMail};
 use crate::auth::AuthInfo;
 use crate::db::{self, Handler as _};
-use crate::invites;
+use crate::{invites, join};
 
 #[derive(SimpleObject, Clone, Debug)]
 pub struct TallyInstance {
@@ -19,6 +21,9 @@ pub struct TallyInstance {
     /// The optional parts of Tally turned on for this instance, which a client offers
     /// only when listed.
     pub features: Vec<InstanceFeature>,
+    /// What to tell someone who scans a unit's join code without the app: how to sign in
+    /// to this organisation. Null when none was set.
+    pub join_instructions: Option<String>,
 }
 
 impl From<db::Instance> for TallyInstance {
@@ -27,6 +32,7 @@ impl From<db::Instance> for TallyInstance {
             id: ID(i.id),
             name: i.name,
             features: i.features.into_iter().map(Into::into).collect(),
+            join_instructions: i.join_instructions,
         }
     }
 }
@@ -127,6 +133,83 @@ pub struct TallyInvite {
     pub role: LocationRoleInput,
     /// Whether accepting needs a name: this email has no person in the instance yet.
     pub needs_name: bool,
+}
+
+/// A request to join a unit that the caller made and is still waiting on.
+#[derive(SimpleObject, Clone, Debug)]
+pub struct MyJoinRequest {
+    pub location_id: ID,
+    pub location_name: String,
+    pub created_at: i64,
+}
+
+/// Someone waiting for a unit's Admins to let them in.
+#[derive(SimpleObject, Clone, Debug)]
+pub struct JoinRequest {
+    pub person_id: ID,
+    pub name: String,
+    pub email: String,
+    pub created_at: i64,
+}
+
+/// A unit of an instance, as someone choosing one to join sees it. It says nothing of who
+/// belongs.
+#[derive(SimpleObject, Clone, Debug)]
+pub struct InstanceLocation {
+    pub id: ID,
+    pub name: String,
+    /// Whether the caller already belongs to it.
+    pub viewer_is_member: bool,
+    /// Whether the caller has a join request waiting there.
+    pub viewer_has_requested: bool,
+}
+
+/// What a unit's join code is for, shown before joining with it.
+#[derive(SimpleObject, Clone, Debug)]
+pub struct JoinCodePreview {
+    pub location_name: String,
+    pub instance_name: String,
+    /// The instance's instructions for signing in, if it set any.
+    pub join_instructions: Option<String>,
+    /// When the code stops working, in Unix seconds.
+    pub expires_at: i64,
+}
+
+/// A new join code for a unit, to show as a QR code.
+#[derive(SimpleObject, Clone, Debug)]
+pub struct LocationJoinCode {
+    /// The link the QR code holds: opened in Tally it joins the unit at once.
+    pub url: String,
+    /// When the code stops working, in Unix seconds. Ask for another before then.
+    pub expires_at: i64,
+}
+
+/// One instance a signed-in user can join units in, and how far they have got.
+pub struct TallyOnboarding<A: App + HasDb + Send + Sync> {
+    instance: db::Instance,
+    person: Option<db::Person>,
+    join_requests: Vec<MyJoinRequest>,
+    _marker: std::marker::PhantomData<A>,
+}
+
+#[Object]
+impl<A: App + HasDb + Send + Sync + 'static> TallyOnboarding<A> {
+    /// The instance: one the user's email is accepted at, or where they already have a
+    /// person.
+    async fn instance(&self) -> TallyInstance {
+        self.instance.clone().into()
+    }
+
+    /// The user's person in the instance. Null means they must give a name first
+    /// (`createMyPerson`).
+    async fn person(&self) -> Option<Person<A>> {
+        self.person.clone().map(Person::new)
+    }
+
+    /// The requests to join units in this instance the user is waiting on, oldest first.
+    async fn join_requests(&self) -> Vec<MyJoinRequest> {
+        self.join_requests.clone()
+    }
 }
 
 fn first<T>(rows: Vec<Option<T>>) -> Option<T> {
@@ -381,7 +464,7 @@ pub(super) async fn create_location<A: HasDb + HasMail>(
     first(app.db().get_instances(&[instance_id]).await?)
         .ok_or_else(|| ApiError::not_found("Instance", instance_id))?;
     let name = invites::validate_name(name).map_err(ApiError::bad_request)?;
-    let location = app.db().create_location(instance_id, &name).await?;
+    let location = app.db().create_location(instance_id, &name, None).await?;
     invites::send(
         app,
         &location,
@@ -391,4 +474,242 @@ pub(super) async fn create_location<A: HasDb + HasMail>(
     )
     .await?;
     Ok(ID(location.id))
+}
+
+// ── Joining without an invite ────────────────────────────────────────────────
+
+fn caller_user_id<'a>(ctx: &'a Context<'_>) -> Result<&'a str> {
+    match ctx.data_opt::<AuthInfo>() {
+        Some(AuthInfo::Member { user_id, .. }) => Ok(user_id),
+        None => Err(ApiError::forbidden("Only available in Tally").into()),
+    }
+}
+
+/// The caller's join requests, oldest first, with the names of the units.
+async fn my_requests<H: db::Handler>(
+    db: &H,
+    user_id: &str,
+) -> Result<Vec<(db::LocationJoinRequest, String)>> {
+    let mut requests = db.list_join_requests_for_user(user_id).await?;
+    requests.sort_by(|a, b| {
+        a.created_at
+            .cmp(&b.created_at)
+            .then_with(|| a.location_id.cmp(&b.location_id))
+    });
+    let ids: Vec<&str> = requests.iter().map(|r| r.location_id.as_str()).collect();
+    let locations = db.get_locations(&ids).await?;
+    Ok(requests
+        .into_iter()
+        .zip(locations)
+        .filter_map(|(r, l)| {
+            let l = l.filter(|l| l.enabled)?;
+            Some((r, l.name))
+        })
+        .collect())
+}
+
+/// Body of `TallyViewer.onboarding`.
+pub(super) async fn viewer_onboarding<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    user_id: &str,
+    email: &str,
+) -> Result<Vec<TallyOnboarding<A>>> {
+    let app = ctx.data_unchecked::<Arc<A>>();
+    let instances = join::onboarding(app.db(), user_id, email).await?;
+    let requests = my_requests(app.db(), user_id).await?;
+    Ok(instances
+        .into_iter()
+        .map(|(instance, person)| {
+            let join_requests = requests
+                .iter()
+                .filter(|(r, _)| r.instance_id == instance.id)
+                .map(|(r, name)| MyJoinRequest {
+                    location_id: ID(r.location_id.clone()),
+                    location_name: name.clone(),
+                    created_at: r.created_at as i64,
+                })
+                .collect();
+            TallyOnboarding {
+                instance,
+                person,
+                join_requests,
+                _marker: Default::default(),
+            }
+        })
+        .collect())
+}
+
+/// Body of `Query.instanceLocations`: the instance's enabled units, by name, for someone
+/// with a person in it.
+pub(super) async fn instance_locations<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    instance_id: &str,
+) -> Result<Vec<InstanceLocation>> {
+    let user_id = caller_user_id(ctx)?;
+    let app = ctx.data_unchecked::<Arc<A>>();
+    join::require_person(app.db(), user_id, instance_id).await?;
+    let auth = ctx.data_opt::<AuthInfo>();
+    let requested: std::collections::HashSet<String> = app
+        .db()
+        .list_join_requests_for_user(user_id)
+        .await?
+        .into_iter()
+        .map(|r| r.location_id)
+        .collect();
+    let mut locations: Vec<db::Location> = app
+        .db()
+        .list_locations_for_instance(instance_id)
+        .await?
+        .into_iter()
+        .filter(|l| l.enabled)
+        .collect();
+    locations.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+    Ok(locations
+        .into_iter()
+        .map(|l| InstanceLocation {
+            viewer_is_member: auth.is_some_and(|a| a.membership(&l.id).is_some()),
+            viewer_has_requested: requested.contains(&l.id),
+            id: ID(l.id),
+            name: l.name,
+        })
+        .collect())
+}
+
+/// Body of `Query.locationJoinCode`. Null for a code that is unknown or has expired.
+pub(super) async fn join_code_preview<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    token: &str,
+) -> Result<Option<JoinCodePreview>> {
+    let app = ctx.data_unchecked::<Arc<A>>();
+    let Some(code) = join::read_code(app.db(), token).await? else {
+        return Ok(None);
+    };
+    let Some(location) =
+        first(app.db().get_locations(&[&code.location_id]).await?).filter(|l| l.enabled)
+    else {
+        return Ok(None);
+    };
+    let Some(instance) = first(app.db().get_instances(&[&code.instance_id]).await?) else {
+        return Ok(None);
+    };
+    Ok(Some(JoinCodePreview {
+        location_name: location.name,
+        instance_name: instance.name,
+        join_instructions: instance.join_instructions,
+        expires_at: code.expires_at as i64,
+    }))
+}
+
+/// Body of `createMyPerson`.
+pub(super) async fn create_my_person<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    instance_id: &str,
+    name: &str,
+) -> Result<db::Person> {
+    let user = join::load_user(app.db(), caller_user_id(ctx)?).await?;
+    join::create_my_person(app.db(), &user, instance_id, name).await
+}
+
+/// Body of `createMyLocation`.
+pub(super) async fn create_my_location<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    instance_id: &str,
+    name: &str,
+) -> Result<db::Location> {
+    join::create_my_location(app.db(), caller_user_id(ctx)?, instance_id, name).await
+}
+
+/// Body of `requestToJoinLocation`.
+pub(super) async fn request_to_join<A: HasDb + HasMail + Sync>(
+    ctx: &Context<'_>,
+    app: &A,
+    location_id: &str,
+) -> Result<MyJoinRequest> {
+    let (request, location) = join::request_to_join(app, caller_user_id(ctx)?, location_id).await?;
+    Ok(MyJoinRequest {
+        location_id: ID(request.location_id),
+        location_name: location.name,
+        created_at: request.created_at as i64,
+    })
+}
+
+/// Body of `cancelJoinRequest`. Returns the location's ID.
+pub(super) async fn cancel_join_request<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    location_id: &str,
+) -> Result<ID> {
+    join::cancel(app.db(), caller_user_id(ctx)?, location_id).await?;
+    Ok(ID(location_id.to_string()))
+}
+
+/// Body of `TallyLocation.joinRequests`, oldest first. Admins only.
+pub(super) async fn location_join_requests<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    location_id: &str,
+) -> Result<Vec<JoinRequest>> {
+    require_location_admin(ctx, location_id)?;
+    let app = ctx.data_unchecked::<Arc<A>>();
+    Ok(join::list_requests(app.db(), location_id)
+        .await?
+        .into_iter()
+        .map(|p| JoinRequest {
+            person_id: ID(p.request.person_id),
+            name: p.name,
+            email: p.email,
+            created_at: p.request.created_at as i64,
+        })
+        .collect())
+}
+
+/// Body of `approveJoinRequest`. Admins only. Returns the person's ID.
+pub(super) async fn approve_join_request<A: HasDb + Sync>(
+    ctx: &Context<'_>,
+    app: &A,
+    location_id: &str,
+    person_id: &str,
+) -> Result<ID> {
+    require_location_admin(ctx, location_id)?;
+    join::approve(app, location_id, person_id).await?;
+    Ok(ID(person_id.to_string()))
+}
+
+/// Body of `declineJoinRequest`. Admins only. Returns the person's ID.
+pub(super) async fn decline_join_request<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    location_id: &str,
+    person_id: &str,
+) -> Result<ID> {
+    require_location_admin(ctx, location_id)?;
+    join::decline(app.db(), location_id, person_id).await?;
+    Ok(ID(person_id.to_string()))
+}
+
+/// Body of `createLocationJoinCode`. Admins only.
+pub(super) async fn create_join_code<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    location_id: &str,
+) -> Result<LocationJoinCode> {
+    require_location_admin(ctx, location_id)?;
+    let location = load_location(app, location_id).await?;
+    let person_id = super::tally::member_id(ctx, location_id)
+        .ok_or_else(|| ApiError::forbidden("Only a location admin can do that"))?;
+    let (token, expires_at) = join::create_code(app.db(), &location, person_id).await?;
+    Ok(LocationJoinCode {
+        url: join::join_url(&crate::base_url::web_base_url(), &token),
+        expires_at: expires_at as i64,
+    })
+}
+
+/// Body of `joinLocationWithCode`.
+pub(super) async fn join_with_code<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    token: &str,
+) -> Result<db::Location> {
+    join::join_with_code(app.db(), caller_user_id(ctx)?, token).await
 }

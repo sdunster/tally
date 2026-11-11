@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -87,6 +88,13 @@ export default function UnitsSettings() {
                 : `Tasks, Notes, On Call, Equipment and the Map show ${chosen.length} of your ${units.length} units.`}
             </Text>
           </View>
+          <View style={[styles.item, styles.firstItem, styles.lastItem, { backgroundColor: c.surface }]}>
+            <Pressable onPress={() => router.push('/onboarding')} accessibilityRole="button" style={styles.joinRow}>
+              <Ionicons name="add-circle" size={18} color={c.accent} />
+              <Text style={[styles.itemText, { color: c.accent }]}>Join or create a unit</Text>
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+            </Pressable>
+          </View>
           {units.length >= SEARCH_FROM ? (
             <View style={[styles.search, { backgroundColor: c.surface }]}>
               <Ionicons name="search" size={18} color={c.textMuted} />
@@ -143,6 +151,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   firstItem: { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   lastItem: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
+  joinRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   itemText: { flex: 1, fontSize: 16 },
   empty: { textAlign: 'center', fontSize: 15 },
 });

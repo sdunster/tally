@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useRefreshWhileVisible } from '@/join/hooks';
+import { useMembersApi } from '@/members/hooks';
 import { SopNotePicker } from '@/sopnotes/components/SopNotePicker';
 import { findSop, newNoteTitle, PLACES, placeApp, type PlaceInfo } from '@/sopnotes';
 import { useSopNotes, useSopNotesContext } from '@/sopnotes/SopNotesContext';
@@ -21,6 +23,20 @@ export default function UnitSop() {
   const { notes, status, refresh } = useSopNotes(locationId);
   const [picking, setPicking] = useState<PlaceInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  // Admins also manage the unit's people. Null until known.
+  const membersApi = useMembersApi();
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [requestCount, setRequestCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    membersApi.viewerIsAdmin(locationId).then((admin) => !cancelled && setIsAdmin(admin));
+    return () => {
+      cancelled = true;
+    };
+  }, [membersApi, locationId]);
+  useRefreshWhileVisible(async () => {
+    if (isAdmin) setRequestCount(await membersApi.requestCount(locationId));
+  });
 
   // Runs a change, showing the API's message if it refuses. Returns whether it worked.
   const change = async (place: PlaceInfo, noteId: string | null): Promise<boolean> => {
@@ -81,6 +97,30 @@ export default function UnitSop() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: unitName ?? 'Unit Settings' }} />
+      {isAdmin ? (
+        <View style={[styles.section, styles.sectionGap]}>
+          <View style={[styles.group, { backgroundColor: c.surface }]}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/profile/members', params: { locationId } })}
+              accessibilityRole="button"
+              accessibilityLabel={requestCount > 0 ? `Members, ${requestCount} waiting to join` : 'Members'}
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Ionicons name="people" size={18} color={c.textMuted} />
+              <Text style={[styles.rowLabel, styles.rowText, { color: c.text }]}>Members</Text>
+              {requestCount > 0 ? (
+                <View style={[styles.badge, { backgroundColor: c.danger }]}>
+                  <Text style={styles.badgeText}>{requestCount > 99 ? '99+' : requestCount}</Text>
+                </View>
+              ) : null}
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+            </Pressable>
+          </View>
+          <Text style={[styles.footnote, { color: c.textMuted }]}>
+            Approve requests to join, manage who’s in the unit, send invitations and show a join QR code.
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>STANDARD OPERATING PROCEDURES</Text>
         {status === 'unavailable' ? (
@@ -163,6 +203,16 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: 16 },
   rowValue: { fontSize: 14 },
   footnote: { fontSize: 13, paddingHorizontal: 16 },
+  sectionGap: { marginBottom: 20 },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   unavailable: { padding: 16, gap: 12, alignItems: 'flex-start' },
   unavailableText: { fontSize: 15 },
 });

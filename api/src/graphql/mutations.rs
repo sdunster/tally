@@ -15,11 +15,15 @@ use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
 use super::map::{self, MapLayer, MapPin, MapPinType};
 use super::meetings::{self, Meeting};
-use super::membership::{self, InstanceFeature, LocationRoleInput, PendingInvite, TallyInstance};
+use super::membership::{
+    self, InstanceFeature, LocationJoinCode, LocationRoleInput, MyJoinRequest, PendingInvite,
+    TallyInstance,
+};
 use super::notes::{self, Note, NoteFolder};
 use super::notifications::{self, MarkNotificationsReadPayload};
 use super::on_call::{self, OnCallRole};
 use super::photos::{self, Photo};
+use super::query::Person;
 use super::reservations::{self, EquipmentReservation};
 use super::shared_contacts::{self, SharedContact};
 use super::sop_notes;
@@ -74,6 +78,102 @@ impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot
         let location =
             crate::invites::accept(self.app.db(), &token, &code, name.as_deref()).await?;
         Ok(location.name)
+    }
+
+    /// Make the caller's person in an instance, with the name they give. Only for an email
+    /// the instance accepts for sign-up; someone who already has a person there gets it
+    /// back, not renamed.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_my_person(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+        name: String,
+    ) -> Result<Person<A>> {
+        Ok(Person::new(
+            membership::create_my_person(ctx, self.app.as_ref(), &instance_id, &name).await?,
+        ))
+    }
+
+    /// Create a unit in an instance the caller has a person in, and become its Admin. At
+    /// most 3 a day per person. Names needn't be unique.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_my_location(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+        name: String,
+    ) -> Result<TallyLocation<A>> {
+        Ok(TallyLocation::new(
+            membership::create_my_location(ctx, self.app.as_ref(), &instance_id, &name).await?,
+        ))
+    }
+
+    /// Ask to join a unit, which tells its Admins. The caller needs a person in the unit's
+    /// instance. Asking again returns the request already waiting.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn request_to_join_location(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+    ) -> Result<MyJoinRequest> {
+        membership::request_to_join(ctx, self.app.as_ref(), &location_id).await
+    }
+
+    /// Withdraw the caller's own request to join a unit. Returns the unit's ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn cancel_join_request(&self, ctx: &Context<'_>, location_id: ID) -> Result<ID> {
+        membership::cancel_join_request(ctx, self.app.as_ref(), &location_id).await
+    }
+
+    /// Let someone who asked to join in, as a Member, and tell them. Admins only. Returns
+    /// the person's ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn approve_join_request(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        person_id: ID,
+    ) -> Result<ID> {
+        membership::approve_join_request(ctx, self.app.as_ref(), &location_id, &person_id).await
+    }
+
+    /// Turn down a request to join, without telling the person. Admins only. Returns the
+    /// person's ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn decline_join_request(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        person_id: ID,
+    ) -> Result<ID> {
+        membership::decline_join_request(ctx, self.app.as_ref(), &location_id, &person_id).await
+    }
+
+    /// Make a join code for a unit, for its Admin's screen to show as a QR code. It works
+    /// for 30 minutes, so ask for a fresh one before it runs out; any number may be live
+    /// at once. Admins only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_location_join_code(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+    ) -> Result<LocationJoinCode> {
+        membership::create_join_code(ctx, self.app.as_ref(), &location_id).await
+    }
+
+    /// Join the unit a live join code is for, as a Member, with no approval. The caller
+    /// needs a person in the unit's instance. A unit they already belong to is returned
+    /// as it is.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn join_location_with_code(
+        &self,
+        ctx: &Context<'_>,
+        token: String,
+    ) -> Result<TallyLocation<A>> {
+        Ok(TallyLocation::new(
+            membership::join_with_code(ctx, self.app.as_ref(), &token).await?,
+        ))
     }
 
     /// Change someone's role at a location. Admins only.

@@ -32,6 +32,7 @@ const SOURCE_STYLES: Record<string, SourceStyle> = {
   oncall: { icon: 'call', color: 'success', label: 'On call' },
   equipment: { icon: 'construct', color: 'danger', label: 'Equipment' },
   tasks: { icon: 'checkbox', color: 'accent', label: 'Tasks' },
+  members: { icon: 'people', color: 'info', label: 'Members' },
 };
 
 const UNKNOWN_SOURCE: SourceStyle = { icon: 'notifications', color: 'accent', label: 'Notification' };
@@ -45,7 +46,9 @@ export type NotificationRoute =
   | { pathname: '/(tabs)/(more)/oncall-item'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/reservation'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/task'; params: { id: string } }
-  | { pathname: '/(tabs)/(more)/topic'; params: { id: string } };
+  | { pathname: '/(tabs)/(more)/topic'; params: { id: string } }
+  | { pathname: '/profile/members'; params: { locationId: string } }
+  | { pathname: '/profile/unit-sop'; params: { locationId: string } };
 
 // Where tapping a notification goes, or null when it has no target Tally knows. The target
 // screens live in the apps' shared route group, which the Feed stack doesn't have, so they
@@ -63,6 +66,12 @@ export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targe
       return { pathname: '/(tabs)/(more)/task', params: { id: n.targetId } };
     case 'agenda_item':
       return { pathname: '/(tabs)/(more)/topic', params: { id: n.targetId } };
+    // Someone asked to join a unit this admin runs: its Members screen.
+    case 'location_members':
+      return { pathname: '/profile/members', params: { locationId: n.targetId } };
+    // A unit the user was let into: its settings, where they can see it.
+    case 'location':
+      return { pathname: '/profile/unit-sop', params: { locationId: n.targetId } };
     default:
       return null;
   }

@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.sdunster.tally",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": ["applinks:tally.sdunster.com"]
     },
     "android": {
       "package": "com.sdunster.tally",
@@ -28,7 +29,21 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "tally.sdunster.com",
+              "pathPrefix": "/join"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -79,6 +94,14 @@
           "photosPermission": false,
           "savePhotosPermission": "Allow Tally to save photos to your library.",
           "granularPermissions": []
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Tally uses the camera to scan a unit's join QR code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-task-manager",

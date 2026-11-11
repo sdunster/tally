@@ -104,9 +104,12 @@ resource "aws_lambda_function" "api" {
       TURNSTILE_SECRET_KEY   = var.turnstile_secret_key
       TALLY_REVIEW_SIGN_IN   = var.tally_review_sign_in
       TALLY_REVIEW_NOTIFY_TO = var.tally_review_notify_to
-      WEBAUTHN_RP_ID         = var.domain
-      WEBAUTHN_RP_ORIGIN     = local.origin
-      WEB_BASE_URL           = local.origin
+      # Universal links: /.well-known/apple-app-site-association and assetlinks.json.
+      APPLE_APP_IDS           = var.apple_app_ids
+      ANDROID_APP_CERT_SHA256 = var.android_app_cert_sha256
+      WEBAUTHN_RP_ID          = var.domain
+      WEBAUTHN_RP_ORIGIN      = local.origin
+      WEB_BASE_URL            = local.origin
       # OAuth issuer URL. Required behind CloudFront: Host isn't forwarded, so the
       # fallback would name the Function URL's host instead.
       API_BASE_URL = local.origin

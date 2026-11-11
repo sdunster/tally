@@ -276,6 +276,16 @@ fn host_header(headers: &HeaderMap) -> Option<&str> {
 }
 
 #[handler]
+async fn apple_app_site_association() -> impl IntoResponse {
+    oauth_response(crate::universal_links::apple_reply())
+}
+
+#[handler]
+async fn asset_links() -> impl IntoResponse {
+    oauth_response(crate::universal_links::android_reply())
+}
+
+#[handler]
 async fn oauth_metadata(headers: &HeaderMap) -> impl IntoResponse {
     oauth_response(crate::oauth_http::metadata(host_header(headers)))
 }
@@ -411,6 +421,11 @@ where
             "/.well-known/oauth-authorization-server",
             get(oauth_metadata),
         )
+        .at(
+            crate::universal_links::APPLE_PATH,
+            get(apple_app_site_association),
+        )
+        .at(crate::universal_links::ANDROID_PATH, get(asset_links))
         .at("/tally/sign-in", get(redirect_to_web))
         .at(
             "/oauth/token",

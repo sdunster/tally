@@ -12,6 +12,10 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { apiConfig } from '@/api/config';
+import { createGraphQLRequest } from '@/api/graphql';
+import { createJoinApi } from '@/join/api';
+import type { OnboardingInstance } from '@/join/types';
+import { mockJoinApi } from '@/mocks/join';
 import { clearSharedPhotos } from '@/photos/savePhoto';
 import { forgetPhotoWarnings } from '@/photos/warnings';
 
@@ -59,6 +63,11 @@ type AuthContextValue = {
   // A current access token for calling the API, refreshed first if it has expired
   // (or always, with `forceRefresh`). Null when signed out.
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
+  // The organisations the user can create or join units in, and how far they have got in
+  // each. Empty where the server doesn't have onboarding (SESLogin) or can't be asked.
+  onboarding: OnboardingInstance[];
+  // Loads `onboarding` again, and the user's name (which a new person's first name changes).
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -150,17 +159,29 @@ async function loadUser(tokens: TokenResponse): Promise<User> {
   if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
   const body = (await res.json()) as {
     data?: {
-      tallyViewer: { name: string; userEmail: string | null; member: { id: string; firstName: string } };
+      // `member` is null for someone with no person yet (see `onboarding`).
+      tallyViewer: { name: string; userEmail: string | null; member: { id: string; firstName: string } | null };
     } | null;
   };
   const viewer = body.data?.tallyViewer;
   if (!viewer) throw new Error('Could not load your member details');
   return {
-    id: viewer.member.id,
+    id: viewer.member?.id,
     name: viewer.name || 'Member',
-    givenName: viewer.member.firstName || undefined,
+    givenName: viewer.member?.firstName || undefined,
     email: viewer.userEmail ?? undefined,
   };
+}
+
+// The organisations the user can onboard to: asked separately so a site without
+// `onboarding` (SESLogin) doesn't break sign-in. An error means none.
+async function loadOnboarding(tokens: TokenResponse): Promise<OnboardingInstance[]> {
+  try {
+    const request = createGraphQLRequest(async () => tokens.accessToken);
+    return await createJoinApi(request).onboarding();
+  } catch {
+    return [];
+  }
 }
 
 // Whether the user signed in alongside the member is a developer, or null if the API
@@ -193,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [environment, setEnvironmentState] = useState<Environment | null>(null);
   const [isDev, setIsDev] = useState(false);
   const [pickerEnabled, setPickerEnabled] = useState(false);
+  const [onboarding, setOnboarding] = useState<OnboardingInstance[]>([]);
   // Mirrors of the state above for getAccessToken, which must see the latest values
   // (even from children's effects in the same commit) without changing identity.
   const tokensRef = useRef<TokenResponse | null>(null);
@@ -229,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTokens(restored);
         setUser(storedUser);
         setStatus('signedIn');
+        loadOnboarding(restored).then(setOnboarding);
       } catch {
         await clear();
         setStatus('signedOut');
@@ -246,6 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await persist(mockTokens, mockUser);
         setTokens(mockTokens);
         setUser(mockUser);
+        setOnboarding(await mockJoinApi.onboarding());
         setStatus('signedIn');
         return;
       }
@@ -280,6 +304,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await persist(newTokens, newUser);
       setTokens(newTokens);
       setUser(newUser);
+      setOnboarding(await loadOnboarding(newTokens));
       setStatus('signedIn');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed');
@@ -292,6 +317,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const current = tokens;
     setTokens(null);
     setUser(null);
+    setOnboarding([]);
     setStatus('signedOut');
     await clear();
     if (mockAuth || !current) return;
@@ -338,6 +364,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [setTokens],
   );
 
+  const refreshProfile = useCallback(async () => {
+    const current = tokensRef.current;
+    if (!current) return;
+    if (mockAuth) {
+      setOnboarding(await mockJoinApi.onboarding());
+      return;
+    }
+    // Both are best-effort: what is already shown stays if the server can't be reached.
+    const [next, nextOnboarding] = await Promise.all([loadUser(current).catch(() => null), loadOnboarding(current)]);
+    setOnboarding(nextOnboarding);
+    if (next && userRef.current) {
+      const merged = { ...userRef.current, ...next };
+      setUser(merged);
+      await persist(current, merged).catch(() => {});
+    }
+  }, [setUser]);
+
   const value = useMemo(
     () => ({
       status,
@@ -353,6 +396,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       environmentPickerEnabled: pickerEnabled,
       setEnvironmentPickerEnabled,
       getAccessToken,
+      onboarding,
+      refreshProfile,
     }),
     [
       status,
@@ -367,6 +412,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       pickerEnabled,
       setEnvironmentPickerEnabled,
       getAccessToken,
+      onboarding,
+      refreshProfile,
     ],
   );
 

@@ -23,6 +23,8 @@ type UnitsContextValue = {
   selectedIds: string[] | null | undefined;
   setSelectedIds: (ids: string[] | null) => void;
   reload: () => Promise<void>;
+  // Like `reload`, resolving to how many units there are, or null if they couldn't be loaded.
+  reloadCount: () => Promise<number | null>;
   // Narrows a feature's own unit list to the chosen units. Null while either is still
   // loading. If none of the chosen units are in the list (say, access was removed),
   // the whole list is returned rather than nothing.
@@ -69,11 +71,13 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
             const home = r.isSuper ? r.units.find((u) => u.id === r.primaryUnitId) : undefined;
             setSelectedIds(home ? [home.id] : null);
           }
+          return r.units.length;
         },
         (e: unknown) => {
           setError(e instanceof Error ? e.message : 'Couldn’t load your units');
           // Show all units meanwhile; a successful reload still picks the starting choice.
           setSelectedIdsState((ids) => (ids === undefined ? null : ids));
+          return null;
         },
       ),
     [api, setSelectedIds],
@@ -104,10 +108,13 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
     }
   }, [status, load]);
 
-  const reload = useCallback(async () => {
+  const reloadCount = useCallback(async () => {
     setError(null);
-    await load();
+    return load();
   }, [load]);
+  const reload = useCallback(async () => {
+    await reloadCount();
+  }, [reloadCount]);
 
   const filterUnits = useCallback(
     <T extends { id: string }>(list: T[] | null): T[] | null => {
@@ -120,8 +127,8 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits }),
-    [units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, filterUnits],
+    () => ({ units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, reloadCount, filterUnits }),
+    [units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, reloadCount, filterUnits],
   );
   return <UnitsContext value={value}>{children}</UnitsContext>;
 }

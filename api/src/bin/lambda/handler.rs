@@ -84,6 +84,12 @@ impl<
             (Method::GET, "/.well-known/oauth-authorization-server") => {
                 return oauth_reply_response(tally_api::oauth_http::metadata(host));
             }
+            (Method::GET, tally_api::universal_links::APPLE_PATH) => {
+                return oauth_reply_response(tally_api::universal_links::apple_reply());
+            }
+            (Method::GET, tally_api::universal_links::ANDROID_PATH) => {
+                return oauth_reply_response(tally_api::universal_links::android_reply());
+            }
             (Method::POST, "/oauth/token") => {
                 let body = body_bytes(request);
                 let reply = tally_api::oauth_http::token(&*self.app, host, &body).await;

@@ -19,7 +19,9 @@ use super::error::ApiError;
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapLayer, MapPin};
 use super::meetings::{self, Meeting};
-use super::membership::{self, LocationMemberEntry, PendingInvite, TallyInstance};
+use super::membership::{
+    self, JoinRequest, LocationMemberEntry, PendingInvite, TallyInstance, TallyOnboarding,
+};
 use super::notes::{self, Note, NoteFolder};
 use super::on_call::{self, OnCallRole};
 use super::photos::{self, PhotoConnection};
@@ -93,6 +95,7 @@ pub(crate) fn split_name(name: &str) -> (&str, &str) {
 pub struct TallyViewer<A: App + HasDb + 'static> {
     _marker: std::marker::PhantomData<A>,
     person: Option<db::Person>,
+    user_id: String,
     user_email: String,
     is_super: bool,
     is_dev: bool,
@@ -104,12 +107,13 @@ pub struct TallyViewer<A: App + HasDb + 'static> {
 
 #[Object]
 impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
-    /// The person the user is in the chosen instance; null if they belong nowhere.
+    /// The person the user is in the chosen instance; null if they have none there yet
+    /// (see `onboarding`).
     async fn member(&self) -> Option<Person<A>> {
         self.person.clone().map(Person::new)
     }
 
-    /// The person's name; empty if they belong nowhere.
+    /// The person's name; empty if they have no person yet.
     async fn name(&self) -> &str {
         self.person.as_ref().map_or("", |p| p.name.as_str())
     }
@@ -139,7 +143,7 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
         self.is_dev
     }
 
-    /// The chosen instance, with its features; null if the user belongs nowhere.
+    /// The chosen instance, with its features; null if the user has no person yet.
     async fn instance(&self, ctx: &Context<'_>) -> Result<Option<TallyInstance>> {
         let Some(person) = &self.person else {
             return Ok(None);
@@ -159,6 +163,14 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
     /// this when there is more than one.
     async fn instances(&self, ctx: &Context<'_>) -> Result<Vec<TallyInstance>> {
         membership::viewer_instances::<A>(ctx).await
+    }
+
+    /// The instances the user may start in or has a person in, by name, with how far they
+    /// have got: no person yet (they need to give a name), then the units they have asked
+    /// to join. For a user with no units to create, request or scan their way into one.
+    /// Empty for an email that no instance accepts and a user with no person.
+    async fn onboarding(&self, ctx: &Context<'_>) -> Result<Vec<TallyOnboarding<A>>> {
+        membership::viewer_onboarding::<A>(ctx, &self.user_id, &self.user_email).await
     }
 
     /// Every unit the user can use, in every instance, by name. A location's `instanceId`
@@ -188,6 +200,27 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
     async fn sign_ins(&self, ctx: &Context<'_>) -> Result<Vec<TallySignIn>> {
         tally_sign_ins::list::<A>(ctx).await
     }
+}
+
+/// The user's person in `instance_id`, or in their only onboarding instance when none is
+/// named, for a user whose memberships don't show one.
+async fn person_without_units<A: App + HasDb + Send + Sync + 'static>(
+    app: &A,
+    user_id: &str,
+    email: &str,
+    instance_id: Option<&str>,
+) -> Result<Option<db::Person>> {
+    if let Some(instance_id) = instance_id {
+        return Ok(app
+            .db()
+            .get_person_for_user_in_instance(user_id, instance_id)
+            .await?);
+    }
+    let mut instances = crate::join::onboarding(app.db(), user_id, email).await?;
+    Ok(match instances.len() {
+        1 => instances.remove(0).1,
+        _ => None,
+    })
 }
 
 /// Body of `Query.tallyViewer`.
@@ -222,7 +255,9 @@ pub(super) async fn viewer<A: App + HasDb + Send + Sync + 'static>(
             .into_iter()
             .next()
             .flatten(),
-        None => None,
+        // Someone with a person but no unit isn't in `memberships`: look the person up
+        // directly, in the instance asked for or the only one they have.
+        None => person_without_units(&**app, user_id, &user.email, instance_id).await?,
     };
     let mut person_location_ids: Vec<String> = memberships
         .iter()
@@ -233,6 +268,7 @@ pub(super) async fn viewer<A: App + HasDb + Send + Sync + 'static>(
     Ok(TallyViewer {
         _marker: Default::default(),
         person,
+        user_id: user.id,
         user_email: user.email,
         is_super: *is_super,
         is_dev: user.is_dev,
@@ -281,6 +317,11 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
     /// Everyone who belongs to the unit, by name.
     async fn members(&self, ctx: &Context<'_>) -> Result<Vec<LocationMemberEntry>> {
         membership::location_members::<A>(ctx, &self.rec.id).await
+    }
+
+    /// People waiting for an Admin to let them in, oldest first. Admins only.
+    async fn join_requests(&self, ctx: &Context<'_>) -> Result<Vec<JoinRequest>> {
+        membership::location_join_requests::<A>(ctx, &self.rec.id).await
     }
 
     /// Invitations not yet accepted. Admins only.

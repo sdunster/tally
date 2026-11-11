@@ -52,6 +52,26 @@ aws cloudfront create-invalidation --profile tally --paths '/*' \
   --distribution-id "$(terraform -chdir=../infra output -raw cloudfront_distribution_id)"
 ```
 
+## Universal links
+
+A unit's join QR code is `https://tally.sdunster.com/join#<token>`. For the app to open it
+instead of the browser, the site must serve `/.well-known/apple-app-site-association` and
+`/.well-known/assetlinks.json`. The API serves both (`api/src/universal_links.rs`) and
+the two exact paths have their own CloudFront behaviours next to `/.well-known/oauth-*`
+in `web.tf`, because the SPA fallback would otherwise answer them with `index.html`, and
+S3 would give the extensionless Apple file the wrong content type.
+
+What goes in them is set on the API Lambda by two variables (empty serves a 404 and join
+links just open the web page):
+
+- `apple_app_ids` → `APPLE_APP_IDS`: `<Apple Team ID>.com.sdunster.tally`, comma-separated.
+- `android_app_cert_sha256` → `ANDROID_APP_CERT_SHA256`: the SHA-256 fingerprint of the
+  Android app's signing certificate (`AA:BB:...`; the Play App Signing one if Play signs
+  it), comma-separated. The package is `com.sdunster.tally`.
+
+The join tables, `location_join_code` and `location_join_request`, are in `dynamodb.tf`.
+Deploy the API before the app, since the app queries fields only the new API has.
+
 ## Amazon SES
 
 The identity was created by hand (Easy DKIM 2048-bit, MAIL FROM

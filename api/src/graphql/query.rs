@@ -12,7 +12,7 @@ use super::equipment::{self, Equipment};
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapPin};
 use super::meetings::{self, Meeting};
-use super::membership::{self, TallyInstance, TallyInvite};
+use super::membership::{self, InstanceLocation, JoinCodePreview, TallyInstance, TallyInvite};
 use super::notes::{self, Note};
 use super::notifications::{self, NotificationConnection};
 use super::on_call::{self, OnCallRole};
@@ -134,6 +134,28 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
     /// anyone holding the link: it is how someone with no account starts.
     async fn tally_invite(&self, ctx: &Context<'_>, token: String) -> Result<Option<TallyInvite>> {
         membership::invite::<A>(ctx, &token).await
+    }
+
+    /// What a unit's join code is for, shown before joining with it. Null for a code that
+    /// is unknown or has expired. Open to anyone holding the code, signed in or not: it
+    /// is what the web page behind a scanned QR code shows.
+    async fn location_join_code(
+        &self,
+        ctx: &Context<'_>,
+        token: String,
+    ) -> Result<Option<JoinCodePreview>> {
+        membership::join_code_preview::<A>(ctx, &token).await
+    }
+
+    /// The units of an instance, by name, for choosing one to ask to join. The caller
+    /// needs a person in the instance. It lists no one's members.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn instance_locations(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+    ) -> Result<Vec<InstanceLocation>> {
+        membership::instance_locations::<A>(ctx, &instance_id).await
     }
 
     /// The member signed in to Tally, and the units they can use there. Tally members

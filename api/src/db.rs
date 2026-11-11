@@ -83,6 +83,12 @@ pub struct Instance {
     /// The optional parts of Tally turned on for this instance. Stored as the
     /// `features` list; absent means none.
     pub features: std::collections::BTreeSet<InstanceFeature>,
+    /// Email domains whose owners may sign in and make a person here without an invite
+    /// (see [`crate::signup`]). Stored lowercased; absent means none.
+    pub signup_email_domains: std::collections::BTreeSet<String>,
+    /// What the web join page tells someone who scans a join code without the app. Absent
+    /// shows a generic line.
+    pub join_instructions: Option<String>,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -185,6 +191,9 @@ pub struct Location {
     /// The note each Tally place links as the unit's standard operating procedure
     /// (note IDs, which may name a note deleted since). A place with none is absent.
     pub sop_notes: std::collections::BTreeMap<SopPlace, String>,
+    /// The person who created the unit themselves (`createMyLocation`), which limits how
+    /// many they can make in a day. Absent for units made by a super user or the CLI.
+    pub created_by_person_id: Option<String>,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -260,6 +269,31 @@ pub struct LocationInvite {
     pub created_at: u64,
     /// Also the table's TTL, so an unaccepted invite removes itself.
     pub expires_at: u64,
+}
+
+/// A short-lived code, shown as a QR code by a unit's Admin, that lets anyone with a person
+/// in the unit's instance join as a Member. `id` is the hash of the token in the link, so
+/// the token itself is never stored.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocationJoinCode {
+    pub id: String,
+    pub location_id: String,
+    pub instance_id: String,
+    pub created_by_person_id: String,
+    pub created_at: u64,
+    /// Also the table's TTL. The TTL runs behind, so readers check the time too.
+    pub expires_at: u64,
+}
+
+/// A person's request to join a location, waiting for an Admin. `user_id` and
+/// `instance_id` are copied from the person, as [`LocationMember`]'s are.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocationJoinRequest {
+    pub location_id: String,
+    pub person_id: String,
+    pub user_id: String,
+    pub instance_id: String,
+    pub created_at: u64,
 }
 
 /// A place in Tally where a unit can show the note holding its standard operating
@@ -1825,6 +1859,20 @@ pub trait Handler: Sync {
         id: &str,
         features: &std::collections::BTreeSet<InstanceFeature>,
     ) -> impl Future<Output = Result<()>> + Send;
+    /// Replaces the instance's signup email domains (stored lowercased); none removes them.
+    /// `NotFound` if there's no such instance.
+    fn set_instance_signup_domains(
+        &self,
+        id: &str,
+        domains: &std::collections::BTreeSet<String>,
+    ) -> impl Future<Output = Result<()>> + Send;
+    /// Sets the instance's join instructions; `None` clears them. `NotFound` if there's no
+    /// such instance.
+    fn set_instance_join_instructions(
+        &self,
+        id: &str,
+        instructions: Option<&str>,
+    ) -> impl Future<Output = Result<()>> + Send;
 
     // ── Users and people ──────────────────────────────────────────────────────
 
@@ -1852,6 +1900,14 @@ pub trait Handler: Sync {
         instance_id: &str,
         name: &str,
     ) -> impl Future<Output = Result<Person>> + Send;
+    /// The user's live person in the instance, read consistently: one made a moment ago
+    /// is found, which [`list_persons_for_user`](Self::list_persons_for_user) (an index)
+    /// may not show yet.
+    fn get_person_for_user_in_instance(
+        &self,
+        user_id: &str,
+        instance_id: &str,
+    ) -> impl Future<Output = Result<Option<Person>>> + Send;
     /// Every live person the user has, one per instance.
     fn list_persons_for_user(
         &self,
@@ -1861,10 +1917,12 @@ pub trait Handler: Sync {
 
     // ── Locations and membership ──────────────────────────────────────────────
 
+    /// `created_by_person_id` is the person making the unit themselves, if any.
     fn create_location(
         &self,
         instance_id: &str,
         name: &str,
+        created_by_person_id: Option<&str>,
     ) -> impl Future<Output = Result<Location>> + Send;
     fn get_locations<T: AsRef<str> + Sync>(
         &self,
@@ -1923,6 +1981,41 @@ pub trait Handler: Sync {
         &self,
         email: &str,
     ) -> impl Future<Output = Result<Vec<LocationInvite>>> + Send;
+
+    // ── Join codes and requests ───────────────────────────────────────────────
+
+    fn put_location_join_code(
+        &self,
+        code: &LocationJoinCode,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn get_location_join_code(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<Option<LocationJoinCode>>> + Send;
+    /// Adds the request, or replaces the person's earlier one.
+    fn put_location_join_request(
+        &self,
+        request: &LocationJoinRequest,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn get_location_join_request(
+        &self,
+        location_id: &str,
+        person_id: &str,
+    ) -> impl Future<Output = Result<Option<LocationJoinRequest>>> + Send;
+    fn delete_location_join_request(
+        &self,
+        location_id: &str,
+        person_id: &str,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn list_location_join_requests(
+        &self,
+        location_id: &str,
+    ) -> impl Future<Output = Result<Vec<LocationJoinRequest>>> + Send;
+    /// Every request the user has pending, in any location.
+    fn list_join_requests_for_user(
+        &self,
+        user_id: &str,
+    ) -> impl Future<Output = Result<Vec<LocationJoinRequest>>> + Send;
 
     // ── Email login codes ────────────────────────────────────────────────────
 

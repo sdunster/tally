@@ -14,6 +14,7 @@ pub mod equipment;
 pub mod expire;
 pub mod graphql;
 pub mod invites;
+pub mod join;
 pub mod local_dev;
 pub mod location_share;
 pub mod mail;
@@ -39,11 +40,13 @@ pub mod server;
 pub mod server_secret;
 pub mod sesmail;
 pub mod shared_contact;
+pub mod signup;
 pub mod storage;
 pub mod tally_sign_in;
 pub mod tasks;
 pub mod telemetry;
 pub mod turnstile;
+pub mod universal_links;
 /// Load local `.env`/`.env.secret` for CLI / dev binaries. The Lambda binaries
 /// don't call this. AWS profile defaulting is handled natively by
 /// [`aws_config_loader`], not by mutating the environment.

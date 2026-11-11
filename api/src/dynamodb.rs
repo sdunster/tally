@@ -352,6 +352,12 @@ const EMAIL_GUARD_PREFIX: &str = "email#";
 /// The `id` of the row that reserves a user's one person in an instance.
 const PERSON_GUARD_PREFIX: &str = "user_instance#";
 
+/// The `id` of the guard row for a user's person in an instance. It holds the person's ID
+/// as `person_id` (rows from before that was added don't).
+fn person_guard_id(user_id: &str, instance_id: &str) -> String {
+    format!("{PERSON_GUARD_PREFIX}{user_id}#{instance_id}")
+}
+
 fn location_member_item(member: &db::LocationMember) -> HashMap<String, AttributeValue> {
     HashMap::from([
         (
@@ -400,6 +406,12 @@ impl TryInto<db::Instance> for Item {
                 .iter()
                 .filter_map(|f| db::InstanceFeature::parse(f))
                 .collect(),
+            signup_email_domains: self
+                .string_list_field("signup_email_domains")?
+                .into_iter()
+                .map(|d| d.to_lowercase())
+                .collect(),
+            join_instructions: self.string_field("join_instructions")?,
             created_at: self
                 .i64_field("created_at")?
                 .ok_or_else(|| anyhow!("Instance missing created_at"))?
@@ -479,6 +491,7 @@ impl TryInto<Location> for Item {
                 }
                 notes
             },
+            created_by_person_id: self.string_field("created_by_person_id")?,
             created_at: self
                 .i64_field("created_at")?
                 .ok_or_else(|| anyhow!("Location missing created_at"))?
@@ -553,6 +566,56 @@ impl TryInto<db::LocationInvite> for Item {
             expires_at: self
                 .i64_field("expires_at")?
                 .ok_or_else(|| anyhow!("Invite missing expires_at"))?
+                as u64,
+        })
+    }
+}
+
+impl TryInto<db::LocationJoinCode> for Item {
+    type Error = HydrationError;
+    fn try_into(self) -> Result<db::LocationJoinCode, Self::Error> {
+        Ok(db::LocationJoinCode {
+            id: self.id()?,
+            location_id: self
+                .string_field("location_id")?
+                .ok_or_else(|| anyhow!("Join code missing location_id"))?,
+            instance_id: self
+                .string_field("instance_id")?
+                .ok_or_else(|| anyhow!("Join code missing instance_id"))?,
+            created_by_person_id: self
+                .string_field("created_by_person_id")?
+                .ok_or_else(|| anyhow!("Join code missing created_by_person_id"))?,
+            created_at: self
+                .i64_field("created_at")?
+                .ok_or_else(|| anyhow!("Join code missing created_at"))?
+                as u64,
+            expires_at: self
+                .i64_field("expires_at")?
+                .ok_or_else(|| anyhow!("Join code missing expires_at"))?
+                as u64,
+        })
+    }
+}
+
+impl TryInto<db::LocationJoinRequest> for Item {
+    type Error = HydrationError;
+    fn try_into(self) -> Result<db::LocationJoinRequest, Self::Error> {
+        Ok(db::LocationJoinRequest {
+            location_id: self
+                .string_field("location_id")?
+                .ok_or_else(|| anyhow!("Join request missing location_id"))?,
+            person_id: self
+                .string_field("person_id")?
+                .ok_or_else(|| anyhow!("Join request missing person_id"))?,
+            user_id: self
+                .string_field("user_id")?
+                .ok_or_else(|| anyhow!("Join request missing user_id"))?,
+            instance_id: self
+                .string_field("instance_id")?
+                .ok_or_else(|| anyhow!("Join request missing instance_id"))?,
+            created_at: self
+                .i64_field("created_at")?
+                .ok_or_else(|| anyhow!("Join request missing created_at"))?
                 as u64,
         })
     }
@@ -1645,14 +1708,16 @@ pub struct Handler {
 impl Handler {
     /// Write a new row together with a guard row in the same table, so a value that isn't
     /// the row's key can still be unique: the row's `id` is generated, and the guard's
-    /// `id` is derived from the value. Guard rows have only an `id`, so they appear in no
-    /// index, and nothing reads them. Fails with [`db::Error::Conflict`] if the guard
+    /// `id` is derived from the value. A guard row has an `id` and whatever `guard_extra`
+    /// adds, so it appears in no index; only a reader that knows the `id` finds it (see
+    /// [`Handler::get_person_for_user_in_instance`]). Fails with [`db::Error::Conflict`] if the guard
     /// exists.
     async fn put_with_guard(
         &self,
         table: &str,
         item: HashMap<String, AttributeValue>,
         guard_id: String,
+        guard_extra: HashMap<String, AttributeValue>,
         conflict: impl FnOnce() -> String,
     ) -> db::Result<()> {
         let put = |item: HashMap<String, AttributeValue>| {
@@ -1664,7 +1729,8 @@ impl Handler {
                 .map(|p| TransactWriteItem::builder().put(p).build())
                 .map_err(|e| Error::Infrastructure(e.to_string()))
         };
-        let guard = HashMap::from([("id".to_string(), AttributeValue::S(guard_id))]);
+        let mut guard = guard_extra;
+        guard.insert("id".to_string(), AttributeValue::S(guard_id));
         let resp = self
             .client
             .transact_write_items()
@@ -2024,6 +2090,8 @@ impl db::Handler for Handler {
             id: id.map_or_else(new_id, str::to_string),
             name: name.to_string(),
             features: Default::default(),
+            signup_email_domains: Default::default(),
+            join_instructions: None,
             created_at: now,
             updated_at: now,
         };
@@ -2095,6 +2163,79 @@ impl db::Handler for Handler {
         Ok(())
     }
 
+    async fn set_instance_signup_domains(
+        &self,
+        id: &str,
+        domains: &std::collections::BTreeSet<String>,
+    ) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let names: Vec<String> = domains.iter().map(|d| d.to_lowercase()).collect();
+        let now = AttributeValue::N(crate::clock::now_sec().to_string());
+        let base = self
+            .client
+            .update_item()
+            .table_name(self.table_name("instance"))
+            .key("id", AttributeValue::S(id.to_string()))
+            .condition_expression("attribute_exists(id)")
+            .expression_attribute_values(":updated_at", now)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let req = match string_list_value(&names) {
+            Some(list) => base
+                .update_expression("SET signup_email_domains = :domains, updated_at = :updated_at")
+                .expression_attribute_values(":domains", list),
+            None => {
+                base.update_expression("SET updated_at = :updated_at REMOVE signup_email_domains")
+            }
+        };
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| map_update_err(e, format!("Instance {id} not found")))?;
+        record_capacity(
+            "set_instance_signup_domains",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
+    }
+
+    async fn set_instance_join_instructions(
+        &self,
+        id: &str,
+        instructions: Option<&str>,
+    ) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let now = AttributeValue::N(crate::clock::now_sec().to_string());
+        let base = self
+            .client
+            .update_item()
+            .table_name(self.table_name("instance"))
+            .key("id", AttributeValue::S(id.to_string()))
+            .condition_expression("attribute_exists(id)")
+            .expression_attribute_values(":updated_at", now)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let req = match instructions {
+            Some(text) => base
+                .update_expression("SET join_instructions = :text, updated_at = :updated_at")
+                .expression_attribute_values(":text", AttributeValue::S(text.to_string())),
+            None => base.update_expression("SET updated_at = :updated_at REMOVE join_instructions"),
+        };
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| map_update_err(e, format!("Instance {id} not found")))?;
+        record_capacity(
+            "set_instance_join_instructions",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
+    }
+
     // ── Users and people ──────────────────────────────────────────────────────
 
     async fn get_users<T: AsRef<str> + Sync>(&self, ids: &[T]) -> db::Result<Vec<Option<User>>> {
@@ -2152,9 +2293,13 @@ impl db::Handler for Handler {
             ("created_at".to_string(), AttributeValue::N(now.to_string())),
             ("updated_at".to_string(), AttributeValue::N(now.to_string())),
         ]);
-        self.put_with_guard("user", item, format!("{EMAIL_GUARD_PREFIX}{key}"), || {
-            format!("A user already has the email {email}")
-        })
+        self.put_with_guard(
+            "user",
+            item,
+            format!("{EMAIL_GUARD_PREFIX}{key}"),
+            HashMap::new(),
+            || format!("A user already has the email {email}"),
+        )
         .await?;
         Ok(user)
     }
@@ -2237,11 +2382,61 @@ impl db::Handler for Handler {
         self.put_with_guard(
             "person",
             item,
-            format!("{PERSON_GUARD_PREFIX}{user_id}#{instance_id}"),
+            person_guard_id(user_id, instance_id),
+            HashMap::from([(
+                "person_id".to_string(),
+                AttributeValue::S(person.id.clone()),
+            )]),
             || format!("User {user_id} already has a person in instance {instance_id}"),
         )
         .await?;
         Ok(person)
+    }
+
+    async fn get_person_for_user_in_instance(
+        &self,
+        user_id: &str,
+        instance_id: &str,
+    ) -> db::Result<Option<Person>> {
+        let resp = self
+            .client
+            .get_item()
+            .table_name(self.table_name("person"))
+            .key(
+                "id",
+                AttributeValue::S(person_guard_id(user_id, instance_id)),
+            )
+            .consistent_read(true)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "get_person_for_user_in_instance",
+            resp.consumed_capacity(),
+            CapKind::Read,
+        );
+        let person_id = match resp.item {
+            Some(item) => Item(item)
+                .string_field("person_id")
+                .map_err(|e| db::Error::Hydration(e.to_string()))?,
+            None => None,
+        };
+        match person_id {
+            Some(id) => {
+                // A guard row with a `person_id` has the person written in the same
+                // transaction, so this read is consistent with it.
+                let person = self.get_persons(&[id]).await?.into_iter().next().flatten();
+                Ok(person.filter(|p| p.deleted.is_none()))
+            }
+            // No guard row, or one from before it held the person: the index is the only
+            // way to find them, and may lag a person made a moment ago.
+            None => Ok(self
+                .list_persons_for_user(user_id)
+                .await?
+                .into_iter()
+                .find(|p| p.instance_id == instance_id)),
+        }
     }
 
     async fn list_persons_for_user(&self, user_id: &str) -> db::Result<Vec<Person>> {
@@ -2291,7 +2486,12 @@ impl db::Handler for Handler {
 
     // ── Locations and membership ──────────────────────────────────────────────
 
-    async fn create_location(&self, instance_id: &str, name: &str) -> db::Result<Location> {
+    async fn create_location(
+        &self,
+        instance_id: &str,
+        name: &str,
+        created_by_person_id: Option<&str>,
+    ) -> db::Result<Location> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
@@ -2302,10 +2502,11 @@ impl db::Handler for Handler {
             name: name.to_string(),
             enabled: true,
             sop_notes: Default::default(),
+            created_by_person_id: created_by_person_id.map(str::to_string),
             created_at: now,
             updated_at: now,
         };
-        let resp = self
+        let mut put = self
             .client
             .put_item()
             .table_name(self.table_name("location"))
@@ -2314,7 +2515,11 @@ impl db::Handler for Handler {
             .item("name", AttributeValue::S(location.name.clone()))
             .item("enabled", AttributeValue::Bool(true))
             .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
+            .item("updated_at", AttributeValue::N(now.to_string()));
+        if let Some(by) = created_by_person_id {
+            put = put.item("created_by_person_id", AttributeValue::S(by.to_string()));
+        }
+        let resp = put
             .condition_expression("attribute_not_exists(id)")
             .return_consumed_capacity(ReturnConsumedCapacity::Total)
             .send()
@@ -2617,6 +2822,172 @@ impl db::Handler for Handler {
         })
         .await
     }
+    // ── Join codes and requests ───────────────────────────────────────────────
+
+    async fn put_location_join_code(&self, code: &db::LocationJoinCode) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let resp = self
+            .client
+            .put_item()
+            .table_name(self.table_name("location_join_code"))
+            .item("id", AttributeValue::S(code.id.clone()))
+            .item("location_id", AttributeValue::S(code.location_id.clone()))
+            .item("instance_id", AttributeValue::S(code.instance_id.clone()))
+            .item(
+                "created_by_person_id",
+                AttributeValue::S(code.created_by_person_id.clone()),
+            )
+            .item("created_at", AttributeValue::N(code.created_at.to_string()))
+            .item("expires_at", AttributeValue::N(code.expires_at.to_string()))
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "put_location_join_code",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
+    }
+
+    async fn get_location_join_code(&self, id: &str) -> db::Result<Option<db::LocationJoinCode>> {
+        let resp = self
+            .client
+            .get_item()
+            .table_name(self.table_name("location_join_code"))
+            .key("id", AttributeValue::S(id.to_string()))
+            .consistent_read(true)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "get_location_join_code",
+            resp.consumed_capacity(),
+            CapKind::Read,
+        );
+        Ok(resp.item.map(hydrate_item).transpose()?)
+    }
+
+    async fn put_location_join_request(&self, request: &db::LocationJoinRequest) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let resp = self
+            .client
+            .put_item()
+            .table_name(self.table_name("location_join_request"))
+            .item(
+                "location_id",
+                AttributeValue::S(request.location_id.clone()),
+            )
+            .item("person_id", AttributeValue::S(request.person_id.clone()))
+            .item("user_id", AttributeValue::S(request.user_id.clone()))
+            .item(
+                "instance_id",
+                AttributeValue::S(request.instance_id.clone()),
+            )
+            .item(
+                "created_at",
+                AttributeValue::N(request.created_at.to_string()),
+            )
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "put_location_join_request",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
+    }
+
+    async fn get_location_join_request(
+        &self,
+        location_id: &str,
+        person_id: &str,
+    ) -> db::Result<Option<db::LocationJoinRequest>> {
+        let resp = self
+            .client
+            .get_item()
+            .table_name(self.table_name("location_join_request"))
+            .key("location_id", AttributeValue::S(location_id.to_string()))
+            .key("person_id", AttributeValue::S(person_id.to_string()))
+            .consistent_read(true)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "get_location_join_request",
+            resp.consumed_capacity(),
+            CapKind::Read,
+        );
+        Ok(resp.item.map(hydrate_item).transpose()?)
+    }
+
+    async fn delete_location_join_request(
+        &self,
+        location_id: &str,
+        person_id: &str,
+    ) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let resp = self
+            .client
+            .delete_item()
+            .table_name(self.table_name("location_join_request"))
+            .key("location_id", AttributeValue::S(location_id.to_string()))
+            .key("person_id", AttributeValue::S(person_id.to_string()))
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "delete_location_join_request",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
+    }
+
+    async fn list_location_join_requests(
+        &self,
+        location_id: &str,
+    ) -> db::Result<Vec<db::LocationJoinRequest>> {
+        query_all("list_location_join_requests", || {
+            self.client
+                .query()
+                .table_name(self.table_name("location_join_request"))
+                .key_condition_expression("location_id = :location_id")
+                .expression_attribute_values(
+                    ":location_id",
+                    AttributeValue::S(location_id.to_string()),
+                )
+        })
+        .await
+    }
+
+    async fn list_join_requests_for_user(
+        &self,
+        user_id: &str,
+    ) -> db::Result<Vec<db::LocationJoinRequest>> {
+        query_all("list_join_requests_for_user", || {
+            self.client
+                .query()
+                .table_name(self.table_name("location_join_request"))
+                .index_name("user_id-index")
+                .key_condition_expression("user_id = :user_id")
+                .expression_attribute_values(":user_id", AttributeValue::S(user_id.to_string()))
+        })
+        .await
+    }
+
     async fn put_login_code(
         &self,
         email: &str,

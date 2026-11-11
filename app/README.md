@@ -49,7 +49,7 @@ OAuth settings live in `app.json` under `expo.extra.auth`; the issuer is the cho
 }
 ```
 
-(`seslogin` is the scope's name on both backends, kept so one app build works with either.) The API lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`). Tally opens the web app's `/tally/sign-in` page (`web/`) rather than the `authorization_endpoint` the metadata advertises, and signs in with a code emailed to the person, or a passkey. Only an email that already has a Tally account is sent a code; accounts are made by accepting an invitation to a unit (see `api/src/invites.rs`) or by an operator with the CLI. See `api/src/tally_sign_in.rs`.
+(`seslogin` is the scope's name on both backends, kept so one app build works with either.) The API lists Tally as its own client (`tally`, public, redirect `tally://oauth/callback`). Tally opens the web app's `/tally/sign-in` page (`web/`) rather than the `authorization_endpoint` the metadata advertises, and signs in with a code emailed to the person, or a passkey. An email is sent a code if it already has a Tally account, or if its domain is one an instance accepts for sign-up (`signup_email_domains`; NSW SES's are `ses.nsw.gov.au`, `one.ses.nsw.gov.au` and `member.ses.nsw.gov.au`). Such an email is sent a code whether or not it has an account, so the page doesn't reveal which emails exist, and redeeming the code makes the account. Any other email needs an invitation to a unit (see `api/src/invites.rs`) or an operator with the CLI, and a disabled user is never sent a code. See `api/src/tally_sign_in.rs` and `api/src/signup.rs`.
 
 The token endpoint comes from the issuer's `/.well-known/oauth-authorization-server` metadata, falling back to `/.well-known/openid-configuration`. After sign-in, the person's name and email come from the `tallyViewer` query. Tokens are kept in the device keychain (`expo-secure-store`) and refreshed on launch when they have expired.
 
@@ -345,9 +345,35 @@ Units is a directory of every NSW SES unit, for looking up a unit that isn't you
 - **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/directory.ts`, served by the mock sync server: ten units, including Kiama and Ku-ring-gai, near their real towns, plus a zone and State Headquarters.
 - The map uses the same `react-native-maps` view as the Map, so the web preview lists the unit's pin instead of a map.
 
+## Joining a unit
+
+Someone signed in who belongs to no unit isn't shown the apps. The root layout (`src/app/_layout.tsx`) withholds them and shows the onboarding screens (`src/app/onboarding/`) instead; once a unit appears (after joining or creating one, or a request being approved) it opens the app. The same screens open as a modal from **Profile › Join or create a unit** (also at the top of **Profile › Units**) for people who already have units. The code is in `src/join/` (the API, pure decisions in `onboarding.ts`, join-link parsing in `token.ts`, countdowns in `countdown.ts`) and the API is `tallyViewer.onboarding`, `createMyPerson`, `createMyLocation`, `instanceLocations`, `requestToJoinLocation`, `cancelJoinRequest`, `locationJoinCode` and `joinLocationWithCode` (`api/src/join.rs`).
+
+- **Who can:** `tallyViewer.onboarding` lists the organisations the user's email is accepted at, plus any they already have a person in. `AuthContext` loads it separately from the viewer, as it does `isDev`, so the SESLogin environments (which don't have it) just get none. With several, the first screen asks which; with one it is skipped. An email no organisation accepts, and with no person, is told to ask an admin for an invitation.
+- **Name:** someone with no person in the organisation (`person` is null) is asked their name first (`createMyPerson`); that is what lets a new user scan a code.
+- **Create a unit:** a name field, then `createMyLocation`. They become its Admin. The API allows three a day per person; names needn't be unique.
+- **Request to join:** a searchable list of the organisation's units (`instanceLocations`, which lists no members) with **Request**, **Requested** or **Member** on each. The unit's admins get an in-app notification and an email. **Waiting for approval** lists the pending requests with **Cancel**. Both screens refresh on focus, on returning to the foreground and every 30 seconds while shown, so an approval opens the app.
+- **Scan a QR code:** the camera (`expo-camera`) reads a unit's join code. It accepts `https://tally.sdunster.com/join#<token>` and `tally://join?token=<token>`, and goes to the join screen.
+- **Join screen** (`src/app/join.tsx`): "Join _unit_?" with the time left on the code, then `joinLocationWithCode`, which joins as a Member at once with no approval. A code only works for someone with a person in the unit's organisation, so a new user gives their name on this screen first. An expired or unknown code says so. It can be opened signed out: the token is kept in memory, the person signs in, and the app returns to the screen (after the name step).
+- **The token and the fragment:** the web link keeps the token in the URL fragment, which Expo Router's search params never include. The join screen reads the `token` param, and otherwise the token in the link from `Linking.useLinkingURL()` (`tokenFromParams`).
+- **Links:** `app.json` has the iOS associated domain `applinks:tally.sdunster.com` and an Android intent filter (auto-verified, `https`, `tally.sdunster.com`, path prefix `/join`). Both need the API to serve `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, which it builds from `APPLE_APP_IDS` and `ANDROID_APP_CERT_SHA256` (see `infra/README.md`). Until those are set, or on a phone without the app, a scanned code opens the web page (`web/src/tally/TallyJoin.tsx`), which has the install links, the organisation's instructions and an **Open in Tally** button.
+- **New native code:** `expo-camera` and the associated domain are native changes, so the app needs a new development build (or release build) before scanning and universal links work. A JavaScript update alone isn't enough.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` uses `src/mocks/join.ts`: the mock member already has units, so open Profile › Join or create a unit. It lists three more units to request, and `tally://join?token=mock-join-code` opens a join screen for the Wollongong Unit.
+
+## Members
+
+Admins manage their unit's people in **Profile › Unit Settings › (unit) › Members**, shown when the API says `tallyLocation { viewerIsAdmin }` is true. The row has a red count of join requests waiting. The code is in `src/members/` and the screens are `src/app/profile/members.tsx` and `join-code.tsx`.
+
+- **Join requests** are at the top, oldest first, each with **Approve** (adds them as a Member and notifies them) or **Decline** (silent).
+- **Members** are listed admins first, then by name. Tap one to change their role or remove them (with a confirmation). The API refuses to remove or demote a unit's last admin, and its message is shown.
+- **Pending invitations** have **Revoke**. **Invite by email** sends an invitation (`inviteToLocation`) with a role of Member or Admin; the emailed link lasts 14 days.
+- **Show join QR code** opens a full-screen QR code with the unit's name, a countdown and a **Share link** button. Each code (`createLocationJoinCode`) works for 30 minutes; while the screen is open a new one is fetched when 2 minutes are left, and the old one stays up until the new arrives. Many codes can be live at once.
+- **Notifications:** a new request notifies the unit's admins (`join_request.new`, target type `location_members`), which opens this screen; an approval notifies the person (`join_request.approved`, target type `location`), which opens the unit's settings.
+- **Mock mode:** `src/mocks/members.ts` makes the mock member an Admin of Kiama Unit only, with two requests waiting.
+
 ## Choosing units
 
-Someone who belongs to many units can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit) lists every unit you belong to, from `tallyViewer { locations }`. (On SESLogin that is your primary unit plus any your SESLogin user can see, which for a super user is every unit in the state.)
+Someone who belongs to many units can narrow the app to the units they work with. **Profile › Units** (shown when you have more than one unit; its first row, **Join or create a unit**, is also in Profile for everyone) lists every unit you belong to, from `tallyViewer { locations }`. (On SESLogin that is your primary unit plus any your SESLogin user can see, which for a super user is every unit in the state.)
 
 - **All units** is on to begin with, except for a super user (`tallyViewer { isSuper }`), who starts with just their primary unit (`primaryLocationId`: the first of their units, or on SESLogin the unit on their member record). Tap a unit to show only that one, then tap others to add them. Unticking a unit removes it; the last one stays until you turn **All units** back on. Ticking every unit is the same as All units, so units you gain later show up too. A search box appears once you have 8 or more units.
 - **Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, the Calendar, the Map and Locate** (and the on-call roles at the top of Contacts) only offer the chosen units in their unit pickers. If the unit a feature last showed isn't chosen any more, it switches to the first chosen one. If none of the chosen units are left (say, your access was removed), they show all your units again.
@@ -439,6 +465,8 @@ From iOS 26, stack headers are see-through and a screen's content runs up under 
 src/app/                 Expo Router routes
   _layout.tsx            Theme + auth providers; guards signed-in vs signed-out screens
   sign-in.tsx            Splash / "Login to get started"
+  join.tsx               A unit's join code, signed in or out
+  onboarding/            Create, request to join or scan a code to join a unit
   (tabs)/_layout.tsx     Native tab bar: Feed, the apps chosen for the middle slots, More; every app's provider, shared by its tab and More
   (tabs)/(feed)/         Feed tab (own stack for its header): the feed and notifications
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),

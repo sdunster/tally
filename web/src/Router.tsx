@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import TallyAddPasskey from "./tally/TallyAddPasskey";
 import TallySignIn from "./tally/TallySignIn";
 import TallyInvite from "./tally/TallyInvite";
+import TallyJoin from "./tally/TallyJoin";
 import TallyPrivacy from "./tally/TallyPrivacy";
 import TallySupport from "./tally/TallySupport";
 
@@ -18,6 +19,9 @@ export default function Router() {
         {/* Accepting an invitation to a location; the token is in the fragment
             (see api/src/invites.rs). */}
         <Route path="/invite" element={<TallyInvite />} />
+        {/* What a unit's join QR code opens in a browser; the token is in the fragment
+            (see api/src/join.rs). */}
+        <Route path="/join" element={<TallyJoin />} />
         {/* Linked from the app and its store listings. */}
         <Route path="/privacy" element={<TallyPrivacy />} />
         <Route path="/support" element={<TallySupport />} />
