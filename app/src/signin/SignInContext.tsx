@@ -9,6 +9,7 @@ import type { Unit } from '@/units/types';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createSignInApi } from './api';
+import { createSesLoginToken } from './seslogin';
 import type { SignInApi, SignInCategory, SignInPeriod, SignInStatus } from './types';
 
 const SELECTION_KEY = 'tally.signin.location';
@@ -50,13 +51,23 @@ const SignInContext = createContext<SignInContextValue | null>(null);
 // Which unit the member signs in at, remembered between launches; their sign-in status
 // there, the category list and the sign-out in progress, plus the API.
 export function SignInProvider({ children }: { children: ReactNode }) {
-  const { getAccessToken } = useAuth();
-  const api = useMemo(
-    () => (mockAuth ? mockSignInApi : createSignInApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
-  );
-  const { units: allUnits, primaryUnitId, error: unitsError } = useUnits();
-  const chosenUnits = useFilteredUnits(allUnits);
+  const { getAccessToken, environment, user } = useAuth();
+  // On Tally's own API there is no SESLogin session: sign-in goes to SESLogin with a narrow token exchanged for a
+  // Tally-signed assertion, and the units are SESLogin's. Anywhere else the session's token is SESLogin's already.
+  const viaAssertion = environment.id === 'prod' && !mockAuth;
+  const userId = user?.id;
+  const api = useMemo(() => {
+    if (mockAuth) return mockSignInApi;
+    if (!viaAssertion) return createSignInApi(createGraphQLRequest(getAccessToken));
+    // Its token is kept in memory only, so a new one starts empty when the session or the person changes.
+    const sesLogin = createSesLoginToken(createGraphQLRequest(getAccessToken));
+    return createSignInApi(createGraphQLRequest(sesLogin.getAccessToken, sesLogin.graphqlUrl));
+    // userId only makes a new token source for a different person.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [getAccessToken, viaAssertion, userId]);
+  const { units: allUnits, primaryUnitId: tallyPrimaryUnitId, error: tallyUnitsError } = useUnits();
+  const tallyUnits = useFilteredUnits(allUnits);
+  const sesUnits = useSesLoginUnits(viaAssertion ? api : null);
   // undefined until the remembered choice has been read; null for the primary unit.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -76,11 +87,15 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A member can always sign in at home, even with it left out of Profile's choice.
-  const units = useMemo(() => {
-    if (!chosenUnits) return null;
-    const home = allUnits?.find((u) => u.id === primaryUnitId);
-    return home && !chosenUnits.some((u) => u.id === home.id) ? [home, ...chosenUnits] : chosenUnits;
-  }, [allUnits, chosenUnits, primaryUnitId]);
+  const chosenUnits = useMemo(() => {
+    if (!tallyUnits) return null;
+    const home = allUnits?.find((u) => u.id === tallyPrimaryUnitId);
+    return home && !tallyUnits.some((u) => u.id === home.id) ? [home, ...tallyUnits] : tallyUnits;
+  }, [allUnits, tallyUnits, tallyPrimaryUnitId]);
+  // SESLogin's units skip Profile's choice, which is about Tally's units.
+  const units = viaAssertion ? (sesUnits.data?.units ?? null) : chosenUnits;
+  const primaryUnitId = viaAssertion ? (sesUnits.data?.primaryUnitId ?? null) : tallyPrimaryUnitId;
+  const unitsError = viaAssertion ? sesUnits.error : tallyUnitsError;
 
   const locationId = signInLocationId(selected, primaryUnitId, units, unitsError);
 
@@ -151,6 +166,34 @@ export function SignInProvider({ children }: { children: ReactNode }) {
     [api, units, primaryUnitId, locationId, select, status, error, refresh, setOpenPeriod, loadCategories, draft],
   );
   return <SignInContext value={value}>{children}</SignInContext>;
+}
+
+// SESLogin's units for the member, loaded once per API; `error` when they can't be.
+function useSesLoginUnits(api: SignInApi | null) {
+  const [state, setState] = useState<{
+    api: SignInApi;
+    data: Awaited<ReturnType<SignInApi['units']>> | null;
+    error: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!api) return;
+    let cancelled = false;
+    api
+      .units()
+      .then((data) => !cancelled && setState({ api, data, error: null }))
+      .catch(
+        (e: unknown) =>
+          !cancelled &&
+          setState({ api, data: null, error: e instanceof Error ? e.message : 'Couldn’t load your units' }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  // Results for an earlier API (another person's) don't count.
+  return state && state.api === api ? state : { data: null, error: null };
 }
 
 // The remembered unit while it is still one of the member's, else null for home. If the

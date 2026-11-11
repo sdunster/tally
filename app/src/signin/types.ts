@@ -1,6 +1,8 @@
 // Mirrors the parts of SESLogin's self sign-in GraphQL types that Tally uses.
 // Times are Unix seconds.
 
+import type { Unit } from '@/units/types';
+
 export type SignInCategory = {
   id: string;
   name: string;
@@ -64,4 +66,7 @@ export type SignInApi = {
   categories(): Promise<SignInCategory[]>;
   signIn(locationId: string | null): Promise<SignInPeriod>;
   signOut(input: SignOutInput): Promise<SignInPeriod>;
+  // The units the member can sign in at, by name, and their home unit. SESLogin's own, which on Tally's API is the
+  // only place their IDs mean anything.
+  units(): Promise<{ units: Unit[]; primaryUnitId: string | null }>;
 };

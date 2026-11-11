@@ -128,6 +128,10 @@ function unitFor(locationId: string | null) {
 }
 
 export const mockSignInApi: SignInApi = {
+  async units() {
+    return { units: mockUnits, primaryUnitId: PRIMARY_UNIT_ID };
+  },
+
   async status(locationId) {
     if (unlinked) return null;
     const unit = unitFor(locationId);
