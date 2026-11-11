@@ -18,7 +18,7 @@ export type ToolbarHandler = (action: FormatAction) => void;
 // was discussed or decided). It saves a moment after typing
 // stops and when the field is left, against the topic's version. It never replaces what the
 // member has typed: a newer version from the meeting's refresh is ignored while they have
-// unsaved text, and if someone else saved first (CONFLICT) the text stays, with SESLogin's
+// unsaved text, and if someone else saved first (CONFLICT) the text stays, with the API's
 // version taken, until the member chooses to save theirs or take the other.
 export function TopicTextEditor({
   itemId,
@@ -34,7 +34,7 @@ export function TopicTextEditor({
   text: string;
   version: number;
   api: MeetingsApi;
-  // Called with the topic as SESLogin has it after each save (or conflict).
+  // Called with the topic as the API has it after each save (or conflict).
   onSaved: (item: AgendaItem) => void;
   // Native only: the screen shows the formatting toolbar above the keyboard while a field has
   // focus; this says which field's handler it should call.

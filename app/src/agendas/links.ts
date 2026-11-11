@@ -6,7 +6,7 @@ import type { Asset } from '@/uploads/types';
 import { MAX_TITLE } from './logic';
 import type { AgendaItem, LinkIds } from './types';
 
-// What a topic can link to: SESLogin allows at most 10 of each, each once.
+// What a topic can link to: the API allows at most 10 of each, each once.
 export const MAX_LINKS = 10;
 
 export type LinkKind = 'task' | 'photo' | 'equipment' | 'role' | 'note';
@@ -132,7 +132,7 @@ export function shownRows(state: LinkState): LinkRow[] {
   );
 }
 
-// How many more of `kind` may be linked. Links to deleted items count: SESLogin counts them.
+// How many more of `kind` may be linked. Links to deleted items count: the API counts them.
 export function remainingFor(state: LinkState, kind: LinkKind): number {
   return Math.max(0, MAX_LINKS - state.ids[linkField(kind)].length);
 }

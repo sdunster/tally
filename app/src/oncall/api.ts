@@ -15,8 +15,7 @@ const INPUT_ARGS =
 const INPUT_VALUES =
   'name: $name, description: $description, phone: $phone, primaryPersonId: $primaryPersonId, secondaryPersonIds: $secondaryPersonIds, noteIds: $noteIds';
 
-// SESLogin's On Call API (`Location.onCallRoles`, `createOnCallRole`, …). See its
-// api/README.md "On Call".
+// The On Call API (`Location.onCallRoles`, `createOnCallRole`, …).
 export function createOnCallApi(request: GraphQLRequest): OnCallApi {
   return {
     async roles(locationId) {

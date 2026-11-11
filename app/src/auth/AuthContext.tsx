@@ -43,28 +43,29 @@ type AuthContextValue = {
   busy: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  // The SESLogin site to sign in to. Only changes while signed out.
+  // The backend to sign in to: Tally's own API, or a SESLogin site for developers. Only
+  // changes while signed out.
   environment: Environment;
   setEnvironment: (environment: Environment) => Promise<void>;
   // Whether the sign-in screen offers other environments: once a developer has turned the
   // picker on, and to anyone still on one, so they can get back to prod.
   canPickEnvironment: boolean;
-  // Whether the last person to sign in is a SESLogin developer (`isDev`).
+  // Whether the last person to sign in is a developer (`isDev`).
   isDev: boolean;
   // Whether the picker has been turned on from Profile. It stays on, across sign-outs,
   // until turned off again.
   environmentPickerEnabled: boolean;
   setEnvironmentPickerEnabled: (enabled: boolean) => Promise<void>;
-  // A current access token for calling SESLogin APIs, refreshed first if it has expired
+  // A current access token for calling the API, refreshed first if it has expired
   // (or always, with `forceRefresh`). Null when signed out.
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// SESLogin's own sign-in page for members, which Tally opens instead of the
-// advertised authorization endpoint (SESLogin's admin consent screen, which refuses
-// Tally). It lives beside it on the same site.
+// The web app's sign-in page (web/src/tally/TallySignIn.tsx), which Tally opens instead
+// of the advertised authorization endpoint. It lives beside it on the same site, on Tally's
+// API and on SESLogin (where the advertised one is an admin consent screen that refuses Tally).
 const MEMBER_SIGN_IN_PATH = '/tally/sign-in';
 
 function memberSignInEndpoint(authorizationEndpoint: string): string {
@@ -74,7 +75,7 @@ function memberSignInEndpoint(authorizationEndpoint: string): string {
   return url.toString();
 }
 
-// SESLogin publishes OAuth server metadata (RFC 8414) rather than OpenID discovery,
+// The API publishes OAuth server metadata (RFC 8414) rather than OpenID discovery,
 // so try that first and fall back to /.well-known/openid-configuration.
 async function fetchDiscovery(issuer: string): Promise<DiscoveryDocument> {
   try {
@@ -132,8 +133,8 @@ async function refreshTokens(tokens: TokenResponse): Promise<TokenResponse> {
   return refreshed;
 }
 
-// Who signed in: SESLogin has no userinfo endpoint or id_token, so ask its GraphQL API
-// for the member (and the email of the SESLogin user signed in alongside, if any).
+// Who signed in: the API has no userinfo endpoint or id_token, so ask its GraphQL API
+// for the person's name and email.
 async function loadUser(tokens: TokenResponse): Promise<User> {
   const res = await fetch(apiConfig.graphqlUrl, {
     method: 'POST',
@@ -146,7 +147,7 @@ async function loadUser(tokens: TokenResponse): Promise<User> {
       query: 'query TallyViewerName { tallyViewer { name userEmail member { id firstName } } }',
     }),
   });
-  if (!res.ok) throw new Error(`SESLogin request failed (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
   const body = (await res.json()) as {
     data?: {
       tallyViewer: { name: string; userEmail: string | null; member: { id: string; firstName: string } };
@@ -162,7 +163,7 @@ async function loadUser(tokens: TokenResponse): Promise<User> {
   };
 }
 
-// Whether the user signed in alongside the member is a developer, or null if SESLogin
+// Whether the user signed in alongside the member is a developer, or null if the API
 // can't say: asked separately so a site without `isDev` yet doesn't break sign-in.
 async function loadIsDev(tokens: TokenResponse): Promise<boolean | null> {
   try {

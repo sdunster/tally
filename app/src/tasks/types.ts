@@ -1,7 +1,7 @@
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
-// Mirrors SESLogin's Tasks GraphQL types. Dates are Sydney-local days, `YYYY-MM-DD`.
+// Mirrors the API's Tasks GraphQL types. Dates are Sydney-local days, `YYYY-MM-DD`.
 
 export type TaskView = 'DUE' | 'SCHEDULED';
 

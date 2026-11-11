@@ -1,5 +1,5 @@
 // The state of one topic's text editor while a meeting runs: what the member has typed,
-// what SESLogin last had, and the version to save against. Pure, so the rules that keep a
+// what the API last had, and the version to save against. Pure, so the rules that keep a
 // member's text safe can be tested: nothing the member typed is dropped, and what someone else
 // saved is never replaced without the member choosing to.
 
@@ -9,7 +9,7 @@ export const SAVE_DELAY_MS = 1500;
 export type TextState = {
   // What is in the editor.
   text: string;
-  // The text as SESLogin last had it.
+  // The text as the API last had it.
   saved: string;
   // The topic's version to save against.
   version: number;
@@ -25,12 +25,12 @@ export type TextEvent =
   | { type: 'edit'; text: string }
   | { type: 'saveStarted' }
   | { type: 'saved'; version: number }
-  // SESLogin refused the save because the topic has changed: `latest` is what it has now.
+  // The API refused the save because the topic has changed: `latest` is what it has now.
   | { type: 'conflicted'; text: string; version: number }
   | { type: 'failed' }
   // The topic as the meeting last read it (a poll, a refresh).
   | { type: 'remote'; text: string; version: number }
-  // Take SESLogin's text in place of the member's.
+  // Take the API's text in place of the member's.
   | { type: 'discard' }
   // The member chose to keep their text over what someone else saved: it can be saved again.
   | { type: 'keepMine' };
@@ -62,9 +62,9 @@ export function textReducer(s: TextState, e: TextEvent): TextState {
       return { ...s, saved: sent, version: e.version, sending: null, conflict: false, failed: false };
     }
     case 'conflicted':
-      // Keep the text. Take the new version and what SESLogin has, so saving again (the
+      // Keep the text. Take the new version and what the API has, so saving again (the
       // member's choice) goes through and the editor knows the text differs from it.
-      // (If the text is now what SESLogin has, there is nothing to decide.)
+      // (If the text is now what the API has, there is nothing to decide.)
       return { ...s, saved: e.text, version: e.version, sending: null, conflict: s.text !== e.text };
     case 'failed':
       return { ...s, sending: null, failed: true };

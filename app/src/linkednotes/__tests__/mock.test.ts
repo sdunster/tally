@@ -136,7 +136,7 @@ describe('mock linked notes', () => {
     ).rejects.toThrow('missing');
   });
 
-  it('refuses what SESLogin refuses', () => {
+  it('refuses what the API refuses', () => {
     expect(() => checkNoteIds([radio(), radio()], [], 'kiama')).toThrow('twice');
     expect(() => checkNoteIds(['missing'], [], 'kiama')).toThrow('missing');
     // A note of another unit.

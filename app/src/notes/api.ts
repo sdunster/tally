@@ -13,7 +13,7 @@ const FOLDER = 'id name locationId';
 const NOTE_INPUT_ARGS = '$title: String!, $content: String, $folderId: ID';
 const NOTE_INPUT_VALUES = 'title: $title, content: $content, folderId: $folderId';
 
-// SESLogin's Notes API (`Location.notes`, `createNote`, …). See its api/README.md "Notes".
+// The Notes API (`Location.notes`, `createNote`, …).
 export function createNotesApi(request: GraphQLRequest): NotesApi {
   return {
     async noteFolders(locationId) {

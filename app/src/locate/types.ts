@@ -1,7 +1,7 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 
-// Mirrors SESLogin's Locate GraphQL types (see its api/README.md "Locate"). Timestamps
+// Mirrors the API's Locate GraphQL types. Timestamps
 // are Unix seconds; positions are WGS 84 degrees, distances metres, speeds m/s.
 
 export type LocationShare = {
@@ -21,7 +21,7 @@ export type LocationShare = {
   speed: number | null;
   // When the phone took the latest fix.
   recordedAt: number;
-  // When SESLogin received it.
+  // When the API received it.
   updatedAt: number;
   intervalSeconds: number;
   startedAt: number;
@@ -70,7 +70,7 @@ export const DURATIONS: { minutes: number; label: string }[] = [
   { minutes: 60, label: '1 hour' },
 ];
 
-// How often the phone sends its position: 1 to 5 minutes, as SESLogin allows. Battery
+// How often the phone sends its position: 1 to 5 minutes, as the API allows. Battery
 // use is mostly how often the phone wakes up and gets a fix.
 export const INTERVALS: { seconds: number; label: string; battery: string; icon: IconName }[] = [
   { seconds: 60, label: 'Every minute', battery: 'Higher battery use', icon: 'battery-dead' },

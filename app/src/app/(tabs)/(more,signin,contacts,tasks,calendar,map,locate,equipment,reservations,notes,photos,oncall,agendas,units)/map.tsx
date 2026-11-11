@@ -357,7 +357,7 @@ export default function MapScreen() {
             </Pressable>
           </>
         ) : locations && locations.length === 0 ? (
-          <Text style={[styles.message, { color: c.textMuted }]}>You don’t have access to any units in SESLogin.</Text>
+          <Text style={[styles.message, { color: c.textMuted }]}>You don’t belong to any units yet.</Text>
         ) : (
           <ActivityIndicator color={c.accent} />
         )}

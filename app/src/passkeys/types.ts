@@ -1,4 +1,4 @@
-// A passkey that signs the member in to Tally, as SESLogin's `TallyViewer.passkeys`
+// A passkey that signs the member in to Tally, as the API's `TallyViewer.passkeys`
 // lists it. Timestamps are Unix seconds.
 export type Passkey = {
   id: string;
@@ -6,8 +6,8 @@ export type Passkey = {
   createdAt: number;
   // Null until it has been used to sign in.
   lastUsedAt: number | null;
-  // The passkey of the SESLogin user signed in alongside the member, so it also signs
-  // in to the SESLogin site. False for the member's own, which is for Tally only.
+  // On SESLogin, a passkey of the SESLogin user signed in alongside the member, so it
+  // also signs in to the SESLogin site. Always false on Tally's own API.
   signsInToSeslogin: boolean;
 };
 
@@ -16,7 +16,7 @@ export type PasskeysApi = {
   list(): Promise<Passkey[]>;
   rename(id: string, name: string): Promise<Passkey>;
   remove(id: string): Promise<void>;
-  // Save a new passkey on this device: SESLogin's page does it in the browser, since a
+  // Save a new passkey on this device: the web app's page does it in the browser, since a
   // passkey belongs to its site. 'saved', or 'cancelled' if the browser was closed first.
   add(): Promise<'saved' | 'cancelled'>;
 };
@@ -35,7 +35,7 @@ function formatDate(unixSeconds: number): string {
   });
 }
 
-// SESLogin's page that saves a passkey with a setup ticket, then returns to the app at its
+// The web app's page that saves a passkey with a setup ticket, then returns to the app at its
 // OAuth redirect with `passkey=saved`. It is opened on the site Tally signs in to, with the
 // ticket in the fragment, which never reaches a server.
 export function addPasskeyUrl(issuer: string, ticket: string): string {

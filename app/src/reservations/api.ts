@@ -13,8 +13,8 @@ const RESERVATION = `
 
 const CONFLICT = 'id startTime endTime reservedFor equipment { id name }';
 
-// SESLogin's equipment reservations API (`Location.equipmentReservations`,
-// `createEquipmentReservation`, …). See its api/README.md "Equipment reservations".
+// The equipment reservations API (`Location.equipmentReservations`,
+// `createEquipmentReservation`, …).
 export function createReservationsApi(request: GraphQLRequest): ReservationsApi {
   return {
     async list(locationId, endingAfter) {
@@ -81,8 +81,8 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async update(id, expectedVersion, input) {
-      // An unchanged range is sent as it was, which SESLogin accepts even once it has
-      // passed. Who it's for is only sent when given: SESLogin reads blank text and no
+      // An unchanged range is sent as it was, which the API accepts even once it has
+      // passed. Who it's for is only sent when given: the API reads blank text and no
       // members as "for you", so sending it on every edit would take over other people's
       // reservations. When it is given, both arguments go, so the one not chosen clears.
       const { reservedFor, reservedForMemberIds, ...rest } = input;

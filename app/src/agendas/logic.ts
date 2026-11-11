@@ -73,7 +73,7 @@ export function defaultStart(now: Date = new Date()): number {
   return Math.floor(d.getTime() / 1000);
 }
 
-// What's wrong with a meeting, if anything: SESLogin's rules, checked before saving.
+// What's wrong with a meeting, if anything: the API's rules, checked before saving.
 export function meetingProblem(input: MeetingInput): string | null {
   if (!input.title.trim()) return 'Give the meeting a title.';
   if (input.title.trim().length > MAX_TITLE) return `The title can be at most ${MAX_TITLE} characters.`;
@@ -85,10 +85,10 @@ export function meetingProblem(input: MeetingInput): string | null {
 
 // Agenda topics.
 
-// SESLogin's limit on a topic's text; the Markdown counts toward it.
+// The API's limit on a topic's text; the Markdown counts toward it.
 export const MAX_ITEM_TEXT = 20000;
 
-// How much of a topic's first line names it where there is little room (SESLogin's rule too).
+// How much of a topic's first line names it where there is little room (the API's rule too).
 const TITLE_CHARS = 100;
 
 // A meeting's topics in agenda order: by position, then when they were added.
@@ -154,7 +154,7 @@ export function itemTitle(item: Pick<AgendaItemSummary, 'text'> & NamedLinks, nu
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;
 }
 
-// What's wrong with a topic, if anything: SESLogin's rules, checked before saving. It needs
+// What's wrong with a topic, if anything: the API's rules, checked before saving. It needs
 // some text or at least one link.
 export function itemProblem(input: Pick<AgendaItemInput, 'text'>, linked = false): string | null {
   if (!input.text.trim() && !linked) return 'Write something about the topic, or link an item.';

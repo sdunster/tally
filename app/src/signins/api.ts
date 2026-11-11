@@ -7,8 +7,8 @@ import { mockSignInsApi } from '@/mocks/signins';
 
 import type { SignIn, SignInsApi } from './types';
 
-// SESLogin's Tally sign-ins API (`tallyViewer.signIns`, `revokeTallySignIn`). See
-// "Tally sign-ins" in its api/README.md.
+// The Tally sign-ins API (`tallyViewer.signIns`, `revokeTallySignIn`; see
+// api/src/graphql/tally_sign_ins.rs).
 export function createSignInsApi(request: GraphQLRequest): SignInsApi {
   return {
     async list() {

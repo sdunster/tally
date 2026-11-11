@@ -13,9 +13,9 @@ pub const REPLY_TO: &str = "support@tally.sdunster.com";
 
 /// Redirect every outgoing email to this address instead of its real recipient.
 ///
-/// Local dev runs against `seslogin_test`, a snapshot of production that carries
-/// **real** member email addresses, so any feature that mails a member is one
-/// button-press away from mailing a real volunteer from a developer's laptop.
+/// `make dev` runs against `tally_prod`, which holds **real** email addresses, so any
+/// feature that sends email is one button-press away from mailing a real volunteer
+/// from a developer's laptop.
 /// Setting `MAIL_OVERRIDE_TO` in `.env` makes that impossible. Never set it in a
 /// deployed environment.
 const OVERRIDE_TO_VAR: &str = "MAIL_OVERRIDE_TO";

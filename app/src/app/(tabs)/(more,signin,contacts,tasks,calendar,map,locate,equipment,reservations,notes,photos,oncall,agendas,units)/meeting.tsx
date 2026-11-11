@@ -261,7 +261,7 @@ export default function MeetingScreen() {
       changed();
     } catch (e) {
       if (e instanceof GraphQLRequestError && e.code === 'CONFLICT') {
-        // Someone changed a topic meanwhile, and SESLogin may have moved some topics before it
+        // Someone changed a topic meanwhile, and the API may have moved some topics before it
         // noticed. What's on screen is no longer the order anyone has: drop it and show the
         // server's.
         setOrder(null);

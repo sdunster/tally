@@ -4,11 +4,11 @@ import type { Ionicons } from '@expo/vector-icons';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
-// Mirrors SESLogin's Equipment GraphQL types. Timestamps are Unix seconds.
+// Mirrors the API's Equipment GraphQL types. Timestamps are Unix seconds.
 
 export type EquipmentLocation = { id: string; name: string };
 
-// SESLogin will add more types, so a value Tally doesn't know yet is still a string.
+// The API will add more types, so a value Tally doesn't know yet is still a string.
 export type EquipmentType = 'VEHICLE' | 'TRAILER' | 'VESSEL' | 'RADIO' | 'DEVICE' | 'BAG' | 'BOX' | 'TOOL';
 
 export type EquipmentStatus = 'IN_SERVICE' | 'HAS_ISSUE' | 'OUT_OF_SERVICE' | 'MISSING' | 'BORROWED';

@@ -1,7 +1,7 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { SignIn, SignInsApi } from '@/signins/types';
 
-// An in-memory stand-in for SESLogin's Tally sign-ins API, used with
+// An in-memory stand-in for the Tally sign-ins API, used with
 // EXPO_PUBLIC_MOCK_AUTH=1: this device and two others. State lasts until the app reloads.
 
 const now = () => Math.floor(Date.now() / 1000);

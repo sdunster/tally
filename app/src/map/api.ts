@@ -18,7 +18,7 @@ const PIN_INPUT_ARGS =
 const PIN_INPUT_VALUES =
   'type: $type, title: $title, latitude: $latitude, longitude: $longitude, address: $address, note: $note, layerId: $layerId, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
 
-// SESLogin's Map API (`Location.mapPins`, `createMapPin`, …). See its api/README.md "Map".
+// The Map API (`Location.mapPins`, `createMapPin`, …).
 export function createMapApi(request: GraphQLRequest): MapApi {
   return {
     async mapLayers(locationId) {

@@ -1,8 +1,8 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { LocateApi, LocationShare, SharedPosition } from '@/locate/types';
 
-// An in-memory stand-in for SESLogin's Locate API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
-// follows the same rules as the server (see SESLogin's api/README.md "Locate"): 5 to 60
+// An in-memory stand-in for the Locate API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
+// follows the same rules as the server: 5 to 60
 // minute shares, 1 to 5 minute intervals, and a share showing until 7 minutes after
 // its latest position. Two other members are sharing at Kiama, one of them moving.
 // State lasts until the app reloads.

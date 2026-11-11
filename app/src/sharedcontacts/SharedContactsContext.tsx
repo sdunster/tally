@@ -33,7 +33,7 @@ const SharedContactsContext = createContext<SharedContactsContextValue | null>(n
 
 // The contacts added by hand to the selected unit and statewide, shown on the Contacts tab.
 // They come from the offline sync (the same one as members), so they show without a
-// connection; adding and editing go through SESLogin's GraphQL API and then sync again.
+// connection; adding and editing go through the GraphQL API and then sync again.
 export function SharedContactsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { getAccessToken } = useAuth();

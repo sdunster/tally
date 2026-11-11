@@ -5,8 +5,8 @@ import { mockContact } from './contacts';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 
-// An in-memory stand-in for SESLogin's On Call API, used with EXPO_PUBLIC_MOCK_AUTH=1.
-// It follows the same rules as the server (see SESLogin's api/README.md "On Call"), so
+// An in-memory stand-in for the On Call API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// It follows the same rules as the server, so
 // the screens can be tried without one. People are the mock contacts (m1, m2, …), so
 // their phone and email show. State lasts until the app reloads.
 

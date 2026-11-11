@@ -33,7 +33,7 @@ describe('linked notes', () => {
     expect(noteIdsOf(withoutLink(items, 'a'))).toEqual(['gone', 'b']);
   });
 
-  it('counts a deleted note towards the limit, as SESLogin does', () => {
+  it('counts a deleted note towards the limit, as the API does', () => {
     const items = fromLinked(['gone', ...many(8).map((n) => n.id)], many(8));
     expect(remainingSlots(items)).toBe(1);
   });

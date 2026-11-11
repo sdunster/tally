@@ -25,7 +25,7 @@ export function PersonRow({
   children?: ReactNode;
   c: Palette;
 }) {
-  // The contacts database has the preferred name; SESLogin only has the legal one.
+  // The contacts database (SESLogin's directory) has the preferred name; the person record only has the one they signed up with.
   const name = contact ? displayName(contact) : personName(person);
   return (
     <View style={styles.person}>

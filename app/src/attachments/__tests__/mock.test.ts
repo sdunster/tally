@@ -4,7 +4,7 @@ import { mockTasksApi } from '@/mocks/tasks';
 
 jest.mock('@/api/config', () => ({ apiConfig: { graphqlUrl: 'https://api.example.com/graphql' } }));
 
-// The mocks follow SESLogin's rules for attached photos, so the screens can be tried with them.
+// The mocks follow the API's rules for attached photos, so the screens can be tried with them.
 describe('attached photos in the mocks', () => {
   beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick'] }));
   afterEach(() => jest.useRealTimers());

@@ -252,7 +252,7 @@ export function toSeconds(d: Date): number {
 
 const DAY = 86400;
 
-// What's wrong with an event, if anything: SESLogin's rules, checked before saving.
+// What's wrong with an event, if anything: the API's rules, checked before saving.
 export function eventProblem(input: EventInput): string | null {
   if (!input.title.trim()) return 'Give the event a title.';
   let length: number;

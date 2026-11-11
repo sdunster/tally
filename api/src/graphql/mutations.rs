@@ -278,8 +278,7 @@ impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot
     }
 
     /// Delete one of the passkeys that sign the signed-in member in to Tally
-    /// (`TallyViewer.passkeys`). A user's passkey then no longer signs in to the
-    /// SESLogin site either. Returns its ID. Tally members only; anyone else's
+    /// (`TallyViewer.passkeys`). Returns its ID. Tally members only; anyone else's
     /// passkey is `NOT_FOUND`.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn delete_tally_passkey(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
@@ -296,11 +295,10 @@ impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot
     }
 
     /// A single-use, 10-minute ticket for adding a passkey from Tally: Tally opens
-    /// `/tally/passkey#<ticket>` on its SESLogin site, which confirms an email with
+    /// `/tally/passkey#<ticket>` on the site it signs in to, which confirms an email with
     /// a code (`sendTallyPasskeySetupCode`, `verifyTallyPasskeySetupCode`) and then
     /// saves the passkey with `beginTallyPasskeySetup` and `finishTallyPasskeySetup`.
-    /// The passkey is the SESLogin user's when the confirmed email is an enabled
-    /// user's, else the member's own. Tally members only.
+    /// The passkey is the user's. Tally members only.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn start_tally_passkey_setup(&self, ctx: &Context<'_>) -> Result<String> {
         super::tally_passkeys::start_setup(ctx, self.app.as_ref()).await

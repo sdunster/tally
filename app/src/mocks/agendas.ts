@@ -21,8 +21,8 @@ import { mockOnCallApi, mockRoleIdByName } from './oncall';
 import { mockTaskIdByTitle, mockTasksApi } from './tasks';
 import { mockUnits } from './units';
 
-// An in-memory stand-in for SESLogin's Agendas API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
-// follows the server's rules (see SESLogin's api/README.md "Agendas"), so the screens can
+// An in-memory stand-in for the Agendas API, used with EXPO_PUBLIC_MOCK_AUTH=1. It
+// follows the server's rules, so the screens can
 // be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
@@ -194,7 +194,7 @@ function liveItem(id: string): ItemRow {
   return row;
 }
 
-// An item needs some text or at least one link, as SESLogin requires.
+// An item needs some text or at least one link, as the API requires.
 function checkItem(input: AgendaItemInput, links: LinkIds) {
   const text = input.text.trim();
   const linked = Object.values(links).some((ids) => ids.length > 0);
@@ -205,7 +205,7 @@ function checkItem(input: AgendaItemInput, links: LinkIds) {
   return { text, presenter };
 }
 
-// A topic with its linked items looked up from the other mock apps, the way SESLogin lists
+// A topic with its linked items looked up from the other mock apps, the way the API lists
 // them: in the stored order, those deleted since left out.
 async function present(row: ItemRow): Promise<AgendaItem> {
   const [tasks, equipment, roles] = await Promise.all([
@@ -225,7 +225,7 @@ async function present(row: ItemRow): Promise<AgendaItem> {
   };
 }
 
-// Checks the link lists of a create or update the way SESLogin does (api/README.md "Agendas"):
+// Checks the link lists of a create or update the way the API does:
 // at most 10 of each, each once, new ones live at the meeting's unit; ones already linked may
 // stay. A list left out is unchanged (`current`).
 async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId: string): Promise<LinkIds> {
@@ -268,7 +268,7 @@ async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId:
   };
 }
 
-// Changes the fields given (partial update: left out means unchanged), the way SESLogin's
+// Changes the fields given (partial update: left out means unchanged), the way the API's
 // updateAgendaItem does.
 async function patchItem(id: string, expectedVersion: number, input: AgendaItemPatch): Promise<AgendaItem> {
   await delay();
@@ -299,7 +299,7 @@ const DAY_FORMAT = new Intl.DateTimeFormat('en-AU', {
   year: 'numeric',
 });
 
-// The minutes as SESLogin writes them (api/src/agendas.rs): title, unit and date, then each
+// The minutes as the API writes them (api/src/agendas.rs): title, unit and date, then each
 // topic in order as a numbered heading with its presenter, its text and its links.
 async function minutesOf(row: Row): Promise<string> {
   const unit = mockUnits.find((u) => u.id === row.locationId)?.name ?? row.locationId;

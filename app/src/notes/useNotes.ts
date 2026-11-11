@@ -47,7 +47,7 @@ export function useNotes() {
 }
 
 // Whether a note's title contains the search text, ignoring case and surrounding
-// spaces — the same rule as SESLogin's `Location.notes(search:)`.
+// spaces — the same rule as the API's `Location.notes(search:)`.
 export function titleMatches(title: string, search: string): boolean {
   const q = search.trim().toLowerCase();
   return !q || title.toLowerCase().includes(q);

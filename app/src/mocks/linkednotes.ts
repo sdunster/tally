@@ -4,8 +4,7 @@ import type { LinkedNote } from '@/linkednotes/types';
 
 import { mockNoteRow } from './notes';
 
-// Notes linked from the mock tasks and pins, by the same rules as SESLogin (see its
-// api/README.md "Linked notes"): up to 10 live notes of the item's unit, each once.
+// Notes linked from the mock tasks and pins, by the same rules as the API: up to 10 live notes of the item's unit, each once.
 
 // The linked notes, in order; a note deleted since is left out.
 export function mockLinkedNotes(ids: string[]): LinkedNote[] {

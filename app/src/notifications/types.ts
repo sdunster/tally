@@ -1,4 +1,4 @@
-// Mirrors SESLogin's Notification GraphQL type. Timestamps are Unix seconds.
+// Mirrors the API's Notification GraphQL type. Timestamps are Unix seconds.
 
 export type AppNotification = {
   id: string;

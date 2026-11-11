@@ -12,8 +12,7 @@ const EQUIPMENT = `
 
 const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
 
-// SESLogin's Equipment API (`Location.equipment`, `changeEquipmentStatus`, …). See its
-// api/README.md "Equipment".
+// The Equipment API (`Location.equipment`, `changeEquipmentStatus`, …).
 export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
   return {
     async list(locationId) {

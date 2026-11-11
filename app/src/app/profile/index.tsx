@@ -116,7 +116,7 @@ export default function Profile() {
 
   const confirmChangeEnvironment = () => {
     const message =
-      'You’ll be logged out, and the login screen will let you choose which SESLogin environment to sign in to.';
+      'You’ll be logged out, and the login screen will let you choose which environment to sign in to: Prod or one of the SESLogin sites.';
     if (Platform.OS === 'web') {
       if (window.confirm(`Change environment?\n\n${message}`)) changeEnvironment();
       return;

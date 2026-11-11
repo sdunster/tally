@@ -23,7 +23,7 @@ import type { LocateApi, LocateLocation, LocationShare, SharedPosition } from '.
 //
 // A timer also checks every few seconds while JavaScript is running, so a phone that
 // isn't moving (and so gets no updates) still reports in, and the share is ended on
-// time. SESLogin refusing an update (NOT_FOUND) means the share ended or was stopped
+// time. The API refusing an update (NOT_FOUND) means the share ended or was stopped
 // elsewhere, and stops it here too.
 
 export const LOCATION_TASK = 'tally.locate.updates';
@@ -104,7 +104,7 @@ export function toPosition(fix: Location.LocationObject): SharedPosition {
     accuracy,
     altitude,
     altitudeAccuracy,
-    // Phones report "unknown" as a negative number; SESLogin drops those too.
+    // Phones report "unknown" as a negative number; the API drops those too.
     heading: heading !== null && heading >= 0 ? heading : null,
     speed: speed !== null && speed >= 0 ? speed : null,
     recordedAt: Math.floor(fix.timestamp / 1000),
@@ -252,7 +252,7 @@ async function finish(reason: StopReason) {
   if (reason !== 'ended') await notifyStopped(STOPPED_BODIES[reason](share.location.name));
 }
 
-// Start sharing this device's position. Throws if permission is refused or SESLogin
+// Start sharing this device's position. Throws if permission is refused or the API
 // says no; the state is left as it was.
 export async function startSharing({ location, durationMinutes, intervalSeconds }: StartOptions): Promise<void> {
   if (!api || state.share || state.starting) return;
@@ -277,7 +277,7 @@ export async function startSharing({ location, durationMinutes, intervalSeconds 
 }
 
 // Stop sharing now: it disappears from the map straight away. Throws (and keeps
-// sharing) if SESLogin can't be reached.
+// sharing) if the API can't be reached.
 export async function stopSharing(): Promise<void> {
   if (!api || !state.share || state.stopping) return;
   set({ stopping: true });

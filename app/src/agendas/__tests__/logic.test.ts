@@ -121,7 +121,7 @@ describe('meetingProblem', () => {
     expect(meetingProblem({ ...ok, title: '   ' })).toMatch(/title/);
   });
 
-  it('keeps to SESLogin’s limits', () => {
+  it('keeps to the API’s limits', () => {
     expect(meetingProblem({ ...ok, title: 'x'.repeat(201) })).toMatch(/200/);
     expect(meetingProblem({ ...ok, description: 'x'.repeat(5001) })).toMatch(/5000/);
   });
@@ -199,7 +199,7 @@ describe('topics', () => {
     expect(itemTitle({ text: '', equipment: [{ name: 'KMA45' }] }, 3)).toBe('KMA45');
   });
 
-  it('checks a topic against SESLogin’s limits', () => {
+  it('checks a topic against the API’s limits', () => {
     expect(itemProblem({ text: 'Roster' })).toBeNull();
     expect(itemProblem({ text: '  ' })).toMatch(/something/);
     expect(itemProblem({ text: '  ' }, true)).toBeNull();

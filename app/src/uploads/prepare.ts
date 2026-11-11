@@ -4,7 +4,7 @@ import { fileSize } from './bytes';
 import { PhotoTooLargeError, PhotoUnreadableError } from './errors';
 import type { PickedPhoto, PreparedPhoto } from './types';
 
-// SESLogin refuses anything larger.
+// The API refuses anything larger.
 export const MAX_UPLOAD_BYTES = 31_457_280;
 export const HEIC_TO_JPEG_QUALITY = 0.92;
 

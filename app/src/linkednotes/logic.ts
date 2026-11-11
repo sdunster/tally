@@ -1,11 +1,11 @@
 import type { LinkedNote } from './types';
 
-// SESLogin's limit on notes linked from a task, map pin, piece of equipment, calendar
+// The API's limit on notes linked from a task, map pin, piece of equipment, calendar
 // event or on-call role.
 export const MAX_LINKED_NOTES = 10;
 
 // One link in an edit form. `title` is null for a note that has been deleted since it was
-// linked: SESLogin lets it stay linked, so its ID is kept (and saved) but it isn't shown.
+// linked: the API lets it stay linked, so its ID is kept (and saved) but it isn't shown.
 export type LinkItem = { id: string; title: string | null };
 
 // The links an item has: every ID it stores, in order, titled from the notes it lists.
@@ -19,7 +19,7 @@ export function shownLinks(items: LinkItem[]): LinkedNote[] {
   return items.flatMap((i) => (i.title === null ? [] : [{ id: i.id, title: i.title }]));
 }
 
-// How many more notes may be linked. Hidden (deleted) links count: SESLogin counts them.
+// How many more notes may be linked. Hidden (deleted) links count: the API counts them.
 export function remainingSlots(items: LinkItem[]): number {
   return Math.max(0, MAX_LINKED_NOTES - items.length);
 }

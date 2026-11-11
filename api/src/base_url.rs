@@ -10,10 +10,9 @@ const WEB_BASE_URL_VAR: &str = "WEB_BASE_URL";
 /// web app (period edit links, the OAuth consent page).
 ///
 /// Falls back to the first `WEBAUTHN_RP_ORIGIN`, which is already a valid site
-/// origin in every environment (`http://localhost:5173` locally). Every deployed
-/// environment sets `WEB_BASE_URL` explicitly (prod/preprod/qa → `https://seslogin.com`,
-/// test → `https://test.seslogin.com`) rather than relying on the fallback, whose
-/// first prod entry is the `new.` alias, not the apex a member link should use.
+/// origin in every environment (`http://localhost:5173` locally). A deployed
+/// environment sets `WEB_BASE_URL` explicitly (`https://tally.sdunster.com`) rather than
+/// relying on the fallback, since `WEBAUTHN_RP_ORIGIN` may list an alias first.
 pub fn web_base_url() -> String {
     std::env::var(WEB_BASE_URL_VAR)
         .ok()

@@ -2,7 +2,9 @@
 
 Everything for `tally.sdunster.com` in AWS account 410729354048 (`tally` profile),
 ap-southeast-2: DynamoDB tables, the asset and web buckets, the API and media
-Lambdas, one CloudFront distribution, its ACM certificate and the SES identity.
+Lambdas, one CloudFront distribution, its ACM certificate and the Amazon SES identity that sends Tally's email.
+
+"SES" in this directory always means Amazon Simple Email Service, not NSW SES.
 
 State is in `s3://tally-terraform-state-410729354048` (created by hand, versioned).
 
@@ -50,7 +52,7 @@ aws cloudfront create-invalidation --profile tally --paths '/*' \
   --distribution-id "$(terraform -chdir=../infra output -raw cloudfront_distribution_id)"
 ```
 
-## SES
+## Amazon SES
 
 The identity was created by hand (Easy DKIM 2048-bit, MAIL FROM
 `mail.tally.sdunster.com`) and adopted by the import blocks in `ses.tf`. Delivery

@@ -1,6 +1,6 @@
 import type { LinkedNote } from '@/linkednotes/types';
 
-// Mirrors SESLogin's Calendar GraphQL types (its api/README.md "Calendar"). Timestamps
+// Mirrors the API's Calendar GraphQL types. Timestamps
 // are Unix seconds; dates are `YYYY-MM-DD` with no time zone.
 
 export type CalendarLocation = { id: string; name: string };

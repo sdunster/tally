@@ -134,7 +134,7 @@ export default function ReservationScreen() {
     );
   }, [api, locationId, equipmentContext.version]);
 
-  // Ask SESLogin what this would overlap as the details change, a moment after the last
+  // Ask the API what this would overlap as the details change, a moment after the last
   // change. Only a warning: saving is never blocked. Results are kept with the details
   // they were for, so stale ones are never shown.
   const selectedKey = selected.join(',');

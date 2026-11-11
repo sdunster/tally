@@ -65,7 +65,7 @@ export class PhotoUnreadableError extends UploadError {
   }
 }
 
-// SESLogin's RATE_LIMITED: `message` is the server's, to show verbatim.
+// The API's RATE_LIMITED: `message` is the server's, to show verbatim.
 export class UploadRateLimitedError extends UploadError {
   constructor(message: string) {
     super(message, 'RATE_LIMITED');

@@ -4,9 +4,9 @@ import type { SopNote, SopNotesApi, SopPlace } from '@/sopnotes/types';
 
 import { mockNoteIdByTitle, mockNoteRow } from './notes';
 
-// An in-memory stand-in for SESLogin's SOP notes API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// An in-memory stand-in for the SOP notes API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // One note per place per unit, which must be a live note of that unit; places whose note
-// has been deleted are left out of the list, as SESLogin does. State lasts until the app reloads.
+// has been deleted are left out of the list, as the API does. State lasts until the app reloads.
 
 // unit -> place -> note ID
 const links = new Map<string, Map<SopPlace, string>>();
@@ -26,7 +26,7 @@ unitLinks('kiama').set('ON_CALL', mockNoteIdByTitle('Radio channels'));
 
 const delay = () => new Promise((r) => setTimeout(r, 150));
 
-// The unit's links in SESLogin's order, leaving out those whose note no longer exists.
+// The unit's links in the API's order, leaving out those whose note no longer exists.
 export function mockSopNotes(locationId: string): SopNote[] {
   const m = unitLinks(locationId);
   return PLACES.flatMap(({ place }) => {

@@ -1,6 +1,8 @@
-# SESLogin offline sync API
+# Offline sync API
 
-Tally keeps the member directory (about 12,000 people), the unit directory and the member's shared contacts in an on-device SQLite database, so Contacts and Units work offline. All three come from one SESLogin endpoint. This is SESLogin's contract as published, with notes on how Tally uses it. The client is `src/contacts/api.ts` (HTTP), `src/contacts/sync.ts` (sync loop), `src/contacts/db.ts` (storage) and `src/mocks/contacts.ts` (a mock server that follows this contract).
+Tally keeps the member's shared contacts in an on-device SQLite database, and on SESLogin also the NSW SES member directory (about 12,000 people) and unit directory, so Contacts and Units work offline. All of it comes from one endpoint, which Tally's own API (`api/src/offline_sync.rs`) and SESLogin both serve. This is SESLogin's contract as published, with notes on how Tally uses it.
+
+**On Tally's own API** only shared contacts are real. It receives no data from NSW SES, so it has no member or unit directory: `contacts` is always empty, `units` is never sent and a full sync's `total` is 0. The cursor only remembers which shared contact list was last delivered. Everything below about contacts and units describes SESLogin. The client is `src/contacts/api.ts` (HTTP), `src/contacts/sync.ts` (sync loop), `src/contacts/db.ts` (storage) and `src/mocks/contacts.ts` (a mock server that follows this contract).
 
 There is no separate units query: `Query.unitDirectory` and `/api/v1/contacts/sync` no longer exist.
 
@@ -136,7 +138,7 @@ Each entry is a tombstone `{ "id": "…", "deleted": true }` (delete that contac
 
 ## Shared contacts
 
-Contacts added by hand in Tally: a unit's own, such as its Duty Officer phone, or statewide ones, such as the SOC, the EAP or peer support (SESLogin's `api/README.md`, "Shared contacts").
+Contacts added by hand in Tally: a unit's own, such as its Duty Officer phone, or statewide ones, such as the SOC, the EAP or peer support (see "Shared contacts" in the app README).
 
 - They come like units: when `sharedContacts` is present it is the member's complete list, by name, and Tally replaces what it stored; a contact missing from it was deleted. When absent, nothing changed since the cursor's last delivery. A full sync's first page always includes it.
 - The list is the member's own, not statewide: every statewide contact plus the contacts of each unit they can use in Tally (their primary unit and their user's units, or every unit for a super user). A member who gains or loses a unit gets the new list on their next sync.

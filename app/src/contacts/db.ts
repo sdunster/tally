@@ -103,7 +103,7 @@ export async function migrate(db: SQLiteDatabase) {
   }
 
   if (version === 3) {
-    // SESLogin's combined sync (/api/v1/sync): the rest of each member's directory record,
+    // The offline sync (/api/v1/sync), from SESLogin's directory: the rest of each member's directory record,
     // stored as JSON; which SESLogin units each member belongs to, to list a unit's
     // members; and the unit directory itself. `role` now holds the title worked out from
     // the member's ranks and roles. Forgetting the cursor makes the next sync a full one,
@@ -130,8 +130,8 @@ export async function migrate(db: SQLiteDatabase) {
   }
 
   if (version === 4) {
-    // Contacts added by hand (SESLogin's shared contacts), from the same sync, so they show
-    // offline. The cursor is kept: SESLogin sends them on the next sync to any cursor that
+    // Contacts added by hand (shared contacts), from the same sync, so they show
+    // offline. The cursor is kept: the server sends them on the next sync to any cursor that
     // hasn't had them.
     await db.execAsync(`
       CREATE TABLE shared_contacts (

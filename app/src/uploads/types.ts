@@ -1,4 +1,4 @@
-// Mirrors SESLogin's asset upload GraphQL types (api/README.md "Assets"). Timestamps are
+// Mirrors the API's asset upload GraphQL types. Timestamps are
 // Unix seconds. URLs may be relative to the API origin; pass them through `resolveApiUrl`.
 
 export type ImageVariant = 'THUMB' | 'DISPLAY' | 'FULL';

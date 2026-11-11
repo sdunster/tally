@@ -1,6 +1,6 @@
 import type { Asset, PickedPhoto } from '@/uploads/types';
 
-// SESLogin's limit on photos attached to a task, a piece of equipment or a map pin.
+// The API's limit on photos attached to a task, a piece of equipment or a map pin.
 export const MAX_ATTACHED_PHOTOS = 10;
 
 // One photo in an edit form: already attached (or picked from the unit's Photos), or

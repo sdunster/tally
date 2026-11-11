@@ -7,7 +7,7 @@ import type { LinkKind } from '../links';
 const oneItem = (kind: LinkKind, id: string, title: string) =>
   topicForRows([{ kind, id, title, detail: null, asset: null }]);
 
-// The in-memory Agendas API follows SESLogin's link rules, so the screens can be tried (and
+// The in-memory Agendas API follows the API's link rules, so the screens can be tried (and
 // these tests can pin what the app relies on) without a server.
 
 // The first upcoming meeting, which has the seeded topics.

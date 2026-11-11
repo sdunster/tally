@@ -50,7 +50,7 @@ function NotificationRow({
   );
 }
 
-// The user's notifications from SESLogin, newest first. Opening the screen marks nothing
+// The user's notifications from the API, newest first. Opening the screen marks nothing
 // read; tapping a row marks that one read and opens what it is about.
 export default function Notifications() {
   const c = usePalette();

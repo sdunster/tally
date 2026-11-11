@@ -1,6 +1,6 @@
 //! `GET /api/v1/sync`: Tally's offline sync, the contacts added by hand that the app keeps
 //! on the device. Same shape as SESLogin's feed so the app's sync loop is unchanged: this
-//! backend has no member or unit directory, so `contacts` is always empty and `units` is
+//! backend receives no data from NSW SES, so it has no member or unit directory, so `contacts` is always empty and `units` is
 //! left out. `sharedContacts` is the whole list, by name, whenever it differs from the
 //! one the cursor last delivered; the cursor holds a hash of the list, HMAC-signed so a
 //! client can't forge one. `410 cursor_expired` only means the cursor is unusable.

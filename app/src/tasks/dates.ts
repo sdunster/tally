@@ -1,4 +1,4 @@
-// Tasks dates are Sydney-local calendar days as `YYYY-MM-DD`, the same as SESLogin.
+// Tasks dates are Sydney-local calendar days as `YYYY-MM-DD`, the same as the API.
 
 const SYDNEY = 'Australia/Sydney';
 

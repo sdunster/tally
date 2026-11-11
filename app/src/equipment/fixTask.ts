@@ -3,7 +3,7 @@ import type { TaskList } from '@/tasks/types';
 import { statusLabel, typeInfo, type EquipmentWithLog } from './types';
 import { formatLogTime } from './time';
 
-// Matches SESLogin's limit on a task title.
+// Matches the API's limit on a task title.
 const MAX_TITLE = 200;
 
 // What to pre-fill the "get it fixed" task with, from the equipment and the log entry

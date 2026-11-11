@@ -10,8 +10,7 @@ const CONTACT = `
 const INPUT_ARGS = '$name: String!, $description: String, $phone: String, $phoneCanSms: Boolean, $email: String';
 const INPUT_VALUES = 'name: $name, description: $description, phone: $phone, phoneCanSms: $phoneCanSms, email: $email';
 
-// SESLogin's shared contacts API (`sharedContact`, `createSharedContact`, …). See its
-// api/README.md "Shared contacts". The lists come from the offline sync instead.
+// The shared contacts API (`sharedContact`, `createSharedContact`, …). The lists come from the offline sync instead.
 export function createSharedContactsApi(request: GraphQLRequest): SharedContactsApi {
   return {
     async contact(id) {

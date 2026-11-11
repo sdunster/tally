@@ -5,7 +5,7 @@ type Range = { startTime: number; endTime: number };
 type Booking = Range & { id: string; equipmentIds: string[] };
 
 // Whether two ranges overlap. One ending exactly when the other starts doesn't, the same
-// as SESLogin.
+// as the API.
 export function overlaps(a: Range, b: Range): boolean {
   return a.startTime < b.endTime && b.startTime < a.endTime;
 }
@@ -111,7 +111,7 @@ export function toSeconds(d: Date): number {
   return Math.floor(d.getTime() / 60000) * 60;
 }
 
-// What's wrong with a range, if anything: SESLogin's rules, checked before saving.
+// What's wrong with a range, if anything: the API's rules, checked before saving.
 // `mustEnd` is false when editing a range that hasn't changed, which may have passed.
 export function rangeProblem(range: Range, now: Date = new Date(), mustEnd = true): string | null {
   if (range.endTime <= range.startTime) return 'The end must be after the start.';

@@ -1,10 +1,8 @@
 //! The passkeys a member signed in to Tally can manage from Tally's settings:
 //! `TallyViewer.passkeys`, `renameTallyPasskey` and `deleteTallyPasskey`.
 //!
-//! Those are the passkeys that sign them in to Tally (see [`crate::tally_sign_in`]):
-//! the member's own ([`db::PasskeyOwner::Member`], Tally only) and, when a user
-//! signed in alongside them, the user's ([`db::PasskeyOwner::User`]), which also
-//! sign in to the SESLogin site. Anyone else's passkey answers "not found", the
+//! Those are the passkeys that sign them in to Tally (see [`crate::tally_sign_in`]),
+//! all of them the user's ([`db::PasskeyOwner::User`]). Anyone else's passkey answers "not found", the
 //! same as one that doesn't exist, so a caller can't probe for passkey IDs.
 
 use anyhow::Result;
@@ -122,20 +120,18 @@ pub(super) async fn delete<A: App + HasDb>(ctx: &Context<'_>, app: &A, id: &str)
 
 // ── Adding a passkey from Tally ──────────────────────────────────────────────
 //
-// A passkey is made in a browser on SESLogin's own origin (its relying party), not
+// A passkey is made in a browser on the web app's origin (the relying party), not
 // in the app, so Tally asks for a setup ticket (`startTallyPasskeySetup`) and opens
-// `/tally/passkey#<ticket>` on its SESLogin site. The page first proves an inbox:
+// `/tally/passkey#<ticket>` on the site it signs in to. The page first proves an inbox:
 // it has a code emailed (`sendTallyPasskeySetupCode`) and enters it
 // (`verifyTallyPasskeySetupCode`), the same codes as Tally sign-in, to an email
 // that signs in as the ticket's member. Only then does it save the passkey
 // (`beginTallyPasskeySetup`, `finishTallyPasskeySetup`) and go back to the app at
 // the grant's own redirect URI with `passkey=saved`.
 //
-// The passkey is the SESLogin user's when the email the code went to is an enabled
-// user's, so it signs in to the admin site too, and the member's own (Tally only)
-// otherwise. That is what saving one after a sign-in code already does: the code
-// proves the inbox, and an email code to that inbox already signs in to the admin
-// site, so the Tally grant alone never mints a credential. The ticket is single use,
+// The passkey is the user's. That is what saving one after a sign-in code already
+// does: the code proves the inbox, and an email code to that inbox already signs in,
+// so the Tally grant alone never mints a credential. The ticket is single use,
 // lasts ten minutes, and is refused once the grant that asked for it is revoked.
 
 /// The `ephemeral_state` kind of a setup ticket.

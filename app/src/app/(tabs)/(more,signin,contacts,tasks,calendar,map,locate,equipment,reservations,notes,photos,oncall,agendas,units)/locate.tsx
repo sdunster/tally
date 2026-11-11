@@ -227,7 +227,7 @@ export default function Locate() {
       <View style={[styles.center, { backgroundColor: c.background }]}>
         <Stack.Screen options={{ title: 'Locate' }} />
         {locations && locations.length === 0 ? (
-          <Text style={[styles.muted, { color: c.textMuted }]}>You don’t have access to any units in SESLogin.</Text>
+          <Text style={[styles.muted, { color: c.textMuted }]}>You don’t belong to any units yet.</Text>
         ) : (
           <ActivityIndicator color={c.accent} />
         )}

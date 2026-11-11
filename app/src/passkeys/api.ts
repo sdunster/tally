@@ -10,8 +10,8 @@ import { addPasskeyUrl, type Passkey, type PasskeysApi } from './types';
 
 const PASSKEY = 'id name createdAt lastUsedAt signsInToSeslogin';
 
-// SESLogin's Tally passkeys API (`tallyViewer.passkeys`, `renameTallyPasskey`,
-// `deleteTallyPasskey`). See "Tally sign-in" in its api/README.md.
+// The Tally passkeys API (`tallyViewer.passkeys`, `renameTallyPasskey`,
+// `deleteTallyPasskey`; see api/src/graphql/tally_passkeys.rs).
 export function createPasskeysApi(request: GraphQLRequest): PasskeysApi {
   return {
     async list() {

@@ -7,8 +7,8 @@ import { mockContact } from './contacts';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 
-// An in-memory stand-in for SESLogin's Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
-// It follows the same rules as the server (see SESLogin's api/README.md "Tasks"), so
+// An in-memory stand-in for the Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
+// It follows the same rules as the server, so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
