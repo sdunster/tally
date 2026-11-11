@@ -35,5 +35,5 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let mail = mockmail::Handler::from_env();
     let storage = mockstorage::Handler::from_env();
     let dev_routes = local_dev::dev_routes(&startup.db_prefix, mail.clone(), storage.clone());
-    server::run(startup, db, mail, storage, Some(dev_routes)).await
+    server::run(startup, db, mail, storage, None, Some(dev_routes)).await
 }

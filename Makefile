@@ -12,6 +12,11 @@ export ASSET_BUCKET ?= tally-assets-410729354048
 # Signs media URLs and derives OAuth client IDs for this server only. Tokens and
 # grants are stored hashed in the database, so sessions work with any value here.
 export JWT_SECRET ?= local-dev-not-a-secret
+# SESLogin sign-in needs a KMS key to sign with (`terraform output seslogin_assertion_key_id`)
+# and a SESLogin to sign for; with either unset the feature is off. Your profile needs
+# kms:Sign on the key. Uncomment to try it against the test SESLogin:
+# export SESLOGIN_ASSERTION_KEY_ID ?= <key id>
+# export SESLOGIN_BASE_URL ?= https://test.seslogin.com
 # Turnstile can't work against localhost; the web app is built to match.
 export TURNSTILE_DISABLED ?= 1
 

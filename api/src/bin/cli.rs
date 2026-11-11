@@ -6,9 +6,7 @@ use clap::{Parser, Subcommand};
 
 use tally_api::db::{self, Handler as _};
 use tally_api::dynamodb;
-
-/// The fixed ID of the NSW SES instance, which later migrations refer to.
-const NSW_SES_INSTANCE_ID: &str = "nsw-ses";
+use tally_api::seslogin_assertion::NSW_SES_INSTANCE_ID;
 
 #[derive(Parser)]
 struct Cli {

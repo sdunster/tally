@@ -877,6 +877,13 @@ enum MeetingStatus {
 
 type MutationRoot {
 	"""
+	A short-lived assertion, signed by Tally, to exchange at SESLogin for a token to
+	sign in and out of attendance. Only for an NSW SES member signed in to Tally with
+	their SES email, in an instance with the Sign in feature on. Tally sees none of
+	the attendance data: the app talks to SESLogin directly.
+	"""
+	sesLoginAssertion: SesLoginAssertion!
+	"""
 	Email an invitation to join a location. Admins only. Inviting the same email again
 	replaces the earlier link.
 	"""
@@ -1762,6 +1769,29 @@ type QueryRoot {
 	and one of its redirects. Needs no sign-in.
 	"""
 	tallySignInRequest(clientId: String!, redirectUri: String!): TallySignInRequest!
+}
+
+"""
+A signed assertion for SESLogin, and where to use it.
+"""
+type SesLoginAssertion {
+	"""
+	A short-lived JWT, signed by Tally. POST it to `tokenUrl` as the `assertion` of a
+	`jwt-bearer` token request.
+	"""
+	assertion: String!
+	"""
+	SESLogin's OAuth token endpoint.
+	"""
+	tokenUrl: String!
+	"""
+	SESLogin's GraphQL endpoint, which the token it issues is good for.
+	"""
+	graphqlUrl: String!
+	"""
+	When the assertion stops being accepted, in Unix seconds.
+	"""
+	expiresAt: Int!
 }
 
 type SharedContact {
