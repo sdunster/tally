@@ -6,7 +6,7 @@ jwt_secret = ""
 # From the Cloudflare Turnstile widget whose hostnames include tally.sdunster.com.
 turnstile_secret_key = ""
 
-# tally_review_sign_in   = "appreview@example.com:123456"
+# tally_review_sign_in   = "appreview@tally.sdunster.com:123456"
 # tally_review_notify_to = "you@example.com"
 
 # SESLogin sign-in assertions are audienced to this URL. Empty turns the feature off.
