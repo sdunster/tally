@@ -1,4 +1,5 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import type { SesLoginTarget } from '@/auth/seslogintarget';
 
 // Refresh this long before the token expires, so a request never goes out with one about to lapse.
 const EXPIRY_MARGIN = 60;
@@ -17,13 +18,15 @@ const nowSeconds = () => Date.now() / 1000;
 // A token source for SESLogin's self sign-in API on Tally's own backend. Tally's API signs a short-lived assertion for
 // the signed-in person; SESLogin's token endpoint trades it for an access token that can only sign in and out. The token
 // is kept in memory (there is no refresh token: a new one is simply exchanged for) and must be dropped with the session.
-export function createSesLoginToken(request: GraphQLRequest): SesLoginToken {
+// `target` picks the SESLogin site (a developer option); Prod is left out so an API without the argument still works.
+export function createSesLoginToken(request: GraphQLRequest, target: SesLoginTarget = 'PROD'): SesLoginToken {
   let token: Token | null = null;
   let exchanging: Promise<Token> | null = null;
 
   async function exchange(): Promise<Token> {
     const { sesLoginAssertion: a } = await request<{ sesLoginAssertion: Assertion }>(
-      'mutation TallySesLoginAssertion { sesLoginAssertion { assertion tokenUrl graphqlUrl expiresAt } }',
+      'mutation TallySesLoginAssertion($target: SesLoginTarget) { sesLoginAssertion(target: $target) { assertion tokenUrl graphqlUrl expiresAt } }',
+      target === 'PROD' ? undefined : { target },
     );
     const body = new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',

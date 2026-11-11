@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { SESLOGIN_TARGETS } from '@/auth/seslogintarget';
 import { Avatar } from '@/components/Avatar';
 import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import { openPrivacyPolicy } from '@/legal';
 import { stopSharingForSignOut } from '@/locate/sharer';
 import { badgeLabel } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
+import { Segmented } from '@/tasks/components/Segmented';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
 
@@ -80,10 +82,24 @@ function OfflineData() {
 
 export default function Profile() {
   const c = usePalette();
-  const { user, logout, environment, isDev, environmentPickerEnabled, setEnvironmentPickerEnabled } = useAuth();
+  const {
+    user,
+    logout,
+    environment,
+    devOptions,
+    isSimulator,
+    environmentPickerEnabled,
+    setEnvironmentPickerEnabled,
+    sesLoginTarget,
+    setSesLoginTarget,
+  } = useAuth();
   const { units, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
+
+  // On a SESLogin environment the Sign in tab already talks to the chosen site, so the choice only matters on prod.
+  const showSesLoginTarget = devOptions && environment.id === 'prod';
+  const sesLoginTargets = SESLOGIN_TARGETS.filter((t) => isSimulator || t.value !== 'LOCAL');
 
   // Notifications open in the More tab, among the screens they link to.
   const openNotifications = () => {
@@ -273,17 +289,17 @@ export default function Profile() {
         </Pressable>
       </View>
 
-      {isDev || environmentPickerEnabled ? (
+      {devOptions || environmentPickerEnabled ? (
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: c.textMuted }]}>DEVELOPER</Text>
           <View style={[styles.group, { backgroundColor: c.surface }]}>
-            {isDev ? (
+            {devOptions ? (
               <Pressable
                 onPress={confirmChangeEnvironment}
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.row,
-                  environmentPickerEnabled && [styles.separated, { borderColor: c.border }],
+                  (environmentPickerEnabled || showSesLoginTarget) && [styles.separated, { borderColor: c.border }],
                   { opacity: pressed ? 0.6 : 1 },
                 ]}
               >
@@ -292,6 +308,26 @@ export default function Profile() {
                   {environment.label}
                 </Text>
               </Pressable>
+            ) : null}
+            {showSesLoginTarget ? (
+              <View
+                style={[styles.sesLogin, environmentPickerEnabled && [styles.separated, { borderColor: c.border }]]}
+              >
+                <View style={styles.sesLoginHeader}>
+                  <Text style={[styles.rowLabel, { color: c.text }]}>SESLogin for Sign in</Text>
+                  <Text style={[styles.rowValue, { color: c.textMuted }]} numberOfLines={1}>
+                    {sesLoginTargets.find((t) => t.value === sesLoginTarget)?.label}
+                  </Text>
+                </View>
+                <Segmented
+                  options={sesLoginTargets.map((t) => ({
+                    value: t.value,
+                    label: t.value === 'LOCAL' ? 'Local' : t.label,
+                  }))}
+                  value={sesLoginTarget}
+                  onChange={(target) => void setSesLoginTarget(target)}
+                />
+              </View>
             ) : null}
             {environmentPickerEnabled ? (
               <Pressable
@@ -303,6 +339,12 @@ export default function Profile() {
               </Pressable>
             ) : null}
           </View>
+          {showSesLoginTarget ? (
+            <Text style={[styles.footnote, { color: c.textMuted }]}>
+              Which SESLogin site the Sign in tab uses.
+              {isSimulator ? ' Local is a SESLogin API on localhost:8000.' : ''}
+            </Text>
+          ) : null}
           {environmentPickerEnabled && environment.id !== 'prod' ? (
             <Text style={[styles.footnote, { color: c.textMuted }]}>
               The login screen keeps showing the selector while you’re on {environment.label}, so you can get back to
@@ -338,6 +380,8 @@ const styles = StyleSheet.create({
   group: { borderRadius: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   rowLabel: { fontSize: 16 },
+  sesLogin: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  sesLoginHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowValue: { fontSize: 16, flexShrink: 1 },
   statValue: { marginLeft: 16 },
   separated: { borderBottomWidth: StyleSheet.hairlineWidth },

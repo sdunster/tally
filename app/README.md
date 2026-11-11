@@ -36,7 +36,7 @@ npm install
 npx expo run:ios      # build and run a development build in the iOS simulator (needs Xcode)
 ```
 
-Tally uses native modules (secure storage, native tabs) and a custom `tally://` URL scheme for the OAuth redirect, so use a development build, not Expo Go. You can also build in the cloud with `npx eas-cli@latest build --profile development --platform ios`.
+Tally uses native modules (secure storage, native tabs) and a custom `tally://` URL scheme for the OAuth redirect, so use a development build, not Expo Go. `expo-device` is native too, so a build from before it was added needs rebuilding. You can also build in the cloud with `npx eas-cli@latest build --profile development --platform ios`.
 
 ### Signing in
 
@@ -57,12 +57,14 @@ On the SESLogin environments the same page lives on SESLogin's site and signs pe
 
 ### Environments
 
-Tally signs in to its own API (`tally.sdunster.com`, in `api/`) unless you're a developer. A user with **Dev** set (`isDev`) sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, or the old SESLogin backend (`seslogin.com`, `preprod.seslogin.com`, `qa.seslogin.com` or `test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
+Tally signs in to its own API (`tally.sdunster.com`, in `api/`) unless you're a developer. A user with **Dev** set (`isDev`), or anyone on a simulator or emulator, sees **Change Environment** under Developer in Profile. It explains that they'll be logged out, then turns on an **Environment** picker on the sign-in screen: Prod, or the old SESLogin backend (`seslogin.com`, `preprod.seslogin.com`, `qa.seslogin.com` or `test.seslogin.com`). The issuer, the GraphQL API and the sync feed all follow it (`src/auth/environment.ts`).
 
 - **How Tally knows:** after each sign-in it asks `tallyViewer { isDev }`, separately from the person's name, so an older SESLogin site without the field doesn't break sign-in (the last answer is kept).
 - **Choosing:** the picker only shows while signed out, because a session belongs to one site. Once turned on it stays on, across sign-outs, until **Hide environment selector at login** in Profile turns it off. Signing out already deletes everything synced from the old site.
 - **Persisting:** the environment, the dev flag and the picker setting (`tally.environment`, `tally.environment.dev` and `tally.environment.picker` in the keychain, or `localStorage` on web) are kept apart from the session, so they survive signing out and in. Anyone on an environment other than prod sees the picker even with it turned off, so they can always get back.
 - **Seeing it:** Profile shows the site under the version number when it isn't prod.
+- **Simulators:** every developer option is on in an iOS simulator or Android emulator, even signed out and with no dev flag: Profile's Developer section and the sign-in screen's picker (`isSimulator` in `src/auth/simulator.ts`, which is `!Device.isDevice` from `expo-device`; on web `isDevice` is always true, so the browser doesn't count).
+- **SESLogin for Sign in:** on prod, Sign in gets its token from a SESLogin site through Tally's API (see [Sign in and out](#sign-in-and-out)). Developer options in Profile choose which: **Prod** (the default; sent as no `target`, so an API without the argument still works), **Preprod**, **QA** or **Test** (`preprod.`, `qa.` and `test.seslogin.com`), or **Local**, only on simulators, a SESLogin API run with `make dev` at `http://localhost:8000` (its web UI is on :5173, but the token exchange and GraphQL are on :8000). It shows only on prod, since the SESLogin environments already use their own site, and it is remembered (`tally.seslogin.target`) across sign-outs. A stored Local on a real device counts as Prod. Changing it drops the cached token, units and status. On an Android emulator `localhost` is the emulator itself, so run `adb reverse tcp:8000 tcp:8000`; the host stays `localhost` because SESLogin works out the token's audience from it.
 
 `EXPO_PUBLIC_GRAPHQL_URL` overrides the GraphQL URL, for an API running locally (`make dev` in the repo root serves it at `http://localhost:8000/graphql`).
 

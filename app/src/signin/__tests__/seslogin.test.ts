@@ -1,3 +1,5 @@
+import { resolveSesLoginTarget } from '@/auth/seslogintarget';
+
 import { createSesLoginToken } from '../seslogin';
 
 const assertion = {
@@ -35,6 +37,17 @@ describe('SESLogin token source', () => {
     expect(request.mock.calls[0][0]).toContain('sesLoginAssertion');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(source.graphqlUrl()).toBe('https://seslogin.test/graphql');
+  });
+
+  it('leaves the target out for Prod', async () => {
+    await createSesLoginToken(request as never).getAccessToken();
+    expect(request.mock.calls[0][1]).toBeUndefined();
+    expect(request.mock.calls[0][0]).toContain('$target: SesLoginTarget');
+  });
+
+  it('sends the chosen target', async () => {
+    await createSesLoginToken(request as never, 'PREPROD').getAccessToken();
+    expect(request.mock.calls[0][1]).toEqual({ target: 'PREPROD' });
   });
 
   it('exchanges again within a minute of expiry', async () => {
@@ -100,5 +113,21 @@ describe('SESLogin token source', () => {
     const source = createSesLoginToken(request as never);
     await expect(source.getAccessToken()).rejects.toThrow();
     expect(await source.getAccessToken()).toBe('tok');
+  });
+});
+
+describe('resolveSesLoginTarget', () => {
+  it('defaults to Prod', () => {
+    expect(resolveSesLoginTarget(null, true)).toBe('PROD');
+    expect(resolveSesLoginTarget('nonsense', false)).toBe('PROD');
+  });
+
+  it('keeps a stored site', () => {
+    expect(resolveSesLoginTarget('QA', false)).toBe('QA');
+  });
+
+  it('allows Local only on a simulator', () => {
+    expect(resolveSesLoginTarget('LOCAL', true)).toBe('LOCAL');
+    expect(resolveSesLoginTarget('LOCAL', false)).toBe('PROD');
   });
 });

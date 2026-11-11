@@ -28,6 +28,8 @@ import {
   savePickerEnabled,
   type Environment,
 } from './environment';
+import { loadSesLoginTarget, saveSesLoginTarget, type SesLoginTarget } from './seslogintarget';
+import { isSimulator } from './simulator';
 import { deleteItem, getItem, setItem } from './storage';
 import type { User } from './user';
 
@@ -52,10 +54,17 @@ type AuthContextValue = {
   environment: Environment;
   setEnvironment: (environment: Environment) => Promise<void>;
   // Whether the sign-in screen offers other environments: once a developer has turned the
-  // picker on, and to anyone still on one, so they can get back to prod.
+  // picker on, always on a simulator, and to anyone still on one, so they can get back to prod.
   canPickEnvironment: boolean;
   // Whether the last person to sign in is a developer (`isDev`).
   isDev: boolean;
+  // Whether developer options show: for developers, and always on a simulator or emulator.
+  devOptions: boolean;
+  isSimulator: boolean;
+  // Which SESLogin site the Sign in tab uses on prod. Always PROD on a real device unless chosen otherwise, since Local
+  // only works on a simulator.
+  sesLoginTarget: SesLoginTarget;
+  setSesLoginTarget: (target: SesLoginTarget) => Promise<void>;
   // Whether the picker has been turned on from Profile. It stays on, across sign-outs,
   // until turned off again.
   environmentPickerEnabled: boolean;
@@ -214,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [environment, setEnvironmentState] = useState<Environment | null>(null);
   const [isDev, setIsDev] = useState(false);
   const [pickerEnabled, setPickerEnabled] = useState(false);
+  const [sesLoginTarget, setSesLoginTargetState] = useState<SesLoginTarget>('PROD');
   const [onboarding, setOnboarding] = useState<OnboardingInstance[]>([]);
   // Mirrors of the state above for getAccessToken, which must see the latest values
   // (even from children's effects in the same commit) without changing identity.
@@ -236,6 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setEnvironmentState(restoredEnvironment.environment);
       setIsDev(restoredEnvironment.isDev);
       setPickerEnabled(restoredEnvironment.pickerEnabled);
+      setSesLoginTargetState(await loadSesLoginTarget(isSimulator));
       try {
         const [rawTokens, rawUser] = await Promise.all([getItem(TOKENS_KEY), getItem(USER_KEY)]);
         if (!rawTokens || !rawUser) {
@@ -343,6 +354,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await savePickerEnabled(enabled);
   }, []);
 
+  const setSesLoginTarget = useCallback(async (target: SesLoginTarget) => {
+    setSesLoginTargetState(target);
+    await saveSesLoginTarget(target);
+  }, []);
+
   const getAccessToken = useCallback(
     async (forceRefresh = false) => {
       const current = tokensRef.current;
@@ -391,8 +407,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       environment: environment ?? currentEnvironment(),
       setEnvironment,
-      canPickEnvironment: pickerEnabled || (environment != null && environment.id !== 'prod'),
+      canPickEnvironment: pickerEnabled || isSimulator || (environment != null && environment.id !== 'prod'),
       isDev,
+      devOptions: isDev || isSimulator,
+      isSimulator,
+      sesLoginTarget,
+      setSesLoginTarget,
       environmentPickerEnabled: pickerEnabled,
       setEnvironmentPickerEnabled,
       getAccessToken,
@@ -409,6 +429,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       environment,
       setEnvironment,
       isDev,
+      sesLoginTarget,
+      setSesLoginTarget,
       pickerEnabled,
       setEnvironmentPickerEnabled,
       getAccessToken,
