@@ -18,16 +18,21 @@ const nowSeconds = () => Date.now() / 1000;
 // A token source for SESLogin's self sign-in API on Tally's own backend. Tally's API signs a short-lived assertion for
 // the signed-in person; SESLogin's token endpoint trades it for an access token that can only sign in and out. The token
 // is kept in memory (there is no refresh token: a new one is simply exchanged for) and must be dropped with the session.
-// `target` picks the SESLogin site (a developer option); Prod is left out so an API without the argument still works.
+// `target` picks the SESLogin site (a developer option). Prod's query doesn't mention it at all, so an API without the
+// argument still works: naming the `SesLoginTarget` type fails validation there even with no variables.
+const ASSERTION = 'assertion tokenUrl graphqlUrl expiresAt';
+const PROD_QUERY = `mutation TallySesLoginAssertion { sesLoginAssertion { ${ASSERTION} } }`;
+const TARGET_QUERY = `mutation TallySesLoginAssertionFor($target: SesLoginTarget!) { sesLoginAssertion(target: $target) { ${ASSERTION} } }`;
+
 export function createSesLoginToken(request: GraphQLRequest, target: SesLoginTarget = 'PROD'): SesLoginToken {
   let token: Token | null = null;
   let exchanging: Promise<Token> | null = null;
 
   async function exchange(): Promise<Token> {
-    const { sesLoginAssertion: a } = await request<{ sesLoginAssertion: Assertion }>(
-      'mutation TallySesLoginAssertion($target: SesLoginTarget) { sesLoginAssertion(target: $target) { assertion tokenUrl graphqlUrl expiresAt } }',
-      target === 'PROD' ? undefined : { target },
-    );
+    const { sesLoginAssertion: a } =
+      target === 'PROD'
+        ? await request<{ sesLoginAssertion: Assertion }>(PROD_QUERY)
+        : await request<{ sesLoginAssertion: Assertion }>(TARGET_QUERY, { target });
     const body = new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion: a.assertion,
