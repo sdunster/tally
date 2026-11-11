@@ -5,7 +5,11 @@
 //! redeemed straight for an OAuth authorization code ([`complete`]). Or it takes a
 //! passkey instead ([`complete_with_passkey`]). An email signs in as the enabled user
 //! with that email, and a passkey as the enabled user it is bound to. Nobody else is sent
-//! a code, except through an invite link ([`crate::invites`]), which makes the account.
+//! a code, except through an invite link ([`crate::invites`]), which makes the account,
+//! and an email at a domain an instance accepts ([`crate::signup`]): that gets a code
+//! whether or not it has an account, so the page can't be used to learn which emails
+//! exist, and redeeming the code makes the account. A disabled user is never re-created
+//! or re-enabled.
 //!
 //! The token spans every instance the user has access to. Signing in with a code can
 //! end in an offer to save a passkey ([`redeem`]): the page is given a sign-in ticket
@@ -157,14 +161,50 @@ fn code_hash(code: &str) -> String {
     hex::encode(Sha256::digest(code.trim().as_bytes()))
 }
 
-/// Email a sign-in code to `email` if [`identify`] finds someone. Says nothing either
-/// way, so it can't be used to test which emails can sign in.
+/// Whether `email` may be sent a code: it signs in as an enabled user ([`identify`]), or
+/// has no account but is at a domain an instance accepts ([`crate::signup`]). A user who
+/// exists but is disabled never qualifies, whatever their domain.
+async fn can_be_sent_code<H: db::Handler>(db: &H, email: &str) -> Result<bool> {
+    if db.get_user_id_by_email(email).await?.is_some() {
+        return Ok(identify(db, email).await?.is_some());
+    }
+    Ok(!crate::signup::eligible_instances(db, email)
+        .await?
+        .is_empty())
+}
+
+/// Email a sign-in code to `email` if [`can_be_sent_code`]. Says nothing either way, so
+/// it can't be used to test which emails can sign in.
 pub async fn send_code<A: HasDb + HasMail>(app: &A, email: &str) -> Result<()> {
-    if identify(app.db(), email).await?.is_none() {
+    if !can_be_sent_code(app.db(), email).await? {
         info!(email = %db::email_key(email), "tally sign-in: no one to send a code to");
         return Ok(());
     }
     deliver_code(app, email).await
+}
+
+/// The user with `email`, creating them if there is none. Two requests may race to create
+/// the same user; the loser takes the winner's. The user may be disabled: the caller
+/// checks.
+pub async fn find_or_create_user<H: db::Handler>(db: &H, email: &str) -> Result<db::User> {
+    let id = match db.get_user_id_by_email(email).await? {
+        Some(id) => id,
+        None => match db.create_user(email, false).await {
+            Ok(user) => return Ok(user),
+            // Lost a race with another request for the same email.
+            Err(db::Error::Conflict(_)) => db
+                .get_user_id_by_email(email)
+                .await?
+                .ok_or_else(|| anyhow!("User for {email} not found after conflict"))?,
+            Err(e) => return Err(e.into()),
+        },
+    };
+    db.get_users(&[&id])
+        .await?
+        .into_iter()
+        .next()
+        .flatten()
+        .ok_or_else(|| anyhow!("User {id} not found"))
 }
 
 /// Email a code to `email` unless one was sent in the last [`RESEND_AFTER_S`]. A new
@@ -250,6 +290,19 @@ pub async fn redeem_code<H: db::Handler>(
 ) -> Result<Option<Identity>> {
     if !check_code(db, email, code).await? {
         return Ok(None);
+    }
+    // A first sign-in from an email at an accepted domain makes the account. A user who
+    // exists, even a disabled one, is never created again.
+    if db.get_user_id_by_email(email).await?.is_none()
+        && !crate::signup::eligible_instances(db, email)
+            .await?
+            .is_empty()
+    {
+        let user = find_or_create_user(db, email).await?;
+        info!(
+            email = %db::email_key(email), user_id = %user.id,
+            "tally sign-in: made an account for an email at an accepted domain"
+        );
     }
     let identity = identify(db, email).await?;
     if identity.is_none() {

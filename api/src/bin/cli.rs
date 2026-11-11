@@ -31,6 +31,15 @@ enum Command {
         instance_id: String,
         features: Vec<String>,
     },
+    /// Set the email domains whose owners may sign up to an instance without an invite
+    /// (e.g. ses.nsw.gov.au). With none, turns sign-up off.
+    SetInstanceSignupDomains {
+        instance_id: String,
+        domains: Vec<String>,
+    },
+    /// Set what the web join page tells someone who scans a unit's join code without the
+    /// app. An empty text clears it.
+    SetInstanceJoinInstructions { instance_id: String, text: String },
     /// Create a location. Its first Admin is invited through GraphQL (`createLocation`)
     /// or added by `add-member`.
     CreateLocation { instance_id: String, name: String },
@@ -85,6 +94,31 @@ async fn main() -> Result<()> {
             db.set_instance_features(&instance_id, &features).await?;
             println!("{instance_id}: {features:?}");
         }
+        Command::SetInstanceSignupDomains {
+            instance_id,
+            domains,
+        } => {
+            let domains = domains
+                .iter()
+                .map(|d| d.trim().to_lowercase())
+                .filter(|d| !d.is_empty())
+                .collect::<std::collections::BTreeSet<_>>();
+            if let Some(bad) = domains.iter().find(|d| d.contains('@') || d.contains(' ')) {
+                return Err(anyhow!("{bad} is not a domain; give it without the @"));
+            }
+            db.set_instance_signup_domains(&instance_id, &domains)
+                .await?;
+            println!("{instance_id}: {domains:?}");
+        }
+        Command::SetInstanceJoinInstructions { instance_id, text } => {
+            let text = text.trim();
+            db.set_instance_join_instructions(&instance_id, Some(text).filter(|t| !t.is_empty()))
+                .await?;
+            println!(
+                "{instance_id}: {}",
+                if text.is_empty() { "cleared" } else { text }
+            );
+        }
         Command::CreateLocation { instance_id, name } => {
             db.get_instances(std::slice::from_ref(&instance_id))
                 .await?
@@ -92,7 +126,10 @@ async fn main() -> Result<()> {
                 .flatten()
                 .next()
                 .ok_or_else(|| anyhow!("No instance {instance_id}"))?;
-            println!("{}", db.create_location(&instance_id, &name).await?.id);
+            println!(
+                "{}",
+                db.create_location(&instance_id, &name, None).await?.id
+            );
         }
         Command::MakeSuper { email } => {
             let id = match db.get_user_id_by_email(&email).await? {
@@ -126,10 +163,8 @@ async fn main() -> Result<()> {
                 None => db.create_user(&email, false).await?.id,
             };
             let existing = db
-                .list_persons_for_user(&user_id)
-                .await?
-                .into_iter()
-                .find(|p| p.instance_id == location.instance_id);
+                .get_person_for_user_in_instance(&user_id, &location.instance_id)
+                .await?;
             let person = match existing {
                 Some(person) => person,
                 None => {

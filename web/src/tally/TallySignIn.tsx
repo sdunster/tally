@@ -505,8 +505,8 @@ export default function TallySignIn() {
             )}
             <form onSubmit={handleSendCode}>
               <PanelIntro>
-                Enter the email address you were invited with to receive a login
-                code.
+                Enter your NSW SES email address, or the one you were invited
+                with, to receive a login code.
               </PanelIntro>
               <TextInput
                 type="email"
@@ -645,8 +645,9 @@ export default function TallySignIn() {
               </Button>
             </div>
             <Muted className="mt-4">
-              No code? Check the address, or ask an administrator of your unit
-              which email you were invited with.
+              No code? Check the address. If you were invited by email, use the
+              address the invitation went to; ask an administrator of your unit
+              if you're not sure which.
             </Muted>
           </form>
         )}

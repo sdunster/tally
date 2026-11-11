@@ -45,11 +45,8 @@ async fn existing_person<H: db::Handler>(
     let Some(user_id) = db.get_user_id_by_email(email).await? else {
         return Ok(None);
     };
-    Ok(db
-        .list_persons_for_user(&user_id)
-        .await?
-        .into_iter()
-        .find(|p| p.instance_id == instance_id))
+    db.get_person_for_user_in_instance(&user_id, instance_id)
+        .await
 }
 
 /// Create the invite and email its link. `invited_by` is `None` for a super user or the
@@ -138,46 +135,26 @@ pub async fn send_code<A: HasDb + HasMail>(app: &A, token: &str) -> Result<()> {
     crate::tally_sign_in::deliver_code(app, &invite.email).await
 }
 
-/// The user with `email`, creating them if this is their first invite.
-async fn find_or_create_user<H: db::Handler>(db: &H, email: &str) -> Result<db::User> {
-    let id = match db.get_user_id_by_email(email).await? {
-        Some(id) => id,
-        None => match db.create_user(email, false).await {
-            Ok(user) => return Ok(user),
-            // Lost a race with another accept for the same email.
-            Err(db::Error::Conflict(_)) => db
-                .get_user_id_by_email(email)
-                .await?
-                .ok_or_else(|| anyhow!("User for {email} not found after conflict"))?,
-            Err(e) => return Err(e.into()),
-        },
-    };
-    db.get_users(&[&id])
-        .await?
-        .into_iter()
-        .next()
-        .flatten()
-        .ok_or_else(|| anyhow!("User {id} not found"))
-}
-
 /// The user's person in the instance, creating it if `name` is given.
-async fn find_or_create_person<H: db::Handler>(
+pub(crate) async fn find_or_create_person<H: db::Handler>(
     db: &H,
     user: &db::User,
     instance_id: &str,
     name: Option<&str>,
 ) -> Result<db::Person> {
-    let existing =
-        |persons: Vec<db::Person>| persons.into_iter().find(|p| p.instance_id == instance_id);
-    if let Some(person) = existing(db.list_persons_for_user(&user.id).await?) {
+    if let Some(person) = db
+        .get_person_for_user_in_instance(&user.id, instance_id)
+        .await?
+    {
         return Ok(person);
     }
     let name = validate_name(name.unwrap_or("")).map_err(ApiError::bad_request)?;
     match db.create_person(&user.id, instance_id, &name).await {
         Ok(person) => Ok(person),
-        // Lost a race with another accept by the same user. The index behind the list
-        // above is eventually consistent, so a person just made may not show yet.
-        Err(db::Error::Conflict(_)) => existing(db.list_persons_for_user(&user.id).await?)
+        // Lost a race with another accept by the same user.
+        Err(db::Error::Conflict(_)) => db
+            .get_person_for_user_in_instance(&user.id, instance_id)
+            .await?
             .ok_or_else(|| anyhow!("Person for user {} not found after conflict", user.id)),
         Err(e) => Err(e.into()),
     }
@@ -200,7 +177,7 @@ pub async fn accept<H: db::Handler>(
     if !crate::tally_sign_in::check_code(db, &invite.email, code).await? {
         return Err(ApiError::bad_request("That code is wrong or has expired").into());
     }
-    let user = find_or_create_user(db, &invite.email).await?;
+    let user = crate::tally_sign_in::find_or_create_user(db, &invite.email).await?;
     if !user.enabled {
         return Err(invalid_link().into());
     }

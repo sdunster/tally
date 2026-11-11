@@ -513,10 +513,67 @@ enum InstanceFeature {
 	CONTACT_SYNC
 }
 
+"""
+A unit of an instance, as someone choosing one to join sees it. It says nothing of who
+belongs.
+"""
+type InstanceLocation {
+	id: ID!
+	name: String!
+	"""
+	Whether the caller already belongs to it.
+	"""
+	viewerIsMember: Boolean!
+	"""
+	Whether the caller has a join request waiting there.
+	"""
+	viewerHasRequested: Boolean!
+}
+
+"""
+What a unit's join code is for, shown before joining with it.
+"""
+type JoinCodePreview {
+	locationName: String!
+	instanceName: String!
+	"""
+	The instance's instructions for signing in, if it set any.
+	"""
+	joinInstructions: String
+	"""
+	When the code stops working, in Unix seconds.
+	"""
+	expiresAt: Int!
+}
+
+"""
+Someone waiting for a unit's Admins to let them in.
+"""
+type JoinRequest {
+	personId: ID!
+	name: String!
+	email: String!
+	createdAt: Int!
+}
+
 type Location {
 	id: ID!
 	name: String!
 	instanceId: ID!
+}
+
+"""
+A new join code for a unit, to show as a QR code.
+"""
+type LocationJoinCode {
+	"""
+	The link the QR code holds: opened in Tally it joins the unit at once.
+	"""
+	url: String!
+	"""
+	When the code stops working, in Unix seconds. Ask for another before then.
+	"""
+	expiresAt: Int!
 }
 
 """
@@ -837,6 +894,48 @@ type MutationRoot {
 	invite's `needsName` is true. Returns the location's name. Needs no sign-in.
 	"""
 	acceptTallyInvite(token: String!, code: String!, name: String): String!
+	"""
+	Make the caller's person in an instance, with the name they give. Only for an email
+	the instance accepts for sign-up; someone who already has a person there gets it
+	back, not renamed.
+	"""
+	createMyPerson(instanceId: ID!, name: String!): Person!
+	"""
+	Create a unit in an instance the caller has a person in, and become its Admin. At
+	most 3 a day per person. Names needn't be unique.
+	"""
+	createMyLocation(instanceId: ID!, name: String!): TallyLocation!
+	"""
+	Ask to join a unit, which tells its Admins. The caller needs a person in the unit's
+	instance. Asking again returns the request already waiting.
+	"""
+	requestToJoinLocation(locationId: ID!): MyJoinRequest!
+	"""
+	Withdraw the caller's own request to join a unit. Returns the unit's ID.
+	"""
+	cancelJoinRequest(locationId: ID!): ID!
+	"""
+	Let someone who asked to join in, as a Member, and tell them. Admins only. Returns
+	the person's ID.
+	"""
+	approveJoinRequest(locationId: ID!, personId: ID!): ID!
+	"""
+	Turn down a request to join, without telling the person. Admins only. Returns the
+	person's ID.
+	"""
+	declineJoinRequest(locationId: ID!, personId: ID!): ID!
+	"""
+	Make a join code for a unit, for its Admin's screen to show as a QR code. It works
+	for 30 minutes, so ask for a fresh one before it runs out; any number may be live
+	at once. Admins only.
+	"""
+	createLocationJoinCode(locationId: ID!): LocationJoinCode!
+	"""
+	Join the unit a live join code is for, as a Member, with no approval. The caller
+	needs a person in the unit's instance. A unit they already belong to is returned
+	as it is.
+	"""
+	joinLocationWithCode(token: String!): TallyLocation!
 	"""
 	Change someone's role at a location. Admins only.
 	"""
@@ -1297,6 +1396,15 @@ type MutationRoot {
 	beginPasskeyLogin: PasskeyChallenge!
 }
 
+"""
+A request to join a unit that the caller made and is still waiting on.
+"""
+type MyJoinRequest {
+	locationId: ID!
+	locationName: String!
+	createdAt: Int!
+}
+
 type Note {
 	id: ID!
 	"""
@@ -1566,6 +1674,17 @@ type QueryRoot {
 	"""
 	tallyInvite(token: String!): TallyInvite
 	"""
+	What a unit's join code is for, shown before joining with it. Null for a code that
+	is unknown or has expired. Open to anyone holding the code, signed in or not: it
+	is what the web page behind a scanned QR code shows.
+	"""
+	locationJoinCode(token: String!): JoinCodePreview
+	"""
+	The units of an instance, by name, for choosing one to ask to join. The caller
+	needs a person in the instance. It lists no one's members.
+	"""
+	instanceLocations(instanceId: ID!): [InstanceLocation!]!
+	"""
 	The member signed in to Tally, and the units they can use there. Tally members
 	only; see `graphql::tally`.
 	"""
@@ -1750,6 +1869,11 @@ type TallyInstance {
 	only when listed.
 	"""
 	features: [InstanceFeature!]!
+	"""
+	What to tell someone who scans a unit's join code without the app: how to sign in
+	to this organisation. Null when none was set.
+	"""
+	joinInstructions: String
 }
 
 """
@@ -1778,6 +1902,10 @@ type TallyLocation {
 	Everyone who belongs to the unit, by name.
 	"""
 	members: [LocationMemberEntry!]!
+	"""
+	People waiting for an Admin to let them in, oldest first. Admins only.
+	"""
+	joinRequests: [JoinRequest!]!
 	"""
 	Invitations not yet accepted. Admins only.
 	"""
@@ -1885,6 +2013,23 @@ type TallyLocation {
 	sharedContacts: [SharedContact!]!
 }
 
+type TallyOnboarding {
+	"""
+	The instance: one the user's email is accepted at, or where they already have a
+	person.
+	"""
+	instance: TallyInstance!
+	"""
+	The user's person in the instance. Null means they must give a name first
+	(`createMyPerson`).
+	"""
+	person: Person
+	"""
+	The requests to join units in this instance the user is waiting on, oldest first.
+	"""
+	joinRequests: [MyJoinRequest!]!
+}
+
 """
 A passkey that signs the member in to Tally. Never carries key material.
 """
@@ -1960,11 +2105,12 @@ type TallySignInStep {
 
 type TallyViewer {
 	"""
-	The person the user is in the chosen instance; null if they belong nowhere.
+	The person the user is in the chosen instance; null if they have none there yet
+	(see `onboarding`).
 	"""
 	member: Person
 	"""
-	The person's name; empty if they belong nowhere.
+	The person's name; empty if they have no person yet.
 	"""
 	name: String!
 	"""
@@ -1988,7 +2134,7 @@ type TallyViewer {
 	"""
 	isDev: Boolean!
 	"""
-	The chosen instance, with its features; null if the user belongs nowhere.
+	The chosen instance, with its features; null if the user has no person yet.
 	"""
 	instance: TallyInstance
 	"""
@@ -1996,6 +2142,13 @@ type TallyViewer {
 	this when there is more than one.
 	"""
 	instances: [TallyInstance!]!
+	"""
+	The instances the user may start in or has a person in, by name, with how far they
+	have got: no person yet (they need to give a name), then the units they have asked
+	to join. For a user with no units to create, request or scan their way into one.
+	Empty for an email that no instance accepts and a user with no person.
+	"""
+	onboarding: [TallyOnboarding!]!
 	"""
 	Every unit the user can use, in every instance, by name. A location's `instanceId`
 	says which instance it is in.

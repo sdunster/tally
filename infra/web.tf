@@ -206,9 +206,12 @@ resource "aws_cloudfront_distribution" "web" {
   }
 
   # The OAuth authorization server. API_BASE_URL on the Lambda must name this
-  # host, since CloudFront doesn't forward Host.
+  # host, since CloudFront doesn't forward Host. The app's universal-link files are here
+  # too: the API builds them (APPLE_APP_IDS, ANDROID_APP_CERT_SHA256), and they must
+  # not reach the SPA fallback or S3, which would serve the extensionless one with the
+  # wrong content type.
   dynamic "ordered_cache_behavior" {
-    for_each = ["/oauth/*", "/.well-known/oauth-*"]
+    for_each = ["/oauth/*", "/.well-known/oauth-*", "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"]
     content {
       path_pattern               = ordered_cache_behavior.value
       target_origin_id           = "api-lambda"

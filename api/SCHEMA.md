@@ -17,9 +17,11 @@ A user has at most one person per instance, and a person belongs to locations on
 
 ### `instance`
 
-`id` (PK), `name`, `features`, `created_at`, `updated_at`. NSW SES has the fixed ID `nsw-ses` (`cli seed-nsw-ses`).
+`id` (PK), `name`, `features`, `signup_email_domains`, `join_instructions`, `created_at`, `updated_at`. NSW SES has the fixed ID `nsw-ses` (`cli seed-nsw-ses`).
 
 `features` is a list of the optional parts of Tally the instance turns on: `SIGN_IN`, `WIFI` and `CONTACT_SYNC`. Absent means none, which is how a new instance starts. Set with `setInstanceFeatures` or `cli set-instance-features`. Names the API doesn't know are ignored when read.
+
+`signup_email_domains` is a list of lowercased email domains whose owners may sign in and make a person here without an invite (`src/signup.rs`). A domain matches only exactly, so `x.ses.nsw.gov.au` doesn't match `ses.nsw.gov.au`. Absent means none. Set with `cli set-instance-signup-domains`. `join_instructions` is the text the web join page shows (`TallyInstance.joinInstructions`); absent shows a generic line. Set with `cli set-instance-join-instructions`.
 
 ### `user`
 
@@ -35,13 +37,13 @@ A user within an instance: the name they entered, and later any other contact de
 
 `id` (PK), `user_id` (GSI `user_id-index`), `instance_id`, `name`, `created_at`, `updated_at`, `deleted`.
 
-Rows with an `id` of `user_instance#<user_id>#<instance_id>` reserve the user's one person in that instance, as the `email#` rows do.
+Rows with an `id` of `user_instance#<user_id>#<instance_id>` reserve the user's one person in that instance, as the `email#` rows do. They also hold that person's `person_id` (older ones don't), and are read consistently by `get_person_for_user_in_instance`: a person with no unit isn't in anyone's memberships, and the `user_id-index` can lag a person made a moment ago.
 
 ### `location`
 
 A unit: a name typed in by a person, and its settings.
 
-`id` (PK), `instance_id` (GSI `instance_id-index`), `name`, `enabled`, `created_at`, `updated_at`, and `sop_note_*`, the note linked as the unit's SOP for each Tally screen.
+`id` (PK), `instance_id` (GSI `instance_id-index`), `name`, `enabled`, `created_by_person_id` (only for a unit someone made with `createMyLocation`, which limits them to three a day), `created_at`, `updated_at`, and `sop_note_*`, the note linked as the unit's SOP for each Tally screen.
 
 ### `location_member`
 
@@ -54,6 +56,18 @@ Who belongs to a location. `user_id` and `instance_id` are copied from the perso
 An emailed invitation. `id` is the SHA-256 of the token in the link, so the token is never stored. See `src/invites.rs`.
 
 `id` (PK), `location_id` (GSI `location_id-index`), `instance_id`, `email`, `email_key` (GSI `email_key-index`), `role`, `invited_by_person_id`, `created_at`, `expires_at` (TTL).
+
+### `location_join_code`
+
+A join code, shown by a unit's Admin as a QR code. Anyone with a person in the unit's instance who holds it joins as a Member. `id` is the SHA-256 of the token in the link, so the token is never stored. Each lasts 30 minutes and many can be live at once. See `src/join.rs`.
+
+`id` (PK), `location_id` (GSI `location_id-index`), `instance_id`, `created_by_person_id`, `created_at`, `expires_at` (TTL). The TTL lags, so readers check `expires_at` too.
+
+### `location_join_request`
+
+Someone's request to join a location, until an Admin approves or declines it, or they cancel. `user_id` and `instance_id` are copied from the person, as in `location_member`.
+
+`location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `created_at`.
 
 ## Sign-in state
 

@@ -37,6 +37,18 @@ locals {
       ]
       ttl = "expires_at"
     }
+    location_join_code = {
+      hash  = "id"
+      attrs = { id = "S", location_id = "S" }
+      gsis  = [{ name = "location_id-index", hash = "location_id" }]
+      ttl   = "expires_at"
+    }
+    location_join_request = {
+      hash  = "location_id"
+      range = "person_id"
+      attrs = { location_id = "S", person_id = "S", user_id = "S" }
+      gsis  = [{ name = "user_id-index", hash = "user_id", range = "location_id" }]
+    }
     oauth_grant = {
       hash  = "id"
       attrs = { id = "S", user_id = "S" }

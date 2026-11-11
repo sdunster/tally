@@ -117,3 +117,21 @@ describe('appendPage', () => {
     expect(appendPage([n('a'), n('b')], [n('b'), n('c')]).map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('notificationRoute for join requests', () => {
+  it('opens the Members screen for a unit’s admins', () => {
+    expect(notificationRoute({ targetType: 'location_members', targetId: 'kiama' })).toEqual({
+      pathname: '/profile/members',
+      params: { locationId: 'kiama' },
+    });
+  });
+  it('opens the unit when someone is let in', () => {
+    expect(notificationRoute({ targetType: 'location', targetId: 'kiama' })).toEqual({
+      pathname: '/profile/unit-sop',
+      params: { locationId: 'kiama' },
+    });
+  });
+  it('knows the members source', () => {
+    expect(sourceStyle('members').label).toBe('Members');
+  });
+});

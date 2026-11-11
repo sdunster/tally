@@ -143,6 +143,26 @@ const TABLES: &[Table] = &[
         ttl: Some("expires_at"),
     },
     Table {
+        name: "location_join_code",
+        hash: "id",
+        range: None,
+        attrs: &[Attr("id", S), Attr("location_id", S)],
+        gsis: &[all("location_id-index", "location_id", None)],
+        ttl: Some("expires_at"),
+    },
+    Table {
+        name: "location_join_request",
+        hash: "location_id",
+        range: Some("person_id"),
+        attrs: &[
+            Attr("location_id", S),
+            Attr("person_id", S),
+            Attr("user_id", S),
+        ],
+        gsis: &[all("user_id-index", "user_id", Some("location_id"))],
+        ttl: None,
+    },
+    Table {
         name: "oauth_grant",
         hash: "id",
         range: None,

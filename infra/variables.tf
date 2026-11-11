@@ -52,3 +52,15 @@ variable "tally_review_notify_to" {
   type        = string
   default     = ""
 }
+
+variable "apple_app_ids" {
+  description = "The iOS app's ID, `<Apple Team ID>.com.sdunster.tally`, comma-separated if there are several. Served in /.well-known/apple-app-site-association so join links open the app. Empty serves nothing (404)."
+  type        = string
+  default     = ""
+}
+
+variable "android_app_cert_sha256" {
+  description = "SHA-256 fingerprint(s) of the Android app's signing certificate, comma-separated, as `AA:BB:...`. Served in /.well-known/assetlinks.json so join links open the app. Empty serves nothing (404)."
+  type        = string
+  default     = ""
+}

@@ -6,8 +6,8 @@ export default function TallyPrivacy() {
       <Para>
         Tally is an app for emergency service volunteers to run their unit:
         tasks, notes, equipment, reservations, a calendar, meetings, a shared
-        map and more. This policy explains what Tally collects, why, who can
-        see it and what you can do about it. It covers the Tally app and this
+        map and more. This policy explains what Tally collects, why, who can see
+        it and what you can do about it. It covers the Tally app and this
         website, tally.sdunster.com.
       </Para>
       <Para>
@@ -19,20 +19,22 @@ export default function TallyPrivacy() {
 
       <Heading>Your account</Heading>
       <Para>
-        You can only join Tally by invitation from an administrator of a unit.
-        To create and run your account Tally keeps:
+        You can join Tally with an NSW SES email address (ses.nsw.gov.au,
+        one.ses.nsw.gov.au or member.ses.nsw.gov.au), or by invitation from an
+        administrator of a unit. To create and run your account Tally keeps:
       </Para>
       <List>
         <li>Your email address, which you sign in with.</li>
         <li>The name you enter when you join.</li>
         <li>
-          The units you belong to and your role in each (Admin or Member), and
-          who invited you.
+          The units you belong to and your role in each (Admin or Member), who
+          invited you, and any requests you have made to join a unit while they
+          wait for an administrator.
         </li>
         <li>
-          Your passkeys, if you save any. Tally stores only the passkey's
-          public key and when it was added and last used; the private key never
-          leaves your device or password manager.
+          Your passkeys, if you save any. Tally stores only the passkey's public
+          key and when it was added and last used; the private key never leaves
+          your device or password manager.
         </li>
         <li>
           Your signed-in devices: when each signed in and was last active, so
@@ -42,7 +44,8 @@ export default function TallyPrivacy() {
       </List>
       <Para>
         Sign-in codes are emailed to you and stop working after 10 minutes.
-        Invitations expire after 14 days.
+        Invitations expire after 14 days, and a unit's join QR code after 30
+        minutes.
       </Para>
 
       <Heading>What you and your unit add</Heading>
@@ -58,14 +61,14 @@ export default function TallyPrivacy() {
         <li>Equipment, its status log and equipment reservations.</li>
         <li>
           Shared contacts: names, phone numbers and email addresses added by
-          hand, such as a unit's duty phone. Only add someone else's details
-          if they're happy for your unit to have them.
+          hand, such as a unit's duty phone. Only add someone else's details if
+          they're happy for your unit to have them.
         </li>
         <li>
-          Photos. A photo in a unit's Photos stream is kept for 30 days, and
-          one marked for deletion is removed within 7 days. A photo attached
-          to a task, piece of equipment or map pin stays as long as it is
-          attached. Photos may contain details such as when they were taken.
+          Photos. A photo in a unit's Photos stream is kept for 30 days, and one
+          marked for deletion is removed within 7 days. A photo attached to a
+          task, piece of equipment or map pin stays as long as it is attached.
+          Photos may contain details such as when they were taken.
         </li>
         <li>
           Notifications Tally sends you, such as a task assigned to you or a
@@ -84,8 +87,8 @@ export default function TallyPrivacy() {
       </Para>
       <List>
         <li>
-          <strong>On the map</strong>, to show where you are. This stays on
-          your device and isn't sent to Tally.
+          <strong>On the map</strong>, to show where you are. This stays on your
+          device and isn't sent to Tally.
         </li>
         <li>
           <strong>In Locate</strong>, when you choose to share your position
@@ -101,13 +104,15 @@ export default function TallyPrivacy() {
       <Heading>Camera, photos and notifications</Heading>
       <List>
         <li>
-          The camera and photo library are used only when you take or choose a
-          photo to add. Saving a photo to your library asks for add-only
-          access, so Tally can't read the rest of your library.
+          The camera is used when you take a photo to add or scan a unit's join
+          QR code, and the photo library when you choose a photo to add. Nothing
+          is recorded from the camera when you scan. Saving a photo to your
+          library asks for add-only access, so Tally can't read the rest of your
+          library.
         </li>
         <li>
-          Notifications are used to tell you when a location share has
-          stopped. Saying no only means you won't get them.
+          Notifications are used to tell you when a location share has stopped.
+          Saying no only means you won't get them.
         </li>
       </List>
       <Para>
@@ -119,23 +124,22 @@ export default function TallyPrivacy() {
       <Para>
         Tally stores your sign-in in your device's secure keychain, and keeps a
         copy of some unit data (such as shared contacts) on the device so it
-        works without a connection. Your settings, such as which units to
-        show, are kept on the device too. Logging out deletes them.
+        works without a connection. Your settings, such as which units to show,
+        are kept on the device too. Logging out deletes them.
       </Para>
 
       <Heading>Technical information</Heading>
       <Para>
         Like most online services, Tally's servers receive your IP address and
         basic details about the app and device with each request, such as the
-        app version, the browser or operating system, screen size and time
-        zone. These are used to keep the service working and secure, to stop
-        abuse and to fix problems, and appear in server logs.
+        app version, the browser or operating system, screen size and time zone.
+        These are used to keep the service working and secure, to stop abuse and
+        to fix problems, and appear in server logs.
       </Para>
       <Para>
-        The sign-in page on this website uses Cloudflare Turnstile to check
-        that a person, not a bot, is asking for a sign-in code. Turnstile
-        receives your IP address and information about your browser for that
-        check. See{" "}
+        The sign-in page on this website uses Cloudflare Turnstile to check that
+        a person, not a bot, is asking for a sign-in code. Turnstile receives
+        your IP address and information about your browser for that check. See{" "}
         <a
           className="text-navy underline dark:text-accent-light"
           href="https://www.cloudflare.com/privacypolicy/"
@@ -148,9 +152,9 @@ export default function TallyPrivacy() {
       <Heading>Who processes it</Heading>
       <Para>
         Tally's data is stored and processed by Amazon Web Services in Sydney,
-        Australia, which also sends Tally's emails. Maps are drawn by Apple
-        Maps on iOS and Google Maps on Android, which receive the area of the
-        map you're looking at (not your unit's pins) under their own privacy
+        Australia, which also sends Tally's emails. Maps are drawn by Apple Maps
+        on iOS and Google Maps on Android, which receive the area of the map
+        you're looking at (not your unit's pins) under their own privacy
         policies. Directions open in your maps app.
       </Para>
       <Para>
@@ -165,18 +169,17 @@ export default function TallyPrivacy() {
         invitations). Backups are kept for 35 days, and email delivery records
         for 90 days. When your account is deleted, your sign-in details,
         passkeys and devices are removed; what you added to a unit stays with
-        the unit, recorded under your name, unless you ask for it to be
-        removed.
+        the unit, recorded under your name, unless you ask for it to be removed.
       </Para>
 
       <Heading>Your choices</Heading>
       <Para>
-        You can ask to see the information Tally holds about you, correct it,
-        or delete your account, by emailing <Email /> from the address you sign
-        in with. You can delete your passkeys and sign out your devices
-        yourself in Profile. If you're unhappy with how your information has
-        been handled, please tell us first; in Australia you can also complain
-        to the Office of the Australian Information Commissioner (oaic.gov.au).
+        You can ask to see the information Tally holds about you, correct it, or
+        delete your account, by emailing <Email /> from the address you sign in
+        with. You can delete your passkeys and sign out your devices yourself in
+        Profile. If you're unhappy with how your information has been handled,
+        please tell us first; in Australia you can also complain to the Office
+        of the Australian Information Commissioner (oaic.gov.au).
       </Para>
 
       <Heading>Children</Heading>

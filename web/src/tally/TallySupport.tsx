@@ -17,19 +17,26 @@ export default function TallySupport() {
 
       <Heading>Getting access</Heading>
       <Para>
-        Tally is invite only. Ask an administrator of your unit to invite your
-        email address. The invitation email has a link to accept it; the link
-        lasts 14 days, so if it has expired, ask for a new one. Once you've
-        joined, open the app and sign in with the same email.
+        If you have an NSW SES email address (ses.nsw.gov.au, one.ses.nsw.gov.au
+        or member.ses.nsw.gov.au), open the app and sign in with it. Tally asks
+        for your name, then you can create your unit, request to join an
+        existing unit (an administrator of the unit approves it), or scan the
+        join QR code an administrator shows you in Profile › Unit Settings.
+      </Para>
+      <Para>
+        Otherwise, ask an administrator of your unit to invite your email
+        address. The invitation email has a link to accept it; the link lasts 14
+        days, so if it has expired, ask for a new one. Once you've joined, open
+        the app and sign in with the same email.
       </Para>
 
       <Heading>Signing in</Heading>
       <List>
         <li>
           Enter your email and Tally sends you a code. It lasts 10 minutes. If
-          it doesn't arrive, check your junk folder, and make sure you used the
-          address your invitation went to; you can ask for another code after
-          30 seconds.
+          it doesn't arrive, check your junk folder, and make sure you used your
+          NSW SES address or the address your invitation went to; you can ask
+          for another code after 30 seconds.
         </li>
         <li>
           You can save a passkey after signing in with a code, or later in
@@ -51,24 +58,25 @@ export default function TallySupport() {
 
       <Heading>Units</Heading>
       <Para>
-        Your unit's administrators add and remove members and can invite you
-        to more units. If you belong to several, choose which ones the app
-        shows in Profile › Units.
+        Your unit's administrators approve requests to join, add and remove
+        members, and can invite you to more units. You can also request to join
+        or create another unit in Profile › Units. If you belong to several,
+        choose which ones the app shows in Profile › Units.
       </Para>
 
       <Heading>Location, camera and photos</Heading>
       <List>
         <li>
-          The map and Locate need location access. If you said no, turn it on
-          in your phone's Settings › Tally › Location.
+          The map and Locate need location access. If you said no, turn it on in
+          your phone's Settings › Tally › Location.
         </li>
         <li>
-          Locate keeps sharing with Tally in the background until the time is
-          up or you stop. Force-quitting Tally stops it.
+          Locate keeps sharing with Tally in the background until the time is up
+          or you stop. Force-quitting Tally stops it.
         </li>
         <li>
-          Saving a photo needs permission to add to your photo library. If
-          it's off, Tally offers to open Settings.
+          Saving a photo needs permission to add to your photo library. If it's
+          off, Tally offers to open Settings.
         </li>
         <li>
           Only save or share unit photos if you understand your service's and
@@ -79,17 +87,20 @@ export default function TallySupport() {
 
       <Heading>Someone else changed it first</Heading>
       <Para>
-        If someone saved the same task, note, pin or other item after you
-        opened it, Tally won't overwrite their change. It says so and keeps
-        what you typed, so you can check their version and try again.
+        If someone saved the same task, note, pin or other item after you opened
+        it, Tally won't overwrite their change. It says so and keeps what you
+        typed, so you can check their version and try again.
       </Para>
 
       <Heading>Deleting your account</Heading>
       <Para>
         Email <Email /> from the address you sign in with and ask for your
-        account to be deleted. What happens to your information is explained
-        in the{" "}
-        <a className="text-navy underline dark:text-accent-light" href="/privacy">
+        account to be deleted. What happens to your information is explained in
+        the{" "}
+        <a
+          className="text-navy underline dark:text-accent-light"
+          href="/privacy"
+        >
           privacy policy
         </a>
         .

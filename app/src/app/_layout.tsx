@@ -14,6 +14,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { InstanceFeaturesProvider } from '@/instance/InstanceFeaturesContext';
+import { needsOnboarding } from '@/join/onboarding';
 import { LocateProvider } from '@/locate/LocateContext';
 import { screenshotRoute } from '@/mocks/screenshots';
 import '@/locate/task';
@@ -21,13 +22,14 @@ import { NotificationsProvider } from '@/notifications/NotificationsContext';
 import { SopNotesProvider } from '@/sopnotes/SopNotesContext';
 import { TabBarProvider } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
-import { UnitsProvider } from '@/units/UnitsContext';
+import { UnitsProvider, useUnits } from '@/units/UnitsContext';
 import { WifiProvider } from '@/wifi/WifiContext';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const { status, login } = useAuth();
+  const { units } = useUnits();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();
@@ -38,16 +40,25 @@ function RootStack() {
   if (status === 'loading') return null;
 
   const signedIn = status === 'signedIn';
+  // Someone in no unit gets the onboarding screens instead of the apps. It is also opened
+  // from Profile by people who have units (to join or create another), so it stays
+  // available whenever signed in; only the apps are withheld.
+  const onboarding = needsOnboarding(signedIn, units);
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn && !onboarding}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
       </Stack.Protected>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="onboarding" options={{ presentation: onboarding ? 'card' : 'modal' }} />
+      </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      {/* A join link, signed in or out: signed out it remembers the code and goes to sign-in. */}
+      <Stack.Screen name="join" />
     </Stack>
   );
 }
