@@ -25,7 +25,7 @@ use super::on_call::{self, OnCallRole};
 use super::photos::{self, Photo};
 use super::query::Person;
 use super::reservations::{self, EquipmentReservation};
-use super::seslogin_assertion::{self, SesLoginAssertion};
+use super::seslogin_assertion::{self, SesLoginAssertion, SesLoginTarget};
 use super::shared_contacts::{self, SharedContact};
 use super::sop_notes;
 use super::tally::TallyLocation;
@@ -49,10 +49,21 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     /// A short-lived assertion, signed by Tally, to exchange at SESLogin for a token to
     /// sign in and out of attendance. Only for an NSW SES member signed in to Tally with
     /// their SES email, in an instance with the Sign in feature on. Tally sees none of
-    /// the attendance data: the app talks to SESLogin directly.
+    /// the attendance data: the app talks to SESLogin directly. `target` picks the
+    /// SESLogin site the assertion is for; omitted, the server's default.
+    ///
+    /// Any signed-in member who passes the checks above may name any target, so `target`
+    /// is not restricted to developers. The app only offers the choice to developers (and
+    /// on simulators, which the server can't tell), but the server doesn't need to
+    /// enforce it: the assertion is still only for the caller's own verified email, and
+    /// each SESLogin decides for itself whether to trust Tally's key.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
-    async fn ses_login_assertion(&self, ctx: &Context<'_>) -> Result<SesLoginAssertion> {
-        seslogin_assertion::issue::<A>(ctx).await
+    async fn ses_login_assertion(
+        &self,
+        ctx: &Context<'_>,
+        target: Option<SesLoginTarget>,
+    ) -> Result<SesLoginAssertion> {
+        seslogin_assertion::issue::<A>(ctx, target).await
     }
 
     /// Email an invitation to join a location. Admins only. Inviting the same email again
