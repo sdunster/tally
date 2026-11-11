@@ -12,6 +12,7 @@ use tally_api::graphql;
 use tally_api::mail;
 use tally_api::s3;
 use tally_api::server_secret::ServerSecret;
+use tally_api::seslogin_assertion::SesLoginAssertions;
 use tally_api::sesmail;
 use tally_api::storage;
 
@@ -33,7 +34,8 @@ async fn main() -> Result<(), Error> {
     let db_prefix = env::var("DB_PREFIX").expect("DB_PREFIX must be set for dynamodb backend");
     let db = dynamodb::Handler::new(&db_prefix, read_only).await;
     let storage = s3::Handler::from_env().await;
-    let app = Arc::new(app::new(db, key, 0, mailer, storage));
+    let seslogin_assertions = SesLoginAssertions::from_env().await;
+    let app = Arc::new(app::new(db, key, 0, mailer, storage, seslogin_assertions));
     let webauthn = Arc::new(app::build_webauthn().expect("WebAuthn build failed"));
     let schema = graphql::build_schema(app.clone(), webauthn);
     let handler = handler::Handler::new(app, schema);

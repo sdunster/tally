@@ -9,6 +9,9 @@ turnstile_secret_key = ""
 # tally_review_sign_in   = "appreview@example.com:123456"
 # tally_review_notify_to = "you@example.com"
 
+# SESLogin sign-in assertions are audienced to this URL. Empty turns the feature off.
+# seslogin_base_url = "https://seslogin.com"
+
 # Universal links for join QR codes (served by the API; empty means 404).
 # apple_app_ids           = "ABCDE12345.com.sdunster.tally"
 # android_app_cert_sha256 = "AA:BB:CC:..."

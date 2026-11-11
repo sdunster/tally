@@ -30,6 +30,7 @@ use crate::graphql;
 use crate::mail;
 use crate::request_metrics::{self, RequestMetrics};
 use crate::server_secret::ServerSecret;
+use crate::seslogin_assertion::SesLoginAssertions;
 use crate::storage;
 use crate::telemetry;
 
@@ -392,6 +393,7 @@ pub async fn run<H, M, S>(
     db: H,
     mailer: M,
     storage: S,
+    seslogin_assertions: Option<Arc<SesLoginAssertions>>,
     dev_routes: Option<BoxEndpoint<'static>>,
 ) -> Result<(), Box<dyn Error>>
 where
@@ -406,7 +408,14 @@ where
         ..
     } = startup;
     let webauthn = Arc::new(app::build_webauthn()?);
-    let app = Arc::new(app::new(db, secret, cli.response_lag_ms, mailer, storage));
+    let app = Arc::new(app::new(
+        db,
+        secret,
+        cli.response_lag_ms,
+        mailer,
+        storage,
+        seslogin_assertions,
+    ));
     let schema = graphql::build_schema(app.clone(), webauthn);
     std::fs::write("schema.graphql", schema.sdl())?;
     let allow_cross_origin = Cors::new();

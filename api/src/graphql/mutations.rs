@@ -4,7 +4,7 @@ use anyhow::{Result, anyhow};
 use async_graphql::{Context, ID, MaybeUndefined, Object};
 use std::sync::Arc;
 
-use crate::app::{App, HasDb, HasMail, HasStorage};
+use crate::app::{App, HasDb, HasMail, HasSesLoginAssertions, HasStorage};
 use crate::db::Handler as _;
 
 use super::agenda_items::{self, AgendaItem};
@@ -25,6 +25,7 @@ use super::on_call::{self, OnCallRole};
 use super::photos::{self, Photo};
 use super::query::Person;
 use super::reservations::{self, EquipmentReservation};
+use super::seslogin_assertion::{self, SesLoginAssertion};
 use super::shared_contacts::{self, SharedContact};
 use super::sop_notes;
 use super::tally::TallyLocation;
@@ -36,12 +37,24 @@ struct PasskeyChallenge {
     options_json: String,
 }
 
-pub struct MutationRoot<A: App + HasDb + HasMail + HasStorage + Send + Sync> {
+pub struct MutationRoot<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync>
+{
     pub(super) app: Arc<A>,
 }
 
 #[Object]
-impl<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static> MutationRoot<A> {
+impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync + 'static>
+    MutationRoot<A>
+{
+    /// A short-lived assertion, signed by Tally, to exchange at SESLogin for a token to
+    /// sign in and out of attendance. Only for an NSW SES member signed in to Tally with
+    /// their SES email, in an instance with the Sign in feature on. Tally sees none of
+    /// the attendance data: the app talks to SESLogin directly.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn ses_login_assertion(&self, ctx: &Context<'_>) -> Result<SesLoginAssertion> {
+        seslogin_assertion::issue::<A>(ctx).await
+    }
+
     /// Email an invitation to join a location. Admins only. Inviting the same email again
     /// replaces the earlier link.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]

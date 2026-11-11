@@ -1,7 +1,9 @@
 use crate::db;
 use crate::mail;
 use crate::server_secret::ServerSecret;
+use crate::seslogin_assertion::SesLoginAssertions;
 use crate::storage;
+use std::sync::Arc;
 use webauthn_rs::prelude::{Webauthn, WebauthnBuilder};
 
 pub trait App {
@@ -50,6 +52,11 @@ pub trait HasStorage {
     fn storage(&self) -> &impl storage::Handler;
 }
 
+pub trait HasSesLoginAssertions {
+    /// The signer for SESLogin sign-in assertions, or `None` where it isn't configured.
+    fn seslogin_assertions(&self) -> Option<&SesLoginAssertions>;
+}
+
 /// struct for holding our global singletons
 ///
 /// Every backend is a type parameter, so each binary compiles exactly the
@@ -64,6 +71,9 @@ pub struct MyApp<DBH: db::Handler, M: mail::Handler, S: storage::Handler> {
     pub response_lag: u64,
     pub mail: M,
     pub storage: S,
+    /// Not a type parameter: it is a signing key, not a backend, and tests give it a
+    /// local one. `None` turns SESLogin sign-in off.
+    pub seslogin_assertions: Option<Arc<SesLoginAssertions>>,
 }
 
 pub fn new<DBH: db::Handler, M: mail::Handler, S: storage::Handler>(
@@ -72,6 +82,7 @@ pub fn new<DBH: db::Handler, M: mail::Handler, S: storage::Handler>(
     response_lag: u64,
     mail: M,
     storage: S,
+    seslogin_assertions: Option<Arc<SesLoginAssertions>>,
 ) -> MyApp<DBH, M, S> {
     MyApp {
         db,
@@ -79,6 +90,7 @@ pub fn new<DBH: db::Handler, M: mail::Handler, S: storage::Handler>(
         response_lag,
         mail,
         storage,
+        seslogin_assertions,
     }
 }
 
@@ -106,5 +118,13 @@ impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasMail for MyApp<
 impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasStorage for MyApp<DBH, M, S> {
     fn storage(&self) -> &impl storage::Handler {
         &self.storage
+    }
+}
+
+impl<DBH: db::Handler, M: mail::Handler, S: storage::Handler> HasSesLoginAssertions
+    for MyApp<DBH, M, S>
+{
+    fn seslogin_assertions(&self) -> Option<&SesLoginAssertions> {
+        self.seslogin_assertions.as_deref()
     }
 }

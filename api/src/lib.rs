@@ -38,6 +38,7 @@ pub mod reservations;
 pub mod s3;
 pub mod server;
 pub mod server_secret;
+pub mod seslogin_assertion;
 pub mod sesmail;
 pub mod shared_contact;
 pub mod signup;

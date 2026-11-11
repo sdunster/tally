@@ -9,6 +9,7 @@ use std::sync::Arc;
 use crate::app::App;
 use crate::app::HasDb;
 use crate::app::HasMail;
+use crate::app::HasSesLoginAssertions;
 use crate::app::HasStorage;
 use crate::auth::AuthInfo;
 use crate::request_metrics;
@@ -37,6 +38,7 @@ pub mod pagination;
 pub mod photos;
 pub mod query;
 pub mod reservations;
+pub mod seslogin_assertion;
 pub mod shared_contacts;
 pub mod sop_notes;
 pub mod tally;
@@ -195,7 +197,9 @@ impl Extension for RequestMetricsExtImpl {
     }
 }
 
-pub fn build_schema<A: App + HasDb + HasMail + HasStorage + Send + Sync + 'static>(
+pub fn build_schema<
+    A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync + 'static,
+>(
     app: Arc<A>,
     webauthn: Arc<webauthn_rs::prelude::Webauthn>,
 ) -> Schema<QueryRoot<A>, MutationRoot<A>, EmptySubscription> {

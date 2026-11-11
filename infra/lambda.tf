@@ -56,6 +56,21 @@ resource "aws_iam_role_policy" "api_lambda_ses" {
   })
 }
 
+# Signing only: the API can't read, create or administer the key.
+resource "aws_iam_role_policy" "api_lambda_seslogin_assertion" {
+  name = "seslogin-assertion-sign"
+  role = aws_iam_role.api_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["kms:Sign"]
+      Resource = aws_kms_key.seslogin_assertion.arn
+    }]
+  })
+}
+
 # The API presigns uploads into pending/, then on completion reads the object back,
 # copies it to originals/ (CopyObject needs GetObject on the source and PutObject on
 # the destination) and deletes the pending one. Derived images are the media
@@ -113,6 +128,10 @@ resource "aws_lambda_function" "api" {
       # OAuth issuer URL. Required behind CloudFront: Host isn't forwarded, so the
       # fallback would name the Function URL's host instead.
       API_BASE_URL = local.origin
+      # SESLogin sign-in: the KMS key that signs assertions, and who they are for.
+      # Blank either and the feature is off.
+      SESLOGIN_ASSERTION_KEY_ID = aws_kms_key.seslogin_assertion.key_id
+      SESLOGIN_BASE_URL         = var.seslogin_base_url
     }
   }
 

@@ -64,3 +64,9 @@ variable "android_app_cert_sha256" {
   type        = string
   default     = ""
 }
+
+variable "seslogin_base_url" {
+  description = "SESLogin's base URL, the audience of the assertions Tally signs for it. Empty turns SESLogin sign-in off."
+  type        = string
+  default     = "https://seslogin.com"
+}

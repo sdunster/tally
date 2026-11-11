@@ -19,6 +19,7 @@ async fn main() -> Result<()> {
         0,
         mockmail::Handler::new(),
         mockstorage::Handler::disabled(),
+        None,
     ));
     let webauthn = Arc::new(app::build_webauthn()?);
     let schema = graphql::build_schema(app, webauthn);
