@@ -54,6 +54,11 @@ dev:
 cli:
 	@cd api && cargo run --quiet --bin cli -- $(ARGS)
 
+# Rebuild the demo instance (`demo`) and its review account from api/demo/demo.json.
+# Rerun before each App Store submission; see api/demo/README.md.
+seed-demo:
+	@cd api && cargo run --quiet --bin seed-demo -- demo/demo.json
+
 # ── Checks ────────────────────────────────────────────────────────────────────
 # What the deploy workflows check, plus the app and infra.
 
@@ -81,4 +86,4 @@ format:
 	@cd app && npx prettier --write .
 	@cd infra && terraform fmt -recursive
 
-.PHONY: dev cli check format
+.PHONY: dev cli seed-demo check format

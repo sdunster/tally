@@ -17,7 +17,7 @@ A user has at most one person per instance, and a person belongs to locations on
 
 ### `instance`
 
-`id` (PK), `name`, `features`, `signup_email_domains`, `join_instructions`, `created_at`, `updated_at`. NSW SES has the fixed ID `nsw-ses` (`cli seed-nsw-ses`).
+`id` (PK), `name`, `features`, `signup_email_domains`, `join_instructions`, `created_at`, `updated_at`. NSW SES has the fixed ID `nsw-ses` (`cli seed-nsw-ses`). The demo instance, `demo`, is made by `seed-demo` (see `demo/README.md`).
 
 `features` is a list of the optional parts of Tally the instance turns on: `SIGN_IN`, `WIFI` and `CONTACT_SYNC`. Absent means none, which is how a new instance starts. Set with `setInstanceFeatures` or `cli set-instance-features`. Names the API doesn't know are ignored when read.
 

@@ -1,0 +1,503 @@
+{
+  "instance": {
+    "id": "demo",
+    "name": "Northvale Emergency Volunteers",
+    "join_instructions": "Install Tally and sign in with the email your unit invited, then scan the code again."
+  },
+  "people": [
+    { "key": "appreview", "name": "App Review", "email": "appreview@tally.sdunster.com" },
+
+    { "key": "priya", "name": "Priya Raman", "email": "priya.raman@northvale.example" },
+    { "key": "tom", "name": "Tom Gallagher", "email": "tom.gallagher@northvale.example" },
+    { "key": "meilin", "name": "Mei Lin Chen", "email": "meilin.chen@northvale.example" },
+    { "key": "jack", "name": "Jack Whitfield", "email": "jack.whitfield@northvale.example" },
+    { "key": "aisha", "name": "Aisha Okafor", "email": "aisha.okafor@northvale.example" },
+    { "key": "liam", "name": "Liam O'Brien", "email": "liam.obrien@northvale.example" },
+    { "key": "sofia", "name": "Sofia Marchetti", "email": "sofia.marchetti@northvale.example" },
+    { "key": "daniel", "name": "Daniel Nguyen", "email": "daniel.nguyen@northvale.example" },
+    { "key": "hannah", "name": "Hannah Fraser", "email": "hannah.fraser@northvale.example" },
+    { "key": "ben", "name": "Ben Kowalski", "email": "ben.kowalski@northvale.example" },
+    { "key": "ruby", "name": "Ruby Tran", "email": "ruby.tran@northvale.example" },
+    { "key": "matt", "name": "Matt Henderson", "email": "matt.henderson@northvale.example" },
+    { "key": "kiri", "name": "Kiri Walker", "email": "kiri.walker@northvale.example" },
+    { "key": "sam", "name": "Sam Delaney", "email": "sam.delaney@northvale.example" },
+    { "key": "ellie", "name": "Ellie Brooks", "email": "ellie.brooks@northvale.example" },
+    { "key": "grace", "name": "Grace Aboud", "email": "grace.aboud@northvale.example" },
+    { "key": "oliver", "name": "Oliver Pike", "email": "oliver.pike@northvale.example" },
+
+    { "key": "rosa", "name": "Rosa Fitzgerald", "email": "rosa.fitzgerald@northvale.example" },
+    { "key": "dev", "name": "Dev Patel", "email": "dev.patel@northvale.example" },
+    { "key": "noah", "name": "Noah Sinclair", "email": "noah.sinclair@northvale.example" },
+    { "key": "lucy", "name": "Lucy Zhang", "email": "lucy.zhang@northvale.example" },
+    { "key": "ahmed", "name": "Ahmed Hassan", "email": "ahmed.hassan@northvale.example" },
+    { "key": "claire", "name": "Claire Murphy", "email": "claire.murphy@northvale.example" },
+    { "key": "jordan", "name": "Jordan Lee", "email": "jordan.lee@northvale.example" },
+    { "key": "tahlia", "name": "Tahlia Moore", "email": "tahlia.moore@northvale.example" },
+    { "key": "pete", "name": "Pete Kovac", "email": "pete.kovac@northvale.example" },
+    { "key": "isla", "name": "Isla McKenzie", "email": "isla.mckenzie@northvale.example" },
+
+    { "key": "warren", "name": "Warren Doyle", "email": "warren.doyle@northvale.example" },
+    { "key": "nadia", "name": "Nadia Rossi", "email": "nadia.rossi@northvale.example" },
+    { "key": "callum", "name": "Callum Reid", "email": "callum.reid@northvale.example" },
+    { "key": "yuki", "name": "Yuki Tanaka", "email": "yuki.tanaka@northvale.example" },
+    { "key": "bec", "name": "Bec Harris", "email": "bec.harris@northvale.example" },
+    { "key": "joel", "name": "Joel Turner", "email": "joel.turner@northvale.example" }
+  ],
+  "contacts": [
+    {
+      "name": "Northvale Operations Centre",
+      "description": "24/7. Request assistance, report a job's progress, or ask for more crews.",
+      "phone": "(02) 5550 0100",
+      "email": "ops@northvale.example",
+      "by": "priya",
+      "at": "today-200d"
+    },
+    {
+      "name": "Peer Support Line",
+      "description": "Confidential support from trained members after a difficult job. Any time.",
+      "phone": "0491 570 006",
+      "sms": true,
+      "by": "priya",
+      "at": "today-200d"
+    },
+    {
+      "name": "Member Assistance Program",
+      "description": "Free, confidential counselling for members and their families.",
+      "phone": "(02) 5550 0177",
+      "by": "priya",
+      "at": "today-200d"
+    }
+  ],
+  "units": [
+    {
+      "name": "Harbour Point Unit",
+      "since": "today-400d",
+      "admins": ["priya", "tom", "appreview"],
+      "members": ["meilin", "jack", "aisha", "liam", "sofia", "daniel", "hannah", "ben", "ruby", "matt", "kiri", "sam", "ellie"],
+      "join_requests": [
+        { "person": "grace", "at": "today-1d+18h" },
+        { "person": "oliver", "at": "now-3h" }
+      ],
+      "invites": [{ "email": "zoe.campbell@northvale.example", "by": "priya", "at": "today-2d+20h" }],
+
+      "note_folders": ["SOPs", "Training", "Reference"],
+      "notes": [
+        { "key": "prestart", "folder": "SOPs", "title": "Vehicle pre-start check", "file": "vehicle-prestart.md", "by": "tom", "at": "today-300d" },
+        { "key": "borrowing", "folder": "SOPs", "title": "Borrowing equipment", "file": "borrowing.md", "by": "tom", "at": "today-280d" },
+        { "key": "boat", "folder": "SOPs", "title": "Boat launch procedure", "file": "boat-launch.md", "by": "liam", "at": "today-250d" },
+        { "key": "keys", "folder": "Reference", "title": "Key register", "file": "key-register.md", "by": "priya", "at": "today-120d" },
+        { "key": "radio", "folder": "Reference", "title": "Radio channels & call signs", "file": "radio-channels.md", "by": "tom", "at": "today-90d" },
+        { "key": "training", "folder": "Training", "title": "Training plan – this term", "file": "training-plan.md", "by": "meilin", "at": "today-40d" }
+      ],
+      "sop": { "EQUIPMENT": "prestart", "EQUIPMENT_BORROWING": "borrowing", "MAP": "keys" },
+
+      "task_lists": ["Vehicles & Boat", "Admin", "Community"],
+      "tasks": [
+        {
+          "key": "weekly", "list": "Vehicles & Boat", "title": "Weekly vehicle check",
+          "description": "Pre-start check on HP-21 and HP-11. Log it as a check in Equipment.",
+          "due": "today", "every": 1, "unit": "weeks", "assignees": ["jack"],
+          "notes": ["prestart"], "by": "tom", "at": "today-60d", "done": { "by": "jack", "at": "today-7d+19h" }
+        },
+        {
+          "key": "bulb", "list": "Vehicles & Boat", "title": "Replace HP-T1 indicator bulb",
+          "description": "Nearside indicator is intermittent. Could be the bulb or the plug. Spare bulbs are in the shed cabinet.",
+          "due": "today", "assignees": ["ben", "appreview"], "photos": ["boat-training.jpg"],
+          "by": "tom", "at": "today-4d+20h"
+        },
+        {
+          "key": "chain", "list": "Vehicles & Boat", "title": "Order replacement chain for Chainsaw Kit 1",
+          "description": "18\" 3/8 low-profile. Get two so there's a spare.",
+          "due": "today+5d", "assignees": ["appreview"], "by": "jack", "at": "today-6d+21h"
+        },
+        {
+          "key": "firstaid", "title": "Restock first aid box",
+          "description": "Low on burn dressings and gloves.", "due": "today-1d", "assignees": ["hannah"],
+          "by": "hannah", "at": "today-3d+19h"
+        },
+        {
+          "key": "generator", "list": "Vehicles & Boat", "title": "Test run the generator",
+          "description": "30 minutes under load. Top up fuel and log a check.",
+          "due": "today+9d", "every": 4, "unit": "weeks", "assignees": ["ben"],
+          "by": "tom", "at": "today-120d", "done": { "by": "ben", "at": "today-19d+19h" }
+        },
+        {
+          "key": "returns", "list": "Admin", "title": "Submit quarterly training returns",
+          "due": "today+12d", "assignees": ["meilin"], "notes": ["training"], "by": "priya", "at": "today-10d"
+        },
+        {
+          "key": "induct", "list": "Admin", "title": "Induct new members",
+          "description": "Shed walk-through, key register, radio basics. Grace and Oliver have asked to join.",
+          "due": "today+7d", "assignees": ["priya"], "by": "priya", "at": "now-2h"
+        },
+        {
+          "key": "markets", "list": "Community", "title": "Book stall at Harbour Point Markets",
+          "assignees": ["sofia"], "by": "priya", "at": "today-14d"
+        },
+        {
+          "key": "locker", "list": "Vehicles & Boat", "title": "Clean out storm truck locker",
+          "due": "today-2d", "assignees": ["jack"], "by": "tom", "at": "today-9d",
+          "done": { "by": "jack", "at": "today-2d+20h" }
+        }
+      ],
+
+      "equipment": [
+        {
+          "key": "truck", "type": "vehicle", "name": "HP-21 Storm Truck",
+          "description": "Isuzu 4x4 crew cab. Storm and chainsaw kits in the rear lockers. Call sign Harbour Point 21.",
+          "status": "in_service", "comment": "Into service after fit-out.", "notes": ["prestart"], "by": "tom", "at": "today-300d",
+          "log": [
+            { "comment": "All good, fuel full.", "by": "jack", "at": "today-12d+19h" },
+            { "comment": "Tyre pressures topped up.", "by": "jack", "at": "today-5d+19h" },
+            { "by": "matt", "at": "today-3d+19h" }
+          ]
+        },
+        {
+          "key": "boat", "type": "vessel", "name": "HP-41 Flood Rescue Boat “Pelican”",
+          "description": "4.2 m aluminium punt, 30 hp outboard. Crew of three. Call sign Harbour Point 41.",
+          "status": "in_service", "comment": "Delivered.", "photos": ["boat-training.jpg"], "notes": ["boat"], "by": "liam", "at": "today-250d",
+          "log": [{ "comment": "Ran the motor on the muffs. Bung and kill cord in the console.", "by": "liam", "at": "today-9d+11h" }]
+        },
+        {
+          "key": "trailer", "type": "trailer", "name": "HP-T1 Boat Trailer",
+          "description": "Tandem axle. Spare wheel and jockey wheel on board.",
+          "status": "in_service", "comment": "Delivered with the boat.", "photos": ["boat-training.jpg"], "by": "liam", "at": "today-250d",
+          "log": [{ "status": "has_issue", "comment": "Nearside indicator intermittent. OK for daylight towing.", "by": "ben", "at": "today-4d+19h" }]
+        },
+        {
+          "key": "command", "type": "vehicle", "name": "HP-11 Command Vehicle",
+          "description": "Toyota wagon with radio fit. Call sign Harbour Point 11.",
+          "status": "in_service", "comment": "Into service.", "by": "tom", "at": "today-380d",
+          "log": [
+            { "comment": "", "by": "tom", "at": "today-9d+18h" },
+            { "status": "borrowed", "comment": "With Millbrook Unit until Friday for flood prep.", "by": "tom", "at": "today-2d+9h" }
+          ]
+        },
+        {
+          "key": "chainsaw", "type": "tool", "name": "Chainsaw Kit 1",
+          "description": "Saw, chaps, helmet with visor, wedges, fuel and bar oil.",
+          "status": "in_service", "comment": "New kit.", "photos": ["chainsaw.jpg"], "by": "jack", "at": "today-200d",
+          "log": [{ "status": "out_of_service", "comment": "Chain snapped during the refresher. Replacement ordered.", "by": "jack", "at": "today-6d+20h" }]
+        },
+        { "key": "hh1", "type": "radio", "name": "Handheld Radio HH-01", "status": "in_service", "by": "tom", "at": "today-390d" },
+        { "key": "hh2", "type": "radio", "name": "Handheld Radio HH-02", "status": "in_service", "by": "tom", "at": "today-390d" },
+        {
+          "key": "hh3", "type": "radio", "name": "Handheld Radio HH-03", "status": "in_service", "by": "tom", "at": "today-390d",
+          "log": [{ "status": "missing", "comment": "Not returned after Saturday's storm job. Check the vehicle seat pockets.", "by": "aisha", "at": "today-8d+21h" }]
+        },
+        { "key": "hh4", "type": "radio", "name": "Handheld Radio HH-04", "status": "in_service", "by": "tom", "at": "today-390d" },
+        {
+          "key": "satphone", "type": "device", "name": "Satellite Phone",
+          "description": "For when there's no mobile coverage. Charger in the command vehicle.",
+          "status": "in_service", "by": "tom", "at": "today-330d"
+        },
+        {
+          "key": "generator", "type": "tool", "name": "Generator 6kVA",
+          "status": "in_service", "photos": ["generator.jpg"], "by": "ben", "at": "today-260d",
+          "log": [{ "comment": "Ran 30 min under load, topped up fuel.", "by": "ben", "at": "today-19d+19h" }]
+        },
+        {
+          "key": "stormbag", "type": "bag", "name": "Storm Kit Bag A",
+          "description": "Tarps ×4, rope, sandbags ×10, hammer, clouts, roof harness.",
+          "status": "in_service", "by": "aisha", "at": "today-220d"
+        },
+        {
+          "key": "firstaid", "type": "box", "name": "First Aid Box",
+          "status": "in_service", "by": "hannah", "at": "today-300d",
+          "log": [{ "comment": "Low on burn dressings and gloves. Restock task added.", "by": "hannah", "at": "today-3d+19h" }]
+        }
+      ],
+
+      "reservations": [
+        {
+          "key": "boat", "equipment": ["boat", "trailer", "truck"], "start": "monday+6d+8h", "end": "monday+6d+16h",
+          "for_people": ["liam", "appreview"], "description": "Flood boat refresher at the harbour.", "by": "liam", "at": "today-6d"
+        },
+        {
+          "key": "command", "equipment": ["command"], "start": "today-2d+9h", "end": "monday+4d+17h",
+          "for_text": "Millbrook Unit", "description": "Loan for Millbrook's flood prep.", "by": "tom", "at": "today-3d"
+        },
+        {
+          "key": "markets", "equipment": ["truck"], "start": "monday+5d+8h", "end": "monday+5d+13h",
+          "for_people": ["sofia"], "description": "Display at the markets stall.", "by": "sofia", "at": "today-5d"
+        },
+        {
+          "key": "chainsaw", "equipment": ["truck"], "start": "monday+5d+12h", "end": "monday+5d+16h",
+          "for_people": ["jack"], "description": "Chainsaw refresher at the depot.", "by": "jack", "at": "today-1d"
+        },
+        {
+          "key": "lights", "equipment": ["generator"], "start": "monday-1w+5d+8h", "end": "monday-1w+5d+18h",
+          "for_people": ["ben"], "description": "Lighting for the community open day.", "by": "ben", "at": "today-20d"
+        }
+      ],
+
+      "map_layers": ["Access & Keys", "Hazards", "Flooding"],
+      "pins": [
+        {
+          "layer": "Access & Keys", "type": "entry", "title": "Unit shed", "lat": -34.6748, "lng": 150.8517,
+          "address": "12 Depot Rd, Harbour Point", "note": "Roller door key #3, code with the Duty Officer.", "notes": ["keys"],
+          "by": "priya", "at": "today-390d"
+        },
+        {
+          "layer": "Access & Keys", "type": "entry", "title": "Harbour boat ramp", "lat": -34.6706, "lng": 150.8577,
+          "note": "Gate key #7 in HP-21's glovebox. Marina holds a spare.", "notes": ["boat"], "photos": ["boat-training.jpg"],
+          "by": "liam", "at": "today-240d"
+        },
+        {
+          "layer": "Hazards", "type": "hazard", "title": "Bombo headland cliff edge", "lat": -34.656, "lng": 150.8615,
+          "note": "Unstable edge past the fence. Rope rescue only.", "by": "tom", "at": "today-150d"
+        },
+        {
+          "layer": "Hazards", "type": "hazard", "title": "Blowhole Point wave zone", "lat": -34.6722, "lng": 150.863,
+          "note": "Big swells wash over the rock platform. Stay above the railing.", "by": "aisha", "at": "today-100d"
+        },
+        {
+          "layer": "Flooding", "type": "flood", "title": "Spring Creek low crossing", "lat": -34.68, "lng": 150.8455,
+          "note": "Cuts in heavy rain. Road closed signs in the shed.", "photos": ["road-under-water.jpg"],
+          "by": "tom", "at": "today-130d"
+        },
+        {
+          "title": "Evacuation centre – Harbour Point Hall", "lat": -34.6697, "lng": 150.8544,
+          "address": "Terralong St, Harbour Point", "note": "Key #15 with Priya. Kitchen and showers.", "by": "priya", "at": "today-200d"
+        }
+      ],
+
+      "calendars": [
+        { "name": "Training", "color": "blue" },
+        { "name": "Operations", "color": "red" },
+        { "name": "Community", "color": "green" },
+        { "name": "Meetings", "color": "purple" }
+      ],
+      "events": [
+        {
+          "calendar": "Training", "title": "Training night", "description": "Gear up by 7. This week's topic is in the training plan.",
+          "start": "monday-8w+1d+19h", "end": "monday-8w+1d+21h+30m", "repeat": "weekly", "notes": ["training"],
+          "by": "meilin", "at": "today-60d"
+        },
+        {
+          "calendar": "Meetings", "title": "Training & ops meeting", "start": "monday-2w+3d+19h", "end": "monday-2w+3d+20h+30m",
+          "by": "priya", "at": "today-30d"
+        },
+        {
+          "calendar": "Meetings", "title": "Unit meeting", "description": "At the shed. Agenda in Agendas.",
+          "start": "monday+2w+3d+19h", "end": "monday+2w+3d+20h+30m", "by": "priya", "at": "today-3d"
+        },
+        {
+          "calendar": "Training", "title": "Flood boat refresher", "description": "Launch, retrieve and man-overboard drills.",
+          "start": "monday+6d+8h", "end": "monday+6d+16h", "notes": ["boat"], "by": "liam", "at": "today-6d"
+        },
+        {
+          "calendar": "Community", "title": "Harbour Point Markets stall", "description": "Storm-ready brochures and the truck on display.",
+          "start": "monday+5d", "end": "monday+5d", "all_day": true, "by": "sofia", "at": "today-14d"
+        },
+        {
+          "calendar": "Operations", "title": "Exercise Rising Tide", "description": "Regional flood exercise with Millbrook and Granite Ridge.",
+          "start": "monday+2w+5d", "end": "monday+2w+6d", "all_day": true, "by": "priya", "at": "today-20d"
+        },
+        {
+          "calendar": "Operations", "title": "HP-21 service", "start": "today+4d+9h", "end": "today+4d+12h",
+          "by": "tom", "at": "today-7d"
+        }
+      ],
+
+      "on_call": [
+        {
+          "key": "duty", "name": "Duty Officer", "description": "First call for anything the unit needs to respond to.",
+          "phone": "0491 570 156", "primary": "tom", "secondary": ["priya"], "notes": ["radio"], "by": "priya", "at": "today-20d"
+        },
+        { "key": "cox", "name": "Flood Rescue Coxswain", "primary": "liam", "notes": ["boat"], "by": "priya", "at": "today-20d" },
+        { "key": "storm", "name": "Storm Team Leader", "primary": "aisha", "secondary": ["jack", "matt"], "by": "priya", "at": "today-20d" },
+        { "key": "logistics", "name": "Logistics", "description": "Fuel, food and getting kit where it's needed.", "primary": "appreview", "by": "priya", "at": "today-6d" },
+        { "key": "welfare", "name": "Welfare", "description": "Checks in on members after big jobs.", "by": "priya", "at": "today-20d" }
+      ],
+
+      "meetings": [
+        {
+          "title": "Training & ops meeting", "description": "At the shed.", "starts": "monday-2w+3d+19h",
+          "started": "monday-2w+3d+19h+4m", "finished": "monday-2w+3d+20h+12m", "by": "priya", "at": "today-30d",
+          "items": [
+            { "presenter": "priya", "text": "Welcome and apologies\n\nApologies: Kiri, Sam. 14 present." },
+            { "presenter": "aisha", "text": "Storm season readiness\n\n- Storm kit bags restocked.\n- **Action:** Jack to run a chainsaw refresher.", "equipment": ["stormbag", "chainsaw"] },
+            { "presenter": "liam", "text": "Boat crew\n\nThree new crew want to qualify. Refresher booked for next month.", "equipment": ["boat"], "notes": ["boat"] },
+            { "presenter": "tom", "text": "Duty roster\n\nTom primary, Priya backup through to the holidays.", "on_call": ["duty"] }
+          ]
+        },
+        {
+          "title": "Unit meeting", "description": "At the shed. Supper after.", "starts": "monday+2w+3d+19h", "by": "priya", "at": "today-3d",
+          "items": [
+            { "presenter": "priya", "text": "Welcome, apologies and new members" },
+            { "presenter": "tom", "text": "Holiday period duty roster", "on_call": ["duty", "welfare"] },
+            { "presenter": "appreview", "text": "Boat trailer repairs", "equipment": ["trailer"], "tasks": ["bulb"], "photos": ["boat-training.jpg"] },
+            { "presenter": "meilin", "text": "Training returns due", "tasks": ["returns"], "notes": ["training"] }
+          ]
+        }
+      ],
+
+      "contacts": [
+        { "name": "Harbour Point Marina office", "description": "Holds a spare boat ramp gate key.", "phone": "(02) 5550 2231", "by": "liam", "at": "today-240d" },
+        { "name": "Council after-hours", "description": "Fallen trees on council roads and blocked drains.", "phone": "(02) 5550 2900", "by": "tom", "at": "today-300d" }
+      ],
+
+      "photos": [
+        { "file": "boat-training.jpg", "by": "liam", "taken": "today-9d+10h" },
+        { "file": "tree-on-house.jpg", "by": "jack", "taken": "today-8d+13h" },
+        { "file": "tarp-roof.jpg", "by": "aisha", "taken": "today-8d+15h" },
+        { "file": "blue-tarps.jpg", "by": "aisha", "taken": "today-8d+16h" },
+        { "file": "chainsaw.jpg", "by": "jack", "taken": "today-6d+20h" },
+        { "file": "generator.jpg", "by": "ben", "taken": "today-19d+19h" }
+      ],
+
+      "notifications": [
+        { "to": "appreview", "about": "on_call:logistics", "at": "today-6d" },
+        { "to": "appreview", "about": "reservation:boat", "at": "today-6d" },
+        { "to": "appreview", "about": "equipment:hh3", "at": "today-8d+21h" },
+        { "to": "appreview", "about": "equipment:trailer", "at": "today-4d+19h" },
+        { "to": "appreview", "about": "task:bulb", "at": "today-4d+20h" },
+        { "to": "appreview", "about": "agenda:Unit meeting", "at": "today-3d" },
+        { "to": "appreview", "about": "join_request:grace", "at": "today-1d+18h" },
+        { "to": "appreview", "about": "join_request:oliver", "at": "now-3h" }
+      ]
+    },
+
+    {
+      "name": "Millbrook Unit",
+      "since": "today-500d",
+      "admins": ["rosa", "dev", "appreview"],
+      "members": ["noah", "lucy", "ahmed", "claire", "jordan", "tahlia", "pete", "isla", "tom"],
+
+      "note_folders": ["Flood"],
+      "notes": [
+        { "key": "plan", "folder": "Flood", "title": "Millbrook flood plan", "file": "flood-plan.md", "by": "rosa", "at": "today-200d" },
+        { "key": "sandbags", "folder": "Flood", "title": "Running the sandbag point", "file": "sandbag-point.md", "by": "dev", "at": "today-150d" },
+        { "key": "gauge", "title": "Gauge readings", "file": "gauge-levels.md", "by": "noah", "at": "today-30d" }
+      ],
+      "sop": { "MAP": "plan" },
+
+      "tasks": [
+        { "key": "bags", "title": "Order 500 more sandbags", "due": "today", "assignees": ["dev"], "notes": ["sandbags"], "by": "rosa", "at": "today-3d" },
+        { "key": "signs", "title": "Check road closed signs are in the trailer", "due": "today+3d", "assignees": ["appreview", "pete"], "by": "rosa", "at": "today-2d" },
+        { "key": "doorknock", "title": "Update Riverside St door-knock list", "assignees": ["lucy"], "notes": ["plan"], "by": "rosa", "at": "today-10d" },
+        { "key": "pump", "title": "Service the pump", "due": "today+20d", "every": 8, "unit": "weeks", "assignees": ["ahmed"], "by": "dev", "at": "today-100d", "done": { "by": "ahmed", "at": "today-36d+18h" } }
+      ],
+
+      "equipment": [
+        { "key": "truck", "type": "vehicle", "name": "MB-21 General Rescue Truck", "status": "in_service", "by": "dev", "at": "today-480d",
+          "log": [{ "by": "pete", "at": "today-4d+18h" }] },
+        { "key": "trailer", "type": "trailer", "name": "MB-T2 Flood Trailer", "description": "Road closed signs, sandbags, pump.", "status": "in_service", "by": "dev", "at": "today-400d" },
+        { "key": "pump", "type": "tool", "name": "Salvage Pump 3\"", "status": "in_service", "by": "ahmed", "at": "today-350d",
+          "log": [{ "status": "has_issue", "comment": "Pull start sticking. Works after a few goes.", "by": "ahmed", "at": "today-12d+19h" }] },
+        { "key": "radio1", "type": "radio", "name": "Handheld Radio MB-01", "status": "in_service", "by": "rosa", "at": "today-480d" },
+        { "key": "radio2", "type": "radio", "name": "Handheld Radio MB-02", "status": "in_service", "by": "rosa", "at": "today-480d" }
+      ],
+
+      "reservations": [
+        { "key": "signs", "equipment": ["trailer", "truck"], "start": "today+1d+8h", "end": "today+1d+12h", "for_people": ["pete"], "description": "Pre-position signs at the causeway.", "by": "rosa", "at": "today-1d" }
+      ],
+
+      "map_layers": ["Flood"],
+      "pins": [
+        { "type": "entry", "title": "Unit shed", "lat": -34.647, "lng": 150.779, "address": "4 Mill Lane, Millbrook", "by": "rosa", "at": "today-490d" },
+        { "layer": "Flood", "type": "flood", "title": "Jamberoo Rd low-level crossing", "lat": -34.644, "lng": 150.786, "note": "Cut at 2.1 m on the river gauge.", "notes": ["plan"], "photos": ["road-under-water.jpg"], "by": "rosa", "at": "today-200d" },
+        { "layer": "Flood", "type": "flood", "title": "Wyalla Rd causeway", "lat": -34.6505, "lng": 150.766, "note": "Over at 1.8 m. First road to close.", "by": "noah", "at": "today-180d" },
+        { "layer": "Flood", "title": "River gauge board", "lat": -34.643, "lng": 150.792, "notes": ["gauge"], "by": "noah", "at": "today-30d" },
+        { "type": "entry", "title": "Sandbag collection point", "lat": -34.6478, "lng": 150.7745, "address": "Council depot car park", "notes": ["sandbags"], "photos": ["sandbag-wall.jpg"], "by": "dev", "at": "today-150d" }
+      ],
+
+      "calendars": [
+        { "name": "Training", "color": "teal" },
+        { "name": "Operations", "color": "orange" }
+      ],
+      "events": [
+        { "calendar": "Training", "title": "Training night", "start": "monday-6w+2d+19h", "end": "monday-6w+2d+21h", "repeat": "weekly", "by": "rosa", "at": "today-45d" },
+        { "calendar": "Operations", "title": "Flood prep day", "description": "Fill sandbags and check the trailer.", "start": "monday+5d+8h", "end": "monday+5d+13h", "notes": ["sandbags"], "by": "rosa", "at": "today-4d" },
+        { "calendar": "Operations", "title": "Exercise Rising Tide", "start": "monday+2w+5d", "end": "monday+2w+6d", "all_day": true, "by": "rosa", "at": "today-20d" }
+      ],
+
+      "on_call": [
+        { "key": "duty", "name": "Duty Officer", "phone": "0491 570 157", "primary": "rosa", "secondary": ["dev"], "by": "rosa", "at": "today-30d" },
+        { "key": "flood", "name": "Flood Team Leader", "primary": "noah", "notes": ["plan"], "by": "rosa", "at": "today-30d" }
+      ],
+
+      "meetings": [
+        {
+          "title": "Flood season briefing", "starts": "monday+1w+2d+19h", "by": "rosa", "at": "today-2d",
+          "items": [
+            { "presenter": "rosa", "text": "Flood plan changes", "notes": ["plan"] },
+            { "presenter": "dev", "text": "Sandbag stock", "tasks": ["bags"] },
+            { "presenter": "ahmed", "text": "Pump pull start", "equipment": ["pump"] }
+          ]
+        }
+      ],
+
+      "contacts": [
+        { "name": "Millbrook Caravan Park", "description": "Call to warn when the low-level crossing will close.", "phone": "(02) 5550 3184", "by": "rosa", "at": "today-200d" }
+      ],
+
+      "photos": [
+        { "file": "sandbagging.jpg", "by": "dev", "taken": "today-12d+10h" },
+        { "file": "sandbag-wall.jpg", "by": "lucy", "taken": "today-12d+14h" },
+        { "file": "night-sandbagging.jpg", "by": "noah", "taken": "today-12d+21h" },
+        { "file": "road-under-water.jpg", "by": "noah", "taken": "today-11d+8h" }
+      ],
+
+      "notifications": [
+        { "to": "appreview", "about": "task:signs", "at": "today-2d" },
+        { "to": "appreview", "about": "equipment:pump", "at": "today-12d+19h" }
+      ]
+    },
+
+    {
+      "name": "Granite Ridge Unit",
+      "since": "today-600d",
+      "admins": ["warren", "appreview"],
+      "members": ["nadia", "callum", "yuki", "bec", "joel"],
+
+      "notes": [
+        { "key": "rope", "title": "Rope rescue gear checks", "file": "rope-checks.md", "by": "warren", "at": "today-300d" },
+        { "key": "access", "title": "Escarpment access", "file": "escarpment-access.md", "by": "warren", "at": "today-250d" }
+      ],
+      "sop": { "EQUIPMENT": "rope" },
+
+      "tasks": [
+        { "key": "ropes", "title": "Monthly rope check", "due": "today+6d", "every": 4, "unit": "weeks", "assignees": ["nadia"], "notes": ["rope"], "by": "warren", "at": "today-200d", "done": { "by": "nadia", "at": "today-22d+18h" } },
+        { "key": "first", "title": "Renew first aid certificates", "due": "today+30d", "assignees": ["callum", "yuki"], "by": "warren", "at": "today-15d" },
+        { "key": "lights", "title": "Fix the shed floodlight", "due": "today", "assignees": ["appreview"], "by": "warren", "at": "today-5d" }
+      ],
+
+      "equipment": [
+        { "key": "truck", "type": "vehicle", "name": "GR-31 Rescue Truck", "status": "in_service", "by": "warren", "at": "today-580d",
+          "log": [{ "by": "joel", "at": "today-6d+18h" }] },
+        { "key": "rope", "type": "bag", "name": "Rope Rescue Kit", "status": "in_service", "notes": ["rope"], "by": "warren", "at": "today-500d",
+          "log": [{ "comment": "All ropes passed.", "by": "nadia", "at": "today-22d+18h" }] },
+        { "key": "tool", "type": "tool", "name": "Hydraulic Rescue Tool", "status": "in_service", "by": "warren", "at": "today-450d" },
+        { "key": "radio", "type": "radio", "name": "Handheld Radio GR-01", "status": "in_service", "by": "warren", "at": "today-580d" }
+      ],
+
+      "map_layers": ["Hazards"],
+      "pins": [
+        { "type": "entry", "title": "Unit shed", "lat": -34.713, "lng": 150.782, "address": "Foxground Rd, Granite Ridge", "by": "warren", "at": "today-590d" },
+        { "layer": "Hazards", "type": "hazard", "title": "Saddleback lookout drop-off", "lat": -34.6965, "lng": 150.8065, "note": "Sheer drop past the barrier.", "notes": ["access"], "by": "warren", "at": "today-300d" },
+        { "type": "access", "title": "Barren Grounds fire trail gate", "lat": -34.69, "lng": 150.76, "note": "Key #4.", "notes": ["access"], "by": "warren", "at": "today-250d" },
+        { "layer": "Hazards", "type": "hazard", "title": "Jamberoo Mountain Rd rockfall", "lat": -34.665, "lng": 150.735, "note": "Loose rock after rain.", "by": "callum", "at": "today-40d" }
+      ],
+
+      "calendars": [{ "name": "Unit", "color": "indigo" }],
+      "events": [
+        { "calendar": "Unit", "title": "Training night", "start": "monday-4w+3d+19h", "end": "monday-4w+3d+21h", "repeat": "weekly", "by": "warren", "at": "today-30d" },
+        { "calendar": "Unit", "title": "Exercise Rising Tide", "start": "monday+2w+5d", "end": "monday+2w+6d", "all_day": true, "by": "warren", "at": "today-20d" }
+      ],
+
+      "on_call": [
+        { "key": "duty", "name": "Duty Officer", "phone": "0491 570 158", "primary": "warren", "secondary": ["nadia"], "by": "warren", "at": "today-40d" }
+      ],
+
+      "photos": [
+        { "file": "tree-on-house.jpg", "by": "callum", "taken": "today-15d+11h" }
+      ],
+
+      "notifications": [
+        { "to": "appreview", "about": "task:lights", "at": "today-5d" }
+      ]
+    }
+  ]
+}
