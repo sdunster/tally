@@ -51,7 +51,7 @@ const SignInContext = createContext<SignInContextValue | null>(null);
 // Which unit the member signs in at, remembered between launches; their sign-in status
 // there, the category list and the sign-out in progress, plus the API.
 export function SignInProvider({ children }: { children: ReactNode }) {
-  const { getAccessToken, environment, user } = useAuth();
+  const { getAccessToken, environment, user, sesLoginTarget } = useAuth();
   // On Tally's own API there is no SESLogin session: sign-in goes to SESLogin with a narrow token exchanged for a
   // Tally-signed assertion, and the units are SESLogin's. Anywhere else the session's token is SESLogin's already.
   const viaAssertion = environment.id === 'prod' && !mockAuth;
@@ -60,11 +60,12 @@ export function SignInProvider({ children }: { children: ReactNode }) {
     if (mockAuth) return mockSignInApi;
     if (!viaAssertion) return createSignInApi(createGraphQLRequest(getAccessToken));
     // Its token is kept in memory only, so a new one starts empty when the session or the person changes.
-    const sesLogin = createSesLoginToken(createGraphQLRequest(getAccessToken));
+    const sesLogin = createSesLoginToken(createGraphQLRequest(getAccessToken), sesLoginTarget);
     return createSignInApi(createGraphQLRequest(sesLogin.getAccessToken, sesLogin.graphqlUrl));
-    // userId only makes a new token source for a different person.
+    // userId only makes a new token source for a different person; another target means another SESLogin site, so a
+    // new source (and, with the API, new units and status).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getAccessToken, viaAssertion, userId]);
+  }, [getAccessToken, viaAssertion, userId, sesLoginTarget]);
   const { units: allUnits, primaryUnitId: tallyPrimaryUnitId, error: tallyUnitsError } = useUnits();
   const tallyUnits = useFilteredUnits(allUnits);
   const sesUnits = useSesLoginUnits(viaAssertion ? api : null);
