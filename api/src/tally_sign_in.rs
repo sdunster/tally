@@ -296,19 +296,28 @@ pub async fn redeem_code<H: db::Handler>(
         return Ok(None);
     }
     // A first sign-in from an email at an accepted domain makes the account. A user who
-    // exists, even a disabled one, is never created again.
-    if db.get_user_id_by_email(email).await?.is_none()
-        && !crate::signup::eligible_instances(db, email)
+    // exists, even a disabled one, is never created again. The new user is used as is:
+    // looking it up by email reads an index that can lag the write by a moment.
+    let identity = match db.get_user_id_by_email(email).await? {
+        Some(id) => identify_id(db, &id).await?,
+        None if !crate::signup::eligible_instances(db, email)
             .await?
-            .is_empty()
-    {
-        let user = find_or_create_user(db, email).await?;
-        info!(
-            email = %db::email_key(email), user_id = %user.id,
-            "tally sign-in: made an account for an email at an accepted domain"
-        );
-    }
-    let identity = identify(db, email).await?;
+            .is_empty() =>
+        {
+            let user = find_or_create_user(db, email).await?;
+            info!(
+                email = %db::email_key(email), user_id = %user.id,
+                "tally sign-in: made an account for an email at an accepted domain"
+            );
+            Some(user)
+                .filter(|u| u.enabled)
+                .map(|user| Identity { user })
+        }
+        None => {
+            info!(email = %db::email_key(email), "tally sign-in: no user with this email");
+            None
+        }
+    };
     if identity.is_none() {
         info!(
             email = %db::email_key(email),
