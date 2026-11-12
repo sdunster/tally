@@ -95,7 +95,7 @@ seed(
 seed(
   'kiama',
   {
-    name: 'Duty Incident Controller',
+    name: 'Duty Incident Commander',
     description: 'Runs any incident the unit takes on this week.',
     phone: null,
     primaryPersonId: 'm1',
