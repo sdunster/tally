@@ -8,6 +8,7 @@ import { expiryText, secondsLeft } from '@/join/countdown';
 import { NameForm } from '@/join/components/NameForm';
 import { PrimaryButton } from '@/join/components/ui';
 import { useJoinApi } from '@/join/hooks';
+import { useLeaveForApp } from '@/join/navigation';
 import { pendingJoin, reloadUntilUnit } from '@/join/onboarding';
 import { tokenFromParams } from '@/join/token';
 import type { JoinCodePreview } from '@/join/types';
@@ -27,17 +28,19 @@ export default function Join() {
 
   if (status === 'loading') return null;
   if (status === 'signedOut') {
-    // Signing out lands here with no token: Expo Router falls back to this screen, the only
-    // unguarded one, when the screen that was open is withheld. Sign-in is where they belong.
+    // Signed out with no token (a bare `tally://join`): sign-in is where they belong.
     if (token) pendingJoin.set(token);
     return <Redirect href="/sign-in" />;
   }
-  if (!token) return <Message text="This isn’t a valid join link. Scan the QR code your unit’s admin shows you." />;
+  // No token is usually not a join link at all: Expo Router falls back to this screen, one of
+  // the few unguarded ones, when a bug leaves the open screen withheld.
+  if (!token) return <Redirect href="/stuck" />;
   return <ConfirmJoin token={token} />;
 }
 
 function close() {
   if (router.canGoBack()) router.back();
+  // The root layout sends someone in no unit on to onboarding.
   else router.replace('/');
 }
 
@@ -57,7 +60,11 @@ function ConfirmJoin({ token }: { token: string }) {
   const c = usePalette();
   const api = useJoinApi();
   const { onboarding } = useAuth();
-  const { reloadCount } = useUnits();
+  const { units, reloadCount } = useUnits();
+  // Whether they already had units, so joining closes back to the app; joining a first unit
+  // leaves onboarding, which the root layout does.
+  const [adding] = useState(() => units !== null && units.length > 0);
+  const leave = useLeaveForApp(adding);
   // `undefined` while loading; null for a code that is unknown or has expired.
   const [preview, setPreview] = useState<JoinCodePreview | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +130,7 @@ function ConfirmJoin({ token }: { token: string }) {
     try {
       await api.joinWithCode(token);
       await reloadUntilUnit(reloadCount);
-      router.replace('/');
+      leave();
     } catch (e) {
       showError('Couldn’t join the unit', e);
     } finally {

@@ -5,7 +5,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -14,6 +14,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
 import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
 import { InstanceFeaturesProvider } from '@/instance/InstanceFeaturesContext';
+import { enterApp } from '@/join/navigation';
 import { needsOnboarding } from '@/join/onboarding';
 import { LocateProvider } from '@/locate/LocateContext';
 import { screenshotRoute } from '@/mocks/screenshots';
@@ -27,6 +28,15 @@ import { WifiProvider } from '@/wifi/WifiContext';
 
 SplashScreen.preventAutoHideAsync();
 
+const APP_SCREENS = new Set(['index', '(tabs)', 'profile']);
+
+// Whether onboarding sits over one of the app's screens in the root stack.
+function openedOverApp(state: { routes: readonly { name: string }[] } | undefined): boolean {
+  const routes = state?.routes ?? [];
+  const at = routes.findIndex((r) => r.name === 'onboarding');
+  return routes.slice(0, at === -1 ? routes.length : at).some((r) => APP_SCREENS.has(r.name));
+}
+
 function RootStack() {
   const { status, login } = useAuth();
   const { units } = useUnits();
@@ -36,29 +46,52 @@ function RootStack() {
     if (status === 'signedOut' && screenshotRoute) login();
   }, [status, login]);
 
-  // Keep the native splash up while the stored session is restored.
-  if (status === 'loading') return null;
-
   const signedIn = status === 'signedIn';
   // Someone in no unit gets the onboarding screens instead of the apps. It is also opened
   // from Profile by people who have units (to join or create another), so it stays
   // available whenever signed in; only the apps are withheld.
   const onboarding = needsOnboarding(signedIn, units);
+
+  // Their first unit loaded, whether made, joined with a code or a request approved: swap
+  // whatever onboarding left on the stack for the app. Only here, so it happens once.
+  const wasOnboarding = useRef(onboarding);
+  const hasUnit = signedIn && units !== null && units.length > 0;
+  useEffect(() => {
+    if (wasOnboarding.current && hasUnit) enterApp();
+    wasOnboarding.current = onboarding;
+  }, [onboarding, hasUnit]);
+
+  // Keep the native splash up while the stored session is restored.
+  if (status === 'loading') return null;
+
+  // Each group says where a withheld screen goes. Without it Expo Router falls back to the
+  // first unguarded route by file name, which is `join`: with no token, a dead end.
+  const home = onboarding ? '/onboarding' : '/';
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn && !onboarding}>
+      <Stack.Protected guard={signedIn && !onboarding} redirectTo={signedIn ? '/onboarding' : '/sign-in'}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="onboarding" options={{ presentation: onboarding ? 'card' : 'modal' }} />
+      <Stack.Protected guard={signedIn} redirectTo="/sign-in">
+        {/* A modal when opened over the app (from Profile), else the whole app. Not from
+            `onboarding`: that turns false when the first unit loads, while this screen is
+            still open, and the app would replace it inside a modal. */}
+        <Stack.Screen
+          name="onboarding"
+          options={({ navigation }) => ({
+            presentation: openedOverApp(navigation.getState()) ? 'modal' : 'card',
+          })}
+        />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo={home}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
       {/* A join link, signed in or out: signed out it remembers the code and goes to sign-in. */}
       <Stack.Screen name="join" />
+      {/* Where a wrong turn ends up: explains, and offers a way out. */}
+      <Stack.Screen name="stuck" />
     </Stack>
   );
 }
