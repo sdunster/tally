@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { createContext, use, useCallback } from 'react';
 
 // Whether onboarding was opened by someone who already has units (from Profile), as a modal
@@ -15,9 +16,13 @@ export function useLeaveOnboarding(): () => void {
 // `useLeaveOnboarding` for screens outside onboarding's stack, such as `join`, which say
 // themselves whether the person already had units.
 export function useLeaveForApp(adding: boolean): () => void {
+  const root = useNavigation('/');
   return useCallback(() => {
-    if (adding) router.dismissTo('/');
-  }, [adding]);
+    // Back to the bottom of the root stack, the app's tabs, closing Profile too. Not
+    // `router.dismissTo('/')`: `/` is `index`, which redirects into the tabs and so is never
+    // on the stack, and not finding it, dismissTo replaced onboarding with the app, in the modal.
+    if (adding) root.dispatch(StackActions.popToTop());
+  }, [adding, root]);
 }
 
 // Replaces everything on the stack with the app, when someone's first unit loads. Only the root
