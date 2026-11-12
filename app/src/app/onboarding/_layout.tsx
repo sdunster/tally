@@ -1,5 +1,5 @@
 import { Redirect, router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
@@ -14,14 +14,9 @@ export default function OnboardingLayout() {
   const c = usePalette();
   const { logout } = useAuth();
   const { units } = useUnits();
-  // Whether they already had units when this opened: then it closes back to the app.
+  // Whether they already had units when this opened: then it closes back to the app. Someone
+  // with none leaves when their first unit loads, which the root layout handles.
   const [adding] = useState(() => units !== null && units.length > 0);
-
-  // Someone with no unit is joined to one (a request approved, found on the next refresh).
-  const joined = !adding && units !== null && units.length > 0;
-  useEffect(() => {
-    if (joined) router.replace('/');
-  }, [joined]);
 
   // They scanned a code before signing in: carry on to joining with it.
   const token = pendingJoin.get();
