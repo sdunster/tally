@@ -86,6 +86,8 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 
 `scripts/app-store-screenshots.sh` makes the App Store screenshots from this mock data: Sign in, Contacts, Map, Calendar, Equipment and More, on the iPhone 6.9" (1320×2868), iPhone 6.3" (1206×2622) and iPad 13" (2064×2752) simulators, in light mode with a 9:41 status bar. They land in `screenshots/app-store/`. It builds the app for the simulator, starts its own Metro with mock mode on (so stop any bundler on port 8081 first) and launches Tally once per screen with `-screenshotRoute <route>`, which signs in as the mock member and opens that route (`src/mocks/screenshots.ts`, mock mode only). `--no-build` reuses the last build. To change the screens, edit `SCREENS` in the script.
 
+`--website` captures the marketing website's screens instead (`WEBSITE_SCREENS` in `scripts/screenshot-screens.sh`), on the iPhone 6.3" only, into `screenshots/website/ios/<screen>.png`; `web/scripts/import-screenshots.sh` turns them into the site's images. `scripts/play-store-screenshots.sh --website` captures the same screens on Android, into `screenshots/website/android/`. `screenshots/` isn't committed, so the full-size store and website captures stay local. Both scripts take `METRO_PORT` to run their Metro on a port other than 8081, so a bundler already running there can stay up.
+
 `scripts/play-store-screenshots.sh` does the same for Google Play on a running Android emulator: Sign in, Contacts, Map and Calendar at 1080×1920 (Play allows at most 2:1, so the script resizes the emulator's screen for the run), into `screenshots/play-store/phone/`. Android has no launch arguments JS can read, so each screen gets its own Metro with `EXPO_PUBLIC_SCREENSHOT_ROUTE` set instead. The Play icon (512×512) and feature graphic (1024×500) are in `screenshots/play-store/`.
 
 ## Contacts and offline sync
@@ -212,7 +214,7 @@ Notifications are messages Tally sends you about things in the apps, such as a r
 
 ## On Call
 
-On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Controller, and who holds each one now. It is stored by Tally's API (`api/`) and read through its GraphQL API. Scheduling who is on call each week will come later.
+On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Commander, and who holds each one now. It is stored by Tally's API (`api/`) and read through its GraphQL API. Scheduling who is on call each week will come later.
 
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a role and change who is in it.
 - **Roles** have a name, an optional description and an optional phone number that reaches whoever is on call, such as a duty phone that diverts to them. The role's call and text buttons use that number.

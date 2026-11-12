@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getGraphQLEndpoint } from "../lib/api";
 import { clientHeaders } from "../lib/clientInfo";
+import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/stores";
 import { cn } from "../lib/tw";
 import LoadingIndicator from "../components/LoadingIndicator";
 import {
@@ -12,10 +13,6 @@ import {
   PanelTitle,
 } from "../components/ui/Panel";
 import { buttonSizes, buttonVariants } from "../components/ui/buttonStyles";
-
-const APP_STORE_URL = "https://apps.apple.com/app/id6828253118";
-const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=com.sdunster.tally";
 
 interface JoinCodePreview {
   locationName: string;

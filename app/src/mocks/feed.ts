@@ -53,7 +53,7 @@ export const feed: FeedItem[] = [
     id: 'f3',
     kind: 'oncall',
     title: 'Duty Officer this week: Priya Shah',
-    body: 'Priya is Duty Officer until Mon 27 Oct 0800. Sam Whitfield is Duty Incident Controller.',
+    body: 'Priya is Duty Officer until Mon 27 Oct 0800. Sam Whitfield is Duty Incident Commander.',
     minutesAgo: 90,
   },
   {

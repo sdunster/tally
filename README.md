@@ -4,4 +4,4 @@ Tally is an app for NSW SES volunteers to run their unit. It runs on its own bac
 
 - [`app/`](app/) is the Expo mobile app. See its README.
 - [`api/`](api/) is the Rust GraphQL backend. Its tables are in [`api/SCHEMA.md`](api/SCHEMA.md).
-- [`web/`](web/) is the small web app the API links to: sign-in, adding a passkey, accepting an invitation and the landing page for a unit's join QR code.
+- [`web/`](web/) is the small web app the API links to: the marketing site at `/` (its content plan is [`web/MARKETING.md`](web/MARKETING.md)), sign-in, adding a passkey, accepting an invitation and the landing page for a unit's join QR code.

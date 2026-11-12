@@ -75,7 +75,7 @@ let items: AppNotification[] = [
     {
       source: 'oncall',
       kind: 'oncall.assigned',
-      title: 'You are Duty Incident Controller',
+      title: 'You are Duty Incident Commander',
       body: null,
       targetType: 'on_call_role',
       targetId: 'mock-role-2',

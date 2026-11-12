@@ -1,4 +1,4 @@
-//! On Call: a location's on-call roles (Duty Officer, Duty Incident Controller, …) and
+//! On Call: a location's on-call roles (Duty Officer, Duty Incident Commander, …) and
 //! who holds each one now, used by the Tally app. The validation rules are in
 //! [`crate::on_call`]; storage is described in SCHEMA.md. This module holds the GraphQL
 //! type and the bodies of the `Location.onCallRoles` / `Query.onCallRole` fields and the

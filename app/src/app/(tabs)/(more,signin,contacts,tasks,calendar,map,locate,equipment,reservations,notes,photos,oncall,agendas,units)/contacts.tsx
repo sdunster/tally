@@ -27,7 +27,7 @@ import { contactsMatching, type SharedContactSummary } from '@/sharedcontacts/ty
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
-// "On call: Duty Officer, Duty Incident Controller (secondary)" for everyone in a role.
+// "On call: Duty Officer, Duty Incident Commander (secondary)" for everyone in a role.
 function onCallLabels(roles: OnCallRole[] | null): Map<string, string> {
   const held = new Map<string, string[]>();
   const add = (id: string, label: string) => held.set(id, [...(held.get(id) ?? []), label]);

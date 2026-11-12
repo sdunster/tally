@@ -5,11 +5,17 @@
 #
 #   scripts/play-store-screenshots.sh              # build, run, capture
 #   scripts/play-store-screenshots.sh --no-build   # reuse the last debug build
+#   scripts/play-store-screenshots.sh --website    # the website's screens
+#
+# METRO_PORT (default 8081) runs the script's own Metro on another port, so a bundler you
+# already have on 8081 can keep running.
 #
 # Start an emulator first (Android Studio's Device Manager, or `emulator -avd <name>`).
 # Android has no launch arguments JS can read, so each screen gets its own Metro with
 # EXPO_PUBLIC_SCREENSHOT_ROUTE set (src/mocks/screenshots.ts), which signs in as the mock
-# member and opens that route. Output goes to screenshots/play-store/phone/NN-<screen>.png.
+# member and opens that route. Output goes to screenshots/play-store/phone/NN-<screen>.png,
+# or with --website to screenshots/website/android/<screen>.png (see
+# scripts/screenshot-screens.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,6 +26,7 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 PACKAGE=com.sdunster.tally
 OUT=screenshots/play-store/phone
 SETTLE=${SETTLE:-10}
+PORT=${METRO_PORT:-8081}
 
 # name|route, as in app-store-screenshots.sh.
 SCREENS=(
@@ -30,19 +37,27 @@ SCREENS=(
 )
 
 build=1
+website=0
 for arg in "$@"; do
   case "$arg" in
     --no-build) build=0 ;;
+    --website) website=1 ;;
     *) echo "unknown option: $arg" >&2; exit 1 ;;
   esac
 done
+
+if [[ $website == 1 ]]; then
+  source scripts/screenshot-screens.sh
+  OUT=screenshots/website/android
+  SCREENS=("${WEBSITE_SCREENS[@]}")
+fi
 
 "$ADB" get-state >/dev/null 2>&1 || { echo "no emulator running; start one first" >&2; exit 1; }
 "$ADB" wait-for-device
 until [[ $("$ADB" shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; do sleep 2; done
 
-if lsof -ti tcp:8081 >/dev/null; then
-  echo "Something is already on port 8081; stop it first." >&2
+if lsof -ti tcp:"$PORT" >/dev/null; then
+  echo "Something is already on port $PORT; stop it first, or set METRO_PORT." >&2
   exit 1
 fi
 
@@ -96,19 +111,19 @@ stop_metro() {
   return 0
 }
 trap 'stop_metro; demo exit; "$ADB" shell wm size reset; "$ADB" shell wm density reset' EXIT
-"$ADB" reverse tcp:8081 tcp:8081 >/dev/null
+"$ADB" reverse tcp:"$PORT" tcp:"$PORT" >/dev/null
 
 # Each screen needs its own Metro, since the route is baked into the bundle. --clear makes
 # sure the new value is used.
 start_metro() {
   EXPO_PUBLIC_MOCK_AUTH=1 EXPO_PUBLIC_SCREENSHOT_ROUTE=$1 CI=1 \
-    npx expo start --dev-client --port 8081 --clear >/tmp/tally-play-screenshots-metro.log 2>&1 &
+    npx expo start --dev-client --port "$PORT" --clear >/tmp/tally-play-screenshots-metro.log 2>&1 &
   METRO_PID=$!
-  until curl -sf http://localhost:8081/status >/dev/null; do sleep 1; done
+  until curl -sf "http://localhost:$PORT/status" >/dev/null; do sleep 1; done
   # Build the bundle up front so the screenshot doesn't catch the splash screen.
   local url
   url=$(curl -sf -H "expo-platform: android" -H "accept: application/expo+json,application/json" \
-    http://localhost:8081 | sed -E 's/.*"launchAsset":\{[^}]*"url":"([^"]+)".*/\1/')
+    "http://localhost:$PORT" | sed -E 's/.*"launchAsset":\{[^}]*"url":"([^"]+)".*/\1/')
   curl -sf "$url" -o /dev/null
 }
 
@@ -116,7 +131,7 @@ start_metro() {
 launch() {
   "$ADB" shell am force-stop "$PACKAGE"
   "$ADB" shell am start -a android.intent.action.VIEW -d \
-    "tally://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081%3F__expo_disable_fab%3D1%26__expo_disable_onboarding%3D1" \
+    "tally://expo-development-client/?url=http%3A%2F%2Flocalhost%3A$PORT%3F__expo_disable_fab%3D1%26__expo_disable_onboarding%3D1" \
     "$PACKAGE" >/dev/null
 }
 
@@ -144,7 +159,11 @@ for entry in "${SCREENS[@]}"; do
   # The first launch after installing downloads the mock contacts; give it longer.
   ((i == 1)) && sleep 20
   sleep "$SETTLE"
-  file=$(printf '%s/%02d-%s.png' "$OUT" "$i" "$name")
+  if [[ $website == 1 ]]; then
+    file="$OUT/$name.png"
+  else
+    file=$(printf '%s/%02d-%s.png' "$OUT" "$i" "$name")
+  fi
   capture "$file"
   echo "$file  $(sips -g pixelWidth -g pixelHeight "$file" | awk '/pixel/ {printf "%s ", $2}')"
   stop_metro
