@@ -130,7 +130,7 @@ function ConfirmJoin({ token }: { token: string }) {
     try {
       await api.joinWithCode(token);
       await reloadUntilUnit(reloadCount);
-      leave();
+      leave(preview.locationName);
     } catch (e) {
       showError('Couldn’t join the unit', e);
     } finally {

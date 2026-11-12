@@ -9,20 +9,26 @@ export const AddingUnitContext = createContext(false);
 // Leaves onboarding for the app once a unit is made or joined. Someone adding a unit closes the
 // modal back to where they were. For someone with none until now there is nothing to do: the
 // root layout swaps onboarding for the app as soon as their first unit loads (`enterApp`).
-export function useLeaveOnboarding(): () => void {
+export function useLeaveOnboarding(): (unitName: string) => void {
   return useLeaveForApp(use(AddingUnitContext));
 }
 
 // `useLeaveOnboarding` for screens outside onboarding's stack, such as `join`, which say
-// themselves whether the person already had units.
-export function useLeaveForApp(adding: boolean): () => void {
+// themselves whether the person already had units. Having another unit now, they are welcomed
+// to it and told how to switch between units.
+export function useLeaveForApp(adding: boolean): (unitName: string) => void {
   const root = useNavigation('/');
-  return useCallback(() => {
-    // Back to the bottom of the root stack, the app's tabs, closing Profile too. Not
-    // `router.dismissTo('/')`: `/` is `index`, which redirects into the tabs and so is never
-    // on the stack, and not finding it, dismissTo replaced onboarding with the app, in the modal.
-    if (adding) root.dispatch(StackActions.popToTop());
-  }, [adding, root]);
+  return useCallback(
+    (unitName: string) => {
+      if (!adding) return;
+      // Back to the bottom of the root stack, the app's tabs, closing Profile too. Not
+      // `router.dismissTo('/')`: `/` is `index`, which redirects into the tabs and so is never
+      // on the stack, and not finding it, dismissTo replaced onboarding with the app, in the modal.
+      root.dispatch(StackActions.popToTop());
+      router.push({ pathname: '/unit-welcome', params: { name: unitName } });
+    },
+    [adding, root],
+  );
 }
 
 // Replaces everything on the stack with the app, when someone's first unit loads. Only the root

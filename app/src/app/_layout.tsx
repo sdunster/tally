@@ -73,6 +73,7 @@ function RootStack() {
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="unit-welcome" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn} redirectTo="/sign-in">
         {/* A modal when opened over the app (from Profile), else the whole app. Not from

@@ -27,7 +27,7 @@ export default function CreateUnit() {
       await api.createLocation(instanceId, name.trim());
       // The unit shows up in the user's list a moment after it is made.
       await reloadUntilUnit(reloadCount);
-      leave();
+      leave(name.trim());
     } catch (e) {
       showError('Couldn’t create the unit', e);
     } finally {
