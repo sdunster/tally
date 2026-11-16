@@ -12,6 +12,7 @@ use async_graphql::{Context, ID, Object};
 use std::sync::Arc;
 
 use super::auth::{require_location_admin, require_member_location};
+use super::availability::{self, Availability};
 use super::calendar::{self, Calendar, CalendarEventOccurrence};
 use super::dataloader::DatabaseLoader;
 use super::equipment::{self, Equipment};
@@ -493,6 +494,19 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
     /// `graphql::on_call`.
     async fn on_call_roles(&self, ctx: &Context<'_>) -> Result<Vec<OnCallRole<A>>> {
         on_call::location_on_call_roles(ctx, &self.rec.id).await
+    }
+
+    /// What the unit's members have said about when they are available, for the dates
+    /// `from` to `to` (`YYYY-MM-DD`, both inclusive, at most 62 days), by date, then
+    /// name. Members who have not answered for a date have no entry for it; compare
+    /// with `members`. See `graphql::availability`.
+    async fn availability(
+        &self,
+        ctx: &Context<'_>,
+        from: String,
+        to: String,
+    ) -> Result<Vec<Availability>> {
+        availability::location_availability::<A>(ctx, &self.rec.id, &from, &to).await
     }
 
     /// The unit's standard operating procedure notes: one per Tally screen that has a

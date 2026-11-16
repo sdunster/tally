@@ -134,7 +134,7 @@ export const apps: MiniApp[] = [
     // Its unit list comes from the same sync as the member directory.
     feature: 'CONTACT_SYNC',
   },
-  { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
+  { id: 'availability', name: 'Availability', icon: 'hand-left', color: '#15AABF', screen: 'availability' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];
 

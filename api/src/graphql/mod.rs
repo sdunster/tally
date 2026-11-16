@@ -19,6 +19,7 @@ pub mod agenda_items;
 pub mod assets;
 pub mod attached_photos;
 pub mod auth;
+pub mod availability;
 pub mod calendar;
 pub mod dataloader;
 pub mod equipment;

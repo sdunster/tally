@@ -20,9 +20,10 @@ This first version sets up the base:
 - **Calendar** (from More): a unit's shared events, in coloured calendars, with its equipment reservations alongside; see [Calendar](#calendar).
 - **Map** (from More): a shared map of pins for each unit; see [Map](#map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
+- **Availability** (from More): say when your unit can call on you, by day and by night, for the next two weeks, and see who else is available; see [Availability](#availability).
 - **WiFi** (from More): the unit's WiFi networks, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every NSW SES unit, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; SESLogin only (see [Units](#units)).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, Availability, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -80,7 +81,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, as SESLogin's directory would, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, as SESLogin's directory would, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate, Availability and Units run against in-memory copies of the API (`src/mocks/availability.ts`, `src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -208,9 +209,9 @@ Notifications are messages Tally sends you about things in the apps, such as a r
 - **The bell:** at the top left of the Feed tab. A red badge shows how many are unread (99+ above 99) and disappears at zero. Tapping it opens the Notifications screen.
 - **Profile › Notifications:** opens the same screen, on the More tab, with the unread count beside it. While the Feed is hidden, the unread count shows on the profile picture at the top right instead of the bell.
 - **The list:** newest first, each with its app's icon and colour (the same as the Feed's), title, detail, and how long ago ("5m", "2h", "3d"). Unread ones have a dot and a bolder title. Pull down to refresh; more load as you scroll. A notification from an app Tally doesn't know yet shows with a plain bell.
-- **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation, a task one the task. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
+- **Reading:** opening the screen marks nothing read. Tapping a notification marks that one read and opens what it is about: an equipment notification opens the piece of equipment, an on-call one the role, a reservation one the reservation, a task one the task, a request for availability that day in Availability. These screens belong to their apps, which open on top of the More tab, so going back returns you to More. A notification with no target just gets marked read. **Mark all read** at the top right marks them all, and is disabled when nothing is unread.
 - **Refreshing the count:** when you sign in or open the app, whenever the app comes back to the foreground, every 2 minutes while it is open, and after any mark-read (using the count the API returns). If a refresh fails, the badge keeps its last value.
-- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Notifications against `src/mocks/notifications.ts`: six sample notifications from the three apps, three of them unread, with marking read updating the badge. Their targets are the first mock equipment, role and reservation, so tapping opens those if the mocks hold them.
+- **Mock mode:** `EXPO_PUBLIC_MOCK_AUTH=1` runs Notifications against `src/mocks/notifications.ts`: seven sample notifications from four apps, four of them unread, with marking read updating the badge. Their targets are the first mock equipment, role and reservation, and the day after tomorrow in Availability, so tapping opens those if the mocks hold them.
 
 ## On Call
 
@@ -321,6 +322,18 @@ Locate lets a member share where they are with their unit's members for a while,
 - **Privacy:** Tally only keeps your latest position, never a history, and deletes it 7 minutes after your last update or as soon as you stop. Positions are never logged.
 
 `expo-location`, `expo-task-manager` and `expo-notifications` are all in Expo Go, so nothing here needs a custom native module. A development build needs a new build after pulling this change, for the background location mode (`UIBackgroundModes: location` on iOS, a location foreground service on Android, both set by the `expo-location` config plugin in `app.json`).
+
+## Availability
+
+Availability is where members tell their unit when it can call on them, so whoever is putting a crew together can see who to ring. It is stored by Tally's API (`api/`) and read through its GraphQL API.
+
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Everyone sees everyone's answers; you only ever change your own.
+- **Answering:** the screen lists the next 14 days, each with a **Day** and a **Night**. Tap ✓ (available), ? (if needed: you can come if the unit is short) or ✕ (unavailable); tap your answer again to take it back. Not answering is different from being unavailable. Beside each row is how many members gave each answer, and the day's header says how many have answered at all.
+- **A day:** tap a day's header to see who gave each answer for its day or its night, and who hasn't answered. There you can also add a one-line note to your answer, such as "after 2pm", which shows under your name.
+- **Asking:** on a day's screen an Admin has **Ask who hasn't answered**, which sends a [notification](#notifications) to every member with no answer for that day. Tapping it opens that day at that unit.
+- **Units:** tap the unit name at the top to switch unit. Tally remembers the choice and otherwise starts at the unit of the member your account is linked to. You answer for each unit separately.
+- **Dates** are Sydney days, like Tasks'. Answers are kept for 30 days after their date.
+- **Saving:** an answer shows as soon as you tap it and is sent in the background, one change at a time. If the server refuses one, Tally says so and shows what the server has.
 
 ## WiFi
 
@@ -483,7 +496,7 @@ src/app/                 Expo Router routes
                          Calendar (calendar, calendar-event, calendar-select, calendar-calendars),
                          Agendas (agendas, agendas-select, meeting, meeting-edit, meeting-minutes, topic, topic-edit, topic-task),
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
-                         WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
+                         Availability (availability, availability-day, availability-select), WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
                          and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, Unit Settings, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices, unit-settings and unit-sop (SOP notes)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
@@ -507,6 +520,7 @@ src/equipment/           Equipment: API operations, selected unit, types and sta
 src/reservations/        Reservations: API operations, selected unit, overlap rules and time formatting
 src/agendas/             Agendas: API operations, selected unit and its meetings, Upcoming/Past split and date text, topic links (links.ts) and their pickers (components/)
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
+src/availability/        Availability: API operations, selected unit and its members' answers for the days ahead, counts and groups, the answer buttons
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/passkeys/            Passkeys in Profile: API operations and row text
@@ -515,7 +529,7 @@ src/directory/           Units (the statewide unit directory): types, the direct
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, Availability, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    The offline sync feed's contract

@@ -10,6 +10,7 @@ use crate::db::Handler as _;
 use super::agenda_items::{self, AgendaItem};
 use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};
 use super::auth::{AuthGuard, AuthRequirement};
+use super::availability::{self, Availability, AvailabilityStatus};
 use super::calendar::{self, Calendar, CalendarColor, CalendarEvent, EventRepeat};
 use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
@@ -1391,6 +1392,46 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn stop_location_share(&self, ctx: &Context<'_>) -> Result<bool> {
         location_share::stop_location_share(ctx, self.app.as_ref()).await
+    }
+
+    /// Say whether a unit can call on you on `date` (`YYYY-MM-DD`, from yesterday to 90
+    /// days ahead), during the day and overnight, with an optional one-line `note`.
+    /// Replaces what you said before for that date: leave out `day`, `night` and `note`
+    /// to take your answer back. Any member who can use the unit in Tally may.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn set_my_availability(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        date: String,
+        day: Option<AvailabilityStatus>,
+        night: Option<AvailabilityStatus>,
+        note: Option<String>,
+    ) -> Result<Availability> {
+        availability::set_my_availability(
+            ctx,
+            self.app.as_ref(),
+            availability::SetMyAvailabilityArgs {
+                location_id,
+                date,
+                day,
+                night,
+                note,
+            },
+        )
+        .await
+    }
+
+    /// Ask a unit's members who have not answered for `date` to say whether they are
+    /// available: each gets a notification. Returns how many were asked. Admins only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn request_availability(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        date: String,
+    ) -> Result<i32> {
+        availability::request_availability(ctx, self.app.as_ref(), &location_id, &date).await
     }
 
     /// Mark some of your notifications read (at most 200 IDs). One that is already read,

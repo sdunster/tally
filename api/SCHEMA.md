@@ -72,3 +72,13 @@ Someone's request to join a location, until an Admin approves or declines it, or
 ## Sign-in state
 
 `login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) with the same shapes as in SESLogin.
+
+## Tools new in Tally
+
+### `availability`
+
+A member's answer to "can the unit call on you?" for one date at one location, for its day and its night. A member who hasn't answered has no row, and taking an answer back deletes it. See `src/availability.rs`.
+
+`location_id` (PK), `sk` (SK: `<date>#<person_id>`, so one query reads a location's answers for a range of dates), `person_id`, `date` (`YYYY-MM-DD`, as the member's phone sees it), `day` and `night` (`AVAILABLE`, `IF_NEEDED` or `UNAVAILABLE`; absent for no answer), `note` (one line), `updated_at`, `expires_at` (TTL: 30 days after the date).
+
+Rows of someone who has left the location stay until the TTL takes them; readers leave them out.

@@ -165,3 +165,9 @@ pub(crate) fn require_location_share_access(ctx: &Context<'_>, location_id: &str
         "Location sharing is only available in Tally",
     )
 }
+
+/// Check the caller may use a location's Availability: say when they are available and
+/// see who else is. See [`require_member_location`].
+pub(crate) fn require_availability_access(ctx: &Context<'_>, location_id: &str) -> Result<()> {
+    require_member_location(ctx, location_id, "Availability is only available in Tally")
+}

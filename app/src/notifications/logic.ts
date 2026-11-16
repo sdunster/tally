@@ -3,6 +3,8 @@ import type { Ionicons } from '@expo/vector-icons';
 
 import type { Palette } from '@/theme/colors';
 
+import { parseTarget } from '@/availability/logic';
+
 import type { AppNotification } from './types';
 
 // The server caps the count at 100, so anything above 99 shows as "99+".
@@ -33,6 +35,7 @@ const SOURCE_STYLES: Record<string, SourceStyle> = {
   equipment: { icon: 'construct', color: 'danger', label: 'Equipment' },
   tasks: { icon: 'checkbox', color: 'accent', label: 'Tasks' },
   members: { icon: 'people', color: 'info', label: 'Members' },
+  availability: { icon: 'hand-left', color: 'success', label: 'Availability' },
 };
 
 const UNKNOWN_SOURCE: SourceStyle = { icon: 'notifications', color: 'accent', label: 'Notification' };
@@ -42,6 +45,7 @@ export function sourceStyle(source: string): SourceStyle {
 }
 
 export type NotificationRoute =
+  | { pathname: '/(tabs)/(more)/availability-day'; params: { locationId: string; date: string } }
   | { pathname: '/(tabs)/(more)/equipment-item'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/oncall-item'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/reservation'; params: { id: string } }
@@ -66,6 +70,11 @@ export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targe
       return { pathname: '/(tabs)/(more)/task', params: { id: n.targetId } };
     case 'agenda_item':
       return { pathname: '/(tabs)/(more)/topic', params: { id: n.targetId } };
+    // A unit asked who is available on a day: that day, at that unit.
+    case 'availability': {
+      const target = parseTarget(n.targetId);
+      return target ? { pathname: '/(tabs)/(more)/availability-day', params: target } : null;
+    }
     // Someone asked to join a unit this admin runs: its Members screen.
     case 'location_members':
       return { pathname: '/profile/members', params: { locationId: n.targetId } };

@@ -299,6 +299,14 @@ const TABLES: &[Table] = &[
         ttl: Some("expires_at"),
     },
     Table {
+        name: "availability",
+        hash: "location_id",
+        range: Some("sk"),
+        attrs: &[Attr("location_id", S), Attr("sk", S)],
+        gsis: &[],
+        ttl: Some("expires_at"),
+    },
+    Table {
         name: "asset",
         hash: "id",
         range: None,

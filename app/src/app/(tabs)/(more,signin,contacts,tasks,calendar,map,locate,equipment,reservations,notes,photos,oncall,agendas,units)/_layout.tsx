@@ -147,6 +147,12 @@ export default function AppsLayout() {
         name="locate-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Share with' }}
       />
+      <Stack.Screen name="availability" options={{ title: 'Availability' }} />
+      <Stack.Screen name="availability-day" options={{ headerLargeTitle: false, title: 'Availability' }} />
+      <Stack.Screen
+        name="availability-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show availability for' }}
+      />
       <Stack.Screen name="wifi" options={{ title: 'WiFi' }} />
       <Stack.Screen name="wifi-network" options={{ headerLargeTitle: false, title: 'WiFi' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />

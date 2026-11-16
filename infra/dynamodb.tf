@@ -118,6 +118,12 @@ locals {
       gsis  = [{ name = "location_id-index", hash = "location_id" }]
       ttl   = "expires_at"
     }
+    availability = {
+      hash  = "location_id"
+      range = "sk"
+      attrs = { location_id = "S", sk = "S" }
+      ttl   = "expires_at"
+    }
     asset     = { hash = "id", attrs = { id = "S" }, ttl = "expires_at" }
     asset_ref = { hash = "asset_id", range = "owner", attrs = { asset_id = "S", owner = "S" } }
     note_ref  = { hash = "note_id", range = "owner", attrs = { note_id = "S", owner = "S" } }

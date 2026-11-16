@@ -1221,6 +1221,47 @@ impl TryInto<db::LocationShare> for Item {
     }
 }
 
+impl TryInto<db::Availability> for Item {
+    type Error = HydrationError;
+    fn try_into(self) -> Result<db::Availability, Self::Error> {
+        let required = |field: &str| -> Result<String, HydrationError> {
+            Ok(self
+                .string_field(field)?
+                .ok_or_else(|| anyhow!("Availability missing {field}"))?)
+        };
+        // A status this build doesn't know reads as no answer.
+        let status = |field: &str| -> Result<Option<db::AvailabilityStatus>, HydrationError> {
+            Ok(self
+                .string_field(field)?
+                .and_then(|s| db::AvailabilityStatus::parse(&s)))
+        };
+        let date = required("date")?;
+        Ok(db::Availability {
+            location_id: required("location_id")?,
+            person_id: required("person_id")?,
+            date: crate::availability::parse_date(&date)
+                .map_err(|e| anyhow!("Availability has a bad date: {e}"))?,
+            day: status("day")?,
+            night: status("night")?,
+            note: self.string_field("note")?.unwrap_or_default(),
+            updated_at: self
+                .i64_field("updated_at")?
+                .ok_or_else(|| anyhow!("Availability missing updated_at"))?
+                as u64,
+            expires_at: self
+                .i64_field("expires_at")?
+                .ok_or_else(|| anyhow!("Availability missing expires_at"))?
+                as u64,
+        })
+    }
+}
+
+/// The `sk` of an availability row: its date, then whose it is, so a location's rows
+/// sort by date.
+fn availability_sk(date: chrono::NaiveDate, person_id: &str) -> String {
+    format!("{}#{person_id}", crate::availability::format_date(date))
+}
+
 impl TryInto<db::NotificationRecord> for Item {
     type Error = HydrationError;
     fn try_into(self) -> Result<db::NotificationRecord, Self::Error> {
@@ -6030,6 +6071,99 @@ impl db::Handler for Handler {
             Some(item) if !item.is_empty() => Ok(Some(hydrate_item(item)?)),
             _ => Ok(None),
         }
+    }
+
+    async fn list_availability(
+        &self,
+        location_id: &str,
+        from: chrono::NaiveDate,
+        to: chrono::NaiveDate,
+    ) -> db::Result<Vec<db::Availability>> {
+        // `$` sorts straight after `#`, so the upper bound takes in all of `to`.
+        let first = format!("{}#", crate::availability::format_date(from));
+        let last = format!("{}$", crate::availability::format_date(to));
+        query_all("list_availability", || {
+            self.client
+                .query()
+                .table_name(self.table_name("availability"))
+                .key_condition_expression(
+                    "location_id = :location_id AND sk BETWEEN :first AND :last",
+                )
+                .expression_attribute_values(
+                    ":location_id",
+                    AttributeValue::S(location_id.to_string()),
+                )
+                .expression_attribute_values(":first", AttributeValue::S(first.clone()))
+                .expression_attribute_values(":last", AttributeValue::S(last.clone()))
+        })
+        .await
+    }
+
+    async fn put_availability(&self, availability: &db::Availability) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let a = availability;
+        let mut put = self
+            .client
+            .put_item()
+            .table_name(self.table_name("availability"))
+            .item("location_id", AttributeValue::S(a.location_id.clone()))
+            .item(
+                "sk",
+                AttributeValue::S(availability_sk(a.date, &a.person_id)),
+            )
+            .item("person_id", AttributeValue::S(a.person_id.clone()))
+            .item(
+                "date",
+                AttributeValue::S(crate::availability::format_date(a.date)),
+            )
+            .item("updated_at", AttributeValue::N(a.updated_at.to_string()))
+            .item("expires_at", AttributeValue::N(a.expires_at.to_string()))
+            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        // Optional attributes are omitted when absent rather than stored as Null.
+        if let Some(day) = a.day {
+            put = put.item("day", AttributeValue::S(day.as_str().to_string()));
+        }
+        if let Some(night) = a.night {
+            put = put.item("night", AttributeValue::S(night.as_str().to_string()));
+        }
+        if !a.note.is_empty() {
+            put = put.item("note", AttributeValue::S(a.note.clone()));
+        }
+        let resp = put
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity("put_availability", resp.consumed_capacity(), CapKind::Write);
+        Ok(())
+    }
+
+    async fn delete_availability(
+        &self,
+        location_id: &str,
+        date: chrono::NaiveDate,
+        person_id: &str,
+    ) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let resp = self
+            .client
+            .delete_item()
+            .table_name(self.table_name("availability"))
+            .key("location_id", AttributeValue::S(location_id.to_string()))
+            .key("sk", AttributeValue::S(availability_sk(date, person_id)))
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity(
+            "delete_availability",
+            resp.consumed_capacity(),
+            CapKind::Write,
+        );
+        Ok(())
     }
 
     async fn put_notifications(&self, records: Vec<db::NotificationRecord>) -> db::Result<()> {

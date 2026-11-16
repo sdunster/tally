@@ -3,6 +3,7 @@ pub mod agendas;
 pub mod app;
 pub mod assets;
 pub mod auth;
+pub mod availability;
 pub mod base_url;
 pub mod calendar;
 pub mod client_info;

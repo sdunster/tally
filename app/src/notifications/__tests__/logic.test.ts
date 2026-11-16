@@ -80,6 +80,13 @@ describe('notificationRoute', () => {
       params: { id: 't1' },
     });
   });
+  it('opens the day a unit asked about', () => {
+    expect(notificationRoute({ targetType: 'availability', targetId: 'u1:2026-11-21' })).toEqual({
+      pathname: '/(tabs)/(more)/availability-day',
+      params: { locationId: 'u1', date: '2026-11-21' },
+    });
+    expect(notificationRoute({ targetType: 'availability', targetId: 'u1' })).toBeNull();
+  });
   it('opens an agenda item’s topic', () => {
     expect(notificationRoute({ targetType: 'agenda_item', targetId: 'i1' })).toEqual({
       pathname: '/(tabs)/(more)/topic',

@@ -132,6 +132,50 @@ type AssetUpload {
 	expiresAt: Int!
 }
 
+"""
+A member's answer for one date at a unit.
+"""
+type Availability {
+	"""
+	Whose answer it is; `TallyLocation.members` has the same IDs.
+	"""
+	personId: ID!
+	name: String!
+	"""
+	Whether it is the caller's own.
+	"""
+	isMine: Boolean!
+	"""
+	The date, `YYYY-MM-DD`.
+	"""
+	date: String!
+	"""
+	Null for no answer.
+	"""
+	day: AvailabilityStatus
+	night: AvailabilityStatus
+	"""
+	One line, e.g. "after 2pm"; empty when there is none.
+	"""
+	note: String!
+	"""
+	When they last changed it (Unix seconds).
+	"""
+	updatedAt: Int!
+}
+
+"""
+What a member says about a day or a night.
+"""
+enum AvailabilityStatus {
+	AVAILABLE
+	"""
+	Can come if the unit is short.
+	"""
+	IF_NEEDED
+	UNAVAILABLE
+}
+
 type Calendar {
 	id: ID!
 	name: String!
@@ -1357,6 +1401,18 @@ type MutationRoot {
 	"""
 	stopLocationShare: Boolean!
 	"""
+	Say whether a unit can call on you on `date` (`YYYY-MM-DD`, from yesterday to 90
+	days ahead), during the day and overnight, with an optional one-line `note`.
+	Replaces what you said before for that date: leave out `day`, `night` and `note`
+	to take your answer back. Any member who can use the unit in Tally may.
+	"""
+	setMyAvailability(locationId: ID!, date: String!, day: AvailabilityStatus, night: AvailabilityStatus, note: String): Availability!
+	"""
+	Ask a unit's members who have not answered for `date` to say whether they are
+	available: each gets a notification. Returns how many were asked. Admins only.
+	"""
+	requestAvailability(locationId: ID!, date: String!): Int!
+	"""
 	Mark some of your notifications read (at most 200 IDs). One that is already read,
 	or is not yours, is ignored. Returns how many you still have unread.
 	"""
@@ -2050,6 +2106,13 @@ type TallyLocation {
 	`graphql::on_call`.
 	"""
 	onCallRoles: [OnCallRole!]!
+	"""
+	What the unit's members have said about when they are available, for the dates
+	`from` to `to` (`YYYY-MM-DD`, both inclusive, at most 62 days), by date, then
+	name. Members who have not answered for a date have no entry for it; compare
+	with `members`. See `graphql::availability`.
+	"""
+	availability(from: String!, to: String!): [Availability!]!
 	"""
 	The unit's standard operating procedure notes: one per Tally screen that has a
 	linked note that still exists, in a fixed order. See `graphql::sop_notes`.

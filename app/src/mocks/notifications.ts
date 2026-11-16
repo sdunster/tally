@@ -1,5 +1,7 @@
+import { formatFullDay } from '@/availability/logic';
 import { applyMarkAllRead, applyMarkRead } from '@/notifications/logic';
 import type { AppNotification, NotificationsApi } from '@/notifications/types';
+import { addDays, todaySydney } from '@/tasks/dates';
 
 // An in-memory stand-in for the notifications API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // State lasts until the app reloads. The targets use the first mock equipment, role and
@@ -29,6 +31,19 @@ let items: AppNotification[] = [
       targetId: 'mock-reservation-1',
     },
     5,
+    false,
+  ),
+  seed(
+    'n-availability',
+    {
+      source: 'availability',
+      kind: 'availability.requested',
+      title: `Are you available ${formatFullDay(addDays(todaySydney(), 2), todaySydney()).replace(',', '')}?`,
+      body: 'Sam Smith asked the unit to say who is available.',
+      targetType: 'availability',
+      targetId: `kiama:${addDays(todaySydney(), 2)}`,
+    },
+    40,
     false,
   ),
   seed(

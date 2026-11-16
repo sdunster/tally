@@ -1,5 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { AvailabilityProvider } from '@/availability/AvailabilityContext';
 import { AgendasProvider } from '@/agendas/AgendasContext';
 import { CalendarProvider } from '@/calendar/CalendarContext';
 import { DirectoryProvider } from '@/directory/DirectoryContext';
@@ -37,26 +38,28 @@ export default function TabsLayout() {
                       <MapProvider>
                         <PhotosProvider>
                           <DirectoryProvider>
-                            {/* Apps without a trigger here are hidden from the tab bar. */}
-                            <NativeTabs tintColor={c.accent} hidden={tabBarHidden}>
-                              <NativeTabs.Trigger name="(feed)" hidden={HIDE_FEED}>
-                                <NativeTabs.Trigger.Icon
-                                  sf={{ default: 'newspaper', selected: 'newspaper.fill' }}
-                                  md="newspaper"
-                                />
-                                <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
-                              </NativeTabs.Trigger>
-                              {tabs.map((app) => (
-                                <NativeTabs.Trigger key={app.id} name={`(${app.id})`}>
-                                  <NativeTabs.Trigger.Icon sf={app.tab!.sf} md={app.tab!.md} />
-                                  <NativeTabs.Trigger.Label>{app.name}</NativeTabs.Trigger.Label>
+                            <AvailabilityProvider>
+                              {/* Apps without a trigger here are hidden from the tab bar. */}
+                              <NativeTabs tintColor={c.accent} hidden={tabBarHidden}>
+                                <NativeTabs.Trigger name="(feed)" hidden={HIDE_FEED}>
+                                  <NativeTabs.Trigger.Icon
+                                    sf={{ default: 'newspaper', selected: 'newspaper.fill' }}
+                                    md="newspaper"
+                                  />
+                                  <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
                                 </NativeTabs.Trigger>
-                              ))}
-                              <NativeTabs.Trigger name="(more)">
-                                <NativeTabs.Trigger.Icon sf="square.grid.3x3.fill" md="apps" />
-                                <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
-                              </NativeTabs.Trigger>
-                            </NativeTabs>
+                                {tabs.map((app) => (
+                                  <NativeTabs.Trigger key={app.id} name={`(${app.id})`}>
+                                    <NativeTabs.Trigger.Icon sf={app.tab!.sf} md={app.tab!.md} />
+                                    <NativeTabs.Trigger.Label>{app.name}</NativeTabs.Trigger.Label>
+                                  </NativeTabs.Trigger>
+                                ))}
+                                <NativeTabs.Trigger name="(more)">
+                                  <NativeTabs.Trigger.Icon sf="square.grid.3x3.fill" md="apps" />
+                                  <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+                                </NativeTabs.Trigger>
+                              </NativeTabs>
+                            </AvailabilityProvider>
                           </DirectoryProvider>
                         </PhotosProvider>
                       </MapProvider>

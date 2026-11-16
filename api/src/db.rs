@@ -1555,6 +1555,54 @@ impl HasID for LocationShare {
     }
 }
 
+// ── Availability ─────────────────────────────────────────────────────────────
+
+/// What a member says about part of a day. See [`Availability`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AvailabilityStatus {
+    Available,
+    /// Can come if the unit is short.
+    IfNeeded,
+    Unavailable,
+}
+
+impl AvailabilityStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AvailabilityStatus::Available => "AVAILABLE",
+            AvailabilityStatus::IfNeeded => "IF_NEEDED",
+            AvailabilityStatus::Unavailable => "UNAVAILABLE",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "AVAILABLE" => Some(AvailabilityStatus::Available),
+            "IF_NEEDED" => Some(AvailabilityStatus::IfNeeded),
+            "UNAVAILABLE" => Some(AvailabilityStatus::Unavailable),
+            _ => None,
+        }
+    }
+}
+
+/// A member's answer for one date at one location: whether the unit can call on them
+/// that day and that night. One per member, location and date; a member who hasn't
+/// answered has none. See SCHEMA.md's `availability` section.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Availability {
+    pub location_id: String,
+    pub person_id: String,
+    pub date: NaiveDate,
+    /// `None` for no answer.
+    pub day: Option<AvailabilityStatus>,
+    pub night: Option<AvailabilityStatus>,
+    /// One line; empty when there is none.
+    pub note: String,
+    pub updated_at: u64,
+    /// Unix timestamp; DynamoDB TTL auto-deletes after this.
+    pub expires_at: u64,
+}
+
 // ── Notifications ────────────────────────────────────────────────────────────
 
 /// One notification in one user's inbox. An event notifying several users is stored as
@@ -2479,6 +2527,29 @@ pub trait Handler: Sync {
         &self,
         person_id: &str,
     ) -> impl Future<Output = Result<Option<LocationShare>>> + Send;
+
+    // ── Availability ──────────────────────────────────────────────────────────
+
+    /// Every member's answers at a location for the dates `from` to `to`, both
+    /// inclusive, in no particular order.
+    fn list_availability(
+        &self,
+        location_id: &str,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> impl Future<Output = Result<Vec<Availability>>> + Send;
+    /// Store a member's answer for a date, replacing any they already gave.
+    fn put_availability(
+        &self,
+        availability: &Availability,
+    ) -> impl Future<Output = Result<()>> + Send;
+    /// Remove a member's answer for a date, if they gave one.
+    fn delete_availability(
+        &self,
+        location_id: &str,
+        date: NaiveDate,
+        person_id: &str,
+    ) -> impl Future<Output = Result<()>> + Send;
 
     // ── Notifications ─────────────────────────────────────────────────────────
 
