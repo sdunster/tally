@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getGraphQLEndpoint } from "../lib/api";
 import { clientHeaders } from "../lib/clientInfo";
-import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/stores";
+import { APP_STORE_URL, PLAY_STORE_OPEN, PLAY_STORE_URL } from "../lib/stores";
 import { cn } from "../lib/tw";
 import LoadingIndicator from "../components/LoadingIndicator";
 import {
@@ -69,9 +69,18 @@ function InstallLinks() {
       <a className={link} href={APP_STORE_URL}>
         App Store
       </a>
-      <a className={link} href={PLAY_STORE_URL}>
-        Google Play
-      </a>
+      {PLAY_STORE_OPEN ? (
+        <a className={link} href={PLAY_STORE_URL}>
+          Google Play
+        </a>
+      ) : (
+        <span
+          aria-disabled="true"
+          className={cn(link, "cursor-not-allowed opacity-50")}
+        >
+          Google Play (coming soon)
+        </span>
+      )}
     </div>
   );
 }
