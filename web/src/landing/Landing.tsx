@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 
 import { SUPPORT_EMAIL } from "../tally/Document";
-import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/stores";
+import { APP_STORE_URL, PLAY_STORE_OPEN, PLAY_STORE_URL } from "../lib/stores";
 import { cn } from "../lib/tw";
 import {
   BUILT_RIGHT,
@@ -13,8 +13,6 @@ import {
   type Feature,
 } from "./content";
 
-// Off until Tally is in the stores: the badges show, greyed out, as "Coming soon".
-const STORES_OPEN = false;
 // Shown greyed out, without a link, until the repository is public.
 const GITHUB_URL: string | null = null;
 
@@ -124,19 +122,19 @@ function StoreButtons({ className }: { className?: string }) {
       <div className="flex flex-wrap gap-3">
         <StoreButton
           href={APP_STORE_URL}
+          open
           small="Download on the"
           big="App Store"
         />
         <StoreButton
           href={PLAY_STORE_URL}
+          open={PLAY_STORE_OPEN}
           small="Get it on"
           big="Google Play"
         />
       </div>
-      {!STORES_OPEN && (
-        <p className="mt-3 text-ink-muted">
-          Coming soon to the App Store and Google Play.
-        </p>
+      {!PLAY_STORE_OPEN && (
+        <p className="mt-3 text-ink-muted">Coming soon to Google Play.</p>
       )}
     </div>
   );
@@ -144,10 +142,13 @@ function StoreButtons({ className }: { className?: string }) {
 
 function StoreButton({
   href,
+  open,
   small,
   big,
 }: {
   href: string;
+  /** Off until Tally is in that store: the badge shows greyed out, without a link. */
+  open: boolean;
   small: string;
   big: string;
 }) {
@@ -159,7 +160,7 @@ function StoreButton({
   );
   const style =
     "min-w-44 rounded-xl bg-neutral-900 px-5 py-2 text-white dark:bg-white dark:text-neutral-900";
-  if (!STORES_OPEN) {
+  if (!open) {
     return (
       <span
         aria-disabled="true"

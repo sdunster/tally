@@ -89,9 +89,9 @@ wants to see them.
 ## Calls to action
 
 - **App stores:** "Download on the App Store" and "Get it on Google Play" badges, in the hero
-  and again at the bottom of the page. For now they show but are disabled (greyed out, not
-  clickable), labelled "Coming soon". Each store URL is one constant, so switching them on
-  is a one-line change.
+  and again at the bottom of the page. The App Store badge links to Tally's listing. Google
+  Play shows but is disabled (greyed out, not clickable), labelled "Coming soon", until
+  `PLAY_STORE_OPEN` in `src/lib/stores.ts` is switched on.
 - **Talk to us:** "Talk to us about your organisation" →
   `mailto:support@tally.sdunster.com`, at the end of the organisation section.
 
