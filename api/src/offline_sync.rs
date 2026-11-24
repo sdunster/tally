@@ -1,9 +1,15 @@
-//! `GET /api/v1/sync`: Tally's offline sync, the contacts added by hand that the app keeps
-//! on the device. Same shape as SESLogin's feed so the app's sync loop is unchanged: this
-//! backend receives no data from NSW SES, so it has no member or unit directory, so `contacts` is always empty and `units` is
-//! left out. `sharedContacts` is the whole list, by name, whenever it differs from the
-//! one the cursor last delivered; the cursor holds a hash of the list, HMAC-signed so a
-//! client can't forge one. `410 cursor_expired` only means the cursor is unusable.
+//! `GET /api/v1/sync`: Tally's offline sync, the contacts the app keeps on the device.
+//! Same shape as SESLogin's feed so the app's sync loop is unchanged. This backend
+//! receives no data from NSW SES, so it has no member or unit directory: `units` is left
+//! out, and `contacts` holds only the people who share a unit with the caller, by name
+//! and that unit, so the app's member search (assigning a task, filling an on-call role,
+//! reserving equipment) can find them. No phone or email is sent.
+//!
+//! The cursor holds a hash of each list as last delivered, HMAC-signed so a client can't
+//! forge one. `sharedContacts` is the whole list, by name, whenever it differs. `contacts`
+//! is sent whole on a full sync only: when it has changed since the cursor's, the reply is
+//! `410 cursor_expired`, which makes the app sync in full and drop anyone not received
+//! (someone who left the unit or was deleted). Otherwise `410` means the cursor is unusable.
 //!
 //! No reply is a 403 or 404, which CloudFront would replace with the web app's
 //! index.html.
@@ -21,10 +27,13 @@ use tracing::{error, info};
 use crate::app::{App, HasDb};
 use crate::auth::{self, AuthError, AuthInfo};
 use crate::db::{self, Handler};
+use crate::graphql::tally::split_name;
 
 pub const SYNC_PATH: &str = "/api/v1/sync";
 
-const CURSOR_VERSION: u32 = 1;
+/// 2 added `m`. A version 1 cursor gets a 410, so every app syncs in full once and
+/// receives its unit members.
+const CURSOR_VERSION: u32 = 2;
 /// A response with a byte body (it may be gzip-compressed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
@@ -51,6 +60,18 @@ struct SharedContact<'a> {
     updated_at: u64,
 }
 
+/// Someone who shares a unit with the caller. `locationId`/`unit` is the first such unit
+/// by name; the app shows its name and indexes the person under it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MemberContact {
+    id: String,
+    first_name: String,
+    last_name: String,
+    location_id: String,
+    unit: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Cursor {
     /// Format version.
@@ -59,13 +80,15 @@ struct Cursor {
     e: String,
     /// Hash of the shared contact list last delivered.
     s: String,
+    /// Hash of the member contact list last delivered.
+    m: String,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SyncResponse<'a> {
-    /// Always empty; see the module docs.
-    contacts: [(); 0],
+    /// The caller's unit members on a full sync, else empty; see the module docs.
+    contacts: &'a [MemberContact],
     #[serde(skip_serializing_if = "Option::is_none")]
     shared_contacts: Option<&'a [SharedContact<'a>]>,
     next_cursor: String,
@@ -103,11 +126,22 @@ pub async fn sync<A: App + HasDb>(
     let delivered = match params.get("cursor").filter(|c| !c.is_empty()) {
         None => None,
         Some(raw) => match decode_cursor(&key, raw) {
-            Some(c) if c.v == CURSOR_VERSION && c.e == env => Some(c.s),
+            Some(c) if c.v == CURSOR_VERSION && c.e == env => Some(c),
             _ => return error_reply(410, "cursor_expired"),
         },
     };
     let full_sync = delivered.is_none();
+
+    let members = match load_member_contacts(app, &memberships).await {
+        Ok(members) => members,
+        Err(e) => return db_failure("list unit members", e),
+    };
+    let members_version = list_version(&members);
+    // Incremental syncs can't remove a contact without a tombstone, so a changed member
+    // list sends the app back for a full sync instead.
+    if delivered.as_ref().is_some_and(|c| c.m != members_version) {
+        return error_reply(410, "cursor_expired");
+    }
 
     let locations: HashSet<&str> = memberships.iter().map(|m| m.location_id.as_str()).collect();
     let instances: HashSet<&str> = memberships.iter().map(|m| m.instance_id.as_str()).collect();
@@ -129,14 +163,16 @@ pub async fn sync<A: App + HasDb>(
             v: CURSOR_VERSION,
             e: env,
             s: version.clone(),
+            m: members_version,
         },
     );
     let response = SyncResponse {
-        contacts: [],
-        shared_contacts: (delivered.as_deref() != Some(version.as_str())).then_some(&shared[..]),
+        contacts: if full_sync { &members[..] } else { &[] },
+        shared_contacts: (delivered.as_ref().map(|c| c.s.as_str()) != Some(version.as_str()))
+            .then_some(&shared[..]),
         next_cursor,
         has_more: false,
-        total: full_sync.then_some(0),
+        total: full_sync.then_some(members.len()),
     };
     match serde_json::to_vec(&response) {
         Ok(body) => json_reply(200, body, accept_encoding),
@@ -145,6 +181,71 @@ pub async fn sync<A: App + HasDb>(
             error_reply(503, "unavailable")
         }
     }
+}
+
+/// Everyone in the caller's enabled units, the caller included; see [`member_contacts`].
+async fn load_member_contacts<A: App + HasDb>(
+    app: &A,
+    memberships: &[auth::Membership],
+) -> db::Result<Vec<MemberContact>> {
+    let mut location_ids: Vec<&str> = memberships.iter().map(|m| m.location_id.as_str()).collect();
+    location_ids.sort_unstable();
+    location_ids.dedup();
+    let locations = app.db().get_locations(&location_ids).await?;
+
+    let mut units = Vec::new();
+    for location in locations.into_iter().flatten().filter(|l| l.enabled) {
+        let members = app.db().list_location_members(&location.id).await?;
+        units.push((location, members.into_iter().map(|m| m.person_id).collect()));
+    }
+
+    let mut person_ids: Vec<&str> = units
+        .iter()
+        .flat_map(|(_, ids): &(db::Location, Vec<String>)| ids.iter().map(String::as_str))
+        .collect();
+    person_ids.sort_unstable();
+    person_ids.dedup();
+    let people: HashMap<String, db::Person> = app
+        .db()
+        .get_persons(&person_ids)
+        .await?
+        .into_iter()
+        .flatten()
+        .map(|p| (p.id.clone(), p))
+        .collect();
+    Ok(member_contacts(&units, &people))
+}
+
+/// One contact per live person in `units` (each unit with its members' person IDs), at
+/// the first of their units by name. By ID, so the list hashes the same until it changes.
+fn member_contacts(
+    units: &[(db::Location, Vec<String>)],
+    people: &HashMap<String, db::Person>,
+) -> Vec<MemberContact> {
+    let mut by_name: Vec<&(db::Location, Vec<String>)> = units.iter().collect();
+    by_name.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+
+    let mut contacts: HashMap<&str, MemberContact> = HashMap::new();
+    for (location, person_ids) in by_name {
+        for id in person_ids {
+            let Some(person) = people.get(id).filter(|p| p.deleted.is_none()) else {
+                continue;
+            };
+            contacts.entry(id.as_str()).or_insert_with(|| {
+                let (first, last) = split_name(&person.name);
+                MemberContact {
+                    id: person.id.clone(),
+                    first_name: first.to_string(),
+                    last_name: last.to_string(),
+                    location_id: location.id.clone(),
+                    unit: location.name.clone(),
+                }
+            });
+        }
+    }
+    let mut contacts: Vec<MemberContact> = contacts.into_values().collect();
+    contacts.sort_by(|a, b| a.id.cmp(&b.id));
+    contacts
 }
 
 fn shared_contact(c: &db::SharedContact) -> SharedContact<'_> {
@@ -253,5 +354,163 @@ fn json_reply(status: u16, body: Vec<u8>, accept_encoding: Option<&str>) -> Repl
         status,
         headers,
         body,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn location(id: &str, name: &str) -> db::Location {
+        db::Location {
+            id: id.to_string(),
+            instance_id: "nsw".to_string(),
+            name: name.to_string(),
+            enabled: true,
+            sop_notes: Default::default(),
+            created_by_person_id: None,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    fn person(id: &str, name: &str) -> db::Person {
+        db::Person {
+            id: id.to_string(),
+            user_id: format!("user-{id}"),
+            instance_id: "nsw".to_string(),
+            name: name.to_string(),
+            created_at: 0,
+            updated_at: 0,
+            deleted: None,
+        }
+    }
+
+    fn people(list: Vec<db::Person>) -> HashMap<String, db::Person> {
+        list.into_iter().map(|p| (p.id.clone(), p)).collect()
+    }
+
+    fn ids(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn members_of_every_unit_once_at_their_first_unit_by_name() {
+        let units = vec![
+            (location("l-w", "Wollongong"), ids(&["p1", "p2"])),
+            (location("l-k", "Kiama"), ids(&["p2", "p3"])),
+        ];
+        let people = people(vec![
+            person("p1", "Alex Smith"),
+            person("p2", "Sam  van Dyke"),
+            person("p3", "Jo"),
+        ]);
+        let contacts = member_contacts(&units, &people);
+        assert_eq!(
+            contacts,
+            vec![
+                MemberContact {
+                    id: "p1".into(),
+                    first_name: "Alex".into(),
+                    last_name: "Smith".into(),
+                    location_id: "l-w".into(),
+                    unit: "Wollongong".into(),
+                },
+                MemberContact {
+                    id: "p2".into(),
+                    first_name: "Sam".into(),
+                    last_name: "van Dyke".into(),
+                    location_id: "l-k".into(),
+                    unit: "Kiama".into(),
+                },
+                MemberContact {
+                    id: "p3".into(),
+                    first_name: "Jo".into(),
+                    last_name: "".into(),
+                    location_id: "l-k".into(),
+                    unit: "Kiama".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn deleted_and_missing_people_are_left_out() {
+        let units = vec![(location("l-k", "Kiama"), ids(&["p1", "gone", "deleted"]))];
+        let mut deleted = person("deleted", "Del Eted");
+        deleted.deleted = Some(1);
+        let people = people(vec![person("p1", "Alex Smith"), deleted]);
+        let contacts = member_contacts(&units, &people);
+        assert_eq!(
+            contacts.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            ["p1"]
+        );
+    }
+
+    #[test]
+    fn member_list_hash_ignores_unit_and_member_order() {
+        let people = people(vec![person("p1", "Alex Smith"), person("p2", "Sam Lee")]);
+        let a = member_contacts(
+            &[
+                (location("l-k", "Kiama"), ids(&["p1"])),
+                (location("l-w", "Wollongong"), ids(&["p2", "p1"])),
+            ],
+            &people,
+        );
+        let b = member_contacts(
+            &[
+                (location("l-w", "Wollongong"), ids(&["p1", "p2"])),
+                (location("l-k", "Kiama"), ids(&["p1"])),
+            ],
+            &people,
+        );
+        assert_eq!(list_version(&a), list_version(&b));
+
+        let renamed = member_contacts(&[(location("l-k", "Kiama"), ids(&["p1"]))], &people);
+        assert_ne!(list_version(&a), list_version(&renamed));
+    }
+
+    #[test]
+    fn contacts_serialize_as_the_app_expects_without_contact_details() {
+        let contact = MemberContact {
+            id: "p1".into(),
+            first_name: "Alex".into(),
+            last_name: "Smith".into(),
+            location_id: "l-k".into(),
+            unit: "Kiama".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&contact).unwrap(),
+            serde_json::json!({
+                "id": "p1",
+                "firstName": "Alex",
+                "lastName": "Smith",
+                "locationId": "l-k",
+                "unit": "Kiama",
+            })
+        );
+    }
+
+    #[test]
+    fn cursors_round_trip_and_version_1_cursors_are_unusable() {
+        let key = b"test-key";
+        let cursor = Cursor {
+            v: CURSOR_VERSION,
+            e: "prod".into(),
+            s: "shared".into(),
+            m: "members".into(),
+        };
+        let raw = encode_cursor(key, &cursor);
+        let back = decode_cursor(key, &raw).unwrap();
+        assert_eq!(
+            (back.v, back.s.as_str(), back.m.as_str()),
+            (2, "shared", "members")
+        );
+        assert!(decode_cursor(b"other-key", &raw).is_none());
+
+        // What a version 1 server issued: no `m`, so it doesn't decode, and the app gets 410.
+        let payload = BASE64_URL_SAFE_NO_PAD.encode(br#"{"v":1,"e":"prod","s":"shared"}"#);
+        let sig = BASE64_URL_SAFE_NO_PAD.encode(hmac_sha256(key, payload.as_bytes()));
+        assert!(decode_cursor(key, &format!("{payload}.{sig}")).is_none());
     }
 }
