@@ -34,6 +34,14 @@ provider "aws" {
   allowed_account_ids = [local.account_id]
 }
 
+# Melbourne — cross-region copy target for DynamoDB backups (see backup.tf).
+provider "aws" {
+  alias               = "melbourne"
+  region              = "ap-southeast-4"
+  profile             = var.aws_profile
+  allowed_account_ids = [local.account_id]
+}
+
 locals {
   account_id = "410729354048"
   region     = "ap-southeast-2"
