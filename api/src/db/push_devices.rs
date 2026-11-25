@@ -10,7 +10,7 @@ use super::*;
 pub enum PushPlatform {
     /// Apple Push Notification service: an iPhone or iPad.
     Apns,
-    /// Firebase Cloud Messaging: an Android phone. Stored, but nothing sends to it yet.
+    /// Firebase Cloud Messaging: an Android phone.
     Fcm,
 }
 

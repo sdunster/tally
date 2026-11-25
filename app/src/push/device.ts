@@ -2,7 +2,7 @@ import * as Application from 'expo-application';
 import * as Notifications from 'expo-notifications';
 // Imported by name: ESLint's import/namespace rule can't see this enum as a member of the
 // namespace import (it reads the `declare enum` in the package's types).
-import { IosAuthorizationStatus } from 'expo-notifications';
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { createGraphQLRequest } from '@/api/graphql';
@@ -17,22 +17,46 @@ export type PushRegistration = {
   appVersion: string | null;
 };
 
-// Whether this build can receive pushes at all. Only iPhones for now: Android needs
-// Firebase set up in the app (google-services.json) before it has a token to send, and
-// the API has no FCM sender yet.
-export const pushSupported = Platform.OS === 'ios';
+// Whether this build can receive pushes at all: not on web. An Android build without
+// Firebase's google-services.json (see app.config.ts) can't get a token, which shows up as
+// a registration that fails quietly.
+export const pushSupported = Platform.OS === 'ios' || Platform.OS === 'android';
+
+// The Android notification channel the API's pushes are shown in (`CHANNEL_ID` in the API's
+// `push/fcm.rs`). Android 13 only shows the permission prompt once a channel exists, so it
+// is made before asking.
+const CHANNEL_ID = 'notifications';
+
+let channel: Promise<void> | null = null;
+
+function ensureChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return Promise.resolve();
+  channel ??= Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: 'Notifications',
+    description: 'Tasks, on-call changes, reservations and other news from your units',
+    importance: AndroidImportance.HIGH,
+  }).then(
+    () => {},
+    () => {
+      channel = null;
+    },
+  );
+  return channel;
+}
 
 // What the user has said about notifications: `granted`, `undetermined` (never asked, so
 // asking shows the system prompt) or `denied` (only Settings can change it).
 export type PushPermission = 'granted' | 'undetermined' | 'denied';
 
 export async function pushPermission(): Promise<PushPermission> {
+  await ensureChannel();
   const p = await Notifications.getPermissionsAsync();
   if (p.granted || p.ios?.status === IosAuthorizationStatus.PROVISIONAL) return 'granted';
   return p.canAskAgain ? 'undetermined' : 'denied';
 }
 
 export async function requestPushPermission(): Promise<PushPermission> {
+  await ensureChannel();
   const p = await Notifications.requestPermissionsAsync();
   if (p.granted) return 'granted';
   return p.canAskAgain ? 'undetermined' : 'denied';
@@ -52,17 +76,20 @@ async function apnsEnvironment(): Promise<'PRODUCTION' | 'SANDBOX'> {
 // The registration for this device, from a token the OS hands over (from
 // `getDevicePushTokenAsync` or a token change). Null where pushes aren't supported.
 export async function registrationFor(token: Notifications.DevicePushToken): Promise<PushRegistration | null> {
-  if (!pushSupported || token.type !== 'ios' || typeof token.data !== 'string') return null;
-  return {
-    platform: 'APNS',
-    token: token.data,
-    apnsEnvironment: await apnsEnvironment(),
-    appVersion: Application.nativeApplicationVersion,
-  };
+  if (typeof token.data !== 'string' || !token.data) return null;
+  const appVersion = Application.nativeApplicationVersion;
+  if (token.type === 'ios') {
+    return { platform: 'APNS', token: token.data, apnsEnvironment: await apnsEnvironment(), appVersion };
+  }
+  if (token.type === 'android') {
+    return { platform: 'FCM', token: token.data, apnsEnvironment: null, appVersion };
+  }
+  return null;
 }
 
 export async function currentRegistration(): Promise<PushRegistration | null> {
   if (!pushSupported) return null;
+  await ensureChannel();
   return registrationFor(await Notifications.getDevicePushTokenAsync());
 }
 

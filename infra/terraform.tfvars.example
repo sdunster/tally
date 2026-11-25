@@ -25,3 +25,10 @@ turnstile_secret_key = ""
 # EOT
 # apns_key_id  = "ABC123DEFG"
 # apns_team_id = "ABCDE12345"
+
+# Push notifications to Android phones: the JSON key file of a service account in the
+# app's Firebase project (Project settings → Service accounts → Generate new private key).
+# Empty turns them off.
+# fcm_service_account = <<-EOT
+#   { "type": "service_account", "project_id": "...", "private_key": "...", ... }
+# EOT

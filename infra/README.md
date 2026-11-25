@@ -76,7 +76,7 @@ cargo lambda deploy --profile tally --region ap-southeast-2 --binary-name media-
 cargo lambda deploy --profile tally --region ap-southeast-2 --binary-name push-lambda tally-push
 ```
 
-`tally-push` sends push notifications. There is one for both environments, since they share the tables, and only the `prod` branch deploys it. It needs the APNs key in `terraform.tfvars` (`apns_key`, `apns_key_id`, `apns_team_id`; see the example). Without the key it logs a warning and sends nothing to iPhones. To check delivery to one person's phone without going through the stream, run `make cli ARGS="send-test-push you@example.com"` with `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` set. `make cli ARGS="list-push-devices you@example.com"` shows what they have registered.
+`tally-push` sends push notifications. There is one for both environments, since they share the tables, and only the `prod` branch deploys it. For iPhones it needs the APNs key in `terraform.tfvars` (`apns_key`, `apns_key_id`, `apns_team_id`), and for Android phones a Firebase service account key (`fcm_service_account`). The example file shows both. Without one, it logs a warning and sends nothing to that platform. To check delivery to one person's phone without going through the stream, run `make cli ARGS="send-test-push you@example.com"` with `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` (or `FCM_SERVICE_ACCOUNT`) set. `make cli ARGS="list-push-devices you@example.com"` shows what they have registered.
 
 And the web app, from `web/`:
 

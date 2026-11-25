@@ -358,6 +358,9 @@ resource "aws_lambda_function" "push" {
       APNS_KEY_ID  = var.apns_key_id
       APNS_TEAM_ID = var.apns_team_id
       APNS_TOPIC   = "com.sdunster.tally"
+      # The service account's JSON key file. Lambda allows 4KB of environment in
+      # all; a key file is about 2.4KB.
+      FCM_SERVICE_ACCOUNT = var.fcm_service_account
     }
   }
 

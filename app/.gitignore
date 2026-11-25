@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Firebase's Android config (see app.config.ts)
+google-services.json
+
 # typescript
 *.tsbuildinfo
 

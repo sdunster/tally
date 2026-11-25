@@ -47,6 +47,11 @@ async fn main() -> Result<(), Error> {
     if senders.apns.is_none() {
         tracing::warn!("push: APNS_KEY is unset, so nothing will be sent to iPhones");
     }
+    if senders.fcm.is_none() {
+        tracing::warn!(
+            "push: FCM_SERVICE_ACCOUNT is unset, so nothing will be sent to Android phones"
+        );
+    }
     let state = Arc::new(State {
         db: dynamodb::Handler::new(&db_prefix, false).await,
         senders: Arc::new(senders),
