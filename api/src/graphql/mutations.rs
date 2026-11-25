@@ -11,7 +11,7 @@ use super::agenda_items::{self, AgendaItem};
 use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};
 use super::auth::{AuthGuard, AuthRequirement};
 use super::calendar::{self, Calendar, CalendarColor, CalendarEvent, EventRepeat};
-use super::checklists::{self, Checklist};
+use super::checklists::{self, Checklist, ChecklistRun};
 use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
 use super::map::{self, MapLayer, MapPin, MapPinType};
@@ -680,6 +680,45 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn delete_checklist(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
         checklists::delete_checklist(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Start working through a checklist: a new run with a copy of its name and
+    /// items, none checked. Any member who can use the unit in Tally may, and several
+    /// runs of one checklist can be in progress at once.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn start_checklist(
+        &self,
+        ctx: &Context<'_>,
+        checklist_id: ID,
+    ) -> Result<ChecklistRun<A>> {
+        checklists::start_checklist(ctx, self.app.as_ref(), &checklist_id).await
+    }
+
+    /// Check (or with `checked: false`, clear) the item at `index` of a run in
+    /// progress. Any member of the unit may, not only who started it. Fails with
+    /// `CONFLICT` once the run is finished.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn set_checklist_run_item(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        index: i32,
+        checked: bool,
+    ) -> Result<ChecklistRun<A>> {
+        checklists::set_checklist_run_item(ctx, self.app.as_ref(), &id, index, checked).await
+    }
+
+    /// Finish a run, whether or not every item is checked. It can't be changed
+    /// afterwards. Fails with `CONFLICT` if it is already finished.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn finish_checklist_run(&self, ctx: &Context<'_>, id: ID) -> Result<ChecklistRun<A>> {
+        checklists::finish_checklist_run(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Delete a run, in progress or finished. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_checklist_run(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        checklists::delete_checklist_run(ctx, self.app.as_ref(), &id).await
     }
 
     /// Start uploading a JPEG or WebP image from Tally: creates a pending asset and

@@ -294,6 +294,69 @@ type Checklist {
 	updatedBy: String
 }
 
+type ChecklistRun {
+	id: ID!
+	"""
+	The checklist it was started from, which may since have been changed or deleted.
+	"""
+	checklistId: ID!
+	"""
+	The checklist's name when the run started.
+	"""
+	name: String!
+	locationId: ID!
+	"""
+	The checklist's items when the run started, in order, each with whether it has
+	been checked.
+	"""
+	items: [ChecklistRunItem!]!
+	itemCount: Int!
+	checkedCount: Int!
+	startedAt: Int!
+	"""
+	Name of the member who started it.
+	"""
+	startedBy: String
+	"""
+	Whether it has been finished. Once it has, it can't be changed.
+	"""
+	finished: Boolean!
+	finishedAt: Int
+	"""
+	Name of the member who finished it.
+	"""
+	finishedBy: String
+	updatedAt: Int!
+}
+
+type ChecklistRunItem {
+	"""
+	Its place in the run, from 0: pass it to `setChecklistRunItem`.
+	"""
+	index: Int!
+	text: String!
+	checked: Boolean!
+	checkedAt: Int
+	"""
+	Name of the member who checked it.
+	"""
+	checkedBy: String
+}
+
+"""
+Which of a location's checklist runs to list.
+"""
+enum ChecklistRunState {
+	"""
+	Started and not yet finished.
+	"""
+	IN_PROGRESS
+	"""
+	Finished: the results.
+	"""
+	FINISHED
+}
+
 input CreateAssetUploadInput {
 	locationId: ID!
 	"""
@@ -1180,6 +1243,27 @@ type MutationRoot {
 	"""
 	deleteChecklist(id: ID!): ID!
 	"""
+	Start working through a checklist: a new run with a copy of its name and
+	items, none checked. Any member who can use the unit in Tally may, and several
+	runs of one checklist can be in progress at once.
+	"""
+	startChecklist(checklistId: ID!): ChecklistRun!
+	"""
+	Check (or with `checked: false`, clear) the item at `index` of a run in
+	progress. Any member of the unit may, not only who started it. Fails with
+	`CONFLICT` once the run is finished.
+	"""
+	setChecklistRunItem(id: ID!, index: Int!, checked: Boolean!): ChecklistRun!
+	"""
+	Finish a run, whether or not every item is checked. It can't be changed
+	afterwards. Fails with `CONFLICT` if it is already finished.
+	"""
+	finishChecklistRun(id: ID!): ChecklistRun!
+	"""
+	Delete a run, in progress or finished. Returns its ID.
+	"""
+	deleteChecklistRun(id: ID!): ID!
+	"""
 	Start uploading a JPEG or WebP image from Tally: creates a pending asset and
 	returns a form to POST the file to (fields in order, then the file as a part
 	named `file` last). Call `completeAssetUpload` once it is posted. Fails
@@ -1844,6 +1928,11 @@ type QueryRoot {
 	"""
 	checklist(id: ID!): Checklist
 	"""
+	One run of a checklist, in progress or finished; null if it does not exist or
+	was deleted.
+	"""
+	checklistRun(id: ID!): ChecklistRun
+	"""
 	One note; null if it does not exist or was deleted.
 	"""
 	note(id: ID!): Note
@@ -2105,6 +2194,13 @@ type TallyLocation {
 	define, such as a vehicle pre-start. See `graphql::checklists`.
 	"""
 	checklists: [Checklist!]!
+	"""
+	The unit's checklist runs, most recently started first: those in progress by
+	default, or the finished ones (the results) with `state: FINISHED`.
+	`checklistId` narrows to one checklist's runs. At most `limit` (default 50, at
+	most 200); for the next page pass the last run's `startedAt` as `startedBefore`.
+	"""
+	checklistRuns(state: ChecklistRunState! = IN_PROGRESS, checklistId: ID, startedBefore: Int, limit: Int! = 50): [ChecklistRun!]!
 	"""
 	The unit's photos, newest first by when they were taken (else when they were
 	added), for 30 days. `first` is at most 200. Pass the previous page's `endCursor`

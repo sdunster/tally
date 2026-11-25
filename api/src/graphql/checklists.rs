@@ -5,12 +5,20 @@
 //! and the checklist mutations, which `tally.rs`, `query.rs` and `mutations.rs` call
 //! through thin resolvers.
 //!
-//! Access is [`require_checklist_access`] on the checklist's location throughout: any
-//! member who can use the unit in Tally may read, add, edit and delete its checklists.
-//! Who made or last changed one is recorded by person ID and shown as the member's name.
+//! Working through a checklist is a [`ChecklistRun`]: `startChecklist` copies the
+//! checklist's name and items into one, `setChecklistRunItem` checks an item off or
+//! clears it, and `finishChecklistRun` closes it. A finished run is the result, and
+//! can't be changed. Runs are read with `Location.checklistRuns` and
+//! `Query.checklistRun`.
+//!
+//! Access is [`require_checklist_access`] on the checklist's (or run's) location
+//! throughout: any member who can use the unit in Tally may read, add, edit and delete
+//! its checklists, start and work through a run, and see every run's result. Who made
+//! or changed something, or checked an item, is recorded by person ID and shown as the
+//! member's name.
 
 use anyhow::Result;
-use async_graphql::{Context, ID, MaybeUndefined, Object};
+use async_graphql::{Context, Enum, ID, MaybeUndefined, Object};
 use std::sync::Arc;
 
 use super::auth::require_checklist_access;
@@ -82,6 +90,139 @@ impl<A: App + HasDb + Send + Sync + 'static> Checklist<A> {
     }
 }
 
+/// Which of a location's checklist runs to list.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq, Default)]
+pub enum ChecklistRunState {
+    /// Started and not yet finished.
+    #[default]
+    InProgress,
+    /// Finished: the results.
+    Finished,
+}
+
+/// One time through a checklist. Its name and items are copied from the checklist when
+/// it starts, so they stay as they were even if the checklist is edited or deleted.
+pub struct ChecklistRun<A: App + HasDb + 'static> {
+    _marker: std::marker::PhantomData<A>,
+    rec: db::ChecklistRun,
+}
+
+impl<A: App + HasDb + Send + Sync + 'static> ChecklistRun<A> {
+    pub fn new(rec: db::ChecklistRun) -> Self {
+        Self {
+            _marker: Default::default(),
+            rec,
+        }
+    }
+}
+
+#[Object]
+impl<A: App + HasDb + Send + Sync + 'static> ChecklistRun<A> {
+    async fn id(&self) -> ID {
+        ID(self.rec.id.clone())
+    }
+
+    /// The checklist it was started from, which may since have been changed or deleted.
+    async fn checklist_id(&self) -> ID {
+        ID(self.rec.checklist_id.clone())
+    }
+
+    /// The checklist's name when the run started.
+    async fn name(&self) -> &str {
+        &self.rec.name
+    }
+
+    async fn location_id(&self) -> ID {
+        ID(self.rec.location_id.clone())
+    }
+
+    /// The checklist's items when the run started, in order, each with whether it has
+    /// been checked.
+    async fn items(&self) -> Vec<ChecklistRunItem<A>> {
+        self.rec
+            .items
+            .iter()
+            .zip(&self.rec.checks)
+            .enumerate()
+            .map(|(index, (text, check))| ChecklistRunItem {
+                _marker: Default::default(),
+                index,
+                text: text.clone(),
+                check: check.clone(),
+            })
+            .collect()
+    }
+
+    async fn item_count(&self) -> i32 {
+        self.rec.items.len() as i32
+    }
+
+    async fn checked_count(&self) -> i32 {
+        checklists::checked_count(&self.rec) as i32
+    }
+
+    async fn started_at(&self) -> i64 {
+        self.rec.created_at as i64
+    }
+
+    /// Name of the member who started it.
+    async fn started_by(&self, ctx: &Context<'_>) -> Result<Option<String>> {
+        super::tally::member_name::<A>(ctx, self.rec.created_by.as_deref()).await
+    }
+
+    /// Whether it has been finished. Once it has, it can't be changed.
+    async fn finished(&self) -> bool {
+        self.rec.finished_at.is_some()
+    }
+
+    async fn finished_at(&self) -> Option<i64> {
+        self.rec.finished_at.map(|t| t as i64)
+    }
+
+    /// Name of the member who finished it.
+    async fn finished_by(&self, ctx: &Context<'_>) -> Result<Option<String>> {
+        super::tally::member_name::<A>(ctx, self.rec.finished_by.as_deref()).await
+    }
+
+    async fn updated_at(&self) -> i64 {
+        self.rec.updated_at as i64
+    }
+}
+
+/// One item of a checklist run.
+pub struct ChecklistRunItem<A: App + HasDb + 'static> {
+    _marker: std::marker::PhantomData<A>,
+    index: usize,
+    text: String,
+    check: Option<db::ChecklistCheck>,
+}
+
+#[Object]
+impl<A: App + HasDb + Send + Sync + 'static> ChecklistRunItem<A> {
+    /// Its place in the run, from 0: pass it to `setChecklistRunItem`.
+    async fn index(&self) -> i32 {
+        self.index as i32
+    }
+
+    async fn text(&self) -> &str {
+        &self.text
+    }
+
+    async fn checked(&self) -> bool {
+        self.check.is_some()
+    }
+
+    async fn checked_at(&self) -> Option<i64> {
+        self.check.as_ref().map(|c| c.at as i64)
+    }
+
+    /// Name of the member who checked it.
+    async fn checked_by(&self, ctx: &Context<'_>) -> Result<Option<String>> {
+        let by = self.check.as_ref().and_then(|c| c.by.as_deref());
+        super::tally::member_name::<A>(ctx, by).await
+    }
+}
+
 // ── Reads ────────────────────────────────────────────────────────────────────
 
 /// `Location.checklists`, by name.
@@ -107,6 +248,61 @@ pub(super) async fn checklist<A: App + HasDb + Send + Sync + 'static>(
     };
     require_checklist_access(ctx, &rec.location_id)?;
     Ok(rec.deleted.is_none().then(|| Checklist::new(rec)))
+}
+
+/// `Location.checklistRuns`, most recently started first.
+pub(super) async fn location_checklist_runs<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    location_id: &str,
+    state: ChecklistRunState,
+    checklist_id: Option<ID>,
+    started_before: Option<i64>,
+    limit: i32,
+) -> Result<Vec<ChecklistRun<A>>> {
+    require_checklist_access(ctx, location_id)?;
+    if limit < 1 {
+        return Err(bad_request("limit must be at least 1".to_string()));
+    }
+    let limit = (limit as usize).min(checklists::MAX_RUN_LIST_LIMIT);
+    let checklist_id = checklist_id.as_ref().map(|id| id.as_str());
+    let app = ctx.data_unchecked::<Arc<A>>();
+    let rows = match state {
+        ChecklistRunState::InProgress => {
+            // Few runs are in progress at once, so they are all read and narrowed here.
+            let mut rows = app.db().list_open_checklist_runs(location_id).await?;
+            rows.retain(|r| {
+                checklist_id.is_none_or(|c| r.checklist_id == c)
+                    && started_before.is_none_or(|t| (r.created_at as i64) < t)
+            });
+            rows.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
+            rows.truncate(limit);
+            rows
+        }
+        ChecklistRunState::Finished => {
+            app.db()
+                .list_finished_checklist_runs(
+                    location_id,
+                    checklist_id,
+                    started_before.map(|t| t.max(0) as u64),
+                    limit,
+                )
+                .await?
+        }
+    };
+    Ok(rows.into_iter().map(ChecklistRun::new).collect())
+}
+
+/// `Query.checklistRun`: null for a run that does not exist or was deleted.
+pub(super) async fn checklist_run<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    id: &str,
+) -> Result<Option<ChecklistRun<A>>> {
+    let app = ctx.data_unchecked::<Arc<A>>();
+    let Some(rec) = first(app.db().get_checklist_runs(&[id]).await?) else {
+        return Ok(None);
+    };
+    require_checklist_access(ctx, &rec.location_id)?;
+    Ok(rec.deleted.is_none().then(|| ChecklistRun::new(rec)))
 }
 
 // ── Writes ───────────────────────────────────────────────────────────────────
@@ -243,6 +439,125 @@ pub(super) async fn delete_checklist<A: App + HasDb + Send + Sync + 'static>(
         .await
         .map_err(|e| match e {
             db::Error::NotFound(_) => ApiError::not_found("Checklist", id).into(),
+            e => anyhow::Error::from(e),
+        })?;
+    Ok(ID(rec.id))
+}
+
+// ── Runs ─────────────────────────────────────────────────────────────────────
+
+/// A live run the caller may use, in progress or finished.
+async fn load_run(ctx: &Context<'_>, db: &impl Handler, id: &str) -> Result<db::ChecklistRun> {
+    let rec = first(db.get_checklist_runs(&[id]).await?)
+        .filter(|r| r.deleted.is_none())
+        .ok_or_else(|| ApiError::not_found("Checklist run", id))?;
+    require_checklist_access(ctx, &rec.location_id)?;
+    Ok(rec)
+}
+
+/// A change to a run that someone else has finished (or, in a race, deleted).
+fn already_finished() -> anyhow::Error {
+    ApiError::new(
+        ErrorCode::Conflict,
+        "This checklist has already been finished. Refresh to see the result.",
+    )
+    .into()
+}
+
+fn finished_conflict(e: db::Error) -> anyhow::Error {
+    match e {
+        db::Error::NotFound(_) => already_finished(),
+        e => e.into(),
+    }
+}
+
+/// Start working through a checklist: a new run with a copy of its name and items.
+pub(super) async fn start_checklist<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    app: &A,
+    checklist_id: &str,
+) -> Result<ChecklistRun<A>> {
+    let checklist = load_checklist(ctx, app.db(), checklist_id).await?;
+    let rec = app
+        .db()
+        .create_checklist_run(db::NewChecklistRun {
+            location_id: &checklist.location_id,
+            checklist_id: &checklist.id,
+            name: &checklist.name,
+            items: &checklist.items,
+            created_by: caller_id(ctx, &checklist.location_id),
+        })
+        .await?;
+    Ok(ChecklistRun::new(rec))
+}
+
+/// Check or clear one item of a run in progress. Setting it to what it already is
+/// changes nothing, so the first member to check an item stays the one recorded.
+pub(super) async fn set_checklist_run_item<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    app: &A,
+    id: &str,
+    index: i32,
+    checked: bool,
+) -> Result<ChecklistRun<A>> {
+    let rec = load_run(ctx, app.db(), id).await?;
+    if rec.finished_at.is_some() {
+        return Err(already_finished());
+    }
+    let (index, is_checked) = checklists::is_checked(&rec, index).map_err(bad_request)?;
+    if is_checked == checked {
+        return Ok(ChecklistRun::new(rec));
+    }
+    let change = if checked {
+        db::ChecklistRunUpdateShape::Check {
+            index,
+            by: caller_id(ctx, &rec.location_id),
+        }
+    } else {
+        db::ChecklistRunUpdateShape::Uncheck { index }
+    };
+    let rec = app
+        .db()
+        .update_checklist_run(&rec.id, change)
+        .await
+        .map_err(finished_conflict)?;
+    Ok(ChecklistRun::new(rec))
+}
+
+/// Finish a run, whether or not every item is checked.
+pub(super) async fn finish_checklist_run<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    app: &A,
+    id: &str,
+) -> Result<ChecklistRun<A>> {
+    let rec = load_run(ctx, app.db(), id).await?;
+    if rec.finished_at.is_some() {
+        return Err(already_finished());
+    }
+    let rec = app
+        .db()
+        .update_checklist_run(
+            &rec.id,
+            db::ChecklistRunUpdateShape::Finish {
+                by: caller_id(ctx, &rec.location_id),
+            },
+        )
+        .await
+        .map_err(finished_conflict)?;
+    Ok(ChecklistRun::new(rec))
+}
+
+pub(super) async fn delete_checklist_run<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    app: &A,
+    id: &str,
+) -> Result<ID> {
+    let rec = load_run(ctx, app.db(), id).await?;
+    app.db()
+        .update_checklist_run(&rec.id, db::ChecklistRunUpdateShape::Delete)
+        .await
+        .map_err(|e| match e {
+            db::Error::NotFound(_) => ApiError::not_found("Checklist run", id).into(),
             e => anyhow::Error::from(e),
         })?;
     Ok(ID(rec.id))
