@@ -1926,7 +1926,7 @@ enum PushPlatform {
 	"""
 	APNS
 	"""
-	Firebase Cloud Messaging (Android). Accepted and kept, though not yet sent to.
+	Firebase Cloud Messaging (Android).
 	"""
 	FCM
 }

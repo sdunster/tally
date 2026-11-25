@@ -59,7 +59,8 @@ enum Command {
         dry_run: bool,
     },
     /// Push a test notification to every device a user has registered, straight away
-    /// (not through the stream). Needs APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID.
+    /// (not through the stream). Needs APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID for
+    /// iPhones, FCM_SERVICE_ACCOUNT for Android phones.
     SendTestPush {
         email: String,
         #[arg(long, default_value = "Test notification")]
@@ -223,8 +224,8 @@ async fn main() -> Result<()> {
                 .await?
                 .ok_or_else(|| anyhow!("no user with the email {email}"))?;
             let senders = tally_api::push::Senders::from_env()?;
-            if senders.apns.is_none() {
-                return Err(anyhow!("APNS_KEY is unset"));
+            if senders.apns.is_none() && senders.fcm.is_none() {
+                return Err(anyhow!("neither APNS_KEY nor FCM_SERVICE_ACCOUNT is set"));
             }
             let message = tally_api::push::PushMessage {
                 title,

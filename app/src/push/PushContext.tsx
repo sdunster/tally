@@ -22,7 +22,7 @@ import {
 import { pushedNotification } from './logic';
 
 type PushContextValue = {
-  // False where this build can't get pushes (Android and web, for now).
+  // False where this build can't get pushes (web).
   supported: boolean;
   // Null until read.
   permission: PushPermission | null;

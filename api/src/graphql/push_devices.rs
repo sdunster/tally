@@ -19,7 +19,7 @@ use crate::push::{self, Registration};
 pub enum PushPlatform {
     /// Apple Push Notification service (iPhone, iPad).
     Apns,
-    /// Firebase Cloud Messaging (Android). Accepted and kept, though not yet sent to.
+    /// Firebase Cloud Messaging (Android).
     Fcm,
 }
 

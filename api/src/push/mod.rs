@@ -15,10 +15,12 @@
 //! the notification's `sk` as its collapse ID, so the phone replaces the first copy with
 //! the second rather than showing both.
 //!
-//! [`apns`] sends to iPhones. Android tokens (`FCM`) are already registered and stored,
-//! and [`Senders`] reports them [`Outcome::Unsupported`] until an FCM sender exists.
+//! [`apns`] sends to iPhones and [`fcm`] to Android phones. Either is off when it isn't
+//! configured, and [`Senders`] then reports that platform's devices
+//! [`Outcome::Unsupported`].
 
 pub mod apns;
+pub mod fcm;
 pub mod stream;
 
 use std::collections::{HashMap, HashSet};
@@ -103,7 +105,7 @@ pub enum Outcome {
     Retry(String),
     /// Won't work on a retry either. Logged, and the device kept.
     Failed(String),
-    /// Nothing here sends to this kind of device.
+    /// Nothing is configured to send to this kind of device.
     Unsupported,
 }
 
@@ -120,22 +122,31 @@ pub trait PushSender: Send + Sync + 'static {
 pub struct Senders {
     /// None where APNs isn't configured.
     pub apns: Option<apns::Apns>,
+    /// None where FCM isn't configured.
+    pub fcm: Option<fcm::Fcm>,
 }
 
 impl Senders {
-    /// From the environment: see [`apns::Apns::from_env`].
+    /// From the environment: see [`apns::Apns::from_env`] and [`fcm::Fcm::from_env`].
     pub fn from_env() -> anyhow::Result<Self> {
         Ok(Self {
             apns: apns::Apns::from_env()?,
+            fcm: fcm::Fcm::from_env()?,
         })
     }
 }
 
 impl PushSender for Senders {
     async fn send(&self, device: &PushDevice, message: &PushMessage) -> Outcome {
-        match (device.platform, &self.apns) {
-            (PushPlatform::Apns, Some(apns)) => apns.send(device, message).await,
-            (PushPlatform::Apns, None) | (PushPlatform::Fcm, _) => Outcome::Unsupported,
+        match device.platform {
+            PushPlatform::Apns => match &self.apns {
+                Some(apns) => apns.send(device, message).await,
+                None => Outcome::Unsupported,
+            },
+            PushPlatform::Fcm => match &self.fcm {
+                Some(fcm) => fcm.send(device, message).await,
+                None => Outcome::Unsupported,
+            },
         }
     }
 }

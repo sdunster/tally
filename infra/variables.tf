@@ -89,3 +89,10 @@ variable "apns_team_id" {
   type        = string
   default     = ""
 }
+
+variable "fcm_service_account" {
+  description = "The JSON key file of a Google service account that may send FCM messages for the app's Firebase project (Firebase console: Project settings, Service accounts, Generate new private key). Only the push Lambda gets it. Empty turns pushes to Android phones off."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
