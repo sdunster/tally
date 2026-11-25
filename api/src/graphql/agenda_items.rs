@@ -33,7 +33,9 @@ use super::tasks::Task;
 use super::{AgendaItemId, MeetingId};
 use crate::agenda_text::MAX_TEXT_CHARS;
 use crate::app::{App, HasDb};
-use crate::db::{self, Handler};
+use crate::db::{
+    self, AgendaStore, EquipmentStore, Handler, NoteStore, OnCallStore, TaskStore, UserStore,
+};
 
 pub struct AgendaItem<A: App + HasDb + 'static> {
     _marker: std::marker::PhantomData<A>,

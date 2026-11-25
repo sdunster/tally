@@ -26,7 +26,7 @@ use tracing::{error, info};
 
 use crate::app::{App, HasDb};
 use crate::auth::{self, AuthError, AuthInfo};
-use crate::db::{self, Handler};
+use crate::db::{self, LocationStore, SharedContactStore, UserStore};
 use crate::graphql::tally::split_name;
 
 pub const SYNC_PATH: &str = "/api/v1/sync";

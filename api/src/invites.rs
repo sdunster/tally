@@ -13,7 +13,7 @@ use tracing::info;
 
 use crate::app::{HasDb, HasMail};
 use crate::auth::hash_token;
-use crate::db::{self, Handler as _};
+use crate::db::{self, JoinStore, LocationStore};
 use crate::graphql::error::ApiError;
 use crate::mail::Handler as _;
 

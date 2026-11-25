@@ -25,7 +25,7 @@ use tracing::{info, warn};
 
 use crate::app::{HasDb, HasMail};
 use crate::auth::hash_token;
-use crate::db::{self, Handler as _};
+use crate::db::{self, JoinStore, LocationStore, UserStore};
 use crate::graphql::error::ApiError;
 use crate::mail::Handler as _;
 use crate::notifications::{self, Audience, NewNotification};
