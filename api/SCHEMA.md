@@ -86,6 +86,12 @@ A list of things to check that a location's members define, such as a vehicle pr
 
 `id` (PK), `location_id` (GSI `location_id-index`), `name`, `description`, `items` (a list of strings: what to check, in order, 1 to 100), `v` (the version, bumped by every write and checked by an edit), `created_by`, `updated_by`, `deleted`, `created_at`, `updated_at`.
 
+### `checklist_run`
+
+One time through a checklist: which items were checked, by whom and when. `name` and `items` are copied from the checklist when the run starts, so editing or deleting the checklist doesn't change what a run recorded.
+
+`id` (PK), `location_id` (GSI `location_id-created_at-index`, SK `created_at`), `open_location_id` (the location again, only while the run is in progress; GSI `open_location_id-index`), `checklist_id`, `name`, `items`, `checks` (a map from an item's index in `items`, as a string, to `{at, by}`; always present, empty when nothing is checked), `created_by` (who started it), `finished_at`, `finished_by`, `deleted`, `created_at` (when it started), `updated_at`.
+
 ## Sign-in state
 
 `login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) with the same shapes as in SESLogin.

@@ -3,11 +3,32 @@
 //!
 //! A checklist, such as a vehicle pre-start, has a one-line name, an optional
 //! plain-text description and an ordered list of one-line items to check.
+//!
+//! Working through one is a run: it copies the checklist's name and items when it
+//! starts, members check items off, and someone finishes it. A finished run is the
+//! record of what was checked, by whom and when, and can no longer be changed.
+
+use crate::db::ChecklistRun;
 
 pub const MAX_NAME_CHARS: usize = 100;
 pub const MAX_DESCRIPTION_CHARS: usize = 2_000;
 pub const MAX_ITEMS: usize = 100;
 pub const MAX_ITEM_CHARS: usize = 200;
+/// The most finished runs one request lists.
+pub const MAX_RUN_LIST_LIMIT: usize = 200;
+
+/// How many of a run's items are checked.
+pub fn checked_count(run: &ChecklistRun) -> usize {
+    run.checks.iter().filter(|c| c.is_some()).count()
+}
+
+/// Whether the item at `index` of a run is checked, or an error if it has no such item.
+pub fn is_checked(run: &ChecklistRun, index: i32) -> Result<(usize, bool), String> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| run.checks.get(i).map(|c| (i, c.is_some())))
+        .ok_or_else(|| format!("This checklist has no item {index}"))
+}
 
 /// A checklist name: one line, trimmed, not empty.
 pub fn validate_name(name: &str) -> Result<String, String> {
@@ -69,6 +90,41 @@ pub fn validate_items<T: AsRef<str>>(items: &[T]) -> Result<Vec<String>, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(checks: Vec<Option<u64>>) -> ChecklistRun {
+        ChecklistRun {
+            id: "r".to_string(),
+            location_id: "l".to_string(),
+            checklist_id: "c".to_string(),
+            name: "Pre-start".to_string(),
+            items: checks.iter().map(|_| "Item".to_string()).collect(),
+            checks: checks
+                .into_iter()
+                .map(|at| at.map(|at| crate::db::ChecklistCheck { at, by: None }))
+                .collect(),
+            created_by: None,
+            finished_at: None,
+            finished_by: None,
+            deleted: None,
+            created_at: 1,
+            updated_at: 1,
+        }
+    }
+
+    #[test]
+    fn a_run_counts_its_checked_items() {
+        assert_eq!(checked_count(&run(vec![Some(5), None, Some(9)])), 2);
+        assert_eq!(checked_count(&run(vec![None])), 0);
+    }
+
+    #[test]
+    fn an_item_is_found_by_its_index() {
+        let run = run(vec![Some(5), None]);
+        assert_eq!(is_checked(&run, 0), Ok((0, true)));
+        assert_eq!(is_checked(&run, 1), Ok((1, false)));
+        assert!(is_checked(&run, 2).is_err());
+        assert!(is_checked(&run, -1).is_err());
+    }
 
     #[test]
     fn names_are_one_trimmed_line() {

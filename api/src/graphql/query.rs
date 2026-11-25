@@ -8,7 +8,7 @@ use crate::db;
 use super::agenda_items::{self, AgendaItem};
 use super::auth::{AuthGuard, AuthRequirement};
 use super::calendar::{self, CalendarEvent};
-use super::checklists::{self, Checklist};
+use super::checklists::{self, Checklist, ChecklistRun};
 use super::equipment::{self, Equipment};
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapPin};
@@ -185,6 +185,13 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn checklist(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Checklist<A>>> {
         checklists::checklist(ctx, &id).await
+    }
+
+    /// One run of a checklist, in progress or finished; null if it does not exist or
+    /// was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn checklist_run(&self, ctx: &Context<'_>, id: ID) -> Result<Option<ChecklistRun<A>>> {
+        checklists::checklist_run(ctx, &id).await
     }
 
     /// One note; null if it does not exist or was deleted.
