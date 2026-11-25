@@ -20,7 +20,7 @@ use super::query::{Location, Person};
 use super::{LocationId, PersonId};
 use crate::app::{App, HasDb};
 use crate::auth::AuthInfo;
-use crate::db::{self, Handler};
+use crate::db::{self, LocateStore, LocationStore};
 use crate::location_share::{self, PositionInput};
 
 /// Where the phone is, as it reports it. Leave out what it doesn't know.

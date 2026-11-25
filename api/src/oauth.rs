@@ -28,8 +28,7 @@ use tracing::warn;
 use crate::app::{App, HasDb};
 use crate::auth::{AuthError, AuthInfo, classify_db_err, hash_token};
 use crate::clock::now_sec;
-use crate::db;
-use crate::db::Handler;
+use crate::db::{self, AuthStore};
 
 pub const ACCESS_TOKEN_PREFIX: &str = "slat_";
 pub const REFRESH_TOKEN_PREFIX: &str = "slrt_";

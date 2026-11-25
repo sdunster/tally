@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::error::ApiError;
 use super::on_call::{check_people, load_people};
 use crate::app::{App, HasDb};
-use crate::db::{self, Handler, Party as DbParty};
+use crate::db::{self, Handler, Party as DbParty, SharedContactStore};
 use crate::parties as rules;
 
 /// Someone to name on a task, reservation, on-call role or agenda topic: exactly one of

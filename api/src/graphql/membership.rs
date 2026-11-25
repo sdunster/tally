@@ -11,7 +11,7 @@ use super::error::ApiError;
 use super::query::Person;
 use crate::app::{App, HasDb, HasMail};
 use crate::auth::AuthInfo;
-use crate::db::{self, Handler as _};
+use crate::db::{self, InstanceStore, JoinStore, LocationStore, UserStore};
 use crate::{invites, join};
 
 #[derive(SimpleObject, Clone, Debug)]

@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use crate::app::App;
 use crate::app::HasDb;
-use crate::db;
-use crate::db::Handler;
+use crate::db::{
+    self, AgendaStore, AssetStore, CalendarStore, LocationStore, MapStore, NoteStore, TaskStore,
+    UserStore,
+};
 
 use super::query::{Location, Person};
 use super::{
