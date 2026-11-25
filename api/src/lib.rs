@@ -5,6 +5,7 @@ pub mod assets;
 pub mod auth;
 pub mod base_url;
 pub mod calendar;
+pub mod checklists;
 pub mod client_info;
 pub mod clock;
 pub mod db;

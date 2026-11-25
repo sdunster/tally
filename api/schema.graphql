@@ -263,6 +263,37 @@ type CalendarEventOccurrence {
 	endDate: String
 }
 
+type Checklist {
+	id: ID!
+	"""
+	One line.
+	"""
+	name: String!
+	"""
+	Plain text: when to run it, what it is for.
+	"""
+	description: String
+	locationId: ID!
+	"""
+	What to check, one line each, in order. Never empty.
+	"""
+	items: [String!]!
+	"""
+	Bumped by every change; pass it back to `updateChecklist`.
+	"""
+	version: Int!
+	createdAt: Int!
+	"""
+	Name of the member who created the checklist.
+	"""
+	createdBy: String
+	updatedAt: Int!
+	"""
+	Name of the member who last changed the checklist.
+	"""
+	updatedBy: String
+}
+
 input CreateAssetUploadInput {
 	locationId: ID!
 	"""
@@ -1133,6 +1164,22 @@ type MutationRoot {
 	"""
 	deleteTaskList(id: ID!): ID!
 	"""
+	Add a checklist to a location: a named list of things to check, such as a
+	vehicle pre-start. Any member who can use the unit in Tally may. `items` are
+	what to check, in order: 1 to 100 of them, one line each.
+	"""
+	createChecklist(locationId: ID!, name: String!, description: String, items: [String!]!): Checklist!
+	"""
+	Change a checklist. Omitted arguments are left as they are; a `null`
+	description clears it, and `items` replaces every item. Fails with `CONFLICT`
+	if the checklist is no longer at `expectedVersion`.
+	"""
+	updateChecklist(id: ID!, expectedVersion: Int!, name: String, description: String, items: [String!]): Checklist!
+	"""
+	Delete a checklist. Returns its ID.
+	"""
+	deleteChecklist(id: ID!): ID!
+	"""
 	Start uploading a JPEG or WebP image from Tally: creates a pending asset and
 	returns a form to POST the file to (fields in order, then the file as a part
 	named `file` last). Call `completeAssetUpload` once it is posted. Fails
@@ -1793,6 +1840,10 @@ type QueryRoot {
 	"""
 	task(id: ID!): Task
 	"""
+	One checklist; null if it does not exist or was deleted.
+	"""
+	checklist(id: ID!): Checklist
+	"""
 	One note; null if it does not exist or was deleted.
 	"""
 	note(id: ID!): Note
@@ -2049,6 +2100,11 @@ type TallyLocation {
 	The unit's task lists, by name.
 	"""
 	taskLists: [TaskList!]!
+	"""
+	The unit's checklists, by name: lists of things to check that its members
+	define, such as a vehicle pre-start. See `graphql::checklists`.
+	"""
+	checklists: [Checklist!]!
 	"""
 	The unit's photos, newest first by when they were taken (else when they were
 	added), for 30 days. `first` is at most 200. Pass the previous page's `endCursor`

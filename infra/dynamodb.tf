@@ -72,6 +72,11 @@ locals {
       attrs = { id = "S", location_id = "S" }
       gsis  = [{ name = "location_id-index", hash = "location_id" }]
     }
+    checklist = {
+      hash  = "id"
+      attrs = { id = "S", location_id = "S" }
+      gsis  = [{ name = "location_id-index", hash = "location_id" }]
+    }
     note = {
       hash  = "id"
       attrs = { id = "S", location_id = "S" }
