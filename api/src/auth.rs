@@ -3,8 +3,7 @@ use thiserror::Error;
 
 use crate::app::App;
 use crate::app::HasDb;
-use crate::db;
-use crate::db::Handler;
+use crate::db::{self, LocationStore, UserStore};
 
 #[derive(Debug, Error)]
 pub enum AuthError {

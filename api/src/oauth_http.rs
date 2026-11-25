@@ -21,8 +21,7 @@ use crate::app::{App, HasDb};
 use crate::auth::{AuthError, hash_token};
 use crate::base_url::api_base_url;
 use crate::clock::now_sec;
-use crate::db;
-use crate::db::Handler;
+use crate::db::{self, AuthStore, EphemeralStore};
 use crate::oauth::{self, ACCESS_TOKEN_LIFETIME_S, DEFAULT_SCOPE};
 use crate::oauth_clients::resolve_client;
 

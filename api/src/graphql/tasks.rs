@@ -28,7 +28,7 @@ use super::parties::{self, Party, PartyInput};
 use super::query::{Location, Person};
 use super::{LocationId, TaskListId};
 use crate::app::{App, HasDb};
-use crate::db::{self, Handler};
+use crate::db::{self, Handler, LocationStore, TaskStore};
 use crate::tasks;
 
 /// Which of a location's open tasks to list.

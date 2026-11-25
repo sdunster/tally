@@ -13,7 +13,7 @@ use tracing::{info, warn};
 use crate::app::{App, HasDb, HasSesLoginAssertions};
 use crate::auth::AuthInfo;
 use crate::clock::now_sec;
-use crate::db::Handler as _;
+use crate::db::{InstanceStore, UserStore};
 use crate::graphql::error::{ApiError, ErrorCode};
 use crate::seslogin_assertion::{NSW_SES_INSTANCE_ID, SesLoginAssertions, authorize};
 

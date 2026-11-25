@@ -27,7 +27,11 @@ use serde::Deserialize;
 use tally_api::app::HasDb;
 use tally_api::calendar::{Recurrence, Repeat, Timing};
 use tally_api::clock;
-use tally_api::db::{self, Handler as _};
+use tally_api::db::{
+    self, AgendaStore, AssetStore, CalendarStore, EquipmentStore, InstanceStore, JoinStore,
+    LocationStore, MapStore, NoteStore, OnCallStore, ReservationStore, SharedContactStore,
+    TaskStore, UserStore,
+};
 use tally_api::local_dev::resolve_relative_time;
 use tally_api::notifications::{Audience, NewNotification, notify};
 use tally_api::storage::{self, Handler as _};

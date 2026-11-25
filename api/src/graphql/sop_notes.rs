@@ -26,7 +26,7 @@ use super::linked_notes;
 use super::notes::Note;
 use super::tally::TallyLocation;
 use crate::app::{App, HasDb};
-use crate::db::{self, Handler as _};
+use crate::db::{self, LocationStore};
 
 /// The `note_ref` owner type of a unit's SOP notes; the owner ID is
 /// `<location_id>:<PLACE>`.

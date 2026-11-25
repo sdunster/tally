@@ -4,7 +4,7 @@
 use anyhow::{Result, anyhow};
 use clap::{Parser, Subcommand};
 
-use tally_api::db::{self, Handler as _};
+use tally_api::db::{self, InstanceStore, LocationStore, UserStore};
 use tally_api::dynamodb;
 use tally_api::seslogin_assertion::NSW_SES_INSTANCE_ID;
 

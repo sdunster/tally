@@ -29,7 +29,7 @@ use super::on_call::load_people;
 use super::parties::{self, Party, PartyInput};
 use super::query::{Location, Person};
 use crate::app::{App, HasDb};
-use crate::db::{self, Handler};
+use crate::db::{self, EquipmentStore, Handler, LocationStore, ReservationStore};
 use crate::reservations as rules;
 
 pub struct EquipmentReservation<A: App + HasDb + 'static> {

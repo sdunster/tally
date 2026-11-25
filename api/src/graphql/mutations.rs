@@ -5,7 +5,7 @@ use async_graphql::{Context, ID, MaybeUndefined, Object};
 use std::sync::Arc;
 
 use crate::app::{App, HasDb, HasMail, HasSesLoginAssertions, HasStorage};
-use crate::db::Handler as _;
+use crate::db::AuthStore;
 
 use super::agenda_items::{self, AgendaItem};
 use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};

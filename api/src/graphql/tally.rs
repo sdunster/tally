@@ -35,7 +35,7 @@ use super::tasks::{self, Task, TaskList, TaskView};
 use super::{LocationId, PersonId};
 use crate::app::{App, HasDb};
 use crate::auth::AuthInfo;
-use crate::db::{self, Handler as _};
+use crate::db::{self, InstanceStore, LocationStore, UserStore};
 
 /// The person the caller is at `location_id`, if they belong to it.
 pub(crate) fn member_id<'a>(ctx: &'a Context<'_>, location_id: &str) -> Option<&'a str> {
