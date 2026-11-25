@@ -2,7 +2,8 @@
 # api/src/bin/local-tables.rs (which builds the same tables in a local DynamoDB):
 # change both together.
 #
-# All on-demand, with point-in-time recovery and deletion protection.
+# All on-demand, with point-in-time recovery and deletion protection. Most are also
+# backed up daily to Melbourne by AWS Backup (backup.tf).
 
 locals {
   tables = {

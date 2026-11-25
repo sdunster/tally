@@ -15,6 +15,14 @@ terraform init
 terraform apply
 ```
 
+## Backups
+
+Every DynamoDB table has point-in-time recovery (35 days) and deletion protection.
+`backup.tf` adds an AWS Backup plan: a daily snapshot at about midnight Sydney of
+every table except the short-lived sign-in and link ones it lists, copied to the
+`tally-prod-melbourne` vault in ap-southeast-4 and kept 90 days (the Sydney copy is
+kept 5). A restore, from either, makes a new table.
+
 ## DNS
 
 The `sdunster.com` zone is in the `sdunster` account, which this stack never
