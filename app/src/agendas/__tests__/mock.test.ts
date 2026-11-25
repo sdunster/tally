@@ -53,12 +53,12 @@ describe('mock agenda item links', () => {
     const made = await mockMeetingsApi.createItem(meeting.id, oneItem('task', task.id, 'x'));
     const same = await mockMeetingsApi.updateItem(made.id, made.version, {
       text: 'Renamed',
-      presenterId: null,
+      presenter: null,
     });
     expect(same.taskIds).toEqual([task.id]);
     const cleared = await mockMeetingsApi.updateItem(same.id, same.version, {
       text: 'Renamed',
-      presenterId: null,
+      presenter: null,
       taskIds: [],
     });
     expect(cleared.taskIds).toEqual([]);
@@ -66,7 +66,7 @@ describe('mock agenda item links', () => {
 
   it('refuses too many, the same one twice, and items from another unit', async () => {
     const meeting = await firstMeeting();
-    const base = { text: 'Topic', presenterId: null };
+    const base = { text: 'Topic', presenter: null };
     const task = await aTask('Test generator');
     await expect(
       mockMeetingsApi.createItem(meeting.id, { ...base, taskIds: [task.id, task.id] }),
@@ -83,11 +83,11 @@ describe('mock agenda item links', () => {
 
   it('wants some text or a link', async () => {
     const meeting = await firstMeeting();
-    await expect(mockMeetingsApi.createItem(meeting.id, { text: '  ', presenterId: null })).rejects.toMatchObject({
+    await expect(mockMeetingsApi.createItem(meeting.id, { text: '  ', presenter: null })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
     const task = await aTask('Test generator');
-    const linked = await mockMeetingsApi.createItem(meeting.id, { text: '', presenterId: null, taskIds: [task.id] });
+    const linked = await mockMeetingsApi.createItem(meeting.id, { text: '', presenter: null, taskIds: [task.id] });
     expect(linked.text).toBe('');
   });
 
@@ -127,7 +127,7 @@ describe('mock meeting running', () => {
 
   it('changes a topic’s text with a patch that leaves everything else alone, and conflicts on a stale version', async () => {
     const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
-    const topic = await mockMeetingsApi.createItem(meeting.id, { text: 'Minutes', presenterId: null });
+    const topic = await mockMeetingsApi.createItem(meeting.id, { text: 'Minutes', presenter: null });
     const saved = await mockMeetingsApi.patchItem(topic.id, topic.version, { text: 'Agreed.' });
     expect(saved).toMatchObject({ text: 'Agreed.', presenterId: topic.presenterId, version: topic.version + 1 });
     const listed = (await mockMeetingsApi.get(meeting.id))!.items.find((i) => i.id === topic.id)!;
@@ -143,9 +143,9 @@ describe('mock meeting running', () => {
 
   it('puts a topic added in a meeting under way on the one list, last', async () => {
     const meeting = await mockMeetingsApi.create('kiama', { title: 'Live', description: '', startsAt: 1_900_000_000 });
-    const first = await mockMeetingsApi.createItem(meeting.id, { text: 'One', presenterId: null });
+    const first = await mockMeetingsApi.createItem(meeting.id, { text: 'One', presenter: null });
     const started = await mockMeetingsApi.start(meeting.id, meeting.version);
-    const second = await mockMeetingsApi.createItem(started.id, { text: 'Two', presenterId: null });
+    const second = await mockMeetingsApi.createItem(started.id, { text: 'Two', presenter: null });
     expect([first.position, second.position]).toEqual([1, 2]);
     const read = (await mockMeetingsApi.get(meeting.id))!;
     expect(read.items.map((i) => i.text)).toEqual(['One', 'Two']);

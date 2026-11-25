@@ -1,12 +1,14 @@
 import type { LinkedNote } from '@/linkednotes/types';
+import type { Party } from '@/parties/types';
 
 // Mirrors the API's On Call GraphQL types. Timestamps are Unix seconds.
 
 export type OnCallLocation = { id: string; name: string };
 
-// Someone in a role. `id` is their person ID, which is also their contact ID,
-// so phone and email come from the local contacts database.
-export type OnCallPerson = { id: string; firstName: string; lastName: string };
+// Someone in a role: a member (whose person ID is also their contact ID, so phone and
+// email come from the local contacts database), one of the unit's shared contacts, or
+// free text.
+export type OnCallPerson = Party;
 
 export type OnCallRole = {
   id: string;
@@ -35,8 +37,8 @@ export type OnCallRoleInput = {
   name: string;
   description: string;
   phone: string | null;
-  primaryPersonId: string | null;
-  secondaryPersonIds: string[];
+  primary: OnCallPerson | null;
+  secondaries: OnCallPerson[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
 };
@@ -50,6 +52,6 @@ export type OnCallApi = {
   deleteRole(id: string): Promise<void>;
 };
 
-export function personName(p: Pick<OnCallPerson, 'firstName' | 'lastName'>): string {
-  return `${p.firstName} ${p.lastName}`.trim();
+export function personName(p: Pick<OnCallPerson, 'name'>): string {
+  return p.name;
 }

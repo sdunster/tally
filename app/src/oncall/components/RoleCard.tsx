@@ -6,12 +6,17 @@ import { Avatar } from '@/components/Avatar';
 import { ContactActions } from '@/components/ContactActions';
 import type { ContactRow } from '@/contacts/db';
 import { displayName } from '@/contacts/types';
+import { PartyAvatar } from '@/parties/PartyList';
+import { useSharedContacts } from '@/sharedcontacts/SharedContactsContext';
 import type { Palette } from '@/theme/colors';
 
 import { formatSince } from '../OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '../types';
+import { memberContact } from '../useRoleContacts';
 
 // Someone in a role, with buttons to call, text or email them, or `children` in their place.
+// A member's details come from `contact` (the contacts database); a unit contact's from the
+// shared contacts; free text has none.
 export function PersonRow({
   person,
   label,
@@ -25,20 +30,28 @@ export function PersonRow({
   children?: ReactNode;
   c: Palette;
 }) {
+  const { unitContacts } = useSharedContacts();
+  const shared = person.kind === 'CONTACT' ? unitContacts?.find((k) => k.id === person.id) : undefined;
   // The contacts database (SESLogin's directory) has the preferred name; the person record only has the one they signed up with.
   const name = contact ? displayName(contact) : personName(person);
+  const detail = person.kind === 'CONTACT' ? 'Unit contact' : person.kind === 'TEXT' ? null : contact?.unit;
   return (
     <View style={styles.person}>
-      <Avatar name={name} size={36} />
+      {person.kind === 'MEMBER' ? <Avatar name={name} size={36} /> : <PartyAvatar party={person} size={36} c={c} />}
       <View style={styles.personText}>
         <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
           {name}
         </Text>
         <Text style={[styles.personLabel, { color: c.textMuted }]} numberOfLines={1}>
-          {[label, contact?.unit].filter(Boolean).join(' · ')}
+          {[label, detail].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      {children ?? <ContactActions name={name} mobile={contact?.mobile} email={contact?.email} c={c} />}
+      {children ??
+        (shared ? (
+          <ContactActions name={name} mobile={shared.phone} email={shared.email} sms={shared.phoneCanSms} c={c} />
+        ) : (
+          <ContactActions name={name} mobile={contact?.mobile} email={contact?.email} c={c} />
+        ))}
     </View>
   );
 }
@@ -90,11 +103,11 @@ export const RoleCard = memo(function RoleCard({
       {role.primary ? (
         <>
           <View style={[styles.sep, { backgroundColor: c.border }]} />
-          <PersonRow person={role.primary} label="Primary" contact={contacts.get(role.primary.id)} c={c} />
+          <PersonRow person={role.primary} label="Primary" contact={memberContact(contacts, role.primary)} c={c} />
           {role.secondaries.map((p) => (
             <View key={p.id}>
               <View style={[styles.sep, { backgroundColor: c.border }]} />
-              <PersonRow person={p} label="Secondary" contact={contacts.get(p.id)} c={c} />
+              <PersonRow person={p} label="Secondary" contact={memberContact(contacts, p)} c={c} />
             </View>
           ))}
         </>

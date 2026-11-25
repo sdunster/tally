@@ -1,4 +1,5 @@
 import type { LinkedNote } from '@/linkednotes/types';
+import type { Party } from '@/parties/types';
 
 // Mirrors the API's Calendar GraphQL types. Timestamps
 // are Unix seconds; dates are `YYYY-MM-DD` with no time zone.
@@ -56,7 +57,7 @@ export type CalendarReservation = {
   startTime: number;
   endTime: number;
   reservedFor: string;
-  reservedForMemberIds: string[];
+  reservedForParties: Party[];
   reservedForViewer: boolean;
   equipment: { id: string; name: string }[];
 };

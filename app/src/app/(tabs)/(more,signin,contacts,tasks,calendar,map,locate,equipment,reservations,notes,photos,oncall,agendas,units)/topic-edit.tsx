@@ -23,12 +23,13 @@ import type { AgendaItem, AgendaItemInput, LinkIds } from '@/agendas/types';
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
 import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
-import { PersonPicker } from '@/members/PersonPicker';
-import { personName, type OnCallPerson } from '@/oncall/types';
+import { type OnCallPerson } from '@/oncall/types';
+import { isMember, memberParty, partyKey } from '@/parties/logic';
+import { PartyAvatar } from '@/parties/PartyList';
+import { PartyPicker } from '@/parties/PartyPicker';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -75,7 +76,7 @@ export default function TopicEdit() {
   const [forcedSelection, setForcedSelection] = useState<Selection | undefined>();
   const selection = useRef<Selection>({ start: 0, end: 0 });
   const textInput = useRef<TextInputInstance>(null);
-  // Null on a new topic means the member adding it.
+  // Null on a new topic means the member adding it; on a change, the presenter as saved.
   const [presenter, setPresenter] = useState<OnCallPerson | null>(null);
   const [picking, setPicking] = useState(false);
   // The unit the topic's meeting is at, whose items it links. A new topic reads it from its meeting.
@@ -96,7 +97,7 @@ export default function TopicEdit() {
           if (!found) throw new Error('This topic has been deleted.');
           setExisting(found);
           setText(found.text);
-          setPresenter(found.presenter ?? { id: found.presenterId, firstName: 'A member', lastName: '' });
+          setPresenter(found.presenter ?? (found.presenterId ? memberParty(found.presenterId, 'A member') : null));
           setLinks(linkState({ ...found, photos: [], photoAssetIds: [] }));
           setSavedLinks({ ...linkIdsOf(found), photoAssetIds: [] });
           resetPhotos(found.photos);
@@ -161,7 +162,9 @@ export default function TopicEdit() {
   const { photoAssetIds: _kept, ...linkEdits } = changedLinks(links, savedLinks);
   const input: AgendaItemInput = {
     text: text.trim(),
-    presenterId: presenter?.id ?? null,
+    // Sent only when changed, so a presenter deleted since stays.
+    presenter:
+      presenter && (!existing?.presenter || partyKey(presenter) !== partyKey(existing.presenter)) ? presenter : null,
     ...(existing
       ? { ...linkEdits, ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}) }
       : { ...links.ids, photoAssetIds: photos.assetIds }),
@@ -256,8 +259,11 @@ export default function TopicEdit() {
   }
 
   const rows = shownRows(links).filter((r) => r.kind !== 'photo');
-  const isMe = presenter === null || (!!user?.id && presenter.id === user.id);
-  const shownName = presenter ? personName(presenter) || 'A member' : (user?.name ?? 'You');
+  const isMe = (!existing && presenter === null) || (!!presenter && isMember(presenter, user?.id));
+  // A presenter that's null on an existing topic is a contact deleted since.
+  const shown: OnCallPerson =
+    presenter ?? memberParty(user?.id ?? '', existing ? 'No longer listed' : (user?.name ?? 'You'));
+  const shownName = shown.name || 'A member';
 
   return (
     <View style={styles.root}>
@@ -290,17 +296,23 @@ export default function TopicEdit() {
 
         <Section
           title="PRESENTER"
-          footer="Starts as you. Pick someone else if they’ll be the one talking about it."
+          footer="Starts as you. Pick another member or a unit contact, or type a name for a guest speaker."
           c={c}
         >
           <View style={styles.presenter}>
-            <Avatar name={shownName} size={36} />
+            <PartyAvatar party={{ ...shown, name: shownName }} size={36} c={c} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.presenterName, { color: c.text }]} numberOfLines={1}>
                 {shownName}
               </Text>
               <Text style={[styles.presenterSub, { color: c.textMuted }]}>
-                {isMe ? 'You' : existing?.createdBy ? `Added by ${existing.createdBy}` : 'Presenter'}
+                {isMe
+                  ? 'You'
+                  : shown.kind === 'CONTACT'
+                    ? 'Unit contact'
+                    : existing?.createdBy
+                      ? `Added by ${existing.createdBy}`
+                      : 'Presenter'}
               </Text>
             </View>
             <Pressable onPress={() => setPicking(true)} accessibilityRole="button" hitSlop={8}>
@@ -388,11 +400,11 @@ export default function TopicEdit() {
           />
         ) : null}
 
-        <PersonPicker
+        <PartyPicker
           visible={picking}
           title="Presenter"
           locationId={locationId}
-          exclude={presenter ? [presenter.id] : []}
+          exclude={presenter ? [presenter] : []}
           onPick={setPresenter}
           onClose={() => setPicking(false)}
         />

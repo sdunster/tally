@@ -15,14 +15,21 @@ describe('Agendas API requests', () => {
     const { api, calls } = recorder({ updateAgendaItem: { id: 't' } });
     await api.patchItem('t', 2, { text: 'Agreed.' });
     expect(calls[0].query).toContain('text: $text');
-    expect(calls[0].variables).toEqual({ id: 't', expectedVersion: 2, text: 'Agreed.', presenterId: undefined });
+    expect(calls[0].variables).toEqual({ id: 't', expectedVersion: 2, text: 'Agreed.', presenterParty: undefined });
   });
 
   it('creates a topic with its text', async () => {
     const { api, calls } = recorder({ createAgendaItem: { id: 't' } });
-    await api.createItem('m', { text: 'Roster', presenterId: null });
+    await api.createItem('m', { text: 'Roster', presenter: null });
     expect(calls[0].query).toContain('text: $text');
-    expect(calls[0].variables).toEqual({ meetingId: 'm', text: 'Roster', presenterId: undefined });
+    expect(calls[0].variables).toEqual({ meetingId: 'm', text: 'Roster', presenterParty: undefined });
+  });
+
+  it('sends a guest presenter as free text', async () => {
+    const { api, calls } = recorder({ createAgendaItem: { id: 't' } });
+    await api.createItem('m', { text: 'Flood plan', presenter: { kind: 'TEXT', id: null, name: 'Council engineer' } });
+    expect(calls[0].query).toContain('presenterParty: $presenterParty');
+    expect(calls[0].variables).toMatchObject({ presenterParty: { text: 'Council engineer' } });
   });
 
   it('reads each topic’s text with the meeting', async () => {

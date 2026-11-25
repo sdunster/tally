@@ -233,7 +233,7 @@ export const mockCalendarApi: CalendarApi = {
         startTime: r.startTime,
         endTime: r.endTime,
         reservedFor: r.reservedFor,
-        reservedForMemberIds: r.reservedForMemberIds,
+        reservedForParties: r.reservedForParties,
         reservedForViewer: r.reservedForViewer,
         equipment: r.equipment.map(({ id, name }) => ({ id, name })),
       }));

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -9,15 +8,16 @@ import { itemTitle } from '@/agendas/logic';
 import type { AgendaItem } from '@/agendas/types';
 import { useTasksApi } from '@/agendas/useTasksApi';
 import { useAuth } from '@/auth/AuthContext';
-import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
-import { PersonPicker } from '@/members/PersonPicker';
-import { MAX_ASSIGNEES, memberName } from '@/tasks/assignees';
+import { addParty, memberParty, removeParty } from '@/parties/logic';
+import { PartyList } from '@/parties/PartyList';
+import { PartyPicker } from '@/parties/PartyPicker';
+import type { Party } from '@/parties/types';
+import { MAX_ASSIGNEES } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { showError } from '@/tasks/confirm';
 import { addDays, todaySydney } from '@/tasks/dates';
 import { useTasksContext } from '@/tasks/TasksContext';
-import type { TaskMember } from '@/tasks/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -45,7 +45,7 @@ export default function TopicTask() {
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [assignees, setAssignees] = useState<TaskMember[]>([]);
+  const [assignees, setAssignees] = useState<Party[]>([]);
   const [picking, setPicking] = useState(false);
   const [scheduled, setScheduled] = useState(false);
   const [dueDate, setDueDate] = useState(addDays(todaySydney(), 7));
@@ -64,9 +64,8 @@ export default function TopicTask() {
       });
   }, [api, itemId]);
 
-  const me: TaskMember | null = user?.id ? { id: user.id, firstName: user.name, lastName: '' } : null;
-  const addAssignee = (m: TaskMember) =>
-    setAssignees((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
+  const me = user?.id ? memberParty(user.id, user.name) : null;
+  const addAssignee = (p: Party) => setAssignees((prev) => addParty(prev, p));
   const full = !!item && item.taskIds.length >= MAX_LINKS;
   const canSave = !!item && title.trim().length > 0 && !saving && !full;
 
@@ -81,7 +80,7 @@ export default function TopicTask() {
         listId: null,
         dueDate: scheduled ? dueDate : null,
         recurrence: null,
-        assigneeIds: assignees.map((m) => m.id),
+        assignees,
       });
     } catch (e) {
       showError('Couldn’t create the task', e);
@@ -166,53 +165,18 @@ export default function TopicTask() {
       </Text>
 
       <Section title="ASSIGNED TO" c={c}>
-        {assignees.map((m, i) => {
-          const name = memberName(m);
-          return (
-            <View
-              key={m.id}
-              style={[styles.memberRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}
-            >
-              <Avatar name={name} size={32} />
-              <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
-                {name}
-              </Text>
-              <Pressable
-                onPress={() => setAssignees((prev) => prev.filter((p) => p.id !== m.id))}
-                accessibilityRole="button"
-                accessibilityLabel={`Unassign ${name}`}
-                hitSlop={8}
-              >
-                <Ionicons name="close-circle" size={22} color={c.textMuted} />
-              </Pressable>
-            </View>
-          );
-        })}
-        {assignees.length < MAX_ASSIGNEES
-          ? [
-              { key: 'add', icon: 'person-add' as const, label: 'Assign a member', onPress: () => setPicking(true) },
-              ...(me && !assignees.some((m) => m.id === me.id)
-                ? [{ key: 'me', icon: 'person' as const, label: 'Assign to me', onPress: () => addAssignee(me) }]
-                : []),
-            ].map((row, i) => (
-              <Pressable
-                key={row.key}
-                onPress={row.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.manage,
-                  (assignees.length > 0 || i > 0) && {
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderColor: c.border,
-                  },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Ionicons name={row.icon} size={16} color={c.accent} />
-                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{row.label}</Text>
-              </Pressable>
-            ))
-          : null}
+        <PartyList
+          parties={assignees}
+          myId={me?.id ?? null}
+          addLabel="Assign someone"
+          meLabel="Assign to me"
+          removeLabel="Unassign"
+          max={MAX_ASSIGNEES}
+          onAdd={() => setPicking(true)}
+          onAddMe={me ? () => addAssignee(me) : null}
+          onRemove={(p) => setAssignees((prev) => removeParty(prev, p))}
+          c={c}
+        />
       </Section>
 
       <Section title="WHEN" c={c}>
@@ -228,11 +192,11 @@ export default function TopicTask() {
         ) : null}
       </Section>
 
-      <PersonPicker
+      <PartyPicker
         visible={picking}
         title="Assign to"
         locationId={item?.locationId ?? null}
-        exclude={assignees.map((m) => m.id)}
+        exclude={assignees}
         onPick={addAssignee}
         onClose={() => setPicking(false)}
       />
@@ -255,9 +219,6 @@ const styles = StyleSheet.create({
     minHeight: 88,
     textAlignVertical: 'top',
   },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  memberName: { flex: 1, fontSize: 16 },
-  manage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

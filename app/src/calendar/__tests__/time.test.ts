@@ -71,7 +71,7 @@ const reservation: CalendarReservation = {
   startTime: at(24, 13),
   endTime: at(24, 15),
   reservedFor: 'Sam Lee',
-  reservedForMemberIds: ['sam'],
+  reservedForParties: [{ kind: 'MEMBER', id: 'sam', name: 'Sam' }],
   reservedForViewer: false,
   equipment: [{ id: 'v1', name: 'KMA56' }],
 };
@@ -105,7 +105,11 @@ describe('toItems', () => {
   });
 
   it('says it is yours when it is', () => {
-    const [mine] = toItems([], [{ ...reservation, reservedForMemberIds: ['me'], reservedForViewer: true }], []);
+    const [mine] = toItems(
+      [],
+      [{ ...reservation, reservedForParties: [{ kind: 'MEMBER', id: 'me', name: 'Me' }], reservedForViewer: true }],
+      [],
+    );
     expect(mine.title).toBe('KMA56 · you');
   });
 
@@ -116,7 +120,10 @@ describe('toItems', () => {
         {
           ...reservation,
           reservedFor: 'Alex Morgan, Sam Lee',
-          reservedForMemberIds: ['me', 'sam'],
+          reservedForParties: [
+            { kind: 'MEMBER', id: 'me', name: 'Me' },
+            { kind: 'MEMBER', id: 'sam', name: 'Sam' },
+          ],
           reservedForViewer: true,
         },
       ],

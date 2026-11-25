@@ -1,29 +1,27 @@
 import { GraphQLRequestError } from '@/api/graphql';
-import type {
-  ReservableEquipment,
-  Reservation,
-  ReservationInput,
-  ReservationMember,
-  ReservationsApi,
-} from '@/reservations/types';
+import { textParty } from '@/parties/logic';
+import type { Party } from '@/parties/types';
+import type { ReservableEquipment, Reservation, ReservationInput, ReservationsApi } from '@/reservations/types';
 
-import { mockContact } from './contacts';
 import { mockEquipmentApi } from './equipment';
+import { MOCK_ME, mockCheckParties, mockMember, mockShowParties } from './parties';
 
 // An in-memory stand-in for the equipment reservations API, used with
 // EXPO_PUBLIC_MOCK_AUTH=1. It reserves the mock Equipment API's equipment and follows the
 // same rules as the server,
 // including reporting overlaps without refusing them. State lasts until the app reloads.
 
-const ME: ReservationMember = { id: 'mock-me', firstName: 'Alex', lastName: 'Morgan' };
 const ME_EMAIL = 'alex.morgan@example.com';
 
 let nextId = 1;
 const id = () => `mock-reservation-${nextId++}`;
 
 // Who each reservation is for: members (you are `mock-me`; others are the mock contacts),
-// or free text.
-type Row = Omit<Reservation, 'equipment' | 'reservedFor' | 'reservedForMembers' | 'reservedForViewer'>;
+// unit contacts and free text.
+type Row = Omit<
+  Reservation,
+  'equipment' | 'reservedFor' | 'reservedForMemberIds' | 'reservedForParties' | 'reservedForViewer'
+> & { parties: Party[] };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -54,8 +52,10 @@ function seed(): Promise<void> {
         startTime,
         endTime,
         equipmentIds: ids,
-        reservedForText: typeof reservedFor === 'string' ? reservedFor : null,
-        reservedForMemberIds: typeof reservedFor === 'string' ? [] : reservedFor,
+        parties:
+          typeof reservedFor === 'string'
+            ? [textParty(reservedFor)!]
+            : reservedFor.map(mockMember).filter((p): p is Party => p !== null),
         description,
         version: 1,
         createdBy: 'sam.lee@example.com',
@@ -65,7 +65,7 @@ function seed(): Promise<void> {
       });
     };
     add(['KMA48'], now() - hour, now() + 2 * hour, 'Sam Lee', 'Driver training around the local area.');
-    add(['KMA48', 'Lighting trailer'], day(1, 18), day(1, 22), [ME.id], 'Community night at the hall.');
+    add(['KMA48', 'Lighting trailer'], day(1, 18), day(1, 22), [MOCK_ME.id!], 'Community night at the hall.');
     add(['Lighting trailer'], day(1, 20), day(2, 2), 'Ku-ring-gai Unit', 'Borrowing the trailer for a search.');
     add(
       ['Flood rescue boat 1', 'KMA45'],
@@ -75,7 +75,7 @@ function seed(): Promise<void> {
       'Joint exercise on the Minnamurra River.',
     );
     add(['KMA48'], day(6, 9), day(6, 12), 'Detailing / clean', '');
-    add(['KMA45'], day(8, 9), day(8, 15), ['m3', 'm10', ME.id], 'Chainsaw refresher at the depot.');
+    add(['KMA45'], day(8, 9), day(8, 15), ['m3', 'm10', MOCK_ME.id!], 'Chainsaw refresher at the depot.');
   });
   return seeded;
 }
@@ -89,41 +89,29 @@ function clashes(a: Pick<Row, 'id' | 'startTime' | 'endTime' | 'equipmentIds'>, 
   );
 }
 
-function member(personId: string): ReservationMember | null {
-  if (personId === ME.id) return ME;
-  const c = mockContact(personId);
-  return c ? { id: c.id, firstName: c.preferredName || c.firstName, lastName: c.lastName } : null;
-}
-
 async function present(r: Row): Promise<Reservation> {
   const equipment = (await mockEquipmentApi.list(r.locationId)).filter((e) => r.equipmentIds.includes(e.id));
-  const members = r.reservedForMemberIds
-    .map(member)
-    .filter((m): m is ReservationMember => m != null)
-    .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName));
+  const { parties, ...rest } = r;
+  const shown = mockShowParties(parties);
   return {
-    ...r,
+    ...rest,
     equipment: equipment.map(({ id: eid, type, name, status }) => ({ id: eid, type, name, status })),
-    reservedFor:
-      r.reservedForText ?? (members.map((m) => `${m.firstName} ${m.lastName}`).join(', ') || 'Unknown member'),
-    reservedForMembers: members,
-    reservedForViewer: r.reservedForMemberIds.includes(ME.id),
+    reservedFor: shown.map((p) => p.name).join(', ') || 'Unknown member',
+    reservedForMemberIds: parties.filter((p) => p.kind === 'MEMBER').map((p) => p.id!),
+    reservedForParties: shown,
+    reservedForViewer: parties.some((p) => p.kind === 'MEMBER' && p.id === MOCK_ME.id),
   };
 }
 
-// Who a reservation is for, from the input, as the server decides it.
-function who(input: ReservationInput): Pick<Row, 'reservedForText' | 'reservedForMemberIds'> {
-  const text = input.reservedFor?.trim() ?? '';
-  const memberIds = [...new Set(input.reservedForMemberIds ?? [])];
-  if (memberIds.length && text) {
-    throw new GraphQLRequestError('A reservation is for members or for someone named in text, not both', 'BAD_REQUEST');
-  }
-  for (const m of memberIds) {
-    if (!member(m)) throw new GraphQLRequestError(`Person with ID ${m} missing`, 'NOT_FOUND');
-  }
-  if (memberIds.length) return { reservedForText: null, reservedForMemberIds: memberIds };
-  if (text) return { reservedForText: text, reservedForMemberIds: [] };
-  return { reservedForText: null, reservedForMemberIds: [ME.id] };
+// Who a reservation is for, from the input, as the server decides it: nobody means you.
+function who(input: ReservationInput, already: Party[]): Pick<Row, 'parties'> {
+  const parties = mockCheckParties(
+    input.reservedForParties ?? [],
+    already,
+    20,
+    'A reservation can be for at most 20 people',
+  );
+  return { parties: parties.length ? parties : [MOCK_ME] };
 }
 
 function find(reservationId: string): Row {
@@ -195,7 +183,7 @@ export const mockReservationsApi: ReservationsApi = {
       startTime: input.startTime,
       endTime: input.endTime,
       equipmentIds: [...new Set(input.equipmentIds)],
-      ...who(input),
+      ...who(input, []),
       description: input.description.trim(),
       version: 1,
       createdBy: ME_EMAIL,
@@ -213,9 +201,7 @@ export const mockReservationsApi: ReservationsApi = {
       throw new GraphQLRequestError('This reservation was changed by someone else. Refresh and try again.', 'CONFLICT');
     }
     check(input, input.startTime !== row.startTime || input.endTime !== row.endTime);
-    if (input.reservedFor !== undefined || input.reservedForMemberIds !== undefined) {
-      Object.assign(row, who(input));
-    }
+    if (input.reservedForParties !== undefined) Object.assign(row, who(input, row.parties));
     Object.assign(row, {
       startTime: input.startTime,
       endTime: input.endTime,

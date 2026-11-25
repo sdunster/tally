@@ -92,7 +92,7 @@ export function linkIdsOfRows(rows: LinkRow[]): LinkIds {
 // The one topic "Add" creates from a selection: its text naming the selection, the member as
 // presenter (left out), and every selected link.
 export function topicForRows(rows: LinkRow[]): AgendaItemInput {
-  return { text: textFromSelection(rows), presenterId: null, ...linkIdsOfRows(rows) };
+  return { text: textFromSelection(rows), presenter: null, ...linkIdsOfRows(rows) };
 }
 
 // One kind's part of the sheet as it loads.
