@@ -5,8 +5,8 @@
 //! on-call mutations, which `query.rs` and `mutations.rs` call through thin resolvers.
 //!
 //! Access is [`require_on_call_access`] on the role's location throughout: any member
-//! who can use the unit in Tally. The people in a role may be members of
-//! any location, so a neighbouring unit's member can cover a duty.
+//! who can use the unit in Tally. The people put in a role must belong to the unit
+//! (see [`check_people`]).
 
 use anyhow::{Result, anyhow};
 use async_graphql::dataloader::DataLoader;
@@ -204,10 +204,12 @@ async fn load_role(ctx: &Context<'_>, db: &impl Handler, id: &str) -> Result<db:
     Ok(rec)
 }
 
-/// Check that everyone being linked to something at `location_id` is a live person in
-/// its instance, so a record can never name someone from another instance. `already`
-/// are the people linked before this write: they may stay even if they have since been
-/// deleted, so a role can still be edited after its primary leaves.
+/// Check that everyone being linked to something at `location_id` (put in a role,
+/// assigned a task, reserved for, presenting) is a live person who belongs to that
+/// location. `already` are the people linked before this write: they may stay even if
+/// they have since been deleted or left the unit, so a role can still be edited after
+/// its primary leaves, and records made when anyone in the instance could be named keep
+/// saving.
 pub(super) async fn check_people(
     db: &impl Handler,
     location_id: &str,
@@ -235,7 +237,21 @@ pub(super) async fn check_people(
             return Err(ApiError::not_found("Person", id).into());
         }
     }
+    let members = db.list_location_members(location_id).await?;
+    if first_outsider(&new, &members).is_some() {
+        return Err(ApiError::bad_request(format!(
+            "Only members of {} can be chosen",
+            location.name
+        ))
+        .into());
+    }
     Ok(())
+}
+
+/// The first of `ids` who isn't among `members`.
+fn first_outsider<'a>(ids: &[&'a str], members: &[db::LocationMember]) -> Option<&'a str> {
+    let members: HashSet<&str> = members.iter().map(|m| m.person_id.as_str()).collect();
+    ids.iter().copied().find(|id| !members.contains(id))
 }
 
 /// The people in a role, primary first.
@@ -509,4 +525,30 @@ pub(super) async fn delete_on_call_role<A: App + HasDb + Send + Sync + 'static>(
     )
     .await;
     Ok(ID(rec.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn member(person_id: &str) -> db::LocationMember {
+        db::LocationMember {
+            location_id: "loc".into(),
+            person_id: person_id.into(),
+            user_id: format!("user-{person_id}"),
+            instance_id: "inst".into(),
+            role: db::LocationRole::Member,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn only_people_outside_the_unit_are_outsiders() {
+        let members = [member("a"), member("b")];
+        assert_eq!(first_outsider(&["a", "b"], &members), None);
+        assert_eq!(first_outsider(&[], &members), None);
+        assert_eq!(first_outsider(&["a", "x", "y"], &members), Some("x"));
+        assert_eq!(first_outsider(&["a"], &[]), Some("a"));
+    }
 }

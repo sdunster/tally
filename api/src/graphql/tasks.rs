@@ -7,7 +7,7 @@
 //! Access is [`require_task_access`] on the task's (or list's) location throughout:
 //! any member who can use the unit in Tally. Who made or completed a task is recorded
 //! by person ID and shown as the member's name. A task may be assigned to members, by
-//! person ID from any unit (like an on-call role); those newly assigned are notified.
+//! person ID from the unit's members (like an on-call role); those newly assigned are notified.
 //! Dates go in and come out
 //! as Sydney-local `YYYY-MM-DD` strings.
 
