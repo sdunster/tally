@@ -112,6 +112,12 @@ pub(crate) fn require_task_access(ctx: &Context<'_>, location_id: &str) -> Resul
     require_member_location(ctx, location_id, "Tasks are only available in Tally")
 }
 
+/// Check the caller may use a location's Checklists: read them, and also create, edit
+/// and delete them. See [`require_member_location`].
+pub(crate) fn require_checklist_access(ctx: &Context<'_>, location_id: &str) -> Result<()> {
+    require_member_location(ctx, location_id, "Checklists are only available in Tally")
+}
+
 /// Check the caller may use a location's Notes (its shared notebook). See
 /// [`require_member_location`].
 pub(crate) fn require_note_access(ctx: &Context<'_>, location_id: &str) -> Result<()> {

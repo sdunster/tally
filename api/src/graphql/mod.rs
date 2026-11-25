@@ -20,6 +20,7 @@ pub mod assets;
 pub mod attached_photos;
 pub mod auth;
 pub mod calendar;
+pub mod checklists;
 pub mod dataloader;
 pub mod equipment;
 pub mod error;
