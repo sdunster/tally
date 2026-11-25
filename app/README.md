@@ -11,7 +11,7 @@ This first version sets up the base:
 - **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
 - **Contacts**: who is on call at your unit, and contacts added by hand, such as a unit's Duty Officer phone or the statewide EAP; see [Shared contacts](#shared-contacts). On SESLogin it also holds the NSW SES member directory (about 12,000 people), stored on the device so search works offline; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit; see [Tasks](#tasks).
-- **Checklists** (from More): lists of things to check that a unit defines, such as a vehicle pre-start; see [Checklists](#checklists).
+- **Checklists** (from More): lists of things to check that a unit defines, such as a vehicle pre-start, which members start, check off and finish, with every result kept for the unit to see; see [Checklists](#checklists).
 - **Notes** (from More): a shared notebook for each unit; see [Notes](#notes).
 - **Photos** (from More): a unit's photo stream, kept for 30 days and visible to everyone at the unit, with a viewer that zooms; see [Photos](#photos).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now; see [On Call](#on-call).
@@ -133,9 +133,12 @@ Tasks is a to-do list shared by everyone at a unit. It is stored by Tally's API 
 
 Checklists are lists of things to check that a unit defines for itself, such as a vehicle pre-start or locking up the shed. They are stored by Tally's API and read through its GraphQL API. Checklists opens from More; it can't be put in the tab bar yet.
 
-- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a checklist.
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a checklist, start one, check items on any run in progress, finish it, and see or delete any result.
 - **A checklist** has a name, an optional description (when to use it) and 1 to 100 items, each one line, in the order to check them.
 - **Editing:** **+** adds a checklist, and **Edit** on a checklist changes it. Type an item and press Return to add it and start the next. Pasting a list adds every line as an item, without its bullets, numbers or tick boxes. The arrows on an item move it up or down. If someone else saved the checklist in the meantime, the API refuses the change and Tally says so.
+- **Running one:** **Start** on a checklist begins a run and opens it. Tap an item to check it, or again to clear it; each check shows who made it and when. Several people can work through the same run: it is re-read every 10 seconds while it's open, and it stays under **In progress** on the Checklists screen and the checklist's own until someone finishes it. Several runs of one checklist can be in progress at once.
+- **Finishing:** **Finish** asks first, and says how many items aren't checked if any are. A finished run can't be changed, only deleted.
+- **Results:** finished runs are listed under **Results**, newest first, on the Checklists screen (the whole unit's) and on each checklist (its own), 20 at a time with **Show earlier**. A result shows every item, who checked it and when, and which weren't checked. A run copies the checklist's name and items when it starts, so editing or deleting the checklist later doesn't change earlier results.
 - **Units:** tap the unit name at the top to switch unit. Tally remembers which unit you last looked at.
 
 ## Notes
@@ -494,7 +497,7 @@ src/app/                 Expo Router routes
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
                          Tasks (tasks, task, task-select, task-lists),
-                         Checklists (checklists, checklist, checklist-edit, checklists-select), Notes (notes, note, note-select, note-folders),
+                         Checklists (checklists, checklist, checklist-edit, checklist-run, checklists-select), Notes (notes, note, note-select, note-folders),
                          Photos (photos, photos-select, photo), attached photos' viewer (attached-photo),
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
@@ -511,7 +514,7 @@ src/contacts/            Local contacts and units database, search and the offli
 src/api/                 Minimal typed GraphQL client for the API
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
-src/checklists/          Checklists: API operations, selected unit and its checklists, the rules for editing items
+src/checklists/          Checklists: API operations, selected unit and its checklists, the rules for editing items, runs and their lists, progress and time text
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
