@@ -30,6 +30,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="join-code" options={{ title: 'Join QR code' }} />
       <Stack.Screen name="passkeys" options={{ title: 'Passkeys' }} />
       <Stack.Screen name="devices" options={{ title: 'Signed-in Devices' }} />
+      <Stack.Screen name="delete-account" options={{ title: 'Delete Account' }} />
     </Stack>
   );
 }

@@ -420,6 +420,17 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         super::tally_sign_ins::revoke(ctx, self.app.as_ref(), &id).await
     }
 
+    /// Delete the signed-in user's account: their sign-in email, passkeys and every
+    /// signed-in device, their unit memberships and join requests, any location they
+    /// are sharing, and their name in every instance. What they added to a unit stays
+    /// with the unit, shown as by a deleted member. `BAD_REQUEST` while they are the
+    /// only Admin of a unit that has other members. Returns true; afterwards this
+    /// device's token no longer works, so the app signs out.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_my_account(&self, ctx: &Context<'_>) -> Result<bool> {
+        super::account::delete_my_account(ctx, self.app.as_ref()).await
+    }
+
     /// A single-use, 10-minute ticket for adding a passkey from Tally: Tally opens
     /// `/tally/passkey#<ticket>` on the site it signs in to, which confirms an email with
     /// a code (`sendTallyPasskeySetupCode`, `verifyTallyPasskeySetupCode`) and then
