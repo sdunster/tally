@@ -4,7 +4,6 @@ import { AppState } from 'react-native';
 import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
-import { currentEnvironment } from '@/auth/environment';
 import { deleteItem, getItem, setItem } from '@/auth/storage';
 
 import { ALL_FEATURES, fetchFeatures, parseFeatures, type InstanceFeature } from './features';
@@ -34,7 +33,7 @@ export function InstanceFeaturesProvider({ children }: { children: ReactNode }) 
       return;
     }
     try {
-      const next = await fetchFeatures(createGraphQLRequest(getAccessToken), currentEnvironment());
+      const next = await fetchFeatures(createGraphQLRequest(getAccessToken));
       setFeatures(next);
       setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
     } catch {

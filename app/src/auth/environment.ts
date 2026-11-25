@@ -1,20 +1,13 @@
 import { getItem, setItem } from './storage';
 
-// The backends Tally can sign in to. Everyone uses prod, Tally's own API; developers
-// (users with `isDev`) can turn on a picker for the sign-in screen from Profile. The
-// SESLogin sites are the old backend, kept there while the move off it finishes. See
-// "Environments" in README.md.
-export type EnvironmentId = 'prod' | 'seslogin' | 'preprod' | 'qa' | 'test';
+// The Tally APIs the app can sign in to. Everyone uses prod; developers (users with
+// `isDev`) can turn on a picker for the sign-in screen from Profile. See "Environments"
+// in README.md.
+export type EnvironmentId = 'prod';
 
 export type Environment = { id: EnvironmentId; label: string; issuer: string };
 
-export const ENVIRONMENTS: Environment[] = [
-  { id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' },
-  { id: 'seslogin', label: 'SESLogin', issuer: 'https://seslogin.com' },
-  { id: 'preprod', label: 'SESLogin preprod', issuer: 'https://preprod.seslogin.com' },
-  { id: 'qa', label: 'SESLogin QA', issuer: 'https://qa.seslogin.com' },
-  { id: 'test', label: 'SESLogin test', issuer: 'https://test.seslogin.com' },
-];
+export const ENVIRONMENTS: Environment[] = [{ id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' }];
 
 const PROD = ENVIRONMENTS[0];
 
@@ -32,13 +25,24 @@ export function currentEnvironment(): Environment {
 }
 
 // Restore the chosen environment, whether the last person to sign in was a developer, and
-// whether the sign-in screen's picker has been turned on.
-export async function loadEnvironment(): Promise<{ environment: Environment; isDev: boolean; pickerEnabled: boolean }> {
+// whether the sign-in screen's picker has been turned on. `retired` is true when the stored
+// environment is one this version no longer has (such as the old SESLogin sites): it falls
+// back to prod, and the session stored for it is no use there. That choice is forgotten, so
+// it is true once.
+export async function loadEnvironment(): Promise<{
+  environment: Environment;
+  isDev: boolean;
+  pickerEnabled: boolean;
+  retired: boolean;
+}> {
   const [id, dev, picker] = await Promise.all(
     [ENVIRONMENT_KEY, DEV_KEY, PICKER_KEY].map((key) => getItem(key).catch(() => null)),
   );
-  current = ENVIRONMENTS.find((e) => e.id === id) ?? PROD;
-  return { environment: current, isDev: dev === '1', pickerEnabled: picker === '1' };
+  const found = ENVIRONMENTS.find((e) => e.id === id);
+  current = found ?? PROD;
+  const retired = id !== null && !found;
+  if (retired) await setItem(ENVIRONMENT_KEY, PROD.id).catch(() => {});
+  return { environment: current, isDev: dev === '1', pickerEnabled: picker === '1', retired };
 }
 
 export async function saveEnvironment(environment: Environment): Promise<void> {
