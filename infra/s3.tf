@@ -61,11 +61,15 @@ resource "aws_s3_bucket_lifecycle_configuration" "assets" {
 # ── Web app (web/dist) ────────────────────────────────────────────────────────
 
 resource "aws_s3_bucket" "web" {
-  bucket = "tally-web-${local.account_id}"
+  for_each = local.environments
+
+  bucket = "${each.value.name}-web-${local.account_id}"
 }
 
 resource "aws_s3_bucket_public_access_block" "web" {
-  bucket                  = aws_s3_bucket.web.id
+  for_each = local.environments
+
+  bucket                  = aws_s3_bucket.web[each.key].id
   block_public_acls       = true
   ignore_public_acls      = true
   block_public_policy     = true
@@ -73,7 +77,9 @@ resource "aws_s3_bucket_public_access_block" "web" {
 }
 
 resource "aws_s3_bucket_policy" "web" {
-  bucket = aws_s3_bucket.web.id
+  for_each = local.environments
+
+  bucket = aws_s3_bucket.web[each.key].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -81,9 +87,9 @@ resource "aws_s3_bucket_policy" "web" {
       Effect    = "Allow"
       Principal = { Service = "cloudfront.amazonaws.com" }
       Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.web.arn}/*"
+      Resource  = "${aws_s3_bucket.web[each.key].arn}/*"
       Condition = { StringEquals = {
-        "AWS:SourceArn" = aws_cloudfront_distribution.web.arn
+        "AWS:SourceArn" = aws_cloudfront_distribution.web[each.key].arn
       } }
     }]
   })

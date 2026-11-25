@@ -23,12 +23,6 @@ locals {
     [
       {
         name    = var.domain
-        type    = "A / AAAA (alias)"
-        value   = aws_cloudfront_distribution.web.domain_name
-        purpose = "Serves the web app, API and media. Route53 alias records (zone ${local.cloudfront_alias_zone_id}), both A and AAAA."
-      },
-      {
-        name    = var.domain
         type    = "TXT"
         value   = local.spf_record
         purpose = "SPF for the sending domain."
@@ -61,7 +55,15 @@ locals {
       }
     ],
     [
-      for opt in aws_acm_certificate.web.domain_validation_options : {
+      for env, d in aws_cloudfront_distribution.web : {
+        name    = local.environments[env].domain
+        type    = "A / AAAA (alias)"
+        value   = d.domain_name
+        purpose = "Serves ${env}'s web app, API and media. Route53 alias records (zone ${local.cloudfront_alias_zone_id}), both A and AAAA."
+      }
+    ],
+    [
+      for opt in flatten([for cert in aws_acm_certificate.web : tolist(cert.domain_validation_options)]) : {
         name    = trimsuffix(opt.resource_record_name, ".")
         type    = opt.resource_record_type
         value   = trimsuffix(opt.resource_record_value, ".")

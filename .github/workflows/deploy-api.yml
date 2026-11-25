@@ -1,10 +1,11 @@
 name: Deploy API
 
-# Checks, then deploys both Lambdas' code. Their configuration (environment,
-# memory, role) is Terraform's: see infra/.
+# Checks, then deploys both Lambdas' code to the environment named by the branch:
+# prod to tally-api/tally-media, preprod to tally-preprod-api/tally-preprod-media.
+# Their configuration (environment, memory, role) is Terraform's: see infra/.
 on:
   push:
-    branches: [prod]
+    branches: [prod, preprod]
     paths:
       - api/**
       - .github/actions/setup-rust/**
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-api
+  group: deploy-api-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -21,7 +22,9 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-2
-  DEPLOY_ROLE_ARN: arn:aws:iam::410729354048:role/tally-github-deploy
+  # Each environment's role trusts only its own branch (infra/github.tf).
+  DEPLOY_ROLE_ARN: arn:aws:iam::410729354048:role/${{ github.ref_name == 'prod' && 'tally-github-deploy' || 'tally-preprod-github-deploy' }}
+  FUNCTION_PREFIX: ${{ github.ref_name == 'prod' && 'tally' || 'tally-preprod' }}
 
 defaults:
   run:
@@ -30,6 +33,8 @@ defaults:
 jobs:
   check:
     name: Format, clippy, test
+    # Only the environments' branches deploy (a manual run from any other has nowhere to go).
+    if: github.ref_name == 'prod' || github.ref_name == 'preprod'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -39,7 +44,7 @@ jobs:
       - run: cargo test --locked --lib
 
   deploy:
-    name: Deploy tally-api and tally-media
+    name: Deploy ${{ github.ref_name }}'s API and media
     needs: check
     runs-on: ubuntu-latest
     steps:
@@ -60,8 +65,8 @@ jobs:
 
       # The functions exist (Terraform-managed with their roles), so this updates
       # code only: no --role (no iam:PassRole) and no --env-var.
-      - name: Deploy tally-api
-        run: cargo lambda deploy --binary-name lambda tally-api
+      - name: Deploy ${{ env.FUNCTION_PREFIX }}-api
+        run: cargo lambda deploy --binary-name lambda "$FUNCTION_PREFIX-api"
 
-      - name: Deploy tally-media
-        run: cargo lambda deploy --binary-name media-lambda tally-media
+      - name: Deploy ${{ env.FUNCTION_PREFIX }}-media
+        run: cargo lambda deploy --binary-name media-lambda "$FUNCTION_PREFIX-media"

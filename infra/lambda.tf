@@ -1,6 +1,7 @@
-# The two Lambdas, both behind CloudFront (web.tf). Code is deployed separately
-# with `cargo lambda deploy` (see infra/README.md), so Terraform creates each from
-# placeholder.zip and then ignores the code.
+# The two Lambdas, both behind CloudFront (web.tf), once per environment (main.tf).
+# Code is deployed separately with `cargo lambda deploy` (see infra/README.md), so
+# Terraform creates each from placeholder.zip and then ignores the code. The
+# environments share the roles: they reach the same tables, bucket and keys.
 
 data "aws_iam_policy_document" "lambda_assume_role" {
   statement {
@@ -102,7 +103,9 @@ resource "aws_iam_role_policy" "api_lambda_assets" {
 }
 
 resource "aws_lambda_function" "api" {
-  function_name = "tally-api"
+  for_each = local.environments
+
+  function_name = "${each.value.name}-api"
   role          = aws_iam_role.api_lambda.arn
   runtime       = "provided.al2023"
   handler       = "bootstrap"
@@ -122,12 +125,16 @@ resource "aws_lambda_function" "api" {
       # Universal links: /.well-known/apple-app-site-association and assetlinks.json.
       APPLE_APP_IDS           = var.apple_app_ids
       ANDROID_APP_CERT_SHA256 = var.android_app_cert_sha256
-      WEBAUTHN_RP_ID          = var.domain
-      WEBAUTHN_RP_ORIGIN      = local.origin
-      WEB_BASE_URL            = local.origin
-      # OAuth issuer URL. Required behind CloudFront: Host isn't forwarded, so the
-      # fallback would name the Function URL's host instead.
-      API_BASE_URL = local.origin
+      # Passkeys belong to the prod domain, which covers preprod's subdomain too, so
+      # one passkey signs in to either.
+      WEBAUTHN_RP_ID     = var.domain
+      WEBAUTHN_RP_ORIGIN = "https://${each.value.domain}"
+      # Member-facing links (invites, join codes) open the canonical prod site, even
+      # from preprod: it shares prod's database and emails real members.
+      WEB_BASE_URL = local.origin
+      # OAuth issuer URL: this environment's own. Required behind CloudFront: Host
+      # isn't forwarded, so the fallback would name the Function URL's host instead.
+      API_BASE_URL = "https://${each.value.domain}"
       # SESLogin sign-in: the KMS key that signs assertions, and who they are for.
       # Blank either and the feature is off.
       SESLOGIN_ASSERTION_KEY_ID = aws_kms_key.seslogin_assertion.key_id
@@ -145,14 +152,16 @@ resource "aws_lambda_function" "api" {
 }
 
 resource "aws_lambda_function_url" "api" {
-  function_name      = aws_lambda_function.api.function_name
+  for_each = local.environments
+
+  function_name      = aws_lambda_function.api[each.key].function_name
   authorization_type = "NONE"
 
   cors {
     allow_credentials = true
     allow_headers     = ["authorization", "content-type", "x-client-version", "x-client-info"]
     allow_methods     = ["GET", "POST"]
-    allow_origins     = [local.origin]
+    allow_origins     = ["https://${each.value.domain}"]
     max_age           = 600
   }
 }
@@ -200,7 +209,9 @@ resource "aws_iam_role_policy" "media_lambda_assets" {
 }
 
 resource "aws_lambda_function" "media" {
-  function_name = "tally-media"
+  for_each = local.environments
+
+  function_name = "${each.value.name}-media"
   role          = aws_iam_role.media_lambda.arn
   runtime       = "provided.al2023"
   handler       = "bootstrap"
@@ -226,47 +237,53 @@ resource "aws_lambda_function" "media" {
 }
 
 resource "aws_lambda_function_url" "media" {
-  function_name      = aws_lambda_function.media.function_name
+  for_each = local.environments
+
+  function_name      = aws_lambda_function.media[each.key].function_name
   authorization_type = "NONE"
 }
 
 # ── Public Function URL permissions ───────────────────────────────────────────
 # AuthType=NONE URLs need the resource policy to grant both
 # lambda:InvokeFunctionUrl and lambda:InvokeFunction to all principals.
-# Creating a URL can add the InvokeFunctionUrl statement itself (it did for
-# media), hence the import.
-
-import {
-  to = aws_lambda_permission.media_url
-  id = "tally-media/FunctionURLAllowPublicAccess"
-}
+# Creating a URL can add the InvokeFunctionUrl statement itself (it did for prod's
+# media, which was imported); if a new environment's apply fails with the statement
+# already existing, import it the same way.
 
 resource "aws_lambda_permission" "api_url" {
+  for_each = local.environments
+
   statement_id           = "FunctionURLAllowPublicAccess"
   action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.api.function_name
+  function_name          = aws_lambda_function.api[each.key].function_name
   principal              = "*"
   function_url_auth_type = "NONE"
 }
 
 resource "aws_lambda_permission" "api_url_invoke" {
+  for_each = local.environments
+
   statement_id  = "FunctionURLAllowInvokeAction"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.api.function_name
+  function_name = aws_lambda_function.api[each.key].function_name
   principal     = "*"
 }
 
 resource "aws_lambda_permission" "media_url" {
+  for_each = local.environments
+
   statement_id           = "FunctionURLAllowPublicAccess"
   action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.media.function_name
+  function_name          = aws_lambda_function.media[each.key].function_name
   principal              = "*"
   function_url_auth_type = "NONE"
 }
 
 resource "aws_lambda_permission" "media_url_invoke" {
+  for_each = local.environments
+
   statement_id  = "FunctionURLAllowInvokeAction"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.media.function_name
+  function_name = aws_lambda_function.media[each.key].function_name
   principal     = "*"
 }

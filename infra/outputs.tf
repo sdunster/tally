@@ -1,16 +1,16 @@
 output "cloudfront_distribution_id" {
-  description = "For invalidating after a web deploy."
-  value       = aws_cloudfront_distribution.web.id
+  description = "For invalidating after a web deploy, by environment."
+  value       = { for env, d in aws_cloudfront_distribution.web : env => d.id }
 }
 
 output "web_bucket" {
-  description = "Where web/dist is synced."
-  value       = aws_s3_bucket.web.bucket
+  description = "Where web/dist is synced, by environment."
+  value       = { for env, b in aws_s3_bucket.web : env => b.bucket }
 }
 
 output "api_function_url" {
-  description = "The API Function URL, behind CloudFront at https://<domain>/graphql."
-  value       = aws_lambda_function_url.api.function_url
+  description = "The API Function URL, by environment, behind CloudFront at https://<domain>/graphql."
+  value       = { for env, u in aws_lambda_function_url.api : env => u.function_url }
 }
 
 output "seslogin_assertion_key_id" {
