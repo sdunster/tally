@@ -128,18 +128,13 @@ describe('taken-at time', () => {
     expect(parseExifDate('2024:05:01 10:20:30', 'nonsense')).toBe(expected);
   });
 
-  it('is zone-aware: the same wall time differs by the zone', () => {
-    const original = process.env.TZ;
-    try {
-      process.env.TZ = 'Australia/Sydney';
-      const sydney = parseExifDate('2024:05:01 10:20:30');
-      process.env.TZ = 'UTC';
-      const utc = parseExifDate('2024:05:01 10:20:30');
-      if (sydney !== utc) expect(utc! - sydney!).toBe(10 * 3600);
-      expect(utc).toBe(Date.UTC(2024, 4, 1, 10, 20, 30) / 1000);
-    } finally {
-      process.env.TZ = original;
-    }
+  // Jest can't switch time zones mid-run (its `process.env` is a copy, so setting TZ there
+  // never reaches the clock), so this checks against whatever zone the tests run in: the
+  // wall time is shifted by that zone's offset at that moment (none in UTC, ten hours in
+  // Sydney in May).
+  it('is zone-aware: the wall time is shifted by the zone’s offset', () => {
+    const offsetMinutes = new Date(Date.UTC(2024, 4, 1, 10, 20, 30)).getTimezoneOffset();
+    expect(parseExifDate('2024:05:01 10:20:30')).toBe(Date.UTC(2024, 4, 1, 10, 20, 30) / 1000 + offsetMinutes * 60);
   });
 
   it('rejects unset camera clocks and garbage', () => {
