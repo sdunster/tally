@@ -3,8 +3,10 @@ import { router, Stack } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useChecklists } from '@/checklists/ChecklistsContext';
+import { RunRow } from '@/checklists/components/RunRow';
 import { itemCount } from '@/checklists/items';
 import type { Checklist } from '@/checklists/types';
+import { useRuns } from '@/checklists/useRuns';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -32,10 +34,17 @@ function ChecklistRow({ checklist, c }: { checklist: Checklist; c: Palette }) {
   );
 }
 
-// A unit's checklists.
+// A unit's checklists, with the runs in progress above them and the latest results below.
 export default function Checklists() {
   const c = usePalette();
-  const { location, locations, checklists, error, refreshing, refresh } = useChecklists();
+  const { location, locations, checklists, error, refreshing, refresh: refreshChecklists } = useChecklists();
+  const open = useRuns(location?.id ?? null, 'IN_PROGRESS');
+  const results = useRuns(location?.id ?? null, 'FINISHED');
+  const { reload: reloadOpen } = open;
+  const { reload: reloadResults } = results;
+  const refresh = async () => {
+    await Promise.all([refreshChecklists(), reloadOpen(), reloadResults()]);
+  };
 
   const header = (
     <Stack.Screen
@@ -102,7 +111,33 @@ export default function Checklists() {
             </Text>
             {several ? <Ionicons name="chevron-down" size={18} color={c.textMuted} /> : null}
           </Pressable>
+          {open.runs && open.runs.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: c.textMuted }]}>IN PROGRESS</Text>
+              {open.runs.map((run) => (
+                <RunRow key={run.id} run={run} c={c} />
+              ))}
+            </View>
+          ) : null}
+          {checklists && checklists.length > 0 ? (
+            <Text style={[styles.sectionTitle, { color: c.textMuted }]}>CHECKLISTS</Text>
+          ) : null}
         </View>
+      }
+      ListFooterComponent={
+        results.runs && results.runs.length > 0 ? (
+          <View style={[styles.section, styles.results]}>
+            <Text style={[styles.sectionTitle, { color: c.textMuted }]}>RESULTS</Text>
+            {results.runs.map((run) => (
+              <RunRow key={run.id} run={run} c={c} />
+            ))}
+            {results.more ? (
+              <Pressable onPress={results.loadMore} accessibilityRole="button" style={styles.more} hitSlop={8}>
+                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>Show earlier</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : undefined
       }
       ListEmptyComponent={
         checklists === null && !error ? (
@@ -121,6 +156,10 @@ export default function Checklists() {
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 8 },
   header: { gap: 12, marginBottom: 4 },
+  section: { gap: 8 },
+  sectionTitle: { fontSize: 13, fontWeight: '500', marginLeft: 12 },
+  results: { marginTop: 16 },
+  more: { alignItems: 'center', padding: 10 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   picker: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12 },
   pickerTitle: { flex: 1, fontSize: 16, fontWeight: '600' },
