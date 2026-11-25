@@ -2,7 +2,7 @@
 
 Everything for `tally.sdunster.com` in AWS account 410729354048 (`tally` profile),
 ap-southeast-2: DynamoDB tables, the asset and web buckets, the API and media
-Lambdas, one CloudFront distribution, its ACM certificate and the Amazon SES identity that sends Tally's email.
+Lambdas, the CloudFront distributions, their ACM certificates and the Amazon SES identity that sends Tally's email.
 
 "SES" in this directory always means Amazon Simple Email Service, not NSW SES.
 
@@ -23,6 +23,28 @@ every table except the short-lived sign-in and link ones it lists, copied to the
 `tally-prod-melbourne` vault in ap-southeast-4 and kept 90 days (the Sydney copy is
 kept 5). A restore, from either, makes a new table.
 
+## Environments
+
+`local.environments` in `main.tf` lists where the code runs:
+
+| | Site | Deployed from | Lambdas |
+|---|---|---|---|
+| prod | `tally.sdunster.com` | `prod` branch | `tally-api`, `tally-media` |
+| preprod | `preprod.tally.sdunster.com` | `preprod` branch | `tally-preprod-api`, `tally-preprod-media` |
+
+Each has its own Lambdas, web bucket, CloudFront distribution, certificate and
+GitHub deploy role, which only its own branch can assume. Everything else is
+shared: preprod is a canary on prod's data, not a sandbox. It uses the prod
+tables, asset bucket, secrets, SES identity and SESLogin assertion key, so what
+it does is real. Its API gives its own origin as the OAuth issuer, but member-facing
+links (invites, join codes) still open `tally.sdunster.com`, and passkeys work on
+both because the WebAuthn RP ID is `tally.sdunster.com`. The app reaches it from
+the developer **Environment** picker.
+
+To ship to preprod, push to it (`git push origin main:preprod`, say); to prod, push
+to `prod`. Prod's resources were moved under `["prod"]` keys without being
+replaced (`moved.tf`).
+
 ## DNS
 
 The `sdunster.com` zone is in the `sdunster` account, which this stack never
@@ -42,7 +64,9 @@ then `terraform apply`.
 
 ## Deploying code
 
-Terraform creates the Lambdas from `placeholder.zip` and ignores their code. From
+Terraform creates the Lambdas from `placeholder.zip` and ignores their code. Pushes to
+`prod` and `preprod` deploy it (`.github/workflows/deploy-*.yml`). By hand, for prod
+(for preprod, use the `tally-preprod-*` functions and the `.preprod` outputs), from
 `api/`:
 
 ```sh
@@ -55,9 +79,9 @@ And the web app, from `web/`:
 
 ```sh
 VITE_TURNSTILE_SITE_KEY=<site key> npm run build
-aws s3 sync dist "s3://$(terraform -chdir=../infra output -raw web_bucket)" --delete --profile tally
+aws s3 sync dist "s3://$(terraform -chdir=../infra output -json web_bucket | jq -r .prod)" --delete --profile tally
 aws cloudfront create-invalidation --profile tally --paths '/*' \
-  --distribution-id "$(terraform -chdir=../infra output -raw cloudfront_distribution_id)"
+  --distribution-id "$(terraform -chdir=../infra output -json cloudfront_distribution_id | jq -r .prod)"
 ```
 
 ## Universal links

@@ -45,5 +45,26 @@ provider "aws" {
 locals {
   account_id = "410729354048"
   region     = "ap-southeast-2"
-  origin     = "https://${var.domain}"
+  # Prod's origin: the canonical site, which member-facing links point at from every
+  # environment.
+  origin = "https://${var.domain}"
+
+  # Where the code runs. Each has its own Lambdas, web bucket, CloudFront distribution
+  # and certificate, deployed from its own branch by its own role (github.tf). They all
+  # share one database, asset bucket, set of secrets and SES identity: preprod is a
+  # canary on prod's data, not a sandbox.
+  environments = {
+    prod = {
+      domain      = var.domain
+      name        = "tally"
+      branch      = "prod"
+      deploy_role = "tally-github-deploy"
+    }
+    preprod = {
+      domain      = "preprod.${var.domain}"
+      name        = "tally-preprod"
+      branch      = "preprod"
+      deploy_role = "tally-preprod-github-deploy"
+    }
+  }
 }

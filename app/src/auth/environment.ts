@@ -3,11 +3,16 @@ import { getItem, setItem } from './storage';
 // The Tally APIs the app can sign in to. Everyone uses prod; developers (users with
 // `isDev`) can turn on a picker for the sign-in screen from Profile. See "Environments"
 // in README.md.
-export type EnvironmentId = 'prod';
+export type EnvironmentId = 'prod' | 'preprod';
 
 export type Environment = { id: EnvironmentId; label: string; issuer: string };
 
-export const ENVIRONMENTS: Environment[] = [{ id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' }];
+// Preprod runs the `preprod` branch's API on prod's data, to try a release before it
+// reaches everyone.
+export const ENVIRONMENTS: Environment[] = [
+  { id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' },
+  { id: 'preprod', label: 'Preprod', issuer: 'https://preprod.tally.sdunster.com' },
+];
 
 const PROD = ENVIRONMENTS[0];
 

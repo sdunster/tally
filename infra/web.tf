@@ -1,10 +1,12 @@
-# One CloudFront distribution serves everything at var.domain: the web app from
-# S3, and the API and media from their Function URLs, all same-origin so the
-# browser needs no CORS preflight.
+# One CloudFront distribution per environment (main.tf) serves everything at its
+# domain: the web app from S3, and the API and media from their Function URLs, all
+# same-origin so the browser needs no CORS preflight. The policies are shared.
 
 resource "aws_acm_certificate" "web" {
+  for_each = local.environments
+
   provider          = aws.us_east_1
-  domain_name       = var.domain
+  domain_name       = each.value.domain
   validation_method = "DNS"
   lifecycle { create_before_destroy = true }
 }
@@ -12,8 +14,10 @@ resource "aws_acm_certificate" "web" {
 # Blocks until the validation record from dns_records_required is live, so the
 # first apply is two-phase: see infra/README.md.
 resource "aws_acm_certificate_validation" "web" {
+  for_each = local.environments
+
   provider        = aws.us_east_1
-  certificate_arn = aws_acm_certificate.web.arn
+  certificate_arn = aws_acm_certificate.web[each.key].arn
 }
 
 resource "aws_cloudfront_origin_access_control" "web" {
@@ -129,7 +133,9 @@ locals {
 }
 
 resource "aws_cloudfront_distribution" "web" {
-  aliases             = [var.domain]
+  for_each = local.environments
+
+  aliases             = [each.value.domain]
   enabled             = true
   http_version        = "http2"
   is_ipv6_enabled     = true
@@ -138,13 +144,13 @@ resource "aws_cloudfront_distribution" "web" {
 
   origin {
     origin_id                = "web-s3"
-    domain_name              = aws_s3_bucket.web.bucket_regional_domain_name
+    domain_name              = aws_s3_bucket.web[each.key].bucket_regional_domain_name
     origin_access_control_id = aws_cloudfront_origin_access_control.web.id
   }
 
   origin {
     origin_id   = "api-lambda"
-    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.api.function_url, "https://"), "/")
+    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.api[each.key].function_url, "https://"), "/")
     custom_origin_config {
       http_port              = 80
       https_port             = 443
@@ -155,7 +161,7 @@ resource "aws_cloudfront_distribution" "web" {
 
   origin {
     origin_id   = "media-lambda"
-    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.media.function_url, "https://"), "/")
+    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.media[each.key].function_url, "https://"), "/")
     custom_origin_config {
       http_port              = 80
       https_port             = 443
@@ -270,7 +276,7 @@ resource "aws_cloudfront_distribution" "web" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.web.certificate_arn
+    acm_certificate_arn      = aws_acm_certificate_validation.web[each.key].certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }

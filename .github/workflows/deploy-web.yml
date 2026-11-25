@@ -1,15 +1,16 @@
 name: Deploy web
 
+# Deploys to the environment named by the branch: prod or preprod.
 on:
   push:
-    branches: [prod]
+    branches: [prod, preprod]
     paths:
       - web/**
       - .github/workflows/deploy-web.yml
   workflow_dispatch:
 
 concurrency:
-  group: deploy-web
+  group: deploy-web-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -18,9 +19,11 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-2
-  DEPLOY_ROLE_ARN: arn:aws:iam::410729354048:role/tally-github-deploy
-  WEB_BUCKET: tally-web-410729354048
-  DISTRIBUTION_ID: E3U9OYMLAI9NYO
+  # Each environment's role trusts only its own branch (infra/github.tf). The bucket
+  # and distribution are `terraform output web_bucket` and `cloudfront_distribution_id`.
+  DEPLOY_ROLE_ARN: arn:aws:iam::410729354048:role/${{ github.ref_name == 'prod' && 'tally-github-deploy' || 'tally-preprod-github-deploy' }}
+  WEB_BUCKET: ${{ github.ref_name == 'prod' && 'tally-web-410729354048' || 'tally-preprod-web-410729354048' }}
+  DISTRIBUTION_ID: ${{ github.ref_name == 'prod' && 'E3U9OYMLAI9NYO' || 'EPAAH2VBYIU8U' }}
 
 defaults:
   run:
@@ -28,7 +31,9 @@ defaults:
 
 jobs:
   deploy:
-    name: Check, build and deploy
+    name: Check, build and deploy (${{ github.ref_name }})
+    # Only the environments' branches deploy (a manual run from any other has nowhere to go).
+    if: github.ref_name == 'prod' || github.ref_name == 'preprod'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
