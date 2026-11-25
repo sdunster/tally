@@ -11,6 +11,7 @@ use super::agenda_items::{self, AgendaItem};
 use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};
 use super::auth::{AuthGuard, AuthRequirement};
 use super::calendar::{self, Calendar, CalendarColor, CalendarEvent, EventRepeat};
+use super::checklists::{self, Checklist};
 use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
 use super::map::{self, MapLayer, MapPin, MapPinType};
@@ -621,6 +622,64 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn delete_task_list(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
         tasks::delete_task_list(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a checklist to a location: a named list of things to check, such as a
+    /// vehicle pre-start. Any member who can use the unit in Tally may. `items` are
+    /// what to check, in order: 1 to 100 of them, one line each.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_checklist(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+        description: Option<String>,
+        items: Vec<String>,
+    ) -> Result<Checklist<A>> {
+        checklists::create_checklist(
+            ctx,
+            self.app.as_ref(),
+            checklists::CreateChecklistArgs {
+                location_id,
+                name,
+                description,
+                items,
+            },
+        )
+        .await
+    }
+
+    /// Change a checklist. Omitted arguments are left as they are; a `null`
+    /// description clears it, and `items` replaces every item. Fails with `CONFLICT`
+    /// if the checklist is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_checklist(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        name: Option<String>,
+        description: MaybeUndefined<String>,
+        items: Option<Vec<String>>,
+    ) -> Result<Checklist<A>> {
+        checklists::update_checklist(
+            ctx,
+            self.app.as_ref(),
+            checklists::UpdateChecklistArgs {
+                id,
+                expected_version,
+                name,
+                description,
+                items,
+            },
+        )
+        .await
+    }
+
+    /// Delete a checklist. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_checklist(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        checklists::delete_checklist(ctx, self.app.as_ref(), &id).await
     }
 
     /// Start uploading a JPEG or WebP image from Tally: creates a pending asset and

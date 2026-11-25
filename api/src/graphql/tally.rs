@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use super::auth::{require_location_admin, require_member_location};
 use super::calendar::{self, Calendar, CalendarEventOccurrence};
+use super::checklists::{self, Checklist};
 use super::dataloader::DatabaseLoader;
 use super::equipment::{self, Equipment};
 use super::error::ApiError;
@@ -344,6 +345,12 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
     /// The unit's task lists, by name.
     async fn task_lists(&self, ctx: &Context<'_>) -> Result<Vec<TaskList<A>>> {
         tasks::location_task_lists(ctx, &self.rec.id).await
+    }
+
+    /// The unit's checklists, by name: lists of things to check that its members
+    /// define, such as a vehicle pre-start. See `graphql::checklists`.
+    async fn checklists(&self, ctx: &Context<'_>) -> Result<Vec<Checklist<A>>> {
+        checklists::location_checklists(ctx, &self.rec.id).await
     }
 
     /// The unit's photos, newest first by when they were taken (else when they were

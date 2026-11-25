@@ -76,6 +76,16 @@ Someone's request to join a location, until an Admin approves or declines it, or
 
 `location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `created_at`.
 
+## Checklists
+
+Tables made for Tally, so they have no counterpart in SESLogin.
+
+### `checklist`
+
+A list of things to check that a location's members define, such as a vehicle pre-start. See `src/checklists.rs`.
+
+`id` (PK), `location_id` (GSI `location_id-index`), `name`, `description`, `items` (a list of strings: what to check, in order, 1 to 100), `v` (the version, bumped by every write and checked by an edit), `created_by`, `updated_by`, `deleted`, `created_at`, `updated_at`.
+
 ## Sign-in state
 
 `login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) with the same shapes as in SESLogin.

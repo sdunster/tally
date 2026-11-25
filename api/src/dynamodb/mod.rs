@@ -28,6 +28,7 @@ mod agendas;
 mod assets;
 mod auth;
 mod calendar;
+mod checklists;
 mod ephemeral;
 mod equipment;
 mod instances;

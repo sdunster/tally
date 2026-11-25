@@ -15,6 +15,7 @@ mod agendas;
 mod assets;
 mod auth;
 mod calendar;
+mod checklists;
 mod ephemeral;
 mod equipment;
 mod instances;
@@ -34,6 +35,7 @@ pub use agendas::*;
 pub use assets::*;
 pub use auth::*;
 pub use calendar::*;
+pub use checklists::*;
 pub use ephemeral::*;
 pub use equipment::*;
 pub use instances::*;
@@ -169,6 +171,7 @@ pub trait Handler:
     + AuthStore
     + EphemeralStore
     + TaskStore
+    + ChecklistStore
     + NoteStore
     + EquipmentStore
     + ReservationStore
@@ -191,6 +194,7 @@ impl<T> Handler for T where
         + AuthStore
         + EphemeralStore
         + TaskStore
+        + ChecklistStore
         + NoteStore
         + EquipmentStore
         + ReservationStore
