@@ -373,6 +373,17 @@ export default function Profile() {
         </Pressable>
       </View>
 
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <Pressable
+          onPress={() => router.push('/profile/delete-account')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: c.danger }]}>Delete Account</Text>
+          <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+        </Pressable>
+      </View>
+
       <Text style={[styles.version, { color: c.textMuted }]}>
         Tally {Constants.expoConfig?.version ?? ''}
         {Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ''}

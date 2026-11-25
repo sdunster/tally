@@ -2,7 +2,7 @@ import { Document, Email, Heading, List, Para } from "./Document";
 
 export default function TallyPrivacy() {
   return (
-    <Document title="Privacy policy" updated="11 November 2026">
+    <Document title="Privacy policy" updated="26 November 2026">
       <Para>
         Tally is an app for emergency service volunteers to run their unit:
         tasks, notes, equipment, reservations, a calendar, meetings, a shared
@@ -167,19 +167,22 @@ export default function TallyPrivacy() {
         Account and unit data is kept while your account or unit is active,
         apart from the shorter limits above (photos, locations, codes and
         invitations). Backups are kept for 35 days, and email delivery records
-        for 90 days. When your account is deleted, your sign-in details,
-        passkeys and devices are removed; what you added to a unit stays with
-        the unit, recorded under your name, unless you ask for it to be removed.
+        for 90 days. When your account is deleted, your sign-in details, name,
+        unit memberships, passkeys, devices and any shared location are removed
+        straight away (and from backups within 35 days); what you added to a
+        unit stays with the unit, shown as by a deleted member, unless you ask
+        for it to be removed.
       </Para>
 
       <Heading>Your choices</Heading>
       <Para>
-        You can ask to see the information Tally holds about you, correct it, or
-        delete your account, by emailing <Email /> from the address you sign in
-        with. You can delete your passkeys and sign out your devices yourself in
-        Profile. If you're unhappy with how your information has been handled,
-        please tell us first; in Australia you can also complain to the Office
-        of the Australian Information Commissioner (oaic.gov.au).
+        You can ask to see the information Tally holds about you, or correct it,
+        by emailing <Email /> from the address you sign in with. You can delete
+        your account, delete your passkeys and sign out your devices yourself in
+        Profile, or ask us by email to delete your account. If you're unhappy
+        with how your information has been handled, please tell us first; in
+        Australia you can also complain to the Office of the Australian
+        Information Commissioner (oaic.gov.au).
       </Para>
 
       <Heading>Children</Heading>

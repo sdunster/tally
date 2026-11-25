@@ -44,6 +44,8 @@ A user within an instance: the name they entered, and later any other contact de
 
 `id` (PK), `user_id` (GSI `user_id-index`), `instance_id`, `name`, `created_at`, `updated_at`, `deleted`.
 
+When a user deletes their account (`deleteMyAccount`, `src/graphql/account.rs`), each of their persons is kept with `deleted` set and `name` removed, and its guard row below is deleted, so records naming the person ID show a deleted member. The `user` row and its `email#` row are deleted.
+
 Rows with an `id` of `user_instance#<user_id>#<instance_id>` reserve the user's one person in that instance, as the `email#` rows do. They also hold that person's `person_id` (older ones don't), and are read consistently by `get_person_for_user_in_instance`: a person with no unit isn't in anyone's memberships, and the `user_id-index` can lag a person made a moment ago.
 
 ### `location`

@@ -94,9 +94,10 @@ export default function TallySupport() {
 
       <Heading>Deleting your account</Heading>
       <Para>
-        Email <Email /> from the address you sign in with and ask for your
-        account to be deleted. What happens to your information is explained in
-        the{" "}
+        In the app, open Profile and tap Delete Account. If you can't get into
+        the app, email <Email /> from the address you sign in with and ask for
+        your account to be deleted. What happens to your information is
+        explained in the{" "}
         <a
           className="text-navy underline dark:text-accent-light"
           href="/privacy"

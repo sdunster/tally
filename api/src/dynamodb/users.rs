@@ -306,4 +306,78 @@ impl db::UserStore for Handler {
         );
         Ok(())
     }
+    async fn erase_person(&self, person: &Person) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let build_err =
+            |e: aws_sdk_dynamodb::error::BuildError| Error::Infrastructure(e.to_string());
+        let now = crate::clock::now_sec().to_string();
+        let mut update = UpdateExpr::default();
+        update.set("deleted", AttributeValue::N(now.clone()));
+        update.set("updated_at", AttributeValue::N(now));
+        update.remove("name");
+        let update = aws_sdk_dynamodb::types::Update::builder()
+            .table_name(self.table_name("person"))
+            .key("id", AttributeValue::S(person.id.clone()))
+            .update_expression(update.expression(""))
+            .set_expression_attribute_names(Some(update.names))
+            .set_expression_attribute_values(Some(update.values))
+            .condition_expression("attribute_exists(id)")
+            .build()
+            .map_err(build_err)?;
+        let delete_guard = aws_sdk_dynamodb::types::Delete::builder()
+            .table_name(self.table_name("person"))
+            .key(
+                "id",
+                AttributeValue::S(person_guard_id(&person.user_id, &person.instance_id)),
+            )
+            .build()
+            .map_err(build_err)?;
+        let resp = self
+            .client
+            .transact_write_items()
+            .transact_items(TransactWriteItem::builder().update(update).build())
+            .transact_items(TransactWriteItem::builder().delete(delete_guard).build())
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| map_transact_err(e, format!("Person {} not found", person.id)))?;
+        for capacity in resp.consumed_capacity() {
+            record_capacity("erase_person", Some(capacity), CapKind::Write);
+        }
+        Ok(())
+    }
+
+    async fn delete_user(&self, user: &User) -> db::Result<()> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let build_err =
+            |e: aws_sdk_dynamodb::error::BuildError| Error::Infrastructure(e.to_string());
+        let delete = |id: String| {
+            aws_sdk_dynamodb::types::Delete::builder()
+                .table_name(self.table_name("user"))
+                .key("id", AttributeValue::S(id))
+                .build()
+                .map(|d| TransactWriteItem::builder().delete(d).build())
+                .map_err(build_err)
+        };
+        let resp = self
+            .client
+            .transact_write_items()
+            .transact_items(delete(user.id.clone())?)
+            .transact_items(delete(format!(
+                "{EMAIL_GUARD_PREFIX}{}",
+                db::email_key(&user.email)
+            ))?)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| map_transact_err(e, format!("User {} not found", user.id)))?;
+        for capacity in resp.consumed_capacity() {
+            record_capacity("delete_user", Some(capacity), CapKind::Write);
+        }
+        Ok(())
+    }
 }

@@ -98,4 +98,14 @@ pub trait UserStore: Sync {
     ) -> impl Future<Output = Result<Vec<Person>>> + Send;
 
     fn update_person_name(&self, id: &str, name: &str) -> impl Future<Output = Result<()>> + Send;
+
+    /// Mark the person deleted and forget their name, for a user deleting their account.
+    /// The row stays, so what they did still names a person ID (shown as a deleted
+    /// member); its guard row goes. Doing it twice is harmless.
+    fn erase_person(&self, person: &Person) -> impl Future<Output = Result<()>> + Send;
+
+    /// Delete the user and the row reserving their email, so the email can sign up
+    /// afresh. Their persons, memberships and credentials are the caller's to remove
+    /// first. A user already gone is not an error.
+    fn delete_user(&self, user: &User) -> impl Future<Output = Result<()>> + Send;
 }

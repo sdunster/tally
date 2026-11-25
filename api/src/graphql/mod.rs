@@ -15,6 +15,7 @@ use crate::auth::AuthInfo;
 use crate::request_metrics;
 use crate::telemetry::{self, OperationKind};
 
+pub mod account;
 pub mod agenda_items;
 pub mod assets;
 pub mod attached_photos;
