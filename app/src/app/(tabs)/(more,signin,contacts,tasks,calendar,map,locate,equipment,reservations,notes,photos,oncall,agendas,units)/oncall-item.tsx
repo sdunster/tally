@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 
 import { ContactActions } from '@/components/ContactActions';
 import { LinkedNotesList } from '@/linkednotes';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { PersonRow } from '@/oncall/components/RoleCard';
 import { formatSince, useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
@@ -241,6 +241,7 @@ export default function OnCallItem() {
       <PersonPicker
         visible={picking !== null}
         title={picking?.replace ? `Swap ${personName(picking.replace)}` : role.primary ? 'Add to role' : 'Primary'}
+        locationId={role.locationId}
         exclude={people.map(({ person }) => person.id)}
         onPick={pick}
         onClose={() => setPicking(null)}

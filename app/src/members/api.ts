@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { JoinCode, MembersApi, MembersData } from './types';
+import type { JoinCode, Member, MembersApi, MembersData } from './types';
 
 export function createMembersApi(request: GraphQLRequest): MembersApi {
   return {
@@ -27,6 +27,14 @@ export function createMembersApi(request: GraphQLRequest): MembersApi {
       } catch {
         return 0;
       }
+    },
+
+    async list(locationId) {
+      const data = await request<{ tallyLocation: { members: Member[] } }>(
+        'query TallyUnitMembers($id: ID!) { tallyLocation(id: $id) { members { personId name role } } }',
+        { id: locationId },
+      );
+      return data.tallyLocation.members;
     },
 
     async load(locationId) {

@@ -27,7 +27,7 @@ import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
 import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { personName, type OnCallPerson } from '@/oncall/types';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
@@ -391,6 +391,7 @@ export default function TopicEdit() {
         <PersonPicker
           visible={picking}
           title="Presenter"
+          locationId={locationId}
           exclude={presenter ? [presenter.id] : []}
           onPick={setPresenter}
           onClose={() => setPicking(false)}

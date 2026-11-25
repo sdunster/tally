@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
 import { confirm, showError } from '@/tasks/confirm';
@@ -303,6 +303,7 @@ export default function EditOnCallRole() {
       <PersonPicker
         visible={picking !== null}
         title={picking === 'primary' ? 'Primary' : 'Add to role'}
+        locationId={existing?.locationId ?? (id ? null : (location?.id ?? null))}
         exclude={[...(picking === 'secondary' && primary ? [primary.id] : []), ...secondaries.map((p) => p.id)]}
         onPick={pick}
         onClose={() => setPicking(null)}

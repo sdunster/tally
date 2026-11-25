@@ -40,6 +40,11 @@ export const mockMembersApi: MembersApi = {
     return requests.length;
   },
 
+  async list() {
+    await delay();
+    return [...members].sort((a, b) => a.name.localeCompare(b.name));
+  },
+
   async load() {
     await delay();
     return { members: [...members], invites: [...invites], requests: [...requests] };

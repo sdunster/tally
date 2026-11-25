@@ -5,36 +5,61 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
-import { displayName } from '@/contacts/types';
-import { useContactSearch } from '@/contacts/useContactSearch';
+import type { OnCallPerson } from '@/oncall/types';
 import { usePalette } from '@/theme/useTheme';
 
-import type { OnCallPerson } from '../types';
+import { useUnitMembers } from './hooks';
+import { memberPerson, searchMembers } from './logic';
 
-// Search the contacts for a member to put in a role. Members of any unit can be
-// chosen, so a neighbouring unit's member can cover a duty.
+// Choose one of a unit's members, for a task, on-call role, reservation or agenda topic.
+// The list comes from the server each time the picker opens, rather than the local
+// contacts: saving the choice needs the server anyway, and the server knows who is in
+// the unit now. `locationId` is the unit the thing being edited belongs to.
 export function PersonPicker({
   visible,
   title,
+  locationId,
   exclude,
   onPick,
   onClose,
 }: {
   visible: boolean;
   title: string;
+  locationId: string | null;
   exclude: string[];
   onPick: (person: OnCallPerson) => void;
   onClose: () => void;
 }) {
   const c = usePalette();
   const [query, setQuery] = useState('');
-  const { rows, loading, loadMore } = useContactSearch(query);
-  const searching = query.trim().length > 0;
-  const shown = searching ? rows.filter((r) => !exclude.includes(r.id)) : [];
+  const { members, loading, error, retry } = useUnitMembers(locationId, visible);
+  const shown = members ? searchMembers(members, query, exclude) : [];
 
   const close = () => {
     setQuery('');
     onClose();
+  };
+
+  const empty = () => {
+    if (!locationId) return <Text style={[styles.empty, { color: c.textMuted }]}>Choose a unit first.</Text>;
+    if (error && !members) {
+      return (
+        <View style={styles.errorBox}>
+          <Text style={[styles.empty, { color: c.textMuted, marginTop: 0 }]}>
+            Couldn’t load the unit’s members. Check your connection.
+          </Text>
+          <Pressable onPress={retry} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ color: c.accent, fontSize: 16 }}>Try again</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (!members || loading) return <ActivityIndicator color={c.textMuted} style={styles.spinner} />;
+    return (
+      <Text style={[styles.empty, { color: c.textMuted }]}>
+        {query.trim() ? `No members match “${query.trim()}”.` : 'There’s no one else in this unit to add.'}
+      </Text>
+    );
   };
 
   return (
@@ -51,7 +76,7 @@ export function PersonPicker({
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search name, unit or number"
+            placeholder="Search members"
             placeholderTextColor={c.textMuted}
             style={[styles.searchInput, { color: c.text }]}
             autoFocus
@@ -61,48 +86,31 @@ export function PersonPicker({
             returnKeyType="search"
             accessibilityLabel="Search members"
           />
+          {loading && members ? <ActivityIndicator size="small" color={c.textMuted} /> : null}
         </View>
         <FlatList
           data={shown}
-          keyExtractor={(r) => r.id}
+          keyExtractor={(m) => m.personId}
           renderScrollComponent={renderKeyboardAwareScrollView}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          onEndReached={loadMore}
-          onEndReachedThreshold={1.5}
-          ListEmptyComponent={
-            loading ? (
-              <ActivityIndicator color={c.textMuted} style={styles.spinner} />
-            ) : (
-              <Text style={[styles.empty, { color: c.textMuted }]}>
-                {searching ? `No members match “${query.trim()}”.` : 'Search for the member to add.'}
+          ListEmptyComponent={empty()}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => {
+                onPick(memberPerson(item));
+                close();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose ${item.name}`}
+              style={({ pressed }) => [styles.row, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Avatar name={item.name} size={36} />
+              <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                {item.name}
               </Text>
-            )
-          }
-          renderItem={({ item }) => {
-            const name = displayName(item);
-            return (
-              <Pressable
-                onPress={() => {
-                  onPick({ id: item.id, firstName: item.preferredName || item.firstName, lastName: item.lastName });
-                  close();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Choose ${name}`}
-                style={({ pressed }) => [styles.row, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Avatar name={name} size={36} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                    {name}
-                  </Text>
-                  <Text style={[styles.sub, { color: c.textMuted }]} numberOfLines={1}>
-                    {[item.unit, item.memberNumber].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          }}
+            </Pressable>
+          )}
           ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: c.border }]} />}
         />
       </SafeAreaView>
@@ -131,9 +139,9 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 16, height: '100%' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
-  name: { fontSize: 16, fontWeight: '500' },
-  sub: { fontSize: 13, marginTop: 1 },
+  name: { flex: 1, fontSize: 16, fontWeight: '500' },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
   empty: { textAlign: 'center', marginTop: 40, fontSize: 15, paddingHorizontal: 16 },
+  errorBox: { alignItems: 'center', gap: 12, marginTop: 40, paddingHorizontal: 16 },
   spinner: { marginTop: 40 },
 });

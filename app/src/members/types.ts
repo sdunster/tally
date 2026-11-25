@@ -21,6 +21,8 @@ export type MembersApi = {
   viewerIsAdmin(locationId: string): Promise<boolean>;
   // How many join requests wait on the unit.
   requestCount(locationId: string): Promise<number>;
+  // Everyone in the unit, by name. Any member of the unit may ask, unlike `load`.
+  list(locationId: string): Promise<Member[]>;
   load(locationId: string): Promise<MembersData>;
   approve(locationId: string, personId: string): Promise<void>;
   decline(locationId: string, personId: string): Promise<void>;

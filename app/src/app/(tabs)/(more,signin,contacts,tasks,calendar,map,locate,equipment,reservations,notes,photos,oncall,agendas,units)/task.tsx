@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { MAX_ASSIGNEES, memberName, sameIds } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
@@ -382,6 +382,7 @@ export default function EditTask() {
       <PersonPicker
         visible={picking}
         title="Assign to"
+        locationId={existing?.locationId ?? (id ? null : (location?.id ?? null))}
         exclude={assignees.map((m) => m.id)}
         onPick={addAssignee}
         onClose={() => setPicking(false)}
