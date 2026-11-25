@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -374,6 +375,7 @@ export default function Profile() {
 
       <Text style={[styles.version, { color: c.textMuted }]}>
         Tally {Constants.expoConfig?.version ?? ''}
+        {Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ''}
         {environment.id === 'prod' ? '' : ` · ${new URL(environment.issuer).host}`}
       </Text>
     </ScrollView>
