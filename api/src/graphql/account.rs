@@ -79,6 +79,8 @@ pub(super) async fn delete_my_account<A: HasDb>(ctx: &Context<'_>, app: &A) -> R
     for grant in db.list_oauth_grants_by_user(&user_id).await? {
         db.delete_oauth_grant(&grant.id).await?;
     }
+    // And no more pushes to any of them.
+    crate::push::forget_user(db, &user_id).await?;
 
     db.delete_user(&user).await?;
     tracing::info!(

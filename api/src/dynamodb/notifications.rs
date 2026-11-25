@@ -304,3 +304,11 @@ impl db::NotificationStore for Handler {
         Ok(())
     }
 }
+
+/// A `notification` row as a DynamoDB Stream delivers it (a record's `NewImage`), for the
+/// push Lambda ([`crate::push::stream`]).
+pub fn notification_from_image(
+    image: HashMap<String, AttributeValue>,
+) -> db::Result<db::NotificationRecord> {
+    Ok(hydrate_item(image)?)
+}

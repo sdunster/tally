@@ -287,3 +287,111 @@ resource "aws_lambda_permission" "media_url_invoke" {
   function_name = aws_lambda_function.media[each.key].function_name
   principal     = "*"
 }
+
+# ── Push (bin/push-lambda) ────────────────────────────────────────────────────
+# Sends each new in-app notification to its recipient's phones, triggered by the
+# notification table's stream (dynamodb.tf). One for both environments, not one
+# each: prod and preprod share the tables, so a push Lambda per environment would
+# send every notification twice. Deployed from the prod branch.
+
+resource "aws_iam_role" "push_lambda" {
+  name               = "tally-push-lambda-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+}
+
+resource "aws_iam_role_policy_attachment" "push_lambda_logs" {
+  role       = aws_iam_role.push_lambda.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# Reads the stream, looks up each recipient's user (person) and devices
+# (push_device), and deletes a device whose token APNs says is dead.
+resource "aws_iam_role_policy" "push_lambda_dynamodb" {
+  name = "dynamodb"
+  role = aws_iam_role.push_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:DescribeStream",
+          "dynamodb:GetRecords",
+          "dynamodb:GetShardIterator",
+          "dynamodb:ListStreams",
+        ]
+        Resource = aws_dynamodb_table.main["notification"].stream_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["dynamodb:BatchGetItem"]
+        Resource = aws_dynamodb_table.main["person"].arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["dynamodb:Query"]
+        Resource = "${aws_dynamodb_table.main["push_device"].arn}/index/user_id-index"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["dynamodb:DeleteItem"]
+        Resource = aws_dynamodb_table.main["push_device"].arn
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "push" {
+  function_name = "tally-push"
+  role          = aws_iam_role.push_lambda.arn
+  runtime       = "provided.al2023"
+  handler       = "bootstrap"
+  timeout       = 60
+  memory_size   = 128
+  filename      = "${path.module}/placeholder.zip"
+
+  environment {
+    variables = {
+      DB_PREFIX    = var.db_prefix
+      APNS_KEY     = var.apns_key
+      APNS_KEY_ID  = var.apns_key_id
+      APNS_TEAM_ID = var.apns_team_id
+      APNS_TOPIC   = "com.sdunster.tally"
+    }
+  }
+
+  logging_config {
+    log_format = "JSON"
+  }
+
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+}
+
+resource "aws_lambda_event_source_mapping" "push" {
+  event_source_arn  = aws_dynamodb_table.main["notification"].stream_arn
+  function_name     = aws_lambda_function.push.arn
+  starting_position = "LATEST"
+
+  # A unit-wide notification arrives as one row per member; a second's wait lets
+  # them arrive as one batch.
+  batch_size                         = 50
+  maximum_batching_window_in_seconds = 1
+
+  # The Lambda names the records worth retrying, and Lambda retries from the first.
+  # A push more than an hour late is dropped (api/src/push/mod.rs MAX_AGE_SECS): it
+  # is still in the app's inbox.
+  function_response_types        = ["ReportBatchItemFailures"]
+  bisect_batch_on_function_error = true
+  maximum_retry_attempts         = 5
+  maximum_record_age_in_seconds  = 3600
+
+  # Only new rows; marking one read is a MODIFY.
+  filter_criteria {
+    filter {
+      pattern = jsonencode({ eventName = ["INSERT"] })
+    }
+  }
+}

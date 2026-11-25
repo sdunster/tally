@@ -18,6 +18,7 @@ import type { OnboardingInstance } from '@/join/types';
 import { mockJoinApi } from '@/mocks/join';
 import { clearSharedPhotos } from '@/photos/savePhoto';
 import { forgetPhotoWarnings } from '@/photos/warnings';
+import { unregisterOnSignOut } from '@/push/device';
 
 import { authConfig, mockAuth } from './config';
 import {
@@ -333,6 +334,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
     await clear();
     if (mockAuth || !current) return;
+    // Stop pushing the last person's notifications to this phone.
+    await unregisterOnSignOut(current.accessToken);
     try {
       const discovery = await getDiscovery();
       if (discovery.revocationEndpoint) {

@@ -70,3 +70,22 @@ variable "seslogin_base_url" {
   type        = string
   default     = "https://seslogin.com"
 }
+
+variable "apns_key" {
+  description = "The APNs auth key: the PEM contents of the .p8 from the Apple developer account (Keys, with Apple Push Notifications service enabled). Only the push Lambda gets it. Empty turns pushes to iPhones off."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "apns_key_id" {
+  description = "The APNs auth key's 10-character Key ID."
+  type        = string
+  default     = ""
+}
+
+variable "apns_team_id" {
+  description = "The Apple developer Team ID that owns the app and the APNs key."
+  type        = string
+  default     = ""
+}

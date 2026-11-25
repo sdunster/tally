@@ -87,6 +87,7 @@ pub(super) async fn revoke<A: App + HasDb>(ctx: &Context<'_>, app: &A, id: &str)
         .filter(|g| is_callers(g, user_id, now))
         .ok_or_else(|| anyhow::Error::from(ApiError::new(ErrorCode::NotFound, NOT_FOUND)))?;
     app.db().delete_oauth_grant(id).await?;
+    crate::push::forget_grant(app.db(), user_id, id).await;
     tracing::info!(user_id = %user_id, grant_id = %id, "tally: signed out a device");
     Ok(ID(id.to_string()))
 }

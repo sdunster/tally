@@ -1,7 +1,8 @@
 name: Deploy API
 
-# Checks, then deploys both Lambdas' code to the environment named by the branch:
+# Checks, then deploys the Lambdas' code to the environment named by the branch:
 # prod to tally-api/tally-media, preprod to tally-preprod-api/tally-preprod-media.
+# The push Lambda (tally-push) serves both and is deployed from prod only.
 # Their configuration (environment, memory, role) is Terraform's: see infra/.
 on:
   push:
@@ -55,7 +56,7 @@ jobs:
         run: pip install cargo-lambda
 
       - name: Build
-        run: cargo lambda build --release --locked --bin lambda --bin media-lambda
+        run: cargo lambda build --release --locked --bin lambda --bin media-lambda --bin push-lambda
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
@@ -70,3 +71,8 @@ jobs:
 
       - name: Deploy ${{ env.FUNCTION_PREFIX }}-media
         run: cargo lambda deploy --binary-name media-lambda "$FUNCTION_PREFIX-media"
+
+      # One push Lambda for both environments, since they share the tables (infra/lambda.tf).
+      - name: Deploy tally-push
+        if: github.ref_name == 'prod'
+        run: cargo lambda deploy --binary-name push-lambda tally-push

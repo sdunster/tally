@@ -97,3 +97,13 @@ One time through a checklist: which items were checked, by whom and when. `name`
 ## Sign-in state
 
 `login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) with the same shapes as in SESLogin.
+
+### `push_device`
+
+A phone that the user's notifications are pushed to (`src/push/`), registered by the app with `registerPushDevice` while signed in.
+
+`id` (PK: hex SHA-256 of `<platform>#<token>`), `platform` (`APNS` or `FCM`), `token`, `apns_environment` (`PRODUCTION` or `SANDBOX`; APNs only), `user_id` (GSI `user_id-index`), `grant_id` (the `oauth_grant` that registered it), `app_version`, `created_at`, `updated_at`, `expires_at` (the grant's own `expires_at`; TTL).
+
+Because the key comes from the token, registering a token again, or from another account on a shared phone, replaces its row. A grant is one app install, so registering also deletes any other device on the same grant, which handles a token the OS replaced. A user keeps at most 20 devices. A device is deleted when its grant is revoked (`revokeTallySignIn`, refresh-token reuse), when its account is deleted, when the app calls `unregisterPushDevice` at sign-out, and when APNs says its token is dead.
+
+The `notification` table has a DynamoDB Stream (new images). Its INSERTs trigger the push Lambda (`src/bin/push-lambda.rs`), which sends each new row to the recipient user's devices.

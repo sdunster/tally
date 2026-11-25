@@ -149,6 +149,14 @@ locals {
       attrs = { person_id = "S", sk = "S", unread_person_id = "S" }
       gsis  = [{ name = "unread-index", hash = "unread_person_id", range = "sk", keys_only = true }]
       ttl   = "expires_at"
+      # New rows are pushed to phones by the push Lambda (lambda.tf).
+      stream = true
+    }
+    push_device = {
+      hash  = "id"
+      attrs = { id = "S", user_id = "S" }
+      gsis  = [{ name = "user_id-index", hash = "user_id" }]
+      ttl   = "expires_at"
     }
     on_call_role = {
       hash  = "id"
@@ -244,4 +252,7 @@ resource "aws_dynamodb_table" "main" {
       enabled        = true
     }
   }
+
+  stream_enabled   = try(each.value.stream, false)
+  stream_view_type = try(each.value.stream, false) ? "NEW_IMAGE" : null
 }

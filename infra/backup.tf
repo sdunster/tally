@@ -24,6 +24,9 @@ locals {
     # Signed-in devices. Restoring them could bring back sessions that were signed
     # out or revoked since; after a restore people sign in again instead.
     "oauth_grant",
+    # Push tokens, tied to those grants: restoring them would push to phones that
+    # signed out. The app registers again at its next start.
+    "push_device",
   ])
 
   backup_tables = [
