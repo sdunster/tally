@@ -8,7 +8,7 @@
 //! completed. A task is overdue the day after its due date — or, for a task that recurs
 //! weekly, only once it has been showing for a full week.
 //!
-//! A task may be assigned to one or more members, from any unit; one with nobody
+//! A task may be assigned to one or more of the unit's members; one with nobody
 //! assigned is the whole unit's. Members newly assigned are told in their inbox
 //! ([`notify_assigned`], the one piece of I/O here).
 

@@ -1081,7 +1081,7 @@ type MutationRoot {
 	Add a task to a location's shared to-do list. Any member who can use the
 	unit in Tally may. `dueDate` (`YYYY-MM-DD`, Sydney) hides the
 	task until that day; a recurring task with no date is due today.
-	`assigneeIds` assigns it to members (by person ID, from any unit, at most 20),
+	`assigneeIds` assigns it to members (by person ID, the unit's members, at most 20),
 	who are notified; with none it is the whole unit's.
 	`photoAssetIds` attaches up to 10 photos, in order: ready images uploaded for this
 	unit (with `createAssetUpload`), or ones from its photo stream.
@@ -1206,7 +1206,7 @@ type MutationRoot {
 	"""
 	Reserve one or more pieces of a location's equipment from `startTime` to
 	`endTime` (Unix seconds; the end must be in the future). It is for the members in
-	`reservedForMemberIds` (any unit's, the caller among them or not), or for whoever
+	`reservedForMemberIds` (the unit's, the caller among them or not), or for whoever
 	`reservedFor` names, such as someone outside the organisation; with neither, the
 	caller. Members and text together are refused. Overlapping another
 	reservation is allowed: read `conflicts` on the result to warn about it. Any member
@@ -1304,7 +1304,7 @@ type MutationRoot {
 	"""
 	Add a topic to a meeting's agenda (Agendas), at the end, at any status. `text`
 	(Markdown as in Notes) is what it is about; a topic needs text or at least one
-	link. `presenterId` defaults to the caller; the presenter may be a member of any
+	link. `presenterId` defaults to the caller; the presenter must be a member of the
 	unit. It may link up to ten each of the unit's tasks, equipment, on-call roles,
 	photos (ready image assets) and notes (`taskIds`, `equipmentIds`,
 	`onCallRoleIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with

@@ -8,7 +8,7 @@
 //! topic names it and removed after it stops (or the topic is deleted).
 //!
 //! Access is [`require_meeting_access`] on the item's location throughout, as for
-//! meetings. A topic's presenter is a member of any unit and defaults to whoever adds
+//! meetings. A topic's presenter is a member of the unit and defaults to whoever adds
 //! it; who added it is recorded by person ID.
 
 use anyhow::{Result, anyhow};

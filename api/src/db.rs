@@ -406,8 +406,8 @@ pub struct Task {
     pub due_date: Option<NaiveDate>,
     pub show_date: NaiveDate,
     pub recurrence: Option<TaskRecurrence>,
-    /// The members the task is assigned to, by person ID (from any unit, like an
-    /// on-call role). Empty means nobody in particular: it is the whole unit's.
+    /// The members the task is assigned to, by person ID (the unit's when assigned,
+    /// like an on-call role). Empty means nobody in particular: it is the whole unit's.
     pub assignee_ids: Vec<String>,
     /// Photos attached to it, as ready asset IDs at its location, in the order shown (at
     /// most [`MAX_ATTACHED_PHOTOS`]). Each has an `asset_ref` owned by it.

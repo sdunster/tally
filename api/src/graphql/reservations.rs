@@ -7,7 +7,7 @@
 //!
 //! Access is [`require_equipment_access`] on the reservation's location throughout:
 //! reservations are part of the Equipment tool, so any member who can use the unit
-//! in Tally. A reservation is for one or more members (by person ID, from any unit,
+//! in Tally. A reservation is for one or more members (by person ID, the unit's,
 //! like an on-call role) or for whoever free text names, never both.
 //!
 //! Overlapping reservations of the same equipment are allowed. They are reported, by
