@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { currentEnvironment } from './environment';
 
 export type AuthConfig = {
-  // The chosen environment's site: Tally's API, or a SESLogin site; see environment.ts.
+  // The chosen environment's Tally API; see environment.ts.
   readonly issuer: string;
   clientId: string;
   scopes: string[];

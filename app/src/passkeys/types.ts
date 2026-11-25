@@ -6,8 +6,8 @@ export type Passkey = {
   createdAt: number;
   // Null until it has been used to sign in.
   lastUsedAt: number | null;
-  // On SESLogin, a passkey of the SESLogin user signed in alongside the member, so it
-  // also signs in to the SESLogin site. Always false on Tally's own API.
+  // Always false on Tally's API; a SESLogin backend set it for a passkey that also signed
+  // in to the SESLogin site.
   signsInToSeslogin: boolean;
 };
 

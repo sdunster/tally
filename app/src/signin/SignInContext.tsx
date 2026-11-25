@@ -51,10 +51,10 @@ const SignInContext = createContext<SignInContextValue | null>(null);
 // Which unit the member signs in at, remembered between launches; their sign-in status
 // there, the category list and the sign-out in progress, plus the API.
 export function SignInProvider({ children }: { children: ReactNode }) {
-  const { getAccessToken, environment, user, sesLoginTarget } = useAuth();
-  // On Tally's own API there is no SESLogin session: sign-in goes to SESLogin with a narrow token exchanged for a
-  // Tally-signed assertion, and the units are SESLogin's. Anywhere else the session's token is SESLogin's already.
-  const viaAssertion = environment.id === 'prod' && !mockAuth;
+  const { getAccessToken, user, sesLoginTarget } = useAuth();
+  // There is no SESLogin session: sign-in goes to SESLogin with a narrow token exchanged for a Tally-signed assertion,
+  // and the units are SESLogin's.
+  const viaAssertion = !mockAuth;
   const userId = user?.id;
   const api = useMemo(() => {
     if (mockAuth) return mockSignInApi;

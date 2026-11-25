@@ -99,8 +99,7 @@ export default function Profile() {
   // My Details is the user's directory card, so it goes with the member directory.
   const { enabled: directoryEnabled } = useContactsSync();
 
-  // On a SESLogin environment the Sign in tab already talks to the chosen site, so the choice only matters on prod.
-  const showSesLoginTarget = devOptions && environment.id === 'prod';
+  const showSesLoginTarget = devOptions;
   const sesLoginTargets = SESLOGIN_TARGETS.filter((t) => isSimulator || t.value !== 'LOCAL');
 
   // Notifications open in the More tab, among the screens they link to.
@@ -133,8 +132,7 @@ export default function Profile() {
   };
 
   const confirmChangeEnvironment = () => {
-    const message =
-      'You’ll be logged out, and the login screen will let you choose which environment to sign in to: Prod or one of the SESLogin sites.';
+    const message = 'You’ll be logged out, and the login screen will let you choose which environment to sign in to.';
     if (Platform.OS === 'web') {
       if (window.confirm(`Change environment?\n\n${message}`)) changeEnvironment();
       return;

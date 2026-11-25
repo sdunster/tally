@@ -49,8 +49,8 @@ type AuthContextValue = {
   busy: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  // The backend to sign in to: Tally's own API, or a SESLogin site for developers. Only
-  // changes while signed out.
+  // The Tally API to sign in to; developers can choose another. Only changes while signed
+  // out.
   environment: Environment;
   setEnvironment: (environment: Environment) => Promise<void>;
   // Whether the sign-in screen offers other environments: once a developer has turned the
@@ -73,7 +73,7 @@ type AuthContextValue = {
   // (or always, with `forceRefresh`). Null when signed out.
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>;
   // The organisations the user can create or join units in, and how far they have got in
-  // each. Empty where the server doesn't have onboarding (SESLogin) or can't be asked.
+  // each. Empty where the server can't be asked.
   onboarding: OnboardingInstance[];
   // Loads `onboarding` again, and the user's name (which a new person's first name changes).
   refreshProfile: () => Promise<void>;
@@ -82,8 +82,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 // The web app's sign-in page (web/src/tally/TallySignIn.tsx), which Tally opens instead
-// of the advertised authorization endpoint. It lives beside it on the same site, on Tally's
-// API and on SESLogin (where the advertised one is an admin consent screen that refuses Tally).
+// of the advertised authorization endpoint. It lives beside it on the same site.
 const MEMBER_SIGN_IN_PATH = '/tally/sign-in';
 
 function memberSignInEndpoint(authorizationEndpoint: string): string {
@@ -249,7 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSesLoginTargetState(await loadSesLoginTarget(isSimulator));
       try {
         const [rawTokens, rawUser] = await Promise.all([getItem(TOKENS_KEY), getItem(USER_KEY)]);
-        if (!rawTokens || !rawUser) {
+        // A session for an environment that's gone (a SESLogin site) can't be used.
+        if (!rawTokens || !rawUser || restoredEnvironment.retired) {
+          if (rawTokens) await clear();
           setStatus('signedOut');
           return;
         }
