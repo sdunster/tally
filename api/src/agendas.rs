@@ -151,7 +151,8 @@ pub fn format_when(starts_at: u64, started_at: Option<u64>, finished_at: Option<
 /// "Topic n": see [`crate::agenda_text::label`]). `verb` is "added by" for a new topic and
 /// "assigned by" when an existing topic's presenter changed. Best-effort, like every
 /// notification; `notify` itself leaves out the acting member, and callers skip the call when
-/// the presenter is the caller.
+/// the presenter is the caller. A presenter who isn't a member (a contact or free text) is
+/// told nothing.
 pub async fn notify_presenter(
     app: &(impl crate::app::HasDb + Sync),
     meeting: &crate::db::Meeting,
@@ -160,6 +161,10 @@ pub async fn notify_presenter(
     verb: &str,
     by_name: &str,
 ) {
+    let Some(person_id) = item.presenter.person_id().map(str::to_string) else {
+        return;
+    };
+    let person_id = Some(person_id);
     let when = format!("{}, {}", day(meeting.starts_at), clock(meeting.starts_at));
     let body = if by_name.is_empty() {
         format!("{topic} · {when}")
@@ -176,7 +181,7 @@ pub async fn notify_presenter(
         .location(&item.location_id)
         .body(&body)
         .target("agenda_item", &item.id),
-        crate::notifications::Audience::Members(vec![item.presenter_id.clone()]),
+        crate::notifications::Audience::Members(person_id.into_iter().collect()),
     )
     .await;
 }

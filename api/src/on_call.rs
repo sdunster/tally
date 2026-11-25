@@ -3,7 +3,10 @@
 //!
 //! A role such as Duty Officer has a one-line name, a plain-text description and
 //! optionally a phone number that reaches whoever holds it. Anyone in the role is
-//! either its one primary or one of its secondaries.
+//! either its one primary or one of its secondaries. Anyone may be a member, one of the
+//! unit's shared contacts or free text (see [`crate::parties`]).
+
+use crate::db::Party;
 
 pub const MAX_NAME_CHARS: usize = 100;
 pub const MAX_DESCRIPTION_CHARS: usize = 2_000;
@@ -71,13 +74,13 @@ pub fn validate_phone(phone: &str) -> Result<Option<String>, String> {
 /// Who is in a role: one primary, then the secondaries with duplicates and the primary
 /// dropped. Secondaries need a primary.
 pub fn validate_members(
-    primary: Option<&str>,
-    secondaries: &[String],
-) -> Result<Vec<String>, String> {
-    let mut kept: Vec<String> = Vec::new();
-    for id in secondaries {
-        if Some(id.as_str()) != primary && !kept.contains(id) {
-            kept.push(id.clone());
+    primary: Option<&Party>,
+    secondaries: &[Party],
+) -> Result<Vec<Party>, String> {
+    let mut kept: Vec<Party> = Vec::new();
+    for p in secondaries {
+        if Some(p) != primary && !kept.contains(p) {
+            kept.push(p.clone());
         }
     }
     if primary.is_none() && !kept.is_empty() {
@@ -141,14 +144,28 @@ mod tests {
 
     #[test]
     fn members_have_one_primary_and_distinct_secondaries() {
-        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let ids = |v: &[&str]| {
+            v.iter()
+                .map(|s| Party::Person(s.to_string()))
+                .collect::<Vec<_>>()
+        };
+        let a = Party::Person("a".into());
         assert_eq!(
-            validate_members(Some("a"), &ids(&["b", "a", "c", "b"])).unwrap(),
+            validate_members(Some(&a), &ids(&["b", "a", "c", "b"])).unwrap(),
             ids(&["b", "c"])
         );
-        assert_eq!(validate_members(None, &[]).unwrap(), Vec::<String>::new());
+        assert_eq!(validate_members(None, &[]).unwrap(), Vec::<Party>::new());
         assert!(validate_members(None, &ids(&["b"])).is_err());
-        let many: Vec<String> = (0..=MAX_SECONDARIES).map(|i| i.to_string()).collect();
-        assert!(validate_members(Some("p"), &many).is_err());
+        let many = (0..=MAX_SECONDARIES)
+            .map(|i| Party::Person(i.to_string()))
+            .collect::<Vec<_>>();
+        assert!(validate_members(Some(&a), &many).is_err());
+        // A contact or text primary is dropped from the secondaries the same way.
+        let soc = Party::Contact("soc".into());
+        let council = Party::Text("Council".into());
+        assert_eq!(
+            validate_members(Some(&soc), &[soc.clone(), council.clone()]).unwrap(),
+            vec![council]
+        );
     }
 }

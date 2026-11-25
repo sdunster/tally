@@ -843,6 +843,7 @@ impl<S: storage::Handler> Seed<S> {
                     show_date: first_due.unwrap_or(self.date(&t.at)?),
                     recurrence,
                     assignee_ids: &assignees,
+                    assignee_others: &db::Others::default(),
                     photo_asset_ids: &photos,
                     note_ids: &notes,
                     created_by: Some(&by),
@@ -932,7 +933,10 @@ impl<S: storage::Handler> Seed<S> {
                     start_time: self.time(&r.start)?,
                     end_time: self.time(&r.end)?,
                     reserved_for_person_ids: &for_people,
-                    reserved_for_text: r.for_text.as_deref(),
+                    reserved_for_others: &db::Others {
+                        contact_ids: vec![],
+                        texts: r.for_text.iter().cloned().collect(),
+                    },
                     description: &r.description,
                     created_by: Some(&self.person_id(&r.by)?),
                 })
@@ -1061,8 +1065,9 @@ impl<S: storage::Handler> Seed<S> {
                     name: &r.name,
                     description: &r.description,
                     phone: r.phone.as_deref(),
-                    primary_person_id: primary.as_deref(),
+                    primary: primary.map(db::Party::Person).as_ref(),
                     secondary_person_ids: &secondary,
+                    secondary_others: &db::Others::default(),
                     note_ids: &notes,
                     created_by: Some(&self.person_id(&r.by)?),
                 })
@@ -1110,7 +1115,7 @@ impl<S: storage::Handler> Seed<S> {
                         meeting_id: &meeting.id,
                         location_id: &lid,
                         text: &item.text,
-                        presenter_id: &self.person_id(&item.presenter)?,
+                        presenter: &db::Party::Person(self.person_id(&item.presenter)?),
                         position: position as u64 + 1,
                         task_ids: &tasks,
                         equipment_ids: &equipment,
@@ -1246,7 +1251,7 @@ impl<S: storage::Handler> Seed<S> {
                     let to_id = self.person_id(&n.to)?;
                     let (meeting, item) = lookup(&made.agenda_items, "meeting", key)?
                         .iter()
-                        .find(|(_, item)| item.presenter_id == to_id)
+                        .find(|(_, item)| item.presenter.person_id() == Some(to_id.as_str()))
                         .ok_or_else(|| anyhow!("{} presents nothing at {key}", n.to))?;
                     let topic = tally_api::agenda_text::preview(&item.text).unwrap_or_default();
                     NewNotification::new(

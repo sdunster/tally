@@ -23,7 +23,8 @@ use super::dataloader::DatabaseLoader;
 use super::error::{ApiError, ErrorCode};
 use super::linked_notes;
 use super::notes::Note;
-use super::on_call::{check_people, load_people};
+use super::on_call::load_people;
+use super::parties::{self, Party, PartyInput};
 use super::query::{Location, Person};
 use super::{LocationId, TaskListId};
 use crate::app::{App, HasDb};
@@ -216,6 +217,12 @@ impl<A: App + HasDb + Send + Sync + 'static> Task<A> {
     /// The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
     async fn note_ids(&self) -> Vec<ID> {
         self.rec.note_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// Everyone it is assigned to: members, the unit's shared contacts and free-text
+    /// names (see `Party`). Empty when it is the whole unit's.
+    async fn assignee_parties(&self, ctx: &Context<'_>) -> Result<Vec<Party>> {
+        parties::load::<A>(ctx, &self.rec.assignee_ids, &self.rec.assignee_others).await
     }
 
     /// Whether the member asking is one of those it is assigned to.
@@ -423,19 +430,39 @@ async fn check_list_for(db: &impl Handler, list_id: &str, location_id: &str) -> 
     }
 }
 
-/// The members a task is being assigned to, validated. Those not in `already` (who
-/// may stay assigned after they are deleted) must exist and be live.
+/// Who a task is being assigned to, from the `assigneeIds` and `assigneeParties`
+/// arguments (at most one of them), validated; `None` when neither is given. Member IDs
+/// replace only the members, keeping any contacts and texts. Anyone not already
+/// assigned (`already`, who may stay after they are deleted) must exist; see
+/// [`parties::check`].
 async fn assignees(
     db: &impl Handler,
     location_id: &str,
-    ids: &[ID],
-    already: &[String],
-) -> Result<Vec<String>> {
-    let ids = tasks::validate_assignees(ids).map_err(bad_request)?;
-    let new: Vec<&str> = ids.iter().map(String::as_str).collect();
-    let already: Vec<&str> = already.iter().map(String::as_str).collect();
-    check_people(db, location_id, &new, &already).await?;
-    Ok(ids)
+    ids: Option<&[ID]>,
+    given: Option<&[PartyInput]>,
+    already: (&[String], &db::Others),
+) -> Result<Option<(Vec<String>, db::Others)>> {
+    let wanted = match (ids, given) {
+        (Some(_), Some(_)) => return Err(parties::both_given("assigneeIds", "assigneeParties")),
+        (None, None) => return Ok(None),
+        (Some(ids), None) => {
+            let people = tasks::validate_assignees(ids).map_err(bad_request)?;
+            crate::parties::join(&people, already.1)
+        }
+        (None, Some(given)) => parties::from_inputs(given)?,
+    };
+    let wanted = crate::parties::dedupe(
+        wanted,
+        tasks::MAX_ASSIGNEES,
+        &format!(
+            "A task can be assigned to at most {} people",
+            tasks::MAX_ASSIGNEES
+        ),
+    )
+    .map_err(bad_request)?;
+    let before = crate::parties::join(already.0, already.1);
+    parties::check(db, location_id, &wanted, &before).await?;
+    Ok(Some(crate::parties::split(&wanted)))
 }
 
 /// A write that lost a race: the task was completed or changed since it was read.
@@ -466,6 +493,7 @@ pub(super) struct CreateTaskArgs {
     pub due_date: Option<String>,
     pub recurrence: Option<TaskRecurrenceInput>,
     pub assignee_ids: Option<Vec<ID>>,
+    pub assignee_parties: Option<Vec<PartyInput>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
 }
@@ -491,13 +519,15 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
     if let Some(list_id) = &args.list_id {
         check_list_for(app.db(), list_id, &args.location_id).await?;
     }
-    let assignee_ids = assignees(
+    let (assignee_ids, assignee_others) = assignees(
         app.db(),
         &args.location_id,
-        args.assignee_ids.as_deref().unwrap_or(&[]),
-        &[],
+        args.assignee_ids.as_deref(),
+        args.assignee_parties.as_deref(),
+        (&[], &db::Others::default()),
     )
-    .await?;
+    .await?
+    .unwrap_or_default();
     let photo_asset_ids = attached_photos::validate(
         app,
         &args.location_id,
@@ -544,6 +574,7 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
             show_date,
             recurrence,
             assignee_ids: &assignee_ids,
+            assignee_others: &assignee_others,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
             created_by: caller_id(ctx, &args.location_id),
@@ -563,6 +594,7 @@ pub(super) struct UpdateTaskArgs {
     pub due_date: MaybeUndefined<String>,
     pub recurrence: MaybeUndefined<TaskRecurrenceInput>,
     pub assignee_ids: Option<Vec<ID>>,
+    pub assignee_parties: Option<Vec<PartyInput>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
 }
@@ -602,10 +634,15 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
         MaybeUndefined::Null => None,
         MaybeUndefined::Value(d) => Some(parse_due_date(d)?),
     };
-    let assignee_ids = match &args.assignee_ids {
-        Some(ids) => assignees(app.db(), &rec.location_id, ids, &rec.assignee_ids).await?,
-        None => rec.assignee_ids.clone(),
-    };
+    let (assignee_ids, assignee_others) = assignees(
+        app.db(),
+        &rec.location_id,
+        args.assignee_ids.as_deref(),
+        args.assignee_parties.as_deref(),
+        (&rec.assignee_ids, &rec.assignee_others),
+    )
+    .await?
+    .unwrap_or_else(|| (rec.assignee_ids.clone(), rec.assignee_others.clone()));
     let photo_asset_ids = match &args.photo_asset_ids {
         Some(ids) => {
             attached_photos::validate(app, &rec.location_id, ids, &rec.photo_asset_ids).await?
@@ -653,6 +690,7 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
                 show_date,
                 recurrence,
                 assignee_ids: &assignee_ids,
+                assignee_others: &assignee_others,
                 photo_asset_ids: &photo_asset_ids,
                 note_ids: &note_ids,
                 by: caller_id(ctx, &rec.location_id),

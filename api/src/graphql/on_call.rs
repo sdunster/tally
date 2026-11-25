@@ -19,6 +19,7 @@ use super::dataloader::DatabaseLoader;
 use super::error::{ApiError, ErrorCode};
 use super::linked_notes;
 use super::notes::Note;
+use super::parties::{self, Party, PartyInput};
 use super::query::{Location, Person};
 use super::{LocationId, PersonId};
 use crate::app::{App, HasDb};
@@ -105,23 +106,45 @@ impl<A: App + HasDb + Send + Sync + 'static> OnCallRole<A> {
             .ok_or_else(|| anyhow!("Location with ID {} missing", self.rec.location_id))
     }
 
-    /// Who is on call in the role now; null when nobody is, or when the primary has
-    /// since been deleted.
+    /// Who is on call in the role now, when that is a member; null when nobody is, the
+    /// primary is a contact or text (see `primaryParty`), or they have since been
+    /// deleted.
     async fn primary(&self, ctx: &Context<'_>) -> Result<Option<Person<A>>> {
-        let Some(id) = &self.rec.primary_person_id else {
+        let Some(id) = self.rec.primary.as_ref().and_then(|p| p.person_id()) else {
             return Ok(None);
         };
+        let id = &id.to_string();
         Ok(load_people(ctx, std::slice::from_ref(id))
             .await?
             .into_iter()
             .next())
     }
 
-    /// Everyone else in the role now, by name. Deleted people are left out.
+    /// The members among everyone else in the role now, by name. Deleted people are
+    /// left out. See `secondaryParties` for everyone.
     async fn secondaries(&self, ctx: &Context<'_>) -> Result<Vec<Person<A>>> {
         let mut people = load_people(ctx, &self.rec.secondary_person_ids).await?;
         people.sort_by_cached_key(|p| (p.rec.name.to_lowercase(), p.rec.id.clone()));
         Ok(people)
+    }
+
+    /// Who is on call in the role now: a member, one of the unit's shared contacts or
+    /// free text (see `Party`). Null when nobody is, or they have since been deleted.
+    async fn primary_party(&self, ctx: &Context<'_>) -> Result<Option<Party>> {
+        match &self.rec.primary {
+            Some(p) => parties::load_one::<A>(ctx, p).await,
+            None => Ok(None),
+        }
+    }
+
+    /// Everyone else in the role now: members, then contacts, by name, then texts.
+    async fn secondary_parties(&self, ctx: &Context<'_>) -> Result<Vec<Party>> {
+        parties::load::<A>(
+            ctx,
+            &self.rec.secondary_person_ids,
+            &self.rec.secondary_others,
+        )
+        .await
     }
 
     /// When the people in the role last changed (Unix seconds); null while nobody is
@@ -254,13 +277,62 @@ fn first_outsider<'a>(ids: &[&'a str], members: &[db::LocationMember]) -> Option
     ids.iter().copied().find(|id| !members.contains(id))
 }
 
-/// The people in a role, primary first.
-fn members(primary: Option<&str>, secondaries: &[String]) -> Vec<String> {
-    primary
-        .map(str::to_string)
-        .into_iter()
-        .chain(secondaries.iter().cloned())
+/// Everyone in a role as stored, primary first.
+fn everyone(rec: &db::OnCallRole) -> Vec<db::Party> {
+    rec.primary
+        .iter()
+        .cloned()
+        .chain(crate::parties::join(
+            &rec.secondary_person_ids,
+            &rec.secondary_others,
+        ))
         .collect()
+}
+
+/// The primary given by `primaryPersonId` (the older, member-only form) or
+/// `primaryParty`, at most one of them: `Undefined` when neither is.
+fn primary_arg(
+    person_id: &MaybeUndefined<ID>,
+    party: &MaybeUndefined<PartyInput>,
+) -> Result<MaybeUndefined<db::Party>> {
+    Ok(match (person_id, party) {
+        (MaybeUndefined::Undefined, MaybeUndefined::Undefined) => MaybeUndefined::Undefined,
+        (MaybeUndefined::Undefined, MaybeUndefined::Null)
+        | (MaybeUndefined::Null, MaybeUndefined::Undefined) => MaybeUndefined::Null,
+        (MaybeUndefined::Value(id), MaybeUndefined::Undefined) => {
+            MaybeUndefined::Value(db::Party::Person(id.0.clone()))
+        }
+        (MaybeUndefined::Undefined, MaybeUndefined::Value(p)) => MaybeUndefined::Value(
+            parties::from_inputs(std::slice::from_ref(p))?
+                .pop()
+                .ok_or_else(|| anyhow!("No party"))?,
+        ),
+        _ => return Err(parties::both_given("primaryPersonId", "primaryParty")),
+    })
+}
+
+/// The secondaries given by `secondaryPersonIds` (the older, member-only form) or
+/// `secondaryParties`, at most one of them: `None` when neither is. Member IDs replace
+/// only the members, so `keep` (the contacts and texts already in the role) stay.
+fn secondaries_arg(
+    person_ids: Option<&[ID]>,
+    given: Option<&[PartyInput]>,
+    keep: &db::Others,
+) -> Result<Option<Vec<db::Party>>> {
+    Ok(match (person_ids, given) {
+        (Some(_), Some(_)) => {
+            return Err(parties::both_given(
+                "secondaryPersonIds",
+                "secondaryParties",
+            ));
+        }
+        (Some(ids), None) => {
+            let ids: Vec<String> = ids.iter().map(|id| id.0.clone()).collect();
+            Some(crate::parties::join(&ids, keep))
+        }
+        (None, Some(given)) => Some(parties::from_inputs(given)?),
+        (None, None) => None,
+    })
 }
 
 /// A save that lost a race: the role was changed since it was read.
@@ -292,8 +364,9 @@ async fn notify_assigned(
         )
     };
     if let Some(primary) = rec
-        .primary_person_id
-        .as_deref()
+        .primary
+        .as_ref()
+        .and_then(|p| p.person_id())
         .filter(|p| Some(*p) != previous_primary)
     {
         send(
@@ -321,7 +394,9 @@ pub(super) struct CreateOnCallRoleArgs {
     pub description: Option<String>,
     pub phone: Option<String>,
     pub primary_person_id: Option<ID>,
+    pub primary_party: Option<PartyInput>,
     pub secondary_person_ids: Option<Vec<ID>>,
+    pub secondary_parties: Option<Vec<PartyInput>>,
     pub note_ids: Option<Vec<ID>>,
 }
 
@@ -338,17 +413,27 @@ pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         .map_err(bad_request)?;
     let phone =
         on_call::validate_phone(args.phone.as_deref().unwrap_or("")).map_err(bad_request)?;
-    let primary = args.primary_person_id.as_ref().map(|p| p.as_str());
-    let secondaries: Vec<String> = args
-        .secondary_person_ids
-        .unwrap_or_default()
-        .into_iter()
-        .map(|id| id.0)
-        .collect();
-    let secondaries = on_call::validate_members(primary, &secondaries).map_err(bad_request)?;
-    let everyone = members(primary, &secondaries);
-    let everyone: Vec<&str> = everyone.iter().map(String::as_str).collect();
-    check_people(app.db(), &args.location_id, &everyone, &[]).await?;
+    let person_id = args
+        .primary_person_id
+        .map_or(MaybeUndefined::Undefined, MaybeUndefined::Value);
+    let party = args
+        .primary_party
+        .map_or(MaybeUndefined::Undefined, MaybeUndefined::Value);
+    let primary = match primary_arg(&person_id, &party)? {
+        MaybeUndefined::Value(p) => Some(p),
+        _ => None,
+    };
+    let secondaries = secondaries_arg(
+        args.secondary_person_ids.as_deref(),
+        args.secondary_parties.as_deref(),
+        &db::Others::default(),
+    )?
+    .unwrap_or_default();
+    let secondaries =
+        on_call::validate_members(primary.as_ref(), &secondaries).map_err(bad_request)?;
+    let all: Vec<db::Party> = primary.iter().cloned().chain(secondaries.clone()).collect();
+    parties::check(app.db(), &args.location_id, &all, &[]).await?;
+    let (secondary_people, secondary_others) = crate::parties::split(&secondaries);
     let note_ids = linked_notes::validate(
         app,
         &args.location_id,
@@ -373,8 +458,9 @@ pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
             name: &name,
             description: &description,
             phone: phone.as_deref(),
-            primary_person_id: primary,
-            secondary_person_ids: &secondaries,
+            primary: primary.as_ref(),
+            secondary_person_ids: &secondary_people,
+            secondary_others: &secondary_others,
             note_ids: &note_ids,
             created_by: caller_id(ctx, &args.location_id),
         })
@@ -390,7 +476,9 @@ pub(super) struct UpdateOnCallRoleArgs {
     pub description: Option<String>,
     pub phone: MaybeUndefined<String>,
     pub primary_person_id: MaybeUndefined<ID>,
+    pub primary_party: MaybeUndefined<PartyInput>,
     pub secondary_person_ids: Option<Vec<ID>>,
+    pub secondary_parties: Option<Vec<PartyInput>>,
     pub note_ids: Option<Vec<ID>>,
 }
 
@@ -417,30 +505,38 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         MaybeUndefined::Null => None,
         MaybeUndefined::Value(p) => on_call::validate_phone(p).map_err(bad_request)?,
     };
-    let primary = match &args.primary_person_id {
-        MaybeUndefined::Undefined => rec.primary_person_id.clone(),
+    let primary = match primary_arg(&args.primary_person_id, &args.primary_party)? {
+        MaybeUndefined::Undefined => rec.primary.clone(),
         MaybeUndefined::Null => None,
-        MaybeUndefined::Value(p) => Some(p.to_string()),
+        MaybeUndefined::Value(p) => Some(p),
     };
-    let secondaries: Vec<String> = match args.secondary_person_ids {
-        Some(ids) => ids.into_iter().map(|id| id.0).collect(),
-        None => rec.secondary_person_ids.clone(),
+    // An older client empties a role with `primaryPersonId: null` and no secondary IDs;
+    // any contacts and texts go with them, since secondaries need a primary.
+    let keep = if primary.is_some() {
+        rec.secondary_others.clone()
+    } else {
+        db::Others::default()
     };
+    let secondaries = secondaries_arg(
+        args.secondary_person_ids.as_deref(),
+        args.secondary_parties.as_deref(),
+        &keep,
+    )?
+    .unwrap_or_else(|| crate::parties::join(&rec.secondary_person_ids, &rec.secondary_others));
     let secondaries =
-        on_call::validate_members(primary.as_deref(), &secondaries).map_err(bad_request)?;
+        on_call::validate_members(primary.as_ref(), &secondaries).map_err(bad_request)?;
 
-    let before = members(rec.primary_person_id.as_deref(), &rec.secondary_person_ids);
-    let after = members(primary.as_deref(), &secondaries);
-    {
-        let before: Vec<&str> = before.iter().map(String::as_str).collect();
-        let after: Vec<&str> = after.iter().map(String::as_str).collect();
-        check_people(app.db(), &rec.location_id, &after, &before).await?;
-    }
+    let before = everyone(&rec);
+    let after: Vec<db::Party> = primary.iter().cloned().chain(secondaries.clone()).collect();
+    parties::check(app.db(), &rec.location_id, &after, &before).await?;
     // The people changed if the primary did, or who else is in the role did; the order
     // secondaries were sent in does not count.
-    let unchanged = rec.primary_person_id == primary
-        && rec.secondary_person_ids.iter().collect::<HashSet<_>>()
-            == secondaries.iter().collect::<HashSet<_>>();
+    let unchanged = rec.primary == primary
+        && crate::parties::same(
+            &crate::parties::join(&rec.secondary_person_ids, &rec.secondary_others),
+            &secondaries,
+        );
+    let (secondary_people, secondary_others) = crate::parties::split(&secondaries);
     let members_changed_at = if primary.is_none() {
         None
     } else if unchanged {
@@ -464,7 +560,10 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
     let previous_notes = rec.note_ids.clone();
 
     let previous = (
-        rec.primary_person_id.clone(),
+        rec.primary
+            .as_ref()
+            .and_then(|p| p.person_id())
+            .map(str::to_string),
         rec.secondary_person_ids.clone(),
     );
     let rec = app
@@ -475,8 +574,9 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
                 name: &name,
                 description: &description,
                 phone: phone.as_deref(),
-                primary_person_id: primary.as_deref(),
-                secondary_person_ids: &secondaries,
+                primary: primary.as_ref(),
+                secondary_person_ids: &secondary_people,
+                secondary_others: &secondary_others,
                 members_changed_at,
                 note_ids: &note_ids,
                 by: caller_id(ctx, &rec.location_id),

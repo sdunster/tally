@@ -254,6 +254,27 @@ impl Item {
         }
     }
 
+    /// A record's contacts and free-text names, from `{prefix}_contact_ids` and
+    /// `{prefix}_texts` (see [`others_values`]).
+    pub fn others_field(&self, prefix: &str) -> anyhow::Result<db::Others> {
+        Ok(db::Others {
+            contact_ids: self.string_set_field(&format!("{prefix}_contact_ids"))?,
+            texts: self.string_list_field(&format!("{prefix}_texts"))?,
+        })
+    }
+
+    /// A single `db::Party` slot from its three attributes (person ID, contact ID,
+    /// text; see [`party_values`]): whichever is set, or `None`.
+    pub fn party_field(&self, attrs: [&str; 3]) -> anyhow::Result<Option<db::Party>> {
+        if let Some(id) = self.string_field(attrs[0])? {
+            return Ok(Some(db::Party::Person(id)));
+        }
+        if let Some(id) = self.string_field(attrs[1])? {
+            return Ok(Some(db::Party::Contact(id)));
+        }
+        Ok(self.string_field(attrs[2])?.map(db::Party::Text))
+    }
+
     /// Get an ordered list of strings (an `L` of `S`), erroring if it or any element is
     /// of the wrong type. Missing or null is an empty Vec.
     pub fn string_list_field(&self, field: &str) -> anyhow::Result<Vec<String>> {
@@ -279,6 +300,45 @@ impl Item {
 fn string_list_value(values: &[String]) -> Option<AttributeValue> {
     (!values.is_empty())
         .then(|| AttributeValue::L(values.iter().cloned().map(AttributeValue::S).collect()))
+}
+
+/// Where an agenda item keeps its presenter, and an on-call role its primary: see
+/// [`party_values`]. The person ID attributes predate the other two.
+const PRESENTER_ATTRS: [&str; 3] = ["presenter_id", "presenter_contact_id", "presenter_text"];
+const PRIMARY_ATTRS: [&str; 3] = ["primary_person_id", "primary_contact_id", "primary_text"];
+
+/// A record's contacts and free-text names (`db::Others`) as attribute values:
+/// `{prefix}_contact_ids` (a string set) and `{prefix}_texts` (a list). `None` for an
+/// empty one, so it is omitted (or removed).
+fn others_values(prefix: &str, others: &db::Others) -> [(String, Option<AttributeValue>); 2] {
+    [
+        (
+            format!("{prefix}_contact_ids"),
+            (!others.contact_ids.is_empty())
+                .then(|| AttributeValue::Ss(others.contact_ids.clone())),
+        ),
+        (format!("{prefix}_texts"), string_list_value(&others.texts)),
+    ]
+}
+
+/// A single `db::Party` slot as its three attributes, named in `attrs` (person ID,
+/// contact ID, text): the one it is set in, the other two `None`.
+fn party_values<'a>(
+    attrs: [&'a str; 3],
+    party: Option<&db::Party>,
+) -> [(&'a str, Option<AttributeValue>); 3] {
+    let (person, contact, text) = match party {
+        Some(db::Party::Person(id)) => (Some(id), None, None),
+        Some(db::Party::Contact(id)) => (None, Some(id), None),
+        Some(db::Party::Text(t)) => (None, None, Some(t)),
+        None => (None, None, None),
+    };
+    let s = |v: Option<&String>| v.map(|v| AttributeValue::S(v.clone()));
+    [
+        (attrs[0], s(person)),
+        (attrs[1], s(contact)),
+        (attrs[2], s(text)),
+    ]
 }
 
 /// A row that could not be turned into its typed record.
@@ -792,6 +852,7 @@ impl TryInto<db::Task> for Item {
                 .ok_or_else(|| anyhow!("Task missing show_date"))?,
             recurrence,
             assignee_ids: self.string_set_field("assignee_ids")?,
+            assignee_others: self.others_field("assignee")?,
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
             open: self.has_field("open_location_id"),
@@ -913,7 +974,17 @@ impl TryInto<db::EquipmentReservation> for Item {
                     ids
                 }
             },
-            reserved_for_text: self.string_field("reserved_for_text")?,
+            reserved_for_others: {
+                let mut others = self.others_field("reserved_for")?;
+                // Older reservations hold their one text in `reserved_for_text`.
+                if others.texts.is_empty() {
+                    others.texts = self
+                        .string_field("reserved_for_text")?
+                        .into_iter()
+                        .collect();
+                }
+                others
+            },
             description: self.string_field("description")?.unwrap_or_default(),
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
@@ -1120,9 +1191,9 @@ impl TryInto<db::AgendaItem> for Item {
                 .string_field("location_id")?
                 .ok_or_else(|| anyhow!("AgendaItem missing location_id"))?,
             text: self.string_field("text")?.unwrap_or_default(),
-            presenter_id: self
-                .string_field("presenter_id")?
-                .ok_or_else(|| anyhow!("AgendaItem missing presenter_id"))?,
+            presenter: self
+                .party_field(PRESENTER_ATTRS)?
+                .ok_or_else(|| anyhow!("AgendaItem missing a presenter"))?,
             position: self
                 .i64_field("position")?
                 .ok_or_else(|| anyhow!("AgendaItem missing position"))?
@@ -1566,8 +1637,9 @@ impl TryInto<db::OnCallRole> for Item {
             name: self.string_field("name")?.unwrap_or_default(),
             description: self.string_field("description")?.unwrap_or_default(),
             phone: self.string_field("phone")?,
-            primary_person_id: self.string_field("primary_person_id")?,
+            primary: self.party_field(PRIMARY_ATTRS)?,
             secondary_person_ids: self.string_set_field("secondary_person_ids")?,
+            secondary_others: self.others_field("secondary")?,
             members_changed_at: self.i64_field("members_changed_at")?.map(|i| i as u64),
             note_ids: self.string_list_field("note_ids")?,
             created_by: self.string_field("created_by")?,
@@ -3593,6 +3665,11 @@ impl db::Handler for Handler {
                 AttributeValue::Ss(task.assignee_ids.to_vec()),
             );
         }
+        for (attr, value) in others_values("assignee", task.assignee_others) {
+            if let Some(value) = value {
+                put = put.item(attr, value);
+            }
+        }
         if let Some(photos) = string_list_value(task.photo_asset_ids) {
             put = put.item("photo_asset_ids", photos);
         }
@@ -3618,6 +3695,7 @@ impl db::Handler for Handler {
             show_date: task.show_date,
             recurrence: task.recurrence,
             assignee_ids: task.assignee_ids.to_vec(),
+            assignee_others: task.assignee_others.clone(),
             photo_asset_ids: task.photo_asset_ids.to_vec(),
             note_ids: task.note_ids.to_vec(),
             open: true,
@@ -3651,6 +3729,7 @@ impl db::Handler for Handler {
                 show_date,
                 recurrence,
                 assignee_ids,
+                assignee_others,
                 photo_asset_ids,
                 note_ids,
                 by,
@@ -3676,6 +3755,9 @@ impl db::Handler for Handler {
                     "assignee_ids",
                     (!assignee_ids.is_empty()).then(|| AttributeValue::Ss(assignee_ids.to_vec())),
                 );
+                for (attr, value) in others_values("assignee", assignee_others) {
+                    update.set_or_remove(&attr, value);
+                }
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
@@ -4882,10 +4964,6 @@ impl db::Handler for Handler {
             .item("id", AttributeValue::S(id.clone()))
             .item("meeting_id", AttributeValue::S(i.meeting_id.to_string()))
             .item("location_id", AttributeValue::S(i.location_id.to_string()))
-            .item(
-                "presenter_id",
-                AttributeValue::S(i.presenter_id.to_string()),
-            )
             .item("position", AttributeValue::N(i.position.to_string()))
             .item("v", AttributeValue::N("1".to_string()))
             .item("created_at", AttributeValue::N(now.to_string()))
@@ -4894,6 +4972,11 @@ impl db::Handler for Handler {
             .return_consumed_capacity(ReturnConsumedCapacity::Total);
         if !i.text.is_empty() {
             put = put.item("text", AttributeValue::S(i.text.to_string()));
+        }
+        for (attr, value) in party_values(PRESENTER_ATTRS, Some(i.presenter)) {
+            if let Some(value) = value {
+                put = put.item(attr, value);
+            }
         }
         for (attr, ids) in [
             ("task_ids", i.task_ids),
@@ -4923,7 +5006,7 @@ impl db::Handler for Handler {
             meeting_id: i.meeting_id.to_string(),
             location_id: i.location_id.to_string(),
             text: i.text.to_string(),
-            presenter_id: i.presenter_id.to_string(),
+            presenter: i.presenter.clone(),
             position: i.position,
             task_ids: i.task_ids.to_vec(),
             equipment_ids: i.equipment_ids.to_vec(),
@@ -4953,7 +5036,7 @@ impl db::Handler for Handler {
         let (by, expected_version) = match change {
             db::AgendaItemUpdateShape::Fields {
                 text,
-                presenter_id,
+                presenter,
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
@@ -4962,7 +5045,9 @@ impl db::Handler for Handler {
                 by,
                 expected_version,
             } => {
-                update.set("presenter_id", AttributeValue::S(presenter_id.to_string()));
+                for (attr, value) in party_values(PRESENTER_ATTRS, Some(presenter)) {
+                    update.set_or_remove(attr, value);
+                }
                 update.set_or_remove(
                     "text",
                     (!text.is_empty()).then(|| AttributeValue::S(text.to_string())),
@@ -5051,7 +5136,7 @@ impl db::Handler for Handler {
         }
         let id = role.id.to_string();
         let now = crate::clock::now_sec();
-        let members_changed_at = role.primary_person_id.map(|_| now);
+        let members_changed_at = role.primary.map(|_| now);
         // Optional attributes are omitted when absent rather than stored as Null, and a
         // String Set cannot be stored empty.
         let mut put = self
@@ -5078,14 +5163,21 @@ impl db::Handler for Handler {
         if let Some(phone) = role.phone {
             put = put.item("phone", AttributeValue::S(phone.to_string()));
         }
-        if let Some(primary) = role.primary_person_id {
-            put = put.item("primary_person_id", AttributeValue::S(primary.to_string()));
+        for (attr, value) in party_values(PRIMARY_ATTRS, role.primary) {
+            if let Some(value) = value {
+                put = put.item(attr, value);
+            }
         }
         if !role.secondary_person_ids.is_empty() {
             put = put.item(
                 "secondary_person_ids",
                 AttributeValue::Ss(role.secondary_person_ids.to_vec()),
             );
+        }
+        for (attr, value) in others_values("secondary", role.secondary_others) {
+            if let Some(value) = value {
+                put = put.item(attr, value);
+            }
         }
         if let Some(at) = members_changed_at {
             put = put.item("members_changed_at", AttributeValue::N(at.to_string()));
@@ -5112,8 +5204,9 @@ impl db::Handler for Handler {
             name: role.name.to_string(),
             description: role.description.to_string(),
             phone: role.phone.map(str::to_string),
-            primary_person_id: role.primary_person_id.map(str::to_string),
+            primary: role.primary.cloned(),
             secondary_person_ids: role.secondary_person_ids.to_vec(),
+            secondary_others: role.secondary_others.clone(),
             members_changed_at,
             note_ids: role.note_ids.to_vec(),
             created_by: role.created_by.map(str::to_string),
@@ -5142,8 +5235,9 @@ impl db::Handler for Handler {
                 name,
                 description,
                 phone,
-                primary_person_id,
+                primary,
                 secondary_person_ids,
+                secondary_others,
                 members_changed_at,
                 note_ids,
                 by,
@@ -5155,15 +5249,17 @@ impl db::Handler for Handler {
                     (!description.is_empty()).then(|| AttributeValue::S(description.to_string())),
                 );
                 update.set_or_remove("phone", phone.map(|p| AttributeValue::S(p.to_string())));
-                update.set_or_remove(
-                    "primary_person_id",
-                    primary_person_id.map(|p| AttributeValue::S(p.to_string())),
-                );
+                for (attr, value) in party_values(PRIMARY_ATTRS, primary) {
+                    update.set_or_remove(attr, value);
+                }
                 update.set_or_remove(
                     "secondary_person_ids",
                     (!secondary_person_ids.is_empty())
                         .then(|| AttributeValue::Ss(secondary_person_ids.to_vec())),
                 );
+                for (attr, value) in others_values("secondary", secondary_others) {
+                    update.set_or_remove(&attr, value);
+                }
                 update.set_or_remove(
                     "members_changed_at",
                     members_changed_at.map(|t| AttributeValue::N(t.to_string())),
@@ -5781,8 +5877,10 @@ impl db::Handler for Handler {
                 AttributeValue::Ss(r.reserved_for_person_ids.to_vec()),
             );
         }
-        if let Some(text) = r.reserved_for_text {
-            put = put.item("reserved_for_text", AttributeValue::S(text.to_string()));
+        for (attr, value) in others_values("reserved_for", r.reserved_for_others) {
+            if let Some(value) = value {
+                put = put.item(attr, value);
+            }
         }
         if !r.description.is_empty() {
             put = put.item("description", AttributeValue::S(r.description.to_string()));
@@ -5807,7 +5905,7 @@ impl db::Handler for Handler {
             start_time: r.start_time,
             end_time: r.end_time,
             reserved_for_person_ids: r.reserved_for_person_ids.to_vec(),
-            reserved_for_text: r.reserved_for_text.map(str::to_string),
+            reserved_for_others: r.reserved_for_others.clone(),
             description: r.description.to_string(),
             created_by: r.created_by.map(str::to_string),
             updated_by: None,
@@ -5836,7 +5934,7 @@ impl db::Handler for Handler {
                 start_time,
                 end_time,
                 reserved_for_person_ids,
-                reserved_for_text,
+                reserved_for_others,
                 description,
                 by,
                 expected_version,
@@ -5856,10 +5954,11 @@ impl db::Handler for Handler {
                 );
                 // The single-member attribute older reservations have; see hydration.
                 update.remove("reserved_for_person_id");
-                update.set_or_remove(
-                    "reserved_for_text",
-                    reserved_for_text.map(|t| AttributeValue::S(t.to_string())),
-                );
+                // The single text older reservations have; see hydration.
+                update.remove("reserved_for_text");
+                for (attr, value) in others_values("reserved_for", reserved_for_others) {
+                    update.set_or_remove(&attr, value);
+                }
                 update.set_or_remove(
                     "description",
                     (!description.is_empty()).then(|| AttributeValue::S(description.to_string())),
