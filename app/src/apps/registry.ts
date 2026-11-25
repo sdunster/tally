@@ -48,6 +48,8 @@ export const apps: MiniApp[] = [
     screen: 'tasks',
     tab: { sf: { default: 'checklist', selected: 'checklist.checked' }, md: 'checklist' },
   },
+  // Opens from More only: it isn't in the tab route group's name.
+  { id: 'checklists', name: 'Checklists', icon: 'checkmark-done', color: '#66A80F', screen: 'checklists' },
   { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
   { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },
   {

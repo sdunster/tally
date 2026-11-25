@@ -11,6 +11,7 @@ This first version sets up the base:
 - **Feed**: a welcome card plus a mocked feed of unit and service activity. A bell at the top left opens your notifications; see [Notifications](#notifications). Hidden for now; see [Flags](#flags).
 - **Contacts**: who is on call at your unit, and contacts added by hand, such as a unit's Duty Officer phone or the statewide EAP; see [Shared contacts](#shared-contacts). On SESLogin it also holds the NSW SES member directory (about 12,000 people), stored on the device so search works offline; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit; see [Tasks](#tasks).
+- **Checklists** (from More): lists of things to check that a unit defines, such as a vehicle pre-start; see [Checklists](#checklists).
 - **Notes** (from More): a shared notebook for each unit; see [Notes](#notes).
 - **Photos** (from More): a unit's photo stream, kept for 30 days and visible to everyone at the unit, with a viewer that zooms; see [Photos](#photos).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now; see [On Call](#on-call).
@@ -22,7 +23,7 @@ This first version sets up the base:
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
 - **WiFi** (from More): the unit's WiFi networks, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Units** (from More): a directory of every NSW SES unit, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; SESLogin only (see [Units](#units)).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Checklists, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -78,7 +79,7 @@ In development builds you can skip the real OAuth flow and sign in as a mock mem
 EXPO_PUBLIC_MOCK_AUTH=1 npx expo start --web     # or with run:ios
 ```
 
-The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, as SESLogin's directory would, so the first download and search can be tried at realistic scale, Tasks, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the API (`src/mocks/tasks.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
+The bypass only works when `__DEV__` is true, so it can never ship in a release build. With it on, contacts sync from a mock server that generates 12,000 members and ten units, as SESLogin's directory would, so the first download and search can be tried at realistic scale, Tasks, Checklists, Notes, Photos, Notifications, On Call, Agendas, shared contacts, Equipment, Reservations, the Calendar, the Map, Locate and Units run against in-memory copies of the API (`src/mocks/tasks.ts`, `src/mocks/checklists.ts`, `src/mocks/notes.ts`, `src/mocks/photos.ts`, `src/mocks/notifications.ts`, `src/mocks/oncall.ts`, `src/mocks/agendas.ts`, `src/mocks/sharedcontacts.ts`, `src/mocks/equipment.ts`, `src/mocks/reservations.ts`, `src/mocks/calendar.ts`, `src/mocks/map.ts`, `src/mocks/locate.ts`, `src/mocks/directory.ts`, `src/mocks/uploads.ts`) with a few sample tasks, notes, photos (small generated gradients, so nothing is downloaded), roles, equipment, reservations (one pair overlapping), calendars and events (weekly and daily repeats, an all-day one), pins and two members sharing their location (one of them driving), and Sign in runs against another (`src/mocks/signin.ts`); see [Sign in and out](#sign-in-and-out).
 
 ### App Store screenshots
 
@@ -127,6 +128,15 @@ Tasks is a to-do list shared by everyone at a unit. It is stored by Tally's API 
 - **Photos:** a task can have up to 10 photos; see [Attached photos](#attached-photos). A task with photos shows the first one, with how many there are, at the end of its row; tap it to see them.
 - **Notes:** a task can link up to 10 of its unit's notes; see [Linked notes](#linked-notes). The task form's **Notes** section lists them (tap one to read it), with **Link note** and **New note**.
 - **Completing** a task always asks for confirmation first. If someone else completed or edited the task in the meantime, the API refuses the change and Tally says so instead of completing the task twice.
+
+## Checklists
+
+Checklists are lists of things to check that a unit defines for itself, such as a vehicle pre-start or locking up the shed. They are stored by Tally's API and read through its GraphQL API. Checklists opens from More; it can't be put in the tab bar yet.
+
+- **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a checklist.
+- **A checklist** has a name, an optional description (when to use it) and 1 to 100 items, each one line, in the order to check them.
+- **Editing:** **+** adds a checklist, and **Edit** on a checklist changes it. Type an item and press Return to add it and start the next. Pasting a list adds every line as an item, without its bullets, numbers or tick boxes. The arrows on an item move it up or down. If someone else saved the checklist in the meantime, the API refuses the change and Tally says so.
+- **Units:** tap the unit name at the top to switch unit. Tally remembers which unit you last looked at.
 
 ## Notes
 
@@ -483,7 +493,8 @@ src/app/                 Expo Router routes
   (tabs)/(feed)/         Feed tab (own stack for its header): the feed and notifications
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
-                         Tasks (tasks, task, task-select, task-lists), Notes (notes, note, note-select, note-folders),
+                         Tasks (tasks, task, task-select, task-lists),
+                         Checklists (checklists, checklist, checklist-edit, checklists-select), Notes (notes, note, note-select, note-folders),
                          Photos (photos, photos-select, photo), attached photos' viewer (attached-photo),
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
@@ -500,6 +511,7 @@ src/contacts/            Local contacts and units database, search and the offli
 src/api/                 Minimal typed GraphQL client for the API
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
+src/checklists/          Checklists: API operations, selected unit and its checklists, the rules for editing items
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)
@@ -524,7 +536,7 @@ src/directory/           Units (the statewide unit directory): types, the direct
 src/apps/                Every app on More, and which can be tabs (registry), and its icon
 src/tabs/                Tab bar: choosing the middle slots from pins and usage, stored in the local database
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
-src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
+src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Checklists, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    The offline sync feed's contract

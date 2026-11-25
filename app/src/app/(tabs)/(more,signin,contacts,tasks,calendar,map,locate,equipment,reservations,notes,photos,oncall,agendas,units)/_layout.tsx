@@ -54,6 +54,16 @@ export default function AppsLayout() {
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show tasks for' }}
       />
       <Stack.Screen name="task-lists" options={{ headerLargeTitle: false, title: 'Lists' }} />
+      <Stack.Screen name="checklists" options={{ title: 'Checklists' }} />
+      <Stack.Screen name="checklist" options={{ headerLargeTitle: false, title: 'Checklist' }} />
+      <Stack.Screen
+        name="checklist-edit"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Checklist' }}
+      />
+      <Stack.Screen
+        name="checklists-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show checklists for' }}
+      />
       <Stack.Screen name="notes" options={{ title: 'Notes' }} />
       <Stack.Screen name="note-item" options={{ headerLargeTitle: false, title: 'Note' }} />
       <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
