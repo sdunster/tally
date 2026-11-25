@@ -22,6 +22,7 @@ use super::membership::{
 use super::notes::{self, Note, NoteFolder};
 use super::notifications::{self, MarkNotificationsReadPayload};
 use super::on_call::{self, OnCallRole};
+use super::parties::PartyInput;
 use super::photos::{self, Photo};
 use super::query::Person;
 use super::reservations::{self, EquipmentReservation};
@@ -490,8 +491,10 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     /// Add a task to a location's shared to-do list. Any member who can use the
     /// unit in Tally may. `dueDate` (`YYYY-MM-DD`, Sydney) hides the
     /// task until that day; a recurring task with no date is due today.
-    /// `assigneeIds` assigns it to members (by person ID, the unit's members, at most 20),
-    /// who are notified; with none it is the whole unit's.
+    /// `assigneeParties` assigns it to up to 20 parties: the unit's members (who are
+    /// notified), its own shared contacts and free-text names; with none it is the
+    /// whole unit's. `assigneeIds` is the older form, members only (by person ID); give
+    /// one or the other.
     /// `photoAssetIds` attaches up to 10 photos, in order: ready images uploaded for this
     /// unit (with `createAssetUpload`), or ones from its photo stream.
     /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
@@ -506,6 +509,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         due_date: Option<String>,
         recurrence: Option<TaskRecurrenceInput>,
         assignee_ids: Option<Vec<ID>>,
+        assignee_parties: Option<Vec<PartyInput>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
     ) -> Result<Task<A>> {
@@ -520,6 +524,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 due_date,
                 recurrence,
                 assignee_ids,
+                assignee_parties,
                 photo_asset_ids,
                 note_ids,
             },
@@ -528,9 +533,10 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     }
 
     /// Change an open task. Omitted arguments are left as they are; `null` clears
-    /// `description`, `listId`, `dueDate` or `recurrence`. `assigneeIds` replaces who
-    /// it is assigned to (an empty list unassigns everyone); members newly assigned
-    /// are notified. Fails with `CONFLICT` if the task is no longer at
+    /// `description`, `listId`, `dueDate` or `recurrence`. `assigneeParties` replaces
+    /// who it is assigned to (an empty list unassigns everyone); members newly assigned
+    /// are notified. `assigneeIds`, the older form, replaces only the members, keeping
+    /// any contacts and free-text names. Fails with `CONFLICT` if the task is no longer at
     /// `expectedVersion`.
     /// `photoAssetIds` replaces the attached photos (an empty list removes them all;
     /// omitted, they are left as they are).
@@ -548,6 +554,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         due_date: MaybeUndefined<String>,
         recurrence: MaybeUndefined<TaskRecurrenceInput>,
         assignee_ids: Option<Vec<ID>>,
+        assignee_parties: Option<Vec<PartyInput>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
     ) -> Result<Task<A>> {
@@ -563,6 +570,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 due_date,
                 recurrence,
                 assignee_ids,
+                assignee_parties,
                 photo_asset_ids,
                 note_ids,
             },
@@ -859,10 +867,12 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     }
 
     /// Reserve one or more pieces of a location's equipment from `startTime` to
-    /// `endTime` (Unix seconds; the end must be in the future). It is for the members in
-    /// `reservedForMemberIds` (the unit's, the caller among them or not), or for whoever
-    /// `reservedFor` names, such as someone outside the organisation; with neither, the
-    /// caller. Members and text together are refused. Overlapping another
+    /// `endTime` (Unix seconds; the end must be in the future). It is for the up to 20
+    /// `reservedForParties`: the unit's members (the caller among them or not), its own
+    /// shared contacts and free-text names, such as someone outside the organisation;
+    /// with none, the caller. The older `reservedForMemberIds` (members) and
+    /// `reservedFor` (text) name one or the other, not both, and can't be given with
+    /// `reservedForParties`. Overlapping another
     /// reservation is allowed: read `conflicts` on the result to warn about it. Any member
     /// who can use the unit in Tally may.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
@@ -875,6 +885,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         end_time: i64,
         reserved_for: Option<String>,
         reserved_for_member_ids: Option<Vec<ID>>,
+        reserved_for_parties: Option<Vec<PartyInput>>,
         description: Option<String>,
     ) -> Result<EquipmentReservation<A>> {
         reservations::create_reservation(
@@ -887,6 +898,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 end_time,
                 reserved_for,
                 reserved_for_member_ids,
+                reserved_for_parties,
                 description,
             },
         )
@@ -894,9 +906,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     }
 
     /// Change a reservation; omitted arguments are left as they are. Who it is for
-    /// changes when `reservedFor` or `reservedForMemberIds` is given, decided by the two
-    /// as on create, so `reservedFor: null` or blank with no members makes it the
-    /// caller's. A changed time range must end in the future. Fails with `CONFLICT` if it is no longer at `expectedVersion`.
+    /// changes when `reservedForParties`, `reservedFor` or `reservedForMemberIds` is
+    /// given, decided as on create, so an empty `reservedForParties`, or `reservedFor:
+    /// null` or blank with no members, makes it the caller's. A changed time range must end in the future. Fails with `CONFLICT` if it is no longer at `expectedVersion`.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn update_equipment_reservation(
         &self,
@@ -908,6 +920,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         end_time: Option<i64>,
         reserved_for: MaybeUndefined<String>,
         reserved_for_member_ids: Option<Vec<ID>>,
+        reserved_for_parties: Option<Vec<PartyInput>>,
         description: Option<String>,
     ) -> Result<EquipmentReservation<A>> {
         reservations::update_reservation(
@@ -921,6 +934,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 end_time,
                 reserved_for,
                 reserved_for_member_ids,
+                reserved_for_parties,
                 description,
             },
         )
@@ -1228,8 +1242,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
 
     /// Add a topic to a meeting's agenda (Agendas), at the end, at any status. `text`
     /// (Markdown as in Notes) is what it is about; a topic needs text or at least one
-    /// link. `presenterId` defaults to the caller; the presenter must be a member of the
-    /// unit. It may link up to ten each of the unit's tasks, equipment, on-call roles,
+    /// link. The presenter (`presenterParty`: one of the unit's members, its own shared
+    /// contacts or free text, such as a guest speaker) defaults to the caller;
+    /// `presenterId` is the older, member-only form (give one or the other). It may link up to ten each of the unit's tasks, equipment, on-call roles,
     /// photos (ready image assets) and notes (`taskIds`, `equipmentIds`,
     /// `onCallRoleIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
     /// `NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
@@ -1241,6 +1256,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         meeting_id: ID,
         text: Option<String>,
         presenter_id: Option<ID>,
+        presenter_party: Option<PartyInput>,
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
@@ -1254,6 +1270,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 meeting_id,
                 text,
                 presenter_id,
+                presenter_party,
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
@@ -1277,6 +1294,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         expected_version: i32,
         text: Option<String>,
         presenter_id: Option<ID>,
+        presenter_party: Option<PartyInput>,
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
@@ -1291,6 +1309,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 expected_version,
                 text,
                 presenter_id,
+                presenter_party,
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
@@ -1428,8 +1447,10 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     }
 
     /// Add an on-call role (e.g. Duty Officer) to a location, optionally with the people
-    /// in it. Anyone in it needs a primary. Any member who can use the unit in
-    /// Tally may.
+    /// in it. Anyone in it needs a primary. `primaryParty` and the up to 20
+    /// `secondaryParties` may be the unit's members, its own shared contacts or free
+    /// text; `primaryPersonId` and `secondaryPersonIds` are the older, member-only forms
+    /// (give one form of each, not both). Any member who can use the unit in Tally may.
     /// `noteIds` links up to 10 of the unit's notes, in order (live notes only).
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn create_on_call_role(
@@ -1440,7 +1461,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         description: Option<String>,
         phone: Option<String>,
         primary_person_id: Option<ID>,
+        primary_party: Option<PartyInput>,
         secondary_person_ids: Option<Vec<ID>>,
+        secondary_parties: Option<Vec<PartyInput>>,
         note_ids: Option<Vec<ID>>,
     ) -> Result<OnCallRole<A>> {
         on_call::create_on_call_role(
@@ -1452,7 +1475,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 description,
                 phone,
                 primary_person_id,
+                primary_party,
                 secondary_person_ids,
+                secondary_parties,
                 note_ids,
             },
         )
@@ -1460,8 +1485,10 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     }
 
     /// Change an on-call role, or who is in it. Omitted arguments are left as they are;
-    /// `phone: null` removes the number and `primaryPersonId: null` (with
-    /// `secondaryPersonIds: []`) empties the role. Fails with `CONFLICT` if the role is
+    /// `phone: null` removes the number and `primaryParty: null` (with
+    /// `secondaryParties: []`) empties the role. `secondaryPersonIds`, the older form,
+    /// replaces only the member secondaries, keeping contacts and texts while there is
+    /// a primary. Fails with `CONFLICT` if the role is
     /// no longer at `expectedVersion`.
     /// `noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
     /// are left as they are). The notes themselves are never changed.
@@ -1475,7 +1502,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         description: Option<String>,
         phone: MaybeUndefined<String>,
         primary_person_id: MaybeUndefined<ID>,
+        primary_party: MaybeUndefined<PartyInput>,
         secondary_person_ids: Option<Vec<ID>>,
+        secondary_parties: Option<Vec<PartyInput>>,
         note_ids: Option<Vec<ID>>,
     ) -> Result<OnCallRole<A>> {
         on_call::update_on_call_role(
@@ -1488,7 +1517,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 description,
                 phone,
                 primary_person_id,
+                primary_party,
                 secondary_person_ids,
+                secondary_parties,
                 note_ids,
             },
         )

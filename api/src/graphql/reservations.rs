@@ -7,8 +7,9 @@
 //!
 //! Access is [`require_equipment_access`] on the reservation's location throughout:
 //! reservations are part of the Equipment tool, so any member who can use the unit
-//! in Tally. A reservation is for one or more members (by person ID, the unit's,
-//! like an on-call role) or for whoever free text names, never both.
+//! in Tally. A reservation is for one or more parties (the unit's members, its own
+//! shared contacts and free-text names; see `graphql::parties`), by default the member
+//! who made it.
 //!
 //! Overlapping reservations of the same equipment are allowed. They are reported, by
 //! `EquipmentReservation.conflicts` and `Location.equipmentReservationConflicts`, so a
@@ -24,7 +25,8 @@ use super::auth::require_equipment_access;
 use super::dataloader::DatabaseLoader;
 use super::equipment::Equipment;
 use super::error::{ApiError, ErrorCode};
-use super::on_call::{check_people, load_people};
+use super::on_call::load_people;
+use super::parties::{self, Party, PartyInput};
 use super::query::{Location, Person};
 use crate::app::{App, HasDb};
 use crate::db::{self, Handler};
@@ -81,28 +83,25 @@ impl<A: App + HasDb + Send + Sync + 'static> EquipmentReservation<A> {
         Ok(rows.into_iter().map(Equipment::new).collect())
     }
 
-    /// Who it is for, to show: `reservedForText` when set, otherwise the members' names,
-    /// by name and comma-separated.
+    /// Who it is for, to show: every party's name (see `reservedForParties`),
+    /// comma-separated.
     async fn reserved_for(&self, ctx: &Context<'_>) -> Result<String> {
-        if let Some(text) = &self.rec.reserved_for_text {
-            return Ok(text.clone());
-        }
-        let names: Vec<String> = self
-            .members(ctx)
-            .await?
-            .iter()
-            .map(|p| p.rec.name.clone())
-            .filter(|name| !name.is_empty())
-            .collect();
+        let names = parties::names(&self.parties(ctx).await?);
         Ok(if names.is_empty() {
             "Unknown member".to_string()
         } else {
-            names.join(", ")
+            names
         })
     }
 
-    /// The members it is for, by person ID, deleted ones included; empty when it is for
-    /// someone named in `reservedForText`.
+    /// Everyone it is for: members, the unit's shared contacts and free-text names (see
+    /// `Party`).
+    async fn reserved_for_parties(&self, ctx: &Context<'_>) -> Result<Vec<Party>> {
+        self.parties(ctx).await
+    }
+
+    /// The members it is for, by person ID, deleted ones included. See
+    /// `reservedForParties` for everyone it is for.
     async fn reserved_for_member_ids(&self) -> Vec<ID> {
         self.rec
             .reserved_for_person_ids
@@ -118,10 +117,15 @@ impl<A: App + HasDb + Send + Sync + 'static> EquipmentReservation<A> {
         self.members(ctx).await
     }
 
-    /// Free text naming who it is for: someone outside the organisation, an
-    /// organisation, or something like "Detailing / clean". Null when it is for members.
-    async fn reserved_for_text(&self) -> Option<&str> {
-        self.rec.reserved_for_text.as_deref()
+    /// Free text naming who it is for (someone outside the organisation, an
+    /// organisation, or something like "Detailing / clean") when that is all it is for;
+    /// null when it names members or contacts. See `reservedForParties`.
+    async fn reserved_for_text(&self) -> Option<String> {
+        let others = &self.rec.reserved_for_others;
+        (self.rec.reserved_for_person_ids.is_empty()
+            && others.contact_ids.is_empty()
+            && !others.texts.is_empty())
+        .then(|| others.texts.join(", "))
     }
 
     /// Whether the member asking is one of those it is for.
@@ -198,6 +202,16 @@ impl<A: App + HasDb + Send + Sync + 'static> EquipmentReservation<A> {
         let mut people = load_people(ctx, &self.rec.reserved_for_person_ids).await?;
         people.sort_by_cached_key(|p| (p.rec.name.to_lowercase(), p.rec.id.clone()));
         Ok(people)
+    }
+
+    /// Everyone it is for, to show.
+    async fn parties(&self, ctx: &Context<'_>) -> Result<Vec<Party>> {
+        parties::load::<A>(
+            ctx,
+            &self.rec.reserved_for_person_ids,
+            &self.rec.reserved_for_others,
+        )
+        .await
     }
 }
 
@@ -341,40 +355,65 @@ async fn check_equipment(
     Ok(())
 }
 
-/// Who a reservation is for, from the `reservedFor` and `reservedForMemberIds`
-/// arguments: the members when any are given, otherwise the text, otherwise the caller.
-/// Naming both members and text is refused. Members not in `already` (those it is for
-/// before this write, who may stay after they are deleted) must exist and be live.
+/// Who a reservation is for, from the arguments: `reservedForParties`, or the older
+/// `reservedFor` (text) and `reservedForMemberIds`, which name members or text, not
+/// both. With nobody named it is for the caller. Anyone not in `already` (those it is
+/// for before this write, who may stay after they are deleted) must exist; see
+/// [`parties::check`].
 async fn reserved_for(
     ctx: &Context<'_>,
     db: &impl Handler,
     location_id: &str,
+    given: Option<&[PartyInput]>,
     text: Option<&str>,
     member_ids: Option<&[ID]>,
-    already: &[String],
-) -> Result<(Vec<String>, Option<String>)> {
-    let members =
-        rules::validate_reserved_for_members(member_ids.unwrap_or(&[])).map_err(bad_request)?;
-    let text = rules::validate_reserved_for(text.unwrap_or("")).map_err(bad_request)?;
-    match (members.is_empty(), text) {
-        (false, Some(_)) => Err(bad_request(
-            "A reservation is for members or for someone named in text, not both".to_string(),
-        )),
-        (false, None) => {
-            let ids: Vec<&str> = members.iter().map(String::as_str).collect();
-            let already: Vec<&str> = already.iter().map(String::as_str).collect();
-            check_people(db, location_id, &ids, &already).await?;
-            Ok((members, None))
+    already: &[db::Party],
+) -> Result<(Vec<String>, db::Others)> {
+    let wanted = match given {
+        Some(_) if text.is_some() || member_ids.is_some() => {
+            return Err(parties::both_given(
+                "reservedFor` / `reservedForMemberIds",
+                "reservedForParties",
+            ));
         }
-        (true, Some(text)) => Ok((vec![], Some(text))),
-        (true, None) => Ok((
+        Some(given) => parties::from_inputs(given)?,
+        None => {
+            let members = rules::validate_reserved_for_members(member_ids.unwrap_or(&[]))
+                .map_err(bad_request)?;
+            let text = rules::validate_reserved_for(text.unwrap_or("")).map_err(bad_request)?;
+            match (members.is_empty(), text) {
+                (false, Some(_)) => {
+                    return Err(bad_request(
+                        "A reservation is for members or for someone named in text, not both"
+                            .to_string(),
+                    ));
+                }
+                (false, None) => members.into_iter().map(db::Party::Person).collect(),
+                (true, Some(text)) => vec![db::Party::Text(text)],
+                (true, None) => vec![],
+            }
+        }
+    };
+    let wanted = crate::parties::dedupe(
+        wanted,
+        rules::MAX_RESERVED_FOR_MEMBERS,
+        &format!(
+            "A reservation can be for at most {} people",
+            rules::MAX_RESERVED_FOR_MEMBERS
+        ),
+    )
+    .map_err(bad_request)?;
+    if wanted.is_empty() {
+        return Ok((
             caller_id(ctx, location_id)
                 .map(str::to_string)
                 .into_iter()
                 .collect(),
-            None,
-        )),
+            db::Others::default(),
+        ));
     }
+    parties::check(db, location_id, &wanted, already).await?;
+    Ok(crate::parties::split(&wanted))
 }
 
 /// A save that lost a race: the reservation was changed since it was read.
@@ -393,6 +432,7 @@ pub(super) struct CreateReservationArgs {
     pub end_time: i64,
     pub reserved_for: Option<String>,
     pub reserved_for_member_ids: Option<Vec<ID>>,
+    pub reserved_for_parties: Option<Vec<PartyInput>>,
     pub description: Option<String>,
 }
 
@@ -411,10 +451,11 @@ pub(super) async fn create_reservation<A: App + HasDb + Send + Sync + 'static>(
         Some(crate::clock::now_sec()),
     )
     .map_err(bad_request)?;
-    let (person_ids, text) = reserved_for(
+    let (person_ids, others) = reserved_for(
         ctx,
         app.db(),
         &args.location_id,
+        args.reserved_for_parties.as_deref(),
         args.reserved_for.as_deref(),
         args.reserved_for_member_ids.as_deref(),
         &[],
@@ -431,7 +472,7 @@ pub(super) async fn create_reservation<A: App + HasDb + Send + Sync + 'static>(
             start_time,
             end_time,
             reserved_for_person_ids: &person_ids,
-            reserved_for_text: text.as_deref(),
+            reserved_for_others: &others,
             description: &description,
             created_by: caller_id(ctx, &args.location_id),
         })
@@ -453,6 +494,7 @@ pub(super) struct UpdateReservationArgs {
     pub end_time: Option<i64>,
     pub reserved_for: MaybeUndefined<String>,
     pub reserved_for_member_ids: Option<Vec<ID>>,
+    pub reserved_for_parties: Option<Vec<PartyInput>>,
     pub description: Option<String>,
 }
 
@@ -482,24 +524,33 @@ pub(super) async fn update_reservation<A: App + HasDb + Send + Sync + 'static>(
     let (start_time, end_time) =
         rules::validate_times(start, end, times_changed.then(crate::clock::now_sec))
             .map_err(bad_request)?;
-    // Who it is for stays as it was unless either argument is given; then the two
-    // decide it together, as on create (`reservedFor: null` reads as blank).
-    let (person_ids, text) = match (&args.reserved_for, &args.reserved_for_member_ids) {
-        (MaybeUndefined::Undefined, None) => (
+    // Who it is for stays as it was unless an argument naming them is given; then they
+    // decide it, as on create (`reservedFor: null` reads as blank).
+    let unchanged = args.reserved_for.is_undefined()
+        && args.reserved_for_member_ids.is_none()
+        && args.reserved_for_parties.is_none();
+    let (person_ids, others) = if unchanged {
+        (
             rec.reserved_for_person_ids.clone(),
-            rec.reserved_for_text.clone(),
-        ),
-        (t, members) => {
-            reserved_for(
-                ctx,
-                app.db(),
-                &rec.location_id,
-                t.value().map(String::as_str),
-                members.as_deref(),
-                &rec.reserved_for_person_ids,
-            )
-            .await?
-        }
+            rec.reserved_for_others.clone(),
+        )
+    } else {
+        let already = crate::parties::join(&rec.reserved_for_person_ids, &rec.reserved_for_others);
+        let text = match &args.reserved_for {
+            MaybeUndefined::Undefined => None,
+            MaybeUndefined::Null => Some(""),
+            MaybeUndefined::Value(t) => Some(t.as_str()),
+        };
+        reserved_for(
+            ctx,
+            app.db(),
+            &rec.location_id,
+            args.reserved_for_parties.as_deref(),
+            text,
+            args.reserved_for_member_ids.as_deref(),
+            &already,
+        )
+        .await?
     };
     let description = match &args.description {
         Some(d) => rules::validate_description(d).map_err(bad_request)?,
@@ -515,7 +566,7 @@ pub(super) async fn update_reservation<A: App + HasDb + Send + Sync + 'static>(
                 start_time,
                 end_time,
                 reserved_for_person_ids: &person_ids,
-                reserved_for_text: text.as_deref(),
+                reserved_for_others: &others,
                 description: &description,
                 by: caller_id(ctx, &rec.location_id),
                 expected_version,

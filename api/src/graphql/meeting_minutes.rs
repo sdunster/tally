@@ -71,24 +71,49 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
         .map(|n| (n.id.clone(), n))
         .collect();
 
-    // Every person named anywhere, looked up once.
-    let mut person_ids: Vec<String> = items.iter().map(|i| i.presenter_id.clone()).collect();
-    person_ids.extend(task_rows.values().flat_map(|t| t.assignee_ids.clone()));
-    for r in role_rows.values() {
-        person_ids.extend(r.primary_person_id.clone());
-        person_ids.extend(r.secondary_person_ids.clone());
+    // Everyone named anywhere (presenters, assignees, people on call), members and
+    // contacts each looked up once.
+    let mut named: Vec<db::Party> = items.iter().map(|i| i.presenter.clone()).collect();
+    for t in task_rows.values() {
+        named.extend(crate::parties::join(&t.assignee_ids, &t.assignee_others));
     }
+    for r in role_rows.values() {
+        named.extend(r.primary.clone());
+        named.extend(crate::parties::join(
+            &r.secondary_person_ids,
+            &r.secondary_others,
+        ));
+    }
+    let (mut person_ids, others) = crate::parties::split(&named);
     person_ids.sort();
     person_ids.dedup();
+    let mut contact_ids = others.contact_ids;
+    contact_ids.sort();
+    contact_ids.dedup();
     let people: HashMap<String, String> =
         live(db.get_persons(&person_ids).await?, |p| p.deleted.is_some())
             .into_iter()
             .map(|p| (p.id.clone(), p.name.clone()))
             .filter(|(_, name)| !name.is_empty())
             .collect();
-    let name_of = |id: &str| people.get(id).cloned();
-    let names_of =
-        |ids: &[String]| -> Vec<String> { ids.iter().filter_map(|i| name_of(i)).collect() };
+    let contacts: HashMap<String, String> =
+        live(db.get_shared_contacts(&contact_ids).await?, |c| {
+            c.deleted.is_some()
+        })
+        .into_iter()
+        .map(|c| (c.id.clone(), c.name.clone()))
+        .collect();
+    let name_of = |party: &db::Party| match party {
+        db::Party::Person(id) => people.get(id).cloned(),
+        db::Party::Contact(id) => contacts.get(id).cloned(),
+        db::Party::Text(t) => Some(t.clone()),
+    };
+    let names_of = |ids: &[String], others: &db::Others| -> Vec<String> {
+        crate::parties::join(ids, others)
+            .iter()
+            .filter_map(name_of)
+            .collect()
+    };
 
     let unit_name = db
         .get_locations(&[&meeting.location_id])
@@ -105,7 +130,7 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
             .await?
             .len();
         out_items.push(MinutesItem {
-            presenter: name_of(&item.presenter_id),
+            presenter: name_of(&item.presenter),
             text: item.text.clone(),
             tasks: item
                 .task_ids
@@ -113,7 +138,7 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                 .filter_map(|id| task_rows.get(id))
                 .map(|t| MinutesTask {
                     title: t.title.clone(),
-                    assignees: names_of(&t.assignee_ids),
+                    assignees: names_of(&t.assignee_ids, &t.assignee_others),
                     due: t.due_date.map(format_due),
                     done: !t.open,
                 })
@@ -133,8 +158,8 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                 .filter_map(|id| role_rows.get(id))
                 .map(|r| MinutesRole {
                     name: r.name.clone(),
-                    primary: r.primary_person_id.as_deref().and_then(name_of),
-                    secondaries: names_of(&r.secondary_person_ids),
+                    primary: r.primary.as_ref().and_then(name_of),
+                    secondaries: names_of(&r.secondary_person_ids, &r.secondary_others),
                 })
                 .collect(),
             notes: item

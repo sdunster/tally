@@ -30,6 +30,7 @@ pub mod oauth_clients;
 pub mod oauth_http;
 pub mod offline_sync;
 pub mod on_call;
+pub mod parties;
 pub mod passkey;
 pub mod photos;
 pub mod request_context;

@@ -4,6 +4,13 @@ DynamoDB, one table per entity, named `{DB_PREFIX}_{name}`. `src/bin/local-table
 
 Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_log`, `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, Tally's original backend, so data could be copied across. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
 
+Since then, tasks, equipment reservations, on-call roles and agenda items can also name the location's own shared contacts and free-text names ("parties"; see `src/parties.rs`), beside the members they always held by person ID:
+
+- `task`: `assignee_contact_ids` (SS) and `assignee_texts` (L of S), beside `assignee_ids`.
+- `equipment_reservation`: `reserved_for_contact_ids` (SS) and `reserved_for_texts` (L of S), beside `reserved_for_person_ids`. Older rows keep their one text in `reserved_for_text`, read as a one-item `reserved_for_texts` and removed by the next save.
+- `on_call_role`: the primary is one of `primary_person_id`, `primary_contact_id` or `primary_text`; `secondary_contact_ids` (SS) and `secondary_texts` (L of S) sit beside `secondary_person_ids`.
+- `agenda_item`: the presenter is one of `presenter_id` (a person), `presenter_contact_id` or `presenter_text`.
+
 Nothing here comes from NSW SES: there is no member directory, member number or official unit list. A person is someone who signed in, with the name they typed; a location is a unit someone created, with the name they gave it.
 
 ## Who can use what

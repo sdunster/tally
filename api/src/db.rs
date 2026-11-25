@@ -392,6 +392,39 @@ pub struct TaskRecurrence {
 
 /// One item on a location's shared to-do list ("Tasks"). See SCHEMA.md's `task` section.
 ///
+/// Someone a record names: one of its location's members (by person ID), one of the
+/// location's own shared contacts (by contact ID), or free text such as "Council".
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Party {
+    Person(String),
+    Contact(String),
+    Text(String),
+}
+
+impl Party {
+    pub fn person_id(&self) -> Option<&str> {
+        match self {
+            Party::Person(id) => Some(id),
+            _ => None,
+        }
+    }
+}
+
+/// Who a record names besides its members, kept beside the members' person IDs: the
+/// location's shared contacts, by ID (stored as a set, so in no particular order), and
+/// free-text names, in order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Others {
+    pub contact_ids: Vec<String>,
+    pub texts: Vec<String>,
+}
+
+impl Others {
+    pub fn is_empty(&self) -> bool {
+        self.contact_ids.is_empty() && self.texts.is_empty()
+    }
+}
+
 /// Dates are Sydney-local calendar dates. `show_date` is the day the task starts
 /// appearing: its `due_date` when it has one, otherwise the day it was created. A task
 /// is `open` until it is completed (non-recurring) or deleted; a recurring task is
@@ -407,8 +440,11 @@ pub struct Task {
     pub show_date: NaiveDate,
     pub recurrence: Option<TaskRecurrence>,
     /// The members the task is assigned to, by person ID (the unit's when assigned,
-    /// like an on-call role). Empty means nobody in particular: it is the whole unit's.
+    /// like an on-call role). Empty, with `assignee_others` empty too, means nobody in
+    /// particular: it is the whole unit's.
     pub assignee_ids: Vec<String>,
+    /// Who else it is assigned to: the location's shared contacts and free-text names.
+    pub assignee_others: Others,
     /// Photos attached to it, as ready asset IDs at its location, in the order shown (at
     /// most [`MAX_ATTACHED_PHOTOS`]). Each has an `asset_ref` owned by it.
     pub photo_asset_ids: Vec<String>,
@@ -452,6 +488,7 @@ pub struct NewTask<'a> {
     pub show_date: NaiveDate,
     pub recurrence: Option<TaskRecurrence>,
     pub assignee_ids: &'a [String],
+    pub assignee_others: &'a Others,
     pub photo_asset_ids: &'a [String],
     pub note_ids: &'a [String],
     pub created_by: Option<&'a str>,
@@ -491,6 +528,8 @@ pub enum TaskUpdateShape<'a> {
         recurrence: Option<TaskRecurrence>,
         /// Empty removes every assignee.
         assignee_ids: &'a [String],
+        /// Empty removes every contact and free-text assignee.
+        assignee_others: &'a Others,
         /// Empty removes every photo.
         photo_asset_ids: &'a [String],
         /// Empty removes every link.
@@ -785,10 +824,12 @@ pub struct EquipmentReservation {
     pub equipment_ids: Vec<String>,
     pub start_time: u64,
     pub end_time: u64,
-    /// Person IDs, with no repeats; empty when `reserved_for_text` is set. Stored as a
-    /// set, so in no particular order.
+    /// Person IDs, with no repeats. Stored as a set, so in no particular order. With
+    /// `reserved_for_others`, who it is for; at least one of the two is non-empty.
     pub reserved_for_person_ids: Vec<String>,
-    pub reserved_for_text: Option<String>,
+    /// The location's shared contacts and free-text names it is for. Older
+    /// reservations hold at most one text, and then no members.
+    pub reserved_for_others: Others,
     pub description: String,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
@@ -812,7 +853,7 @@ pub struct NewEquipmentReservation<'a> {
     pub start_time: u64,
     pub end_time: u64,
     pub reserved_for_person_ids: &'a [String],
-    pub reserved_for_text: Option<&'a str>,
+    pub reserved_for_others: &'a Others,
     pub description: &'a str,
     pub created_by: Option<&'a str>,
 }
@@ -822,14 +863,14 @@ pub struct NewEquipmentReservation<'a> {
 /// returns the reservation as it is after the write.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EquipmentReservationUpdateShape<'a> {
-    /// Replace the editable fields. Empty `reserved_for_person_ids`, an absent
-    /// `reserved_for_text` or an empty description is removed.
+    /// Replace the editable fields. Empty `reserved_for_person_ids` or
+    /// `reserved_for_others` lists, or an empty description, are removed.
     Fields {
         equipment_ids: &'a [String],
         start_time: u64,
         end_time: u64,
         reserved_for_person_ids: &'a [String],
-        reserved_for_text: Option<&'a str>,
+        reserved_for_others: &'a Others,
         description: &'a str,
         by: Option<&'a str>,
         expected_version: u64,
@@ -1163,8 +1204,8 @@ pub struct AgendaItem {
     /// The item's single text box, Markdown as in Notes; empty when absent. An item
     /// with no text names at least one link (the API enforces this, not the database).
     pub text: String,
-    /// Person ID of the member presenting it.
-    pub presenter_id: String,
+    /// Who is presenting it: a member, a shared contact or free text.
+    pub presenter: Party,
     /// 1-based order on the agenda.
     pub position: u64,
     pub task_ids: Vec<String>,
@@ -1196,7 +1237,7 @@ pub struct NewAgendaItem<'a> {
     pub meeting_id: &'a str,
     pub location_id: &'a str,
     pub text: &'a str,
-    pub presenter_id: &'a str,
+    pub presenter: &'a Party,
     pub position: u64,
     pub task_ids: &'a [String],
     pub equipment_ids: &'a [String],
@@ -1214,7 +1255,7 @@ pub enum AgendaItemUpdateShape<'a> {
     /// Replace the editable fields. An empty text and an empty list are removed.
     Fields {
         text: &'a str,
-        presenter_id: &'a str,
+        presenter: &'a Party,
         task_ids: &'a [String],
         equipment_ids: &'a [String],
         on_call_role_ids: &'a [String],
@@ -1236,8 +1277,8 @@ pub enum AgendaItemUpdateShape<'a> {
 /// An on-call role at a location ("On Call"), such as Duty Officer, and who holds it
 /// now. See SCHEMA.md's `on_call_role` section.
 ///
-/// A role with anyone in it has exactly one primary; `secondary_person_ids` are the
-/// others sharing it and is empty when the primary is absent.
+/// A role with anyone in it has exactly one primary; `secondary_person_ids` and
+/// `secondary_others` are the others sharing it, and are empty when the primary is absent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OnCallRole {
     pub id: String,
@@ -1247,8 +1288,9 @@ pub struct OnCallRole {
     pub description: String,
     /// A number that reaches whoever holds the role (e.g. a diverted duty phone).
     pub phone: Option<String>,
-    pub primary_person_id: Option<String>,
+    pub primary: Option<Party>,
     pub secondary_person_ids: Vec<String>,
+    pub secondary_others: Others,
     /// When the people in the role last changed, or when it was created with people in
     /// it. Absent while nobody has been put in it.
     pub members_changed_at: Option<u64>,
@@ -1279,8 +1321,9 @@ pub struct NewOnCallRole<'a> {
     pub name: &'a str,
     pub description: &'a str,
     pub phone: Option<&'a str>,
-    pub primary_person_id: Option<&'a str>,
+    pub primary: Option<&'a Party>,
     pub secondary_person_ids: &'a [String],
+    pub secondary_others: &'a Others,
     pub note_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
@@ -1296,8 +1339,9 @@ pub enum OnCallRoleUpdateShape<'a> {
         name: &'a str,
         description: &'a str,
         phone: Option<&'a str>,
-        primary_person_id: Option<&'a str>,
+        primary: Option<&'a Party>,
         secondary_person_ids: &'a [String],
+        secondary_others: &'a Others,
         members_changed_at: Option<u64>,
         /// Empty removes every link.
         note_ids: &'a [String],
