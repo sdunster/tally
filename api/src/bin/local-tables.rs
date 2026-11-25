@@ -384,6 +384,14 @@ const TABLES: &[Table] = &[
         ttl: Some("expires_at"),
     },
     Table {
+        name: "push_device",
+        hash: "id",
+        range: None,
+        attrs: &[Attr("id", S), Attr("user_id", S)],
+        gsis: &[all("user_id-index", "user_id", None)],
+        ttl: Some("expires_at"),
+    },
+    Table {
         name: "on_call_role",
         hash: "id",
         range: None,

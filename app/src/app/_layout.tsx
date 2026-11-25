@@ -20,6 +20,8 @@ import { LocateProvider } from '@/locate/LocateContext';
 import { screenshotRoute } from '@/mocks/screenshots';
 import '@/locate/task';
 import { NotificationsProvider } from '@/notifications/NotificationsContext';
+import '@/push/handler';
+import { PushProvider } from '@/push/PushContext';
 import { SopNotesProvider } from '@/sopnotes/SopNotesContext';
 import { TabBarProvider } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
@@ -126,9 +128,11 @@ export default function RootLayout() {
                       <TabBarProvider>
                         <WifiProvider>
                           <NotificationsProvider>
-                            <SopNotesProvider>
-                              <RootStack />
-                            </SopNotesProvider>
+                            <PushProvider>
+                              <SopNotesProvider>
+                                <RootStack />
+                              </SopNotesProvider>
+                            </PushProvider>
                           </NotificationsProvider>
                         </WifiProvider>
                       </TabBarProvider>

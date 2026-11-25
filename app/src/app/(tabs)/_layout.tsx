@@ -10,6 +10,7 @@ import { MapProvider } from '@/map/MapContext';
 import { NotesProvider } from '@/notes/NotesContext';
 import { OnCallProvider } from '@/oncall/OnCallContext';
 import { PhotosProvider } from '@/photos/PhotosContext';
+import { PushResponses } from '@/push/PushContext';
 import { ReservationsProvider } from '@/reservations/ReservationsContext';
 import { SharedContactsProvider } from '@/sharedcontacts/SharedContactsContext';
 import { SignInProvider } from '@/signin/SignInContext';
@@ -39,6 +40,8 @@ export default function TabsLayout() {
                         <MapProvider>
                           <PhotosProvider>
                             <DirectoryProvider>
+                              {/* Opens what a tapped push notification is about. */}
+                              <PushResponses />
                               {/* Apps without a trigger here are hidden from the tab bar. */}
                               <NativeTabs tintColor={c.accent} hidden={tabBarHidden}>
                                 <NativeTabs.Trigger name="(feed)" hidden={HIDE_FEED}>

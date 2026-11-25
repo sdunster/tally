@@ -39,6 +39,7 @@ pub mod on_call;
 pub mod pagination;
 pub mod parties;
 pub mod photos;
+pub mod push_devices;
 pub mod query;
 pub mod reservations;
 pub mod seslogin_assertion;

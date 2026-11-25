@@ -26,6 +26,7 @@ mod map;
 mod notes;
 mod notifications;
 mod on_call;
+mod push_devices;
 mod reservations;
 mod shared_contacts;
 mod tasks;
@@ -46,6 +47,7 @@ pub use map::*;
 pub use notes::*;
 pub use notifications::*;
 pub use on_call::*;
+pub use push_devices::*;
 pub use reservations::*;
 pub use shared_contacts::*;
 pub use tasks::*;
@@ -182,6 +184,7 @@ pub trait Handler:
     + SharedContactStore
     + LocateStore
     + NotificationStore
+    + PushDeviceStore
     + AssetStore
 {
 }
@@ -205,6 +208,7 @@ impl<T> Handler for T where
         + SharedContactStore
         + LocateStore
         + NotificationStore
+        + PushDeviceStore
         + AssetStore
 {
 }

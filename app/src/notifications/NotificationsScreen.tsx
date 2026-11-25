@@ -1,14 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { useEquipmentContext } from '@/equipment/EquipmentContext';
-import { formatRelative, notificationRoute, sourceStyle } from '@/notifications/logic';
+import { formatRelative, sourceStyle } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
 import type { AppNotification } from '@/notifications/types';
-import { useOnCall } from '@/oncall/OnCallContext';
-import { useReservationsContext } from '@/reservations/ReservationsContext';
+import { useOpenNotification } from '@/notifications/useOpenNotification';
+import { usePush } from '@/push/PushContext';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -50,25 +49,40 @@ function NotificationRow({
   );
 }
 
+// Offers to turn on push notifications, at the top of the list, until they are on. Asking
+// here rather than at launch means the system prompt comes when the person can see what
+// it's for. Once refused, only Settings can turn them on, so it goes there.
+function PushPrompt({ c }: { c: Palette }) {
+  const { supported, permission, enable } = usePush();
+  if (!supported || permission === null || permission === 'granted') return null;
+  const denied = permission === 'denied';
+  return (
+    <View style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <Ionicons name="notifications-outline" size={22} color={c.accent} />
+      <View style={styles.body}>
+        <Text style={[styles.title, { color: c.text, fontWeight: '600' }]}>Get these on your phone</Text>
+        <Text style={[styles.text, { color: c.textMuted }]}>
+          {denied
+            ? 'Notifications are off for Tally. Turn them on in Settings to hear about tasks, on-call changes and more as they happen.'
+            : 'Turn on notifications to hear about tasks, on-call changes and more as they happen.'}
+        </Text>
+        <Pressable onPress={enable} accessibilityRole="button" hitSlop={8} style={styles.promptButton}>
+          <Text style={{ color: c.accent, fontWeight: '600', fontSize: 16 }}>
+            {denied ? 'Open Settings' : 'Turn on notifications'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 // The user's notifications from the API, newest first. Opening the screen marks nothing
 // read; tapping a row marks that one read and opens what it is about.
 export default function Notifications() {
   const c = usePalette();
-  const {
-    notifications,
-    unreadCount,
-    hasMore,
-    error,
-    refreshing,
-    loadingMore,
-    refresh,
-    loadMore,
-    markRead,
-    markAllRead,
-  } = useNotifications();
-  const selectEquipmentUnit = useEquipmentContext().select;
-  const selectOnCallUnit = useOnCall().select;
-  const selectReservationsUnit = useReservationsContext().select;
+  const { notifications, unreadCount, hasMore, error, refreshing, loadingMore, refresh, loadMore, markAllRead } =
+    useNotifications();
+  const open = useOpenNotification();
 
   useEffect(() => {
     refresh();
@@ -80,20 +94,6 @@ export default function Notifications() {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 30_000);
     return () => clearInterval(t);
   }, []);
-
-  const open = (n: AppNotification) => {
-    if (!n.read) markRead([n.id]);
-    const route = notificationRoute(n);
-    if (!route) return;
-    // The target screens read their record by id; selecting the unit too keeps the
-    // app's own list on the same unit when you go back to it.
-    if (n.locationId) {
-      if (n.targetType === 'equipment') selectEquipmentUnit(n.locationId);
-      else if (n.targetType === 'on_call_role') selectOnCallUnit(n.locationId);
-      else if (n.targetType === 'reservation') selectReservationsUnit(n.locationId);
-    }
-    router.push(route);
-  };
 
   const header = (
     <Stack.Screen
@@ -145,6 +145,7 @@ export default function Notifications() {
       ListHeaderComponent={
         <>
           {header}
+          <PushPrompt c={c} />
           {error ? <Text style={[styles.errorBanner, { color: c.danger }]}>{error}</Text> : null}
         </>
       }
@@ -168,4 +169,13 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, lineHeight: 19 },
   empty: { textAlign: 'center', fontSize: 15, marginTop: 32, paddingHorizontal: 16 },
   errorBanner: { textAlign: 'center', fontSize: 14, marginBottom: 8 },
+  prompt: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 14,
+    marginBottom: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  promptButton: { alignSelf: 'flex-start', marginTop: 4 },
 });

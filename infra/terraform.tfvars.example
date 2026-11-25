@@ -15,3 +15,13 @@ turnstile_secret_key = ""
 # Universal links for join QR codes (served by the API; empty means 404).
 # apple_app_ids           = "ABCDE12345.com.sdunster.tally"
 # android_app_cert_sha256 = "AA:BB:CC:..."
+
+# Push notifications to iPhones: an APNs auth key (.p8) from the Apple developer account.
+# Empty turns them off. apns_key is the file's PEM, newlines and all (a heredoc works).
+# apns_key     = <<-EOT
+#   -----BEGIN PRIVATE KEY-----
+#   ...
+#   -----END PRIVATE KEY-----
+# EOT
+# apns_key_id  = "ABC123DEFG"
+# apns_team_id = "ABCDE12345"

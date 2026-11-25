@@ -25,6 +25,7 @@ use super::notifications::{self, MarkNotificationsReadPayload};
 use super::on_call::{self, OnCallRole};
 use super::parties::PartyInput;
 use super::photos::{self, Photo};
+use super::push_devices::{self, PushPlatform, RegisterPushDeviceInput};
 use super::query::Person;
 use super::reservations::{self, EquipmentReservation};
 use super::seslogin_assertion::{self, SesLoginAssertion, SesLoginTarget};
@@ -1553,6 +1554,30 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
             instance_id.as_ref().map(|id| id.as_str()),
         )
         .await
+    }
+
+    /// Push your notifications to this device: the app calls it with the token the OS
+    /// gave it, whenever it starts signed in with notifications allowed. Registered to
+    /// you and this sign-in, so signing out stops its pushes. Registering a token again
+    /// (or from another account on the same phone) replaces it.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn register_push_device(
+        &self,
+        ctx: &Context<'_>,
+        input: RegisterPushDeviceInput,
+    ) -> Result<bool> {
+        push_devices::register(ctx, self.app.as_ref(), input).await
+    }
+
+    /// Stop pushing to this device. False if it wasn't registered to you.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn unregister_push_device(
+        &self,
+        ctx: &Context<'_>,
+        platform: PushPlatform,
+        token: String,
+    ) -> Result<bool> {
+        push_devices::unregister(ctx, self.app.as_ref(), platform, &token).await
     }
 
     /// Add an on-call role (e.g. Duty Officer) to a location, optionally with the people

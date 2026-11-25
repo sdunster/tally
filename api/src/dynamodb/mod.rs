@@ -39,10 +39,13 @@ mod map;
 mod notes;
 mod notifications;
 mod on_call;
+mod push_devices;
 mod reservations;
 mod shared_contacts;
 mod tasks;
 mod users;
+
+pub use notifications::notification_from_image;
 
 /// Extract the most useful info from a DynamoDB SdkError.
 /// `{}` just prints "service error"; `{:?}` dumps raw HTTP responses.

@@ -93,6 +93,15 @@ type AgendaItem {
 	updatedBy: String
 }
 
+"""
+Which APNs an iOS build's tokens are for: `SANDBOX` for a build signed for
+development, `PRODUCTION` for App Store, TestFlight and ad hoc builds.
+"""
+enum ApnsEnvironment {
+	PRODUCTION
+	SANDBOX
+}
+
 type Asset {
 	id: ID!
 	"""
@@ -1526,6 +1535,17 @@ type MutationRoot {
 	"""
 	markAllNotificationsRead(instanceId: ID): MarkNotificationsReadPayload!
 	"""
+	Push your notifications to this device: the app calls it with the token the OS
+	gave it, whenever it starts signed in with notifications allowed. Registered to
+	you and this sign-in, so signing out stops its pushes. Registering a token again
+	(or from another account on the same phone) replaces it.
+	"""
+	registerPushDevice(input: RegisterPushDeviceInput!): Boolean!
+	"""
+	Stop pushing to this device. False if it wasn't registered to you.
+	"""
+	unregisterPushDevice(platform: PushPlatform!, token: String!): Boolean!
+	"""
 	Add an on-call role (e.g. Duty Officer) to a location, optionally with the people
 	in it. Anyone in it needs a primary. `primaryParty` and the up to 20
 	`secondaryParties` may be the unit's members, its own shared contacts or free
@@ -1897,6 +1917,20 @@ type PhotoConnection {
 	hasNextPage: Boolean!
 }
 
+"""
+The push service a device's token is for.
+"""
+enum PushPlatform {
+	"""
+	Apple Push Notification service (iPhone, iPad).
+	"""
+	APNS
+	"""
+	Firebase Cloud Messaging (Android). Accepted and kept, though not yet sent to.
+	"""
+	FCM
+}
+
 type QueryRoot {
 	"""
 	Every instance, for a super user managing them.
@@ -2005,6 +2039,22 @@ type QueryRoot {
 	and one of its redirects. Needs no sign-in.
 	"""
 	tallySignInRequest(clientId: String!, redirectUri: String!): TallySignInRequest!
+}
+
+input RegisterPushDeviceInput {
+	platform: PushPlatform!
+	"""
+	The device token from the OS: hex for APNs.
+	"""
+	token: String!
+	"""
+	Required for `APNS`; ignored for `FCM`.
+	"""
+	apnsEnvironment: ApnsEnvironment
+	"""
+	The app's version, for support.
+	"""
+	appVersion: String
 }
 
 """

@@ -70,10 +70,13 @@ Terraform creates the Lambdas from `placeholder.zip` and ignores their code. Pus
 `api/`:
 
 ```sh
-cargo lambda build --release --bin lambda --bin media-lambda
+cargo lambda build --release --bin lambda --bin media-lambda --bin push-lambda
 cargo lambda deploy --profile tally --region ap-southeast-2 --binary-name lambda tally-api
 cargo lambda deploy --profile tally --region ap-southeast-2 --binary-name media-lambda tally-media
+cargo lambda deploy --profile tally --region ap-southeast-2 --binary-name push-lambda tally-push
 ```
+
+`tally-push` sends push notifications. There is one for both environments, since they share the tables, and only the `prod` branch deploys it. It needs the APNs key in `terraform.tfvars` (`apns_key`, `apns_key_id`, `apns_team_id`; see the example). Without the key it logs a warning and sends nothing to iPhones. To check delivery to one person's phone without going through the stream, run `make cli ARGS="send-test-push you@example.com"` with `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` set. `make cli ARGS="list-push-devices you@example.com"` shows what they have registered.
 
 And the web app, from `web/`:
 

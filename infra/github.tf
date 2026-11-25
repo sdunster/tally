@@ -56,7 +56,11 @@ resource "aws_iam_role_policy" "github_lambda_deploy" {
         "lambda:UpdateFunctionCode",
         "lambda:PublishVersion",
       ]
-      Resource = [aws_lambda_function.api[each.key].arn, aws_lambda_function.media[each.key].arn]
+      # The push Lambda is one for both environments (lambda.tf), so only prod deploys it.
+      Resource = concat(
+        [aws_lambda_function.api[each.key].arn, aws_lambda_function.media[each.key].arn],
+        each.key == "prod" ? [aws_lambda_function.push.arn] : [],
+      )
     }]
   })
 }

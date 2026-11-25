@@ -14,18 +14,8 @@ const CHANNEL_ID = 'locate';
 
 let ready: Promise<boolean> | null = null;
 
-// Show Locate's notification even while Tally is open, since that's often when a
-// share runs out.
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
-  });
-}
+// Shown even while Tally is open, since that's often when a share runs out: see
+// `@/push/handler`, which sets how every notification shows in the foreground.
 
 // Ask once for permission to notify, and set up the Android channel. A refusal only
 // means no notification: sharing still works and still stops.

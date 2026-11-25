@@ -375,6 +375,7 @@ async fn token_refresh<A: App + HasDb>(app: &A, params: &HashMap<String, String>
         if let Err(e) = revoked {
             return server_error("revoking oauth grant on refresh-token reuse", e);
         }
+        crate::push::forget_grant(app.db(), &grant.user_id, &grant.id).await;
         return error_reply(400, "invalid_grant", "Refresh token has already been used");
     }
 

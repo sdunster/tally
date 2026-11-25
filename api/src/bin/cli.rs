@@ -4,7 +4,7 @@
 use anyhow::{Result, anyhow};
 use clap::{Parser, Subcommand};
 
-use tally_api::db::{self, InstanceStore, LocationStore, UserStore};
+use tally_api::db::{self, InstanceStore, LocationStore, PushDeviceStore, UserStore};
 use tally_api::dynamodb;
 use tally_api::seslogin_assertion::NSW_SES_INSTANCE_ID;
 
@@ -58,6 +58,17 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Push a test notification to every device a user has registered, straight away
+    /// (not through the stream). Needs APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID.
+    SendTestPush {
+        email: String,
+        #[arg(long, default_value = "Test notification")]
+        title: String,
+        #[arg(long)]
+        body: Option<String>,
+    },
+    /// List the devices a user has registered for push.
+    ListPushDevices { email: String },
 }
 
 #[tokio::main]
@@ -205,6 +216,55 @@ async fn main() -> Result<()> {
             let report =
                 tally_api::photos::sweep(&db, tally_api::clock::now_sec(), dry_run).await?;
             println!("{report:?}");
+        }
+        Command::SendTestPush { email, title, body } => {
+            let user_id = db
+                .get_user_id_by_email(&email)
+                .await?
+                .ok_or_else(|| anyhow!("no user with the email {email}"))?;
+            let senders = tally_api::push::Senders::from_env()?;
+            if senders.apns.is_none() {
+                return Err(anyhow!("APNS_KEY is unset"));
+            }
+            let message = tally_api::push::PushMessage {
+                title,
+                body,
+                thread_id: None,
+                collapse_id: None,
+                data: serde_json::Map::new(),
+            };
+            let now = tally_api::clock::now_sec();
+            let results =
+                tally_api::push::send_to_user(&db, &senders, &user_id, &message, now).await?;
+            if results.is_empty() {
+                println!("{email} has no devices registered");
+            }
+            for (device, outcome) in results {
+                println!(
+                    "{} {} {:?}: {outcome:?}",
+                    device.platform.as_str(),
+                    device.id,
+                    device.apns_environment.map(|e| e.as_str())
+                );
+            }
+        }
+        Command::ListPushDevices { email } => {
+            let user_id = db
+                .get_user_id_by_email(&email)
+                .await?
+                .ok_or_else(|| anyhow!("no user with the email {email}"))?;
+            for d in db.list_push_devices_by_user(&user_id).await? {
+                println!(
+                    "{} {} env={} app={} grant={} updated_at={} expires_at={}",
+                    d.platform.as_str(),
+                    d.id,
+                    d.apns_environment.map_or("-", |e| e.as_str()),
+                    d.app_version.as_deref().unwrap_or("-"),
+                    d.grant_id,
+                    d.updated_at,
+                    d.expires_at,
+                );
+            }
         }
     }
     Ok(())
