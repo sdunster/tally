@@ -1,22 +1,24 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { partyInput } from '@/parties/logic';
+import { PARTY_FIELDS } from '@/parties/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { AgendaItem, AgendaItemPatch, Meeting, MeetingMinutes, MeetingsApi } from './types';
+import type { AgendaItem, AgendaItemInput, AgendaItemPatch, Meeting, MeetingMinutes, MeetingsApi } from './types';
 
-const PERSON = 'id firstName lastName';
+const PARTY = PARTY_FIELDS;
 
 // What the meeting lists of each topic; the rest comes with the topic itself.
 const ITEM_SUMMARY = `
-  id meetingId text presenter { ${PERSON} } presenterId position
+  id meetingId text presenter: presenterParty { ${PARTY} } presenterId position
   createdBy createdById createdAt version
   taskIds equipmentIds onCallRoleIds photoAssetIds noteIds
 `;
 
 // The linked items, by what the topic's Linked section shows of each.
 const LINKED = `
-  tasks { id title open dueDate assignees { ${PERSON} } }
+  tasks { id title open dueDate assignees: assigneeParties { ${PARTY} } }
   equipment { id name status }
-  onCallRoles { id name primary { ${PERSON} } }
+  onCallRoles { id name primary: primaryParty { ${PARTY} } }
   photos { ${ASSET_FIELDS} }
   notes { id title }
 `;
@@ -28,8 +30,8 @@ const LINK_ARGS =
 const LINK_VALUES =
   'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
 
-const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterId: ID, ${LINK_ARGS}) {
-  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
+const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterParty: PartyInput, ${LINK_ARGS}) {
+  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {
     ${ITEM}
   }
 }`;
@@ -39,6 +41,12 @@ const MEETING = `
   createdBy updatedBy items { ${ITEM_SUMMARY} }
 `;
 
+// A topic's fields as the mutations' variables: the presenter as a `PartyInput`, left out
+// when null.
+function variables<T extends Partial<AgendaItemInput>>({ presenter, ...rest }: T) {
+  return { ...rest, presenterParty: presenter ? partyInput(presenter) : undefined };
+}
+
 // The Agendas API (`TallyLocation.meetings`, `createMeeting`, …). An update leaves out what it doesn't send, so every field is sent.
 export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
   // A null presenter is left out, which keeps them, as do fields and link lists left out.
@@ -46,8 +54,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     const data = await request<{ updateAgendaItem: AgendaItem }>(UPDATE_ITEM, {
       id,
       expectedVersion,
-      ...fields,
-      presenterId: fields.presenterId ?? undefined,
+      ...variables(fields),
     });
     return data.updateAgendaItem;
   };
@@ -143,12 +150,12 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     async createItem(meetingId, input) {
       // No presenter means the caller; link lists left out mean none.
       const data = await request<{ createAgendaItem: AgendaItem }>(
-        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterId: ID, ${LINK_ARGS}) {
-          createAgendaItem(meetingId: $meetingId, text: $text, presenterId: $presenterId, ${LINK_VALUES}) {
+        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterParty: PartyInput, ${LINK_ARGS}) {
+          createAgendaItem(meetingId: $meetingId, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {
             ${ITEM}
           }
         }`,
-        { meetingId, ...input, presenterId: input.presenterId ?? undefined },
+        { meetingId, ...variables(input) },
       );
       return data.createAgendaItem;
     },

@@ -56,7 +56,7 @@ describe('rows', () => {
       title: 'Book service',
       open: true,
       dueDate: '2026-11-21',
-      assignees: [{ id: 'b', firstName: 'Bob', lastName: 'Brown' }],
+      assignees: [{ kind: 'MEMBER' as const, id: 'b', name: 'Bob Brown' }],
     };
     expect(taskRow(task, '2026-11-07').detail).toMatch(/^Bob Brown · due .*21 Nov/);
     expect(taskRow({ ...task, assignees: [], dueDate: null }).detail).toBeNull();

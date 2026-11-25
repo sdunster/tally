@@ -11,6 +11,11 @@ export type PendingInvite = { id: string; email: string; role: Role; createdAt: 
 // Someone waiting for an Admin to let them in.
 export type JoinRequest = { personId: string; name: string; email: string; createdAt: number };
 
+// One of a unit's own shared contacts, as the person picker lists it.
+export type UnitContact = { id: string; name: string };
+
+export type Pickable = { members: Member[]; contacts: UnitContact[] };
+
 export type MembersData = { members: Member[]; invites: PendingInvite[]; requests: JoinRequest[] };
 
 // A join code to show as a QR code.
@@ -21,8 +26,9 @@ export type MembersApi = {
   viewerIsAdmin(locationId: string): Promise<boolean>;
   // How many join requests wait on the unit.
   requestCount(locationId: string): Promise<number>;
-  // Everyone in the unit, by name. Any member of the unit may ask, unlike `load`.
-  list(locationId: string): Promise<Member[]>;
+  // Who can be put on the unit's tasks, roles, reservations and agenda topics: its members
+  // and its own shared contacts. Any member of the unit may ask, unlike `load`.
+  pickable(locationId: string): Promise<Pickable>;
   load(locationId: string): Promise<MembersData>;
   approve(locationId: string, personId: string): Promise<void>;
   decline(locationId: string, personId: string): Promise<void>;

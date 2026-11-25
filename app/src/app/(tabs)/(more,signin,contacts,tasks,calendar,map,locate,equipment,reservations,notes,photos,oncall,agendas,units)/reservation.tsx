@@ -4,38 +4,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
-import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo } from '@/equipment/types';
-import { PersonPicker } from '@/members/PersonPicker';
+import { addParty, memberParty, removeParty, sameParties } from '@/parties/logic';
+import { PartyList } from '@/parties/PartyList';
+import { PartyPicker } from '@/parties/PartyPicker';
+import type { Party } from '@/parties/types';
 import { useReservationsContext } from '@/reservations/ReservationsContext';
 import { defaultRange, formatRange, rangeProblem, toSeconds } from '@/reservations/time';
-import type {
-  ReservableEquipment,
-  Reservation,
-  ReservationConflict,
-  ReservationInput,
-  ReservationMember,
-} from '@/reservations/types';
-import { forYouAlone } from '@/reservations/types';
+import type { ReservableEquipment, Reservation, ReservationConflict } from '@/reservations/types';
 import { DateTimeField } from '@/signin/components/DateTimeField';
-import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
-const MAX_FOR = 200;
+const MAX_FOR = 20;
 const MAX_DESCRIPTION = 5000;
-
-// Who a reservation is for: you, members you choose (you among them or not), or free
-// text for anyone else, e.g. someone outside the organisation.
-type ForMode = 'me' | 'members' | 'text';
-
-const memberName = (m: ReservationMember) => `${m.firstName} ${m.lastName}`.trim();
-
-const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 function Section({ title, children, c }: { title?: string; children: React.ReactNode; c: Palette }) {
   return (
@@ -88,9 +74,9 @@ export default function ReservationScreen() {
   const [equipmentError, setEquipmentError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [range, setRange] = useState(() => defaultRange());
-  const [forMode, setForMode] = useState<ForMode>('me');
-  const [forText, setForText] = useState('');
-  const [members, setMembers] = useState<ReservationMember[]>([]);
+  // Who it's for: members (you among them or not), the unit's contacts and free text, e.g.
+  // someone outside the organisation. A new one starts as yours; nobody also means you.
+  const [parties, setParties] = useState<Party[]>(() => (!id && user?.id ? [memberParty(user.id, user.name)] : []));
   const [picking, setPicking] = useState(false);
   const [description, setDescription] = useState('');
 
@@ -105,15 +91,7 @@ export default function ReservationScreen() {
         setExisting(found);
         setSelected(found.equipmentIds);
         setRange({ startTime: found.startTime, endTime: found.endTime });
-        if (found.reservedForText !== null) {
-          setForMode('text');
-          setForText(found.reservedForText);
-        } else if (forYouAlone(found)) {
-          setForMode('me');
-        } else {
-          setForMode('members');
-          setMembers(found.reservedForMembers);
-        }
+        setParties(found.reservedForParties);
         setDescription(found.description);
       })
       .catch((e) => {
@@ -162,20 +140,9 @@ export default function ReservationScreen() {
 
   const rangeChanged = !existing || existing.startTime !== range.startTime || existing.endTime !== range.endTime;
   const problem = rangeProblem(range, new Date(), rangeChanged);
-  // The members as they were, so an edit to something else keeps any deleted since.
-  const membersUnchanged =
-    !!existing &&
-    existing.reservedForText === null &&
-    !forYouAlone(existing) &&
-    sameIds(
-      members.map((m) => m.id),
-      existing.reservedForMembers.map((m) => m.id),
-    );
-  const forOk =
-    forMode === 'me' ||
-    (forMode === 'text' && forText.trim().length > 0) ||
-    (forMode === 'members' && (members.length > 0 || membersUnchanged));
-  const canSave = selected.length > 0 && !problem && forOk && !saving && !loading;
+  // Who it's for as it was, so an edit to something else keeps any members deleted since.
+  const partiesUnchanged = !!existing && sameParties(parties, existing.reservedForParties);
+  const canSave = selected.length > 0 && !problem && !saving && !loading;
 
   // Equipment on the reservation that has been deleted since: it stays on it unless
   // the reservation is changed to other equipment.
@@ -196,23 +163,19 @@ export default function ReservationScreen() {
   };
   const setEnd = (d: Date) => setRange((r) => ({ ...r, endTime: toSeconds(d) }));
 
-  // Who it's for, as the API takes it; nothing when an edit leaves it as it was.
-  const reservedFor = (): Pick<ReservationInput, 'reservedFor' | 'reservedForMemberIds'> => {
-    if (forMode === 'me') return existing && forYouAlone(existing) ? {} : { reservedFor: '', reservedForMemberIds: [] };
-    if (forMode === 'members') return membersUnchanged ? {} : { reservedForMemberIds: members.map((m) => m.id) };
-    const text = forText.trim();
-    return existing && text === existing.reservedForText ? {} : { reservedFor: text };
-  };
-
-  const addMember = (m: ReservationMember) =>
-    setMembers((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
-  const removeMember = (memberId: string) => setMembers((prev) => prev.filter((p) => p.id !== memberId));
-  const me: ReservationMember | null = user?.id ? { id: user.id, firstName: user.name, lastName: '' } : null;
+  const addForParty = (p: Party) => setParties((prev) => addParty(prev, p));
+  const me = user?.id ? memberParty(user.id, user.name) : null;
 
   const doSave = async () => {
     if (!locationId) return;
     setSaving(true);
-    const input = { equipmentIds: selected, ...range, ...reservedFor(), description: description.trim() };
+    const input = {
+      equipmentIds: selected,
+      ...range,
+      // Nothing when an edit leaves it as it was.
+      ...(partiesUnchanged ? {} : { reservedForParties: parties }),
+      description: description.trim(),
+    };
     try {
       if (existing) await api.update(existing.id, existing.version, input);
       else await api.create(locationId, input);
@@ -296,18 +259,6 @@ export default function ReservationScreen() {
     );
   }
 
-  const forOptions: { value: ForMode; label: string }[] = [
-    { value: 'me', label: 'Me' },
-    { value: 'members', label: 'Members' },
-    { value: 'text', label: 'Other' },
-  ];
-  const addRows = [
-    { key: 'add', icon: 'person-add' as const, label: 'Add member', onPress: () => setPicking(true) },
-    ...(me && !members.some((m) => m.id === me.id)
-      ? [{ key: 'me', icon: 'person' as const, label: 'Add me', onPress: () => addMember(me) }]
-      : []),
-  ];
-
   return (
     <KeyboardAwareScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.container}>
       {screen}
@@ -388,67 +339,25 @@ export default function ReservationScreen() {
       </Section>
 
       <Section title="FOR" c={c}>
-        <View style={styles.padded}>
-          <Segmented options={forOptions} value={forMode} onChange={setForMode} />
-        </View>
-        {forMode === 'members' ? (
-          <>
-            {members.map((m) => {
-              const name = memberName(m);
-              return (
-                <View
-                  key={m.id}
-                  style={[styles.memberRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}
-                >
-                  <Avatar name={name} size={32} />
-                  <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
-                    {name}
-                    {m.id === me?.id ? <Text style={{ color: c.textMuted }}> (you)</Text> : null}
-                  </Text>
-                  <Pressable
-                    onPress={() => removeMember(m.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${name}`}
-                    hitSlop={8}
-                  >
-                    <Ionicons name="close-circle" size={22} color={c.textMuted} />
-                  </Pressable>
-                </View>
-              );
-            })}
-            {addRows.map((row) => (
-              <Pressable
-                key={row.key}
-                onPress={row.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.manage,
-                  { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Ionicons name={row.icon} size={16} color={c.accent} />
-                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{row.label}</Text>
-              </Pressable>
-            ))}
-            {members.length === 0 && !!existing?.reservedForMemberIds.length && membersUnchanged ? (
-              <Text style={[styles.hint, styles.hintTop, { color: c.textMuted }]}>
-                The members it was for have since been deleted.
-              </Text>
-            ) : null}
-          </>
-        ) : null}
-        {forMode === 'text' ? (
-          <TextInput
-            value={forText}
-            onChangeText={(t) => setForText(t.replace(/[\r\n]+/g, ' '))}
-            placeholder="Someone outside SES, an organisation, or e.g. Detailing / clean"
-            placeholderTextColor={c.textMuted}
-            maxLength={MAX_FOR}
-            autoFocus={!existing}
-            accessibilityLabel="Who it’s for"
-            style={[styles.forInput, { color: c.text, borderColor: c.border }]}
-          />
-        ) : null}
+        <PartyList
+          parties={parties}
+          myId={me?.id ?? null}
+          addLabel="Add someone"
+          meLabel="Add me"
+          removeLabel="Remove"
+          max={MAX_FOR}
+          onAdd={() => setPicking(true)}
+          onAddMe={me ? () => addForParty(me) : null}
+          onRemove={(p) => setParties((prev) => removeParty(prev, p))}
+          c={c}
+        />
+        <Text style={[styles.hint, styles.hintTop, { color: c.textMuted }]}>
+          {parties.length > 0
+            ? 'Members you add are told it’s for them. Type a name in Add someone for anyone else.'
+            : existing && existing.reservedForMemberIds.length > 0 && partiesUnchanged
+              ? 'The members it was for have since been deleted.'
+              : 'With nobody added, it’s for you.'}
+        </Text>
       </Section>
 
       <Section title="DESCRIPTION (OPTIONAL)" c={c}>
@@ -464,12 +373,12 @@ export default function ReservationScreen() {
         />
       </Section>
 
-      <PersonPicker
+      <PartyPicker
         visible={picking}
         title="Reserve for"
         locationId={locationId}
-        exclude={members.map((m) => m.id)}
-        onPick={addMember}
+        exclude={parties}
+        onPick={addForParty}
         onClose={() => setPicking(false)}
       />
 
@@ -507,8 +416,6 @@ const styles = StyleSheet.create({
   equipmentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   equipmentName: { flex: 1, fontSize: 16 },
   hintTop: { paddingTop: 12 },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  memberName: { flex: 1, fontSize: 16 },
   manage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   field: {
     flexDirection: 'row',
@@ -520,12 +427,6 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   fieldLabel: { fontSize: 16 },
-  forInput: {
-    fontSize: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   descriptionInput: {
     fontSize: 16,
     paddingHorizontal: 14,

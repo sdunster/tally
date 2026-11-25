@@ -5,11 +5,12 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 
 import { ContactActions } from '@/components/ContactActions';
 import { LinkedNotesList } from '@/linkednotes';
-import { PersonPicker } from '@/members/PersonPicker';
 import { PersonRow } from '@/oncall/components/RoleCard';
 import { formatSince, useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
-import { useRoleContacts } from '@/oncall/useRoleContacts';
+import { partyKey, removeParty } from '@/parties/logic';
+import { PartyPicker } from '@/parties/PartyPicker';
+import { memberContact, useRoleContacts } from '@/oncall/useRoleContacts';
 import { confirm, showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
 
@@ -62,8 +63,8 @@ export default function OnCallItem() {
         name: role.name,
         description: role.description,
         phone: role.phone,
-        primaryPersonId: primary?.id ?? null,
-        secondaryPersonIds: secondaries.map((p) => p.id),
+        primary,
+        secondaries,
       });
       setRole(updated);
       changed();
@@ -87,8 +88,8 @@ export default function OnCallItem() {
     }
     confirm(`Put ${personName(person)} on call?`, `${personName(replace)} will come off ${role.name}.`, 'Swap', () =>
       savePeople(
-        role.primary?.id === replace.id ? person : role.primary,
-        role.secondaries.map((p) => (p.id === replace.id ? person : p)),
+        role.primary && partyKey(role.primary) === partyKey(replace) ? person : role.primary,
+        role.secondaries.map((p) => (partyKey(p) === partyKey(replace) ? person : p)),
         'Couldn’t swap them',
       ),
     );
@@ -103,13 +104,9 @@ export default function OnCallItem() {
       undefined,
       'Take off',
       () =>
-        role.primary?.id === person.id
+        role.primary && partyKey(role.primary) === partyKey(person)
           ? savePeople(role.secondaries[0] ?? null, role.secondaries.slice(1), 'Couldn’t take them off')
-          : savePeople(
-              role.primary,
-              role.secondaries.filter((p) => p.id !== person.id),
-              'Couldn’t take them off',
-            ),
+          : savePeople(role.primary, removeParty(role.secondaries, person), 'Couldn’t take them off'),
       true,
     );
   };
@@ -199,8 +196,8 @@ export default function OnCallItem() {
         </View>
         <View style={[styles.card, { backgroundColor: c.surface }]}>
           {people.map(({ person, label }) => (
-            <View key={person.id} style={[styles.row, { borderColor: c.border }]}>
-              <PersonRow person={person} label={label} contact={contacts.get(person.id)} c={c}>
+            <View key={partyKey(person)} style={[styles.row, { borderColor: c.border }]}>
+              <PersonRow person={person} label={label} contact={memberContact(contacts, person)} c={c}>
                 <Pressable
                   onPress={() => setPicking({ replace: person })}
                   disabled={saving}
@@ -238,11 +235,11 @@ export default function OnCallItem() {
 
       <LinkedNotesList noteIds={role.noteIds} notes={role.notes} locationId={role.locationId} c={c} />
 
-      <PersonPicker
+      <PartyPicker
         visible={picking !== null}
         title={picking?.replace ? `Swap ${personName(picking.replace)}` : role.primary ? 'Add to role' : 'Primary'}
         locationId={role.locationId}
-        exclude={people.map(({ person }) => person.id)}
+        exclude={people.map(({ person }) => person)}
         onPick={pick}
         onClose={() => setPicking(null)}
       />

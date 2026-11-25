@@ -1,19 +1,18 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import { addDays, todaySydney } from '@/tasks/dates';
-import type { Task, TaskInput, TaskList, TaskMember, TasksApi } from '@/tasks/types';
+import type { Party } from '@/parties/types';
+import type { Task, TaskInput, TaskList, TasksApi } from '@/tasks/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
-import { mockContact } from './contacts';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
+import { MOCK_ME, mockCheckParties, mockMember, mockShowParties } from './parties';
 
 // An in-memory stand-in for the Tasks API, used with EXPO_PUBLIC_MOCK_AUTH=1.
 // It follows the same rules as the server, so
 // the screens can be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-// The mock member, as the reservations mock has them.
-const ME_MEMBER: TaskMember = { id: 'mock-me', firstName: 'Alex', lastName: 'Morgan' };
 
 let nextId = 1;
 const id = () => `mock-${nextId++}`;
@@ -25,8 +24,18 @@ const lists: TaskList[] = [
 
 type Row = Omit<
   Task,
-  'overdue' | 'overdueFrom' | 'list' | 'showDate' | 'assignees' | 'assignedToViewer' | 'photos' | 'notes'
+  | 'overdue'
+  | 'overdueFrom'
+  | 'list'
+  | 'showDate'
+  | 'assigneeIds'
+  | 'assignees'
+  | 'assignedToViewer'
+  | 'photos'
+  | 'notes'
 > & {
+  // Everyone it's assigned to, as saved.
+  assigned: Party[];
   listId: string | null;
   createdOn: string;
 };
@@ -37,43 +46,31 @@ function overdueFrom(r: Row): string | null {
   return addDays(r.dueDate, r.recurrence?.unit === 'WEEKS' ? 7 : 1);
 }
 
-function member(personId: string): TaskMember | null {
-  if (personId === ME_MEMBER.id) return ME_MEMBER;
-  const c = mockContact(personId);
-  return c ? { id: c.id, firstName: c.preferredName || c.firstName, lastName: c.lastName } : null;
-}
-
-function checkAssignees(ids: string[] | undefined, already: string[]): string[] | undefined {
-  if (!ids) return undefined;
-  const unique = [...new Set(ids)];
-  if (unique.length > 20) throw new GraphQLRequestError('A task can be assigned to at most 20 members', 'BAD_REQUEST');
-  const missing = unique.find((p) => !already.includes(p) && !member(p));
-  if (missing) throw new GraphQLRequestError(`Person with ID ${missing} missing`, 'NOT_FOUND');
-  return unique;
+function checkAssignees(list: Party[] | undefined, already: Party[]): Party[] | undefined {
+  return list && mockCheckParties(list, already, 20, 'A task can be assigned to at most 20 people');
 }
 
 function present(r: Row): Task {
   const today = todaySydney();
   const from = overdueFrom(r);
   const list = lists.find((l) => l.id === r.listId);
-  const { listId: _listId, createdOn, ...rest } = r;
+  const { listId: _listId, createdOn, assigned, ...rest } = r;
   return {
     ...rest,
     showDate: r.dueDate ?? createdOn,
     overdueFrom: from,
     overdue: r.open && from !== null && today >= from,
     list: list ? { id: list.id, name: list.name } : null,
-    assignees: r.assigneeIds
-      .map(member)
-      .filter((m): m is TaskMember => m !== null)
-      .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
-    assignedToViewer: r.assigneeIds.includes(ME_MEMBER.id),
+    assigneeIds: assigned.filter((p) => p.kind === 'MEMBER').map((p) => p.id!),
+    assignees: mockShowParties(assigned),
+    assignedToViewer: assigned.some((p) => p.kind === 'MEMBER' && p.id === MOCK_ME.id),
     photos: mockAttachedPhotos(r.photoAssetIds),
     notes: mockLinkedNotes(r.noteIds),
   };
 }
 
-function seed(locationId: string, input: TaskInput) {
+// A seeded task; `assigneeIds` are members, looked up as the mock contacts have them.
+function seed(locationId: string, { assigneeIds, ...input }: TaskInput & { assigneeIds?: string[] }) {
   const today = todaySydney();
   rows.push({
     id: id(),
@@ -83,7 +80,7 @@ function seed(locationId: string, input: TaskInput) {
     listId: input.listId,
     dueDate: input.dueDate ?? (input.recurrence ? today : null),
     recurrence: input.recurrence,
-    assigneeIds: input.assigneeIds ?? [],
+    assigned: (assigneeIds ?? []).map(mockMember).filter((p): p is Party => p !== null),
     photoAssetIds: input.photoAssetIds ?? [],
     noteIds: input.noteIds ?? [],
     open: true,
@@ -200,7 +197,7 @@ export const mockTasksApi: TasksApi = {
       listId: input.listId,
       dueDate: input.dueDate ?? (input.recurrence ? today : null),
       recurrence: input.recurrence,
-      assigneeIds: checkAssignees(input.assigneeIds, []) ?? [],
+      assigned: checkAssignees(input.assignees, []) ?? [],
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
       open: true,
@@ -223,7 +220,7 @@ export const mockTasksApi: TasksApi = {
       listId: input.listId,
       dueDate: input.dueDate ?? (input.recurrence ? todaySydney() : null),
       recurrence: input.recurrence,
-      assigneeIds: checkAssignees(input.assigneeIds, row.assigneeIds) ?? row.assigneeIds,
+      assigned: checkAssignees(input.assignees, row.assigned) ?? row.assigned,
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
       version: row.version + 1,

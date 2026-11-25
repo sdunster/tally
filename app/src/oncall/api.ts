@@ -1,19 +1,29 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
+import { partyInput } from '@/parties/logic';
+import { PARTY_FIELDS } from '@/parties/types';
 
-const PERSON = 'id firstName lastName';
+import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
 
 const ROLE = `
   id name description phone locationId
-  primary { ${PERSON} } secondaries { ${PERSON} }
+  primary: primaryParty { ${PARTY_FIELDS} } secondaries: secondaryParties { ${PARTY_FIELDS} }
   membersChangedAt notes { id title } noteIds version updatedBy updatedAt
 `;
 
 const INPUT_ARGS =
-  '$name: String!, $description: String, $phone: String, $primaryPersonId: ID, $secondaryPersonIds: [ID!], $noteIds: [ID!]';
+  '$name: String!, $description: String, $phone: String, $primaryParty: PartyInput, $secondaryParties: [PartyInput!], $noteIds: [ID!]';
 const INPUT_VALUES =
-  'name: $name, description: $description, phone: $phone, primaryPersonId: $primaryPersonId, secondaryPersonIds: $secondaryPersonIds, noteIds: $noteIds';
+  'name: $name, description: $description, phone: $phone, primaryParty: $primaryParty, secondaryParties: $secondaryParties, noteIds: $noteIds';
+
+// A role's input as the mutations' variables: the people as `PartyInput`s.
+function variables({ primary, secondaries, ...rest }: OnCallRoleInput) {
+  return {
+    ...rest,
+    primaryParty: primary ? partyInput(primary) : null,
+    secondaryParties: secondaries.map(partyInput),
+  };
+}
 
 // The On Call API (`Location.onCallRoles`, `createOnCallRole`, …).
 export function createOnCallApi(request: GraphQLRequest): OnCallApi {
@@ -39,7 +49,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
         `mutation TallyCreateOnCallRole($locationId: ID!, ${INPUT_ARGS}) {
           createOnCallRole(locationId: $locationId, ${INPUT_VALUES}) { ${ROLE} }
         }`,
-        { locationId, ...input },
+        { locationId, ...variables(input) },
       );
       return data.createOnCallRole;
     },
@@ -49,7 +59,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
         `mutation TallyUpdateOnCallRole($id: ID!, $expectedVersion: Int!, ${INPUT_ARGS}) {
           updateOnCallRole(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${ROLE} }
         }`,
-        { id, expectedVersion, ...input },
+        { id, expectedVersion, ...variables(input) },
       );
       return data.updateOnCallRole;
     },

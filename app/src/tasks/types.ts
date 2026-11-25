@@ -1,4 +1,5 @@
 import type { LinkedNote } from '@/linkednotes/types';
+import type { Party } from '@/parties/types';
 import type { Asset } from '@/uploads/types';
 
 // Mirrors the API's Tasks GraphQL types. Dates are Sydney-local days, `YYYY-MM-DD`.
@@ -13,9 +14,6 @@ export type TaskLocation = { id: string; name: string };
 
 export type TaskList = { id: string; name: string; locationId: string };
 
-// A member a task is assigned to, from any unit.
-export type TaskMember = { id: string; firstName: string; lastName: string };
-
 export type Task = {
   id: string;
   title: string;
@@ -27,11 +25,11 @@ export type Task = {
   overdue: boolean;
   overdueFrom: string | null;
   recurrence: Recurrence | null;
-  // Who it's assigned to, by person ID, deleted members included; empty when it's the
-  // whole unit's.
+  // The members it's assigned to, by person ID, deleted ones included.
   assigneeIds: string[];
-  // The live ones, by name.
-  assignees: TaskMember[];
+  // Everyone it's assigned to (members, unit contacts and free text), deleted members and
+  // contacts left out; empty when it's the whole unit's. The API's `assigneeParties`.
+  assignees: Party[];
   // Whether you're one of them.
   assignedToViewer: boolean;
   // Attached photos (at most 10), in order. Their URLs may be relative: see resolveApiUrl.
@@ -57,7 +55,7 @@ export type TaskInput = {
   recurrence: Recurrence | null;
   // Replaces who it's assigned to ([] for nobody). Left out, an edit keeps it as it was,
   // deleted members included.
-  assigneeIds?: string[];
+  assignees?: Party[];
   // Replaces the attached photos, in order ([] for none). Left out, they stay as they are.
   photoAssetIds?: string[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.

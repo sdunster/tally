@@ -6,7 +6,7 @@ import { mockAuth } from '@/auth/config';
 import { mockMembersApi } from '@/mocks/members';
 
 import { createMembersApi } from './api';
-import type { Member, MembersApi } from './types';
+import type { MembersApi, Pickable } from './types';
 
 export function useMembersApi(): MembersApi {
   const { getAccessToken } = useAuth();
@@ -18,12 +18,12 @@ export function useMembersApi(): MembersApi {
 
 // The last list fetched for each unit, so a picker opened again shows it at once while
 // it is fetched afresh.
-const lastMembers = new Map<string, Member[]>();
+const lastPickable = new Map<string, Pickable>();
 
-// Everyone in a unit, fetched from the server while `enabled`, afresh each time it turns
-// on. `members` is null until there is a list to show (the last one fetched for the unit
-// shows meanwhile); `error` is set when the latest fetch failed.
-export function useUnitMembers(locationId: string | null, enabled = true) {
+// A unit's members and its own shared contacts, fetched from the server while `enabled`,
+// afresh each time it turns on. `data` is null until there is a list to show (the last one
+// fetched for the unit shows meanwhile); `error` is set when the latest fetch failed.
+export function usePickable(locationId: string | null, enabled = true) {
   const api = useMembersApi();
   // Bumped each time `enabled` turns on, so every opening of a picker fetches again.
   const [session, setSession] = useState(0);
@@ -34,15 +34,15 @@ export function useUnitMembers(locationId: string | null, enabled = true) {
   }
   const [attempt, setAttempt] = useState(0);
   const key = `${locationId}|${session}|${attempt}`;
-  const [result, setResult] = useState<{ key: string; members?: Member[]; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; data?: Pickable; error?: string } | null>(null);
 
   useEffect(() => {
     if (!enabled || !locationId) return;
     let cancelled = false;
-    api.list(locationId).then(
-      (members) => {
-        lastMembers.set(locationId, members);
-        if (!cancelled) setResult({ key, members });
+    api.pickable(locationId).then(
+      (data) => {
+        lastPickable.set(locationId, data);
+        if (!cancelled) setResult({ key, data });
       },
       (e: unknown) => {
         if (!cancelled) setResult({ key, error: e instanceof Error ? e.message : 'Couldn’t load the members.' });
@@ -56,7 +56,7 @@ export function useUnitMembers(locationId: string | null, enabled = true) {
   const fresh = result?.key === key ? result : null;
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return {
-    members: fresh?.members ?? (locationId ? (lastMembers.get(locationId) ?? null) : null),
+    data: fresh?.data ?? (locationId ? (lastPickable.get(locationId) ?? null) : null),
     loading: enabled && !!locationId && !fresh,
     error: fresh?.error ?? null,
     retry,

@@ -1,4 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { partyInput } from '@/parties/logic';
+import { PARTY_FIELDS } from '@/parties/types';
 
 import type { ReservableEquipment, Reservation, ReservationConflict, ReservationsApi } from './types';
 
@@ -6,8 +8,8 @@ const EQUIPMENT = 'id type name status';
 
 const RESERVATION = `
   id locationId startTime endTime equipmentIds equipment { ${EQUIPMENT} }
-  reservedFor reservedForMemberIds reservedForMembers { id firstName lastName }
-  reservedForText reservedForViewer description version
+  reservedFor reservedForMemberIds reservedForParties { ${PARTY_FIELDS} }
+  reservedForViewer description version
   createdBy updatedBy createdAt updatedAt
 `;
 
@@ -63,18 +65,17 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
       const data = await request<{ createEquipmentReservation: Reservation }>(
         `mutation TallyCreateReservation(
           $locationId: ID!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
-          $reservedFor: String, $reservedForMemberIds: [ID!], $description: String
+          $reservedForParties: [PartyInput!], $description: String
         ) {
           createEquipmentReservation(
             locationId: $locationId, equipmentIds: $equipmentIds, startTime: $startTime, endTime: $endTime,
-            reservedFor: $reservedFor, reservedForMemberIds: $reservedForMemberIds, description: $description
+            reservedForParties: $reservedForParties, description: $description
           ) { ${RESERVATION} }
         }`,
         {
           locationId,
           ...input,
-          reservedFor: input.reservedFor ?? '',
-          reservedForMemberIds: input.reservedForMemberIds ?? [],
+          reservedForParties: (input.reservedForParties ?? []).map(partyInput),
         },
       );
       return data.createEquipmentReservation;
@@ -82,13 +83,12 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
 
     async update(id, expectedVersion, input) {
       // An unchanged range is sent as it was, which the API accepts even once it has
-      // passed. Who it's for is only sent when given: the API reads blank text and no
-      // members as "for you", so sending it on every edit would take over other people's
-      // reservations. When it is given, both arguments go, so the one not chosen clears.
-      const { reservedFor, reservedForMemberIds, ...rest } = input;
-      const keep = reservedFor === undefined && reservedForMemberIds === undefined;
-      const forVar = keep ? '' : ', $reservedFor: String, $reservedForMemberIds: [ID!]';
-      const forArg = keep ? '' : ', reservedFor: $reservedFor, reservedForMemberIds: $reservedForMemberIds';
+      // passed. Who it's for is only sent when given: the API reads nobody as "for you",
+      // so sending it on every edit would take over other people's reservations.
+      const { reservedForParties, ...rest } = input;
+      const keep = reservedForParties === undefined;
+      const forVar = keep ? '' : ', $reservedForParties: [PartyInput!]';
+      const forArg = keep ? '' : ', reservedForParties: $reservedForParties';
       const data = await request<{ updateEquipmentReservation: Reservation }>(
         `mutation TallyUpdateReservation(
           $id: ID!, $expectedVersion: Int!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
@@ -103,7 +103,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
           id,
           expectedVersion,
           ...rest,
-          ...(keep ? {} : { reservedFor: reservedFor ?? '', reservedForMemberIds: reservedForMemberIds ?? [] }),
+          ...(keep ? {} : { reservedForParties: reservedForParties.map(partyInput) }),
         },
       );
       return data.updateEquipmentReservation;

@@ -20,20 +20,21 @@ import { useContactSearch } from '@/contacts/useContactSearch';
 import { RoleRow } from '@/oncall/components/RoleRow';
 import { useOnCall } from '@/oncall/OnCallContext';
 import type { OnCallRole } from '@/oncall/types';
-import { useRoleContacts } from '@/oncall/useRoleContacts';
+import { memberContact, useRoleContacts } from '@/oncall/useRoleContacts';
 import { SharedContactRow } from '@/sharedcontacts/components/SharedContactRow';
 import { useSharedContacts } from '@/sharedcontacts/SharedContactsContext';
 import { contactsMatching, type SharedContactSummary } from '@/sharedcontacts/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
-// "On call: Duty Officer, Duty Incident Commander (secondary)" for everyone in a role.
+// "On call: Duty Officer, Duty Incident Commander (secondary)" for every member in a role,
+// by person ID (also their contact ID).
 function onCallLabels(roles: OnCallRole[] | null): Map<string, string> {
   const held = new Map<string, string[]>();
   const add = (id: string, label: string) => held.set(id, [...(held.get(id) ?? []), label]);
   for (const role of roles ?? []) {
-    if (role.primary) add(role.primary.id, role.name);
-    for (const p of role.secondaries) add(p.id, `${role.name} (secondary)`);
+    if (role.primary?.kind === 'MEMBER' && role.primary.id) add(role.primary.id, role.name);
+    for (const p of role.secondaries) if (p.kind === 'MEMBER' && p.id) add(p.id, `${role.name} (secondary)`);
   }
   return new Map([...held].map(([id, labels]) => [id, `On call: ${labels.join(', ')}`]));
 }
@@ -219,7 +220,11 @@ export default function Contacts() {
                 {shownRoles.map((role, i) => (
                   <View key={role.id}>
                     {i > 0 ? <View style={[styles.roleSep, { backgroundColor: c.border }]} /> : null}
-                    <RoleRow role={role} contact={role.primary ? roleContacts.get(role.primary.id) : undefined} c={c} />
+                    <RoleRow
+                      role={role}
+                      contact={role.primary ? memberContact(roleContacts, role.primary) : undefined}
+                      c={c}
+                    />
                   </View>
                 ))}
               </View>

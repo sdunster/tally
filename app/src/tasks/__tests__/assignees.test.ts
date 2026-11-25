@@ -1,8 +1,10 @@
-import { assigneeLabel, sameIds } from '../assignees';
+import { contactParty, memberParty, textParty } from '@/parties/logic';
 
-const sam = { id: 'm1', firstName: 'Sam', lastName: 'Lee' };
-const kim = { id: 'm2', firstName: 'Kim', lastName: 'Ng' };
-const me = { id: 'me', firstName: 'Alex', lastName: 'Morgan' };
+import { assigneeLabel } from '../assignees';
+
+const sam = memberParty('m1', 'Sam Lee');
+const kim = memberParty('m2', 'Kim Ng');
+const me = memberParty('me', 'Alex Morgan');
 
 describe('assigneeLabel', () => {
   it('is null for a task nobody is assigned', () => {
@@ -16,11 +18,10 @@ describe('assigneeLabel', () => {
   it('counts the rest past two', () => {
     expect(assigneeLabel({ assignees: [kim, me, sam], assignedToViewer: true }, 'me')).toBe('You +2');
   });
-});
-
-describe('sameIds', () => {
-  it('ignores order', () => {
-    expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(true);
-    expect(sameIds(['a'], ['a', 'b'])).toBe(false);
+  it('names contacts and free text like members', () => {
+    const council = textParty('Council')!;
+    expect(assigneeLabel({ assignees: [contactParty('c1', 'SOC'), council], assignedToViewer: false }, 'me')).toBe(
+      'SOC, Council',
+    );
   });
 });

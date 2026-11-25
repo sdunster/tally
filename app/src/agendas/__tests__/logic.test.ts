@@ -132,7 +132,7 @@ function topic(id: string, position: number, extra: Partial<AgendaItemSummary> =
     id,
     meetingId: 'm',
     text: id,
-    presenter: { id: 'bob', firstName: 'Bob', lastName: 'Brown' },
+    presenter: { kind: 'MEMBER', id: 'bob', name: 'Bob Brown' },
     presenterId: 'bob',
     position,
     createdBy: 'Bob Brown',

@@ -1,4 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { partyInput } from '@/parties/logic';
+import { PARTY_FIELDS } from '@/parties/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { Task, TaskInput, TaskList, TasksApi, TaskView } from './types';
@@ -7,7 +9,7 @@ const TASK = `
   id title description locationId dueDate showDate overdue overdueFrom open version
   list { id name }
   recurrence { every unit }
-  assigneeIds assignees { id firstName lastName } assignedToViewer
+  assigneeIds assignees: assigneeParties { ${PARTY_FIELDS} } assignedToViewer
   photos { ${ASSET_FIELDS} } photoAssetIds
   notes { id title } noteIds
   createdBy lastCompletedAt lastCompletedBy
@@ -16,9 +18,14 @@ const TASK = `
 const LIST = 'id name locationId';
 
 const TASK_INPUT_ARGS =
-  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!]';
+  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeParties: [PartyInput!], $photoAssetIds: [ID!], $noteIds: [ID!]';
 const TASK_INPUT_VALUES =
-  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeIds: $assigneeIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
+  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeParties: $assigneeParties, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
+
+// A task's input as the mutations' variables: the assignees as `PartyInput`s.
+function variables({ assignees, ...rest }: TaskInput) {
+  return { ...rest, ...(assignees ? { assigneeParties: assignees.map(partyInput) } : {}) };
+}
 
 // The Tasks API (`Location.tasks`, `createTask`, …).
 export function createTasksApi(request: GraphQLRequest): TasksApi {
@@ -53,7 +60,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
         `mutation TallyCreateTask($locationId: ID!, ${TASK_INPUT_ARGS}) {
           createTask(locationId: $locationId, ${TASK_INPUT_VALUES}) { ${TASK} }
         }`,
-        { locationId, ...input },
+        { locationId, ...variables(input) },
       );
       return data.createTask;
     },
@@ -63,7 +70,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
         `mutation TallyUpdateTask($id: ID!, $expectedVersion: Int!, ${TASK_INPUT_ARGS}) {
           updateTask(id: $id, expectedVersion: $expectedVersion, ${TASK_INPUT_VALUES}) { ${TASK} }
         }`,
-        { id, expectedVersion, ...input },
+        { id, expectedVersion, ...variables(input) },
       );
       return data.updateTask;
     },

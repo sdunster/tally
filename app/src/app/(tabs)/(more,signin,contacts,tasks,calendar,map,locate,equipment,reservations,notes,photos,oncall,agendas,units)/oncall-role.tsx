@@ -3,12 +3,13 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
-import { PersonPicker } from '@/members/PersonPicker';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
+import { addParty, partyKey, removeParty } from '@/parties/logic';
+import { PartyAvatar } from '@/parties/PartyList';
+import { PartyPicker } from '@/parties/PartyPicker';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -47,12 +48,14 @@ function PersonLine({
   const name = personName(person);
   return (
     <View style={[styles.person, { borderColor: c.border }]}>
-      <Avatar name={name} size={32} />
+      <PartyAvatar party={person} c={c} />
       <View style={{ flex: 1 }}>
         <Text style={[styles.personName, { color: c.text }]} numberOfLines={1}>
           {name}
         </Text>
-        <Text style={[styles.personLabel, { color: c.textMuted }]}>{label}</Text>
+        <Text style={[styles.personLabel, { color: c.textMuted }]}>
+          {person.kind === 'CONTACT' ? `${label} · Unit contact` : label}
+        </Text>
       </View>
       {children}
     </View>
@@ -108,8 +111,8 @@ export default function EditOnCallRole() {
       name: name.trim(),
       description,
       phone: phone.trim() || null,
-      primaryPersonId: primary?.id ?? null,
-      secondaryPersonIds: secondaries.map((p) => p.id),
+      primary,
+      secondaries,
       // Unchanged, an edit leaves the linked notes alone.
       ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
     };
@@ -149,9 +152,9 @@ export default function EditOnCallRole() {
   const pick = (person: OnCallPerson) => {
     if (picking === 'primary') {
       setPrimary(person);
-      setSecondaries((s) => s.filter((p) => p.id !== person.id));
+      setSecondaries((s) => removeParty(s, person));
     } else {
-      setSecondaries((s) => [...s, person]);
+      setSecondaries((s) => addParty(s, person));
     }
   };
 
@@ -163,7 +166,7 @@ export default function EditOnCallRole() {
   };
 
   const makePrimary = (person: OnCallPerson) => {
-    setSecondaries((s) => [...(primary ? [primary] : []), ...s.filter((p) => p.id !== person.id)]);
+    setSecondaries((s) => [...(primary ? [primary] : []), ...removeParty(s, person)]);
     setPrimary(person);
   };
 
@@ -254,10 +257,10 @@ export default function EditOnCallRole() {
           </PersonLine>
         ) : null}
         {secondaries.map((p) => (
-          <PersonLine key={p.id} person={p} label="Secondary" c={c}>
+          <PersonLine key={partyKey(p)} person={p} label="Secondary" c={c}>
             <SmallButton label="Make primary" onPress={() => makePrimary(p)} c={c} />
             <Pressable
-              onPress={() => setSecondaries((s) => s.filter((x) => x.id !== p.id))}
+              onPress={() => setSecondaries((s) => removeParty(s, p))}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${personName(p)}`}
               hitSlop={6}
@@ -277,7 +280,7 @@ export default function EditOnCallRole() {
           </Text>
         </Pressable>
         <Text style={[styles.hint, { color: c.textMuted }]}>
-          The primary is the first to contact. Members of any unit can be added.
+          The primary is the first to contact. Add the unit’s members or contacts, or type a name for anyone else.
         </Text>
       </Section>
 
@@ -300,11 +303,11 @@ export default function EditOnCallRole() {
         </Pressable>
       ) : null}
 
-      <PersonPicker
+      <PartyPicker
         visible={picking !== null}
         title={picking === 'primary' ? 'Primary' : 'Add to role'}
         locationId={existing?.locationId ?? (id ? null : (location?.id ?? null))}
-        exclude={[...(picking === 'secondary' && primary ? [primary.id] : []), ...secondaries.map((p) => p.id)]}
+        exclude={[...(picking === 'secondary' && primary ? [primary] : []), ...secondaries]}
         onPick={pick}
         onClose={() => setPicking(null)}
       />

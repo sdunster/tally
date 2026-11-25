@@ -95,7 +95,7 @@ describe('topicForRows', () => {
   it('is one topic with every selected link, me as presenter', () => {
     expect(topicForRows([row('task', 't1', 'Book service'), row('photo', 'a1'), row('task', 't2')])).toEqual({
       text: 'Book service + 2 more',
-      presenterId: null,
+      presenter: null,
       taskIds: ['t1', 't2'],
       equipmentIds: [],
       onCallRoleIds: [],

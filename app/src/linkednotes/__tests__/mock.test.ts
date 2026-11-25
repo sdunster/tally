@@ -110,8 +110,8 @@ describe('mock linked notes', () => {
       name: 'Linked role',
       description: '',
       phone: null,
-      primaryPersonId: null,
-      secondaryPersonIds: [],
+      primary: null,
+      secondaries: [],
       noteIds: [radio()],
     });
     expect(role.notes.map((n) => n.title)).toEqual(['Radio channels']);
@@ -119,8 +119,8 @@ describe('mock linked notes', () => {
       name: 'Linked role',
       description: '',
       phone: null,
-      primaryPersonId: null,
-      secondaryPersonIds: [],
+      primary: null,
+      secondaries: [],
     });
     expect(roleKept.noteIds).toEqual([radio()]);
   });

@@ -34,7 +34,7 @@ describe('equipmentOptions and roleOptions', () => {
 
     const roles = roleOptions([
       { id: 'r2', name: 'Storm TL', primary: null },
-      { id: 'r1', name: 'Duty Officer', primary: { id: 'p', firstName: 'Alice', lastName: 'Anderson' } },
+      { id: 'r1', name: 'Duty Officer', primary: { kind: 'MEMBER', id: 'p', name: 'Alice Anderson' } },
     ] as OnCallRole[]);
     expect(roles.map((o) => o.detail)).toEqual(['Alice Anderson', 'Nobody on call']);
     expect(roles[0].row).toMatchObject({ kind: 'role', id: 'r1' });
@@ -43,7 +43,7 @@ describe('equipmentOptions and roleOptions', () => {
 
 describe('matchingOptions', () => {
   const options = roleOptions([
-    { id: 'r1', name: 'Duty Officer', primary: { id: 'p', firstName: 'Alice', lastName: 'Anderson' } },
+    { id: 'r1', name: 'Duty Officer', primary: { kind: 'MEMBER', id: 'p', name: 'Alice Anderson' } },
     { id: 'r2', name: 'Storm TL', primary: null },
   ] as OnCallRole[]);
 

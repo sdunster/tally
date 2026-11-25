@@ -13,7 +13,7 @@ import { MAX_LINKS } from '@/agendas/links';
 import type { OnCallPerson } from '@/oncall/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
-import { mockContact } from './contacts';
+import { mockCheckParties, mockMember, mockResolve } from './parties';
 import { mockEquipmentApi, mockEquipmentIdByName } from './equipment';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
@@ -143,14 +143,13 @@ function check(input: MeetingInput): MeetingInput {
   return { title, description: input.description.trim(), startsAt: input.startsAt };
 }
 
+// A member by person ID (you are `mock-me`; others are the mock contacts).
 function person(id: string): OnCallPerson | null {
-  if (id === ME_ID) return { id: ME_ID, firstName: 'Alex', lastName: 'Morgan' };
-  const c = mockContact(id);
-  return c ? { id: c.id, firstName: c.preferredName || c.firstName, lastName: c.lastName } : null;
+  return mockMember(id);
 }
 
 function personName(p: OnCallPerson): string {
-  return `${p.firstName} ${p.lastName}`.trim();
+  return p.name;
 }
 
 const NO_LINKS: LinkIds = { taskIds: [], equipmentIds: [], onCallRoleIds: [], photoAssetIds: [], noteIds: [] };
@@ -200,8 +199,8 @@ function checkItem(input: AgendaItemInput, links: LinkIds) {
   const linked = Object.values(links).some((ids) => ids.length > 0);
   if (!text && !linked) throw new GraphQLRequestError('A topic needs some text or a link', 'BAD_REQUEST');
   if (text.length > 20000) throw new GraphQLRequestError('The text is too long', 'BAD_REQUEST');
-  const presenter = input.presenterId ? person(input.presenterId) : null;
-  if (input.presenterId && !presenter) throw new GraphQLRequestError('That member wasn’t found', 'NOT_FOUND');
+  if (input.presenter) mockCheckParties([input.presenter], [], 1, '');
+  const presenter = input.presenter ? mockResolve(input.presenter) : null;
   return { text, presenter };
 }
 
@@ -277,14 +276,11 @@ async function patchItem(id: string, expectedVersion: number, input: AgendaItemP
     throw new GraphQLRequestError('This topic was changed by someone else. Reload it and try again.', 'CONFLICT');
   }
   const links = await checkLinks(input, row, row.locationId);
-  const { text, presenter } = checkItem(
-    { text: input.text ?? row.text, presenterId: input.presenterId ?? null },
-    links,
-  );
+  const { text, presenter } = checkItem({ text: input.text ?? row.text, presenter: input.presenter ?? null }, links);
   Object.assign(row, {
     text,
     ...links,
-    ...(presenter ? { presenter, presenterId: presenter.id } : {}),
+    ...(presenter ? { presenter, presenterId: presenter.kind === 'MEMBER' ? presenter.id : null } : {}),
     version: row.version + 1,
     updatedAt: now(),
     updatedBy: personName(person(ME_ID)!),
@@ -308,7 +304,7 @@ async function minutesOf(row: Row): Promise<string> {
   if (row.description) lines.push('', row.description);
   const links = (t: AgendaItem) => [
     ...t.tasks.map((k) => {
-      const who = k.assignees.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(', ');
+      const who = k.assignees.map((a) => a.name).join(', ');
       return `- Task: ${[k.title, who, k.dueDate ? `due ${k.dueDate}` : ''].filter(Boolean).join(' — ')}${k.open ? '' : ' (done)'}`;
     }),
     ...t.equipment.map((k) => `- Equipment: ${k.name} — ${k.status}`),
@@ -422,7 +418,7 @@ export const mockMeetingsApi: MeetingsApi = {
       locationId: meeting.locationId,
       text,
       presenter: who,
-      presenterId: who.id,
+      presenterId: who.kind === 'MEMBER' ? who.id : null,
       position: last + 1,
       ...links,
       version: 1,

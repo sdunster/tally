@@ -1,21 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
-import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
-import { PersonPicker } from '@/members/PersonPicker';
-import { MAX_ASSIGNEES, memberName, sameIds } from '@/tasks/assignees';
+import { addParty, memberParty, removeParty, sameParties } from '@/parties/logic';
+import { PartyList } from '@/parties/PartyList';
+import { PartyPicker } from '@/parties/PartyPicker';
+import type { Party } from '@/parties/types';
+import { MAX_ASSIGNEES } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
 import { addDays, todaySydney } from '@/tasks/dates';
 import { useTasksContext } from '@/tasks/TasksContext';
-import type { RecurrenceUnit, Task, TaskList, TaskMember } from '@/tasks/types';
+import type { RecurrenceUnit, Task, TaskList } from '@/tasks/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
@@ -61,7 +62,7 @@ export default function EditTask() {
   const [repeats, setRepeats] = useState(false);
   const [every, setEvery] = useState('1');
   const [unit, setUnit] = useState<RecurrenceUnit>('WEEKS');
-  const [assignees, setAssignees] = useState<TaskMember[]>([]);
+  const [assignees, setAssignees] = useState<Party[]>([]);
   const [picking, setPicking] = useState(false);
   // A task opened from a notification can be at another unit: its photos are that unit's.
   const photos = useAttachedPhotos(existing?.locationId ?? (id ? null : (location?.id ?? null)));
@@ -109,18 +110,10 @@ export default function EditTask() {
     };
   }, [api, otherUnit, existing]);
 
-  const me: TaskMember | null = user?.id ? { id: user.id, firstName: user.name, lastName: '' } : null;
-  const addAssignee = (m: TaskMember) =>
-    setAssignees((prev) => (prev.some((p) => p.id === m.id) ? prev : [...prev, m]));
-  const removeAssignee = (memberId: string) => setAssignees((prev) => prev.filter((p) => p.id !== memberId));
+  const me = user?.id ? memberParty(user.id, user.name) : null;
+  const addAssignee = (p: Party) => setAssignees((prev) => addParty(prev, p));
   // Unchanged, an edit leaves who it's assigned to alone, so members deleted since stay on it.
-  const assigneesUnchanged =
-    !!existing &&
-    sameIds(
-      assignees.map((m) => m.id),
-      existing.assignees.map((m) => m.id),
-    );
-  const canAddAssignee = assignees.length < MAX_ASSIGNEES;
+  const assigneesUnchanged = !!existing && sameParties(assignees, existing.assignees);
 
   const everyNumber = Number.parseInt(every, 10);
   const everyValid = !repeats || (everyNumber >= 1 && everyNumber <= 365);
@@ -136,7 +129,7 @@ export default function EditTask() {
       // A repeating task with no date is due today; the server fills that in.
       dueDate: scheduled ? dueDate : null,
       recurrence: repeats ? { every: everyNumber, unit } : null,
-      ...(assigneesUnchanged ? {} : { assigneeIds: assignees.map((m) => m.id) }),
+      ...(assigneesUnchanged ? {} : { assignees }),
       // Unchanged, an edit leaves the photos alone.
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
       // Likewise the linked notes.
@@ -267,54 +260,18 @@ export default function EditTask() {
       </Section>
 
       <Section title="ASSIGNED TO" c={c}>
-        {assignees.map((m, i) => {
-          const name = memberName(m);
-          return (
-            <View
-              key={m.id}
-              style={[styles.memberRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}
-            >
-              <Avatar name={name} size={32} />
-              <Text style={[styles.memberName, { color: c.text }]} numberOfLines={1}>
-                {name}
-                {m.id === me?.id ? <Text style={{ color: c.textMuted }}> (you)</Text> : null}
-              </Text>
-              <Pressable
-                onPress={() => removeAssignee(m.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`Unassign ${name}`}
-                hitSlop={8}
-              >
-                <Ionicons name="close-circle" size={22} color={c.textMuted} />
-              </Pressable>
-            </View>
-          );
-        })}
-        {canAddAssignee
-          ? [
-              { key: 'add', icon: 'person-add' as const, label: 'Assign a member', onPress: () => setPicking(true) },
-              ...(me && !assignees.some((m) => m.id === me.id)
-                ? [{ key: 'me', icon: 'person' as const, label: 'Assign to me', onPress: () => addAssignee(me) }]
-                : []),
-            ].map((row, i) => (
-              <Pressable
-                key={row.key}
-                onPress={row.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.manage,
-                  (assignees.length > 0 || i > 0) && {
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderColor: c.border,
-                  },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Ionicons name={row.icon} size={16} color={c.accent} />
-                <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>{row.label}</Text>
-              </Pressable>
-            ))
-          : null}
+        <PartyList
+          parties={assignees}
+          myId={me?.id ?? null}
+          addLabel="Assign someone"
+          meLabel="Assign to me"
+          removeLabel="Unassign"
+          max={MAX_ASSIGNEES}
+          onAdd={() => setPicking(true)}
+          onAddMe={me ? () => addAssignee(me) : null}
+          onRemove={(p) => setAssignees((prev) => removeParty(prev, p))}
+          c={c}
+        />
         <Text style={[styles.hint, styles.hintTop, { color: c.textMuted }]}>
           {assignees.length > 0
             ? 'Anyone at the unit can still see and complete it. Members you add are told it’s theirs.'
@@ -379,11 +336,11 @@ export default function EditTask() {
         </Text>
       </Section>
 
-      <PersonPicker
+      <PartyPicker
         visible={picking}
         title="Assign to"
         locationId={existing?.locationId ?? (id ? null : (location?.id ?? null))}
-        exclude={assignees.map((m) => m.id)}
+        exclude={assignees}
         onPick={addAssignee}
         onClose={() => setPicking(false)}
       />
@@ -422,9 +379,6 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
   hintTop: { paddingTop: 12 },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  memberName: { flex: 1, fontSize: 16 },
-  manage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

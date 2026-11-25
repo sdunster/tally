@@ -1,6 +1,8 @@
 import { GraphQLRequestError } from '@/api/graphql';
 import type { JoinRequest, Member, MembersApi, PendingInvite } from '@/members/types';
 
+import { MOCK_UNIT_CONTACTS } from './parties';
+
 // An in-memory stand-in for the members API, used with EXPO_PUBLIC_MOCK_AUTH=1. The mock
 // member is an Admin of the first unit only. Like the server, the last Admin can't be
 // removed or demoted. State lasts until the app reloads.
@@ -40,9 +42,12 @@ export const mockMembersApi: MembersApi = {
     return requests.length;
   },
 
-  async list() {
+  async pickable() {
     await delay();
-    return [...members].sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      members: [...members].sort((a, b) => a.name.localeCompare(b.name)),
+      contacts: MOCK_UNIT_CONTACTS,
+    };
   },
 
   async load() {
