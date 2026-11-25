@@ -11,7 +11,7 @@ import { useTasksApi } from '@/agendas/useTasksApi';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/Avatar';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { MAX_ASSIGNEES, memberName } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { showError } from '@/tasks/confirm';
@@ -231,6 +231,7 @@ export default function TopicTask() {
       <PersonPicker
         visible={picking}
         title="Assign to"
+        locationId={item?.locationId ?? null}
         exclude={assignees.map((m) => m.id)}
         onPick={addAssignee}
         onClose={() => setPicking(false)}

@@ -9,7 +9,7 @@ import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { typeInfo } from '@/equipment/types';
-import { PersonPicker } from '@/oncall/components/PersonPicker';
+import { PersonPicker } from '@/members/PersonPicker';
 import { useReservationsContext } from '@/reservations/ReservationsContext';
 import { defaultRange, formatRange, rangeProblem, toSeconds } from '@/reservations/time';
 import type {
@@ -467,6 +467,7 @@ export default function ReservationScreen() {
       <PersonPicker
         visible={picking}
         title="Reserve for"
+        locationId={locationId}
         exclude={members.map((m) => m.id)}
         onPick={addMember}
         onClose={() => setPicking(false)}
