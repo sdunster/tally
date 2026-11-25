@@ -14,6 +14,12 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, 200));
 export const mockUnitsApi: UnitsApi = {
   async units() {
     await delay();
-    return { units: mockUnits, primaryUnitId: PRIMARY_UNIT_ID, isSuper: false };
+    return {
+      units: mockUnits,
+      // Matches the members mock: an Admin of the first unit only.
+      memberships: mockUnits.map((u) => ({ ...u, isAdmin: u.id === PRIMARY_UNIT_ID })),
+      primaryUnitId: PRIMARY_UNIT_ID,
+      isSuper: false,
+    };
   },
 };

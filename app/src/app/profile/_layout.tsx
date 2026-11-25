@@ -25,7 +25,6 @@ export default function ProfileLayout() {
       />
       <Stack.Screen name="details" options={{ title: 'My Details' }} />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
-      <Stack.Screen name="unit-settings" options={{ title: 'Unit Settings' }} />
       <Stack.Screen name="unit-sop" options={{ title: 'Unit Settings' }} />
       <Stack.Screen name="members" options={{ title: 'Members' }} />
       <Stack.Screen name="join-code" options={{ title: 'Join QR code' }} />

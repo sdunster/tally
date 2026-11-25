@@ -7,13 +7,15 @@ import { deleteItem, getItem, setItem } from '@/auth/storage';
 import { mockUnitsApi } from '@/mocks/units';
 
 import { createUnitsApi } from './api';
-import type { Unit } from './types';
+import type { Membership, Unit } from './types';
 
 const SELECTION_KEY = 'tally.units.selected';
 
 type UnitsContextValue = {
   // Every unit the user can access, or null until loaded.
   units: Unit[] | null;
+  // The units the user belongs to, with their role, by name. Null until loaded.
+  memberships: Membership[] | null;
   primaryUnitId: string | null;
   // Whether the user can access every unit, and change statewide contacts. False until loaded.
   isSuper: boolean;
@@ -44,6 +46,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
     [getAccessToken],
   );
   const [units, setUnits] = useState<Unit[] | null>(null);
+  const [memberships, setMemberships] = useState<Membership[] | null>(null);
   const [primaryUnitId, setPrimaryUnitId] = useState<string | null>(null);
   const [isSuper, setIsSuper] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
         (r) => {
           setError(null);
           setUnits(r.units);
+          setMemberships(r.memberships);
           setPrimaryUnitId(r.primaryUnitId);
           setIsSuper(r.isSuper);
           if (unchosen.current) {
@@ -99,6 +103,7 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
         .catch(() => {})
         .then(() => {
           setUnits(null);
+          setMemberships(null);
           setPrimaryUnitId(null);
           setIsSuper(false);
           setError(null);
@@ -127,8 +132,19 @@ export function UnitsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, reloadCount, filterUnits }),
-    [units, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, reloadCount, filterUnits],
+    () => ({
+      units,
+      memberships,
+      primaryUnitId,
+      isSuper,
+      error,
+      selectedIds,
+      setSelectedIds,
+      reload,
+      reloadCount,
+      filterUnits,
+    }),
+    [units, memberships, primaryUnitId, isSuper, error, selectedIds, setSelectedIds, reload, reloadCount, filterUnits],
   );
   return <UnitsContext value={value}>{children}</UnitsContext>;
 }
