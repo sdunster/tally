@@ -93,7 +93,7 @@ export default function Profile() {
     sesLoginTarget,
     setSesLoginTarget,
   } = useAuth();
-  const { units, filterUnits } = useUnits();
+  const { units, memberships, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
   // My Details is the user's directory card, so it goes with the member directory.
@@ -187,9 +187,33 @@ export default function Profile() {
         </Pressable>
       </View>
 
-      {units ? (
+      {memberships ? (
         <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: c.textMuted }]}>UNITS</Text>
           <View style={[styles.group, { backgroundColor: c.surface }]}>
+            {memberships.map((unit) => (
+              <Pressable
+                key={unit.id}
+                onPress={() => router.push({ pathname: '/profile/unit-sop', params: { locationId: unit.id } })}
+                accessibilityRole="button"
+                accessibilityLabel={`${unit.name}, ${unit.isAdmin ? 'Admin' : 'Member'}`}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.separated,
+                  { borderColor: c.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Text style={[styles.rowLabel, styles.unitName, { color: c.text }]} numberOfLines={1}>
+                  {unit.name}
+                </Text>
+                <View style={styles.rowEnd}>
+                  <Text style={[styles.rowValue, { color: unit.isAdmin ? c.accent : c.textMuted }]}>
+                    {unit.isAdmin ? 'Admin' : 'Member'}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+                </View>
+              </Pressable>
+            ))}
             <Pressable
               onPress={() => router.push('/onboarding')}
               accessibilityRole="button"
@@ -200,7 +224,7 @@ export default function Profile() {
             </Pressable>
           </View>
           <Text style={[styles.footnote, { color: c.textMuted }]}>
-            Request to join another unit, scan a join QR code, or set up a new one.
+            Open a unit to change its settings. Join another unit, scan a join QR code, or set up a new one.
           </Text>
         </View>
       ) : null}
@@ -213,7 +237,7 @@ export default function Profile() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
             >
-              <Text style={[styles.rowLabel, { color: c.text }]}>Units</Text>
+              <Text style={[styles.rowLabel, { color: c.text }]}>Units Shown</Text>
               <View style={styles.rowEnd}>
                 <Text style={[styles.rowValue, { color: c.textMuted }]} numberOfLines={1}>
                   {!shownUnits || shownUnits.length === units.length
@@ -228,24 +252,6 @@ export default function Profile() {
           </View>
           <Text style={[styles.footnote, { color: c.textMuted }]}>
             The units Tasks, Notes, On Call, Equipment and the Map show.
-          </Text>
-        </View>
-      ) : null}
-
-      {shownUnits && shownUnits.length > 0 ? (
-        <View style={styles.section}>
-          <View style={[styles.group, { backgroundColor: c.surface }]}>
-            <Pressable
-              onPress={() => router.push('/profile/unit-settings')}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={[styles.rowLabel, { color: c.text }]}>Unit Settings</Text>
-              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
-            </Pressable>
-          </View>
-          <Text style={[styles.footnote, { color: c.textMuted }]}>
-            Set up your unit’s tools, such as the notes that explain how it uses them.
           </Text>
         </View>
       ) : null}
@@ -382,6 +388,7 @@ const styles = StyleSheet.create({
   group: { borderRadius: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 },
   rowLabel: { fontSize: 16 },
+  unitName: { flexShrink: 1 },
   sesLogin: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   sesLoginHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowValue: { fontSize: 16, flexShrink: 1 },
