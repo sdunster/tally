@@ -227,6 +227,26 @@ const TABLES: &[Table] = &[
         ttl: None,
     },
     Table {
+        name: "checklist_run",
+        hash: "id",
+        range: None,
+        attrs: &[
+            Attr("id", S),
+            Attr("location_id", S),
+            Attr("open_location_id", S),
+            Attr("created_at", N),
+        ],
+        gsis: &[
+            all("open_location_id-index", "open_location_id", None),
+            all(
+                "location_id-created_at-index",
+                "location_id",
+                Some("created_at"),
+            ),
+        ],
+        ttl: None,
+    },
+    Table {
         name: "note",
         hash: "id",
         range: None,

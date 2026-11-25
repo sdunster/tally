@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use super::auth::{require_location_admin, require_member_location};
 use super::calendar::{self, Calendar, CalendarEventOccurrence};
-use super::checklists::{self, Checklist};
+use super::checklists::{self, Checklist, ChecklistRun, ChecklistRunState};
 use super::dataloader::DatabaseLoader;
 use super::equipment::{self, Equipment};
 use super::error::ApiError;
@@ -351,6 +351,29 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
     /// define, such as a vehicle pre-start. See `graphql::checklists`.
     async fn checklists(&self, ctx: &Context<'_>) -> Result<Vec<Checklist<A>>> {
         checklists::location_checklists(ctx, &self.rec.id).await
+    }
+
+    /// The unit's checklist runs, most recently started first: those in progress by
+    /// default, or the finished ones (the results) with `state: FINISHED`.
+    /// `checklistId` narrows to one checklist's runs. At most `limit` (default 50, at
+    /// most 200); for the next page pass the last run's `startedAt` as `startedBefore`.
+    async fn checklist_runs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default)] state: ChecklistRunState,
+        checklist_id: Option<ID>,
+        started_before: Option<i64>,
+        #[graphql(default = 50)] limit: i32,
+    ) -> Result<Vec<ChecklistRun<A>>> {
+        checklists::location_checklist_runs(
+            ctx,
+            &self.rec.id,
+            state,
+            checklist_id,
+            started_before,
+            limit,
+        )
+        .await
     }
 
     /// The unit's photos, newest first by when they were taken (else when they were
