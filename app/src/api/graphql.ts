@@ -23,7 +23,9 @@ type GraphQLResponse<T> = {
 // API unless given a `url`, which may be a function for one only known once the token has been fetched (SESLogin's).
 export function createGraphQLRequest(
   getAccessToken: (forceRefresh?: boolean) => Promise<string | null>,
-  url: string | (() => string) = apiConfig.graphqlUrl,
+  // Read per request, not here: long-lived clients are made before the stored environment is loaded, and would
+  // otherwise keep sending (say) a preprod token to prod.
+  url: string | (() => string) = () => apiConfig.graphqlUrl,
 ): GraphQLRequest {
   return async <T>(query: string, variables?: Record<string, unknown>) => {
     const send = async (forceRefresh: boolean) => {

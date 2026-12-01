@@ -5,6 +5,7 @@ import {
   refreshAsync,
   resolveDiscoveryAsync,
   revokeAsync,
+  TokenError,
   TokenResponse,
   type DiscoveryDocument,
 } from 'expo-auth-session';
@@ -142,6 +143,12 @@ async function clear() {
   // and so does a hike in Hike tracker.
   clearSharedPhotos();
   await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY), forgetPhotoWarnings(), forgetHike()]);
+}
+
+// The token endpoint refused the refresh token itself (unknown, used, expired or revoked), as
+// opposed to a network failure or server error that's worth retrying later.
+function isRejectedGrant(e: unknown): boolean {
+  return e instanceof TokenError && e.code === 'invalid_grant';
 }
 
 async function refreshTokens(tokens: TokenResponse): Promise<TokenResponse> {
@@ -372,10 +379,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (mockAuth || (!forceRefresh && !current.shouldRefresh())) return current.accessToken;
       // Share one refresh between concurrent callers so a rotated refresh token is only used once.
       refreshing.current ??= (async () => {
-        const refreshed = await refreshTokens(current);
+        let refreshed: TokenResponse;
+        try {
+          refreshed = await refreshTokens(current);
+        } catch (e) {
+          // The server has thrown the session away (revoked from another device, aged out, or
+          // killed by refresh-token reuse detection). Nothing will work until the person signs in
+          // again, so sign out here rather than leave every screen showing the error.
+          if (isRejectedGrant(e) && tokensRef.current === current) {
+            setTokens(null);
+            setUser(null);
+            setOnboarding([]);
+            setError('Your session has ended. Please sign in again.');
+            setStatus('signedOut');
+            await clear();
+          }
+          throw e;
+        }
         if (tokensRef.current === current && userRef.current) {
-          await persist(refreshed, userRef.current);
+          // The server has already rotated the refresh token, so hold the new one in memory before saving it: if the
+          // save fails, the old one must not be used again (that would end the session as a reused token).
           setTokens(refreshed);
+          await persist(refreshed, userRef.current).catch((e: unknown) => {
+            console.warn('Could not save refreshed tokens', e);
+          });
         }
         return refreshed;
       })().finally(() => {
@@ -383,7 +410,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return (await refreshing.current).accessToken;
     },
-    [setTokens],
+    [setTokens, setUser],
   );
 
   const refreshProfile = useCallback(async () => {

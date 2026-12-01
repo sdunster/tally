@@ -12,7 +12,10 @@ export async function setItem(key: string, value: string): Promise<void> {
     globalThis.localStorage?.setItem(key, value);
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  // Readable and writable while the phone is locked (after its first unlock since boot), so a token refreshed while
+  // the app runs in the background can be saved. Under the default (when unlocked) that write fails and the rotated
+  // refresh token is lost, and the server then treats the old one as reused and ends the session.
+  await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK });
 }
 
 export async function deleteItem(key: string): Promise<void> {
