@@ -22,6 +22,7 @@ This first version sets up the base:
 - **Map** (from More): a shared map of pins for each unit; see [Map](#map).
 - **Locate** (from More): share your location with your unit's members for 5 minutes to an hour; they see you on the Map. See [Locate](#locate).
 - **WiFi** (from More): the unit's WiFi networks, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
+- **Hike tracker** (from More): count laps of a track against distance and time targets, such as 4 km in 55 minutes, and see whether you're ahead or behind; kept on the phone only. See [Hike tracker](#hike-tracker).
 - **Units** (from More): a directory of every NSW SES unit, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; SESLogin only (see [Units](#units)).
 - **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Checklists, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
@@ -361,6 +362,23 @@ The networks hold passwords, so they are **never in this repo or the app bundle*
 
 With `EXPO_PUBLIC_MOCK_AUTH=1` the networks come from `src/mocks/wifi.ts` (invented).
 
+## Hike tracker
+
+Hike tracker counts laps of a track, such as a 400 m oval, against distance and time targets, for walking or running a set distance in a set time. It runs entirely on the phone: there's no unit and nothing is sent to the API. It opens from More and can't be put in the tab bar yet.
+
+- **Setup** (the sliders button at the top right): the lap length in metres, and any number of targets, each a distance in metres and an optional time, typed as minutes (`55`) or hours and minutes (`1:15`). The presets, which **Restore presets** brings back, are 400 m laps with targets of 2 km (no time), 4 km in 55:00 and 6 km in 1:15:00.
+- **Running:** **START** starts the clock, then **LAP** marks each lap as you pass the line. **Undo** takes the last lap off. **Finish hike** stops the clock, and **New hike** (or **Clear hike** in Setup) clears the laps. The screen stays on while a hike is running (`expo-keep-awake`).
+- **Each target** shows its laps done and needed and a bar on a shared distance scale. A timed target also shows:
+  - **Ahead / Behind / On pace** (within 5 s), in seconds. It's where you'd stand if you marked a lap right now, or at your last lap if that's worse, so it falls while a slow lap drags on. When behind, it says the lap time needed from here.
+  - When the next lap is due, the time a lap the target works out to, and the finish time at your average pace.
+  - A yellow circle on the bar where the target's pace would have you by now.
+  - Once reached, the time to spare or how far over.
+- **Reached targets fold down** to one line (a tick, the target and its result), so the ones still to go stay in view; tap one to open its details again.
+- **Laps:** every lap's time, running total and distance, newest first.
+- **Storage:** the setup and the hike (its start and each lap as a timestamp) are kept in the keychain (`tally.hike.config`, `tally.hike.run`), so closing the app or locking the phone loses nothing. Both are forgotten on logout.
+
+The code is in `src/hike/`: the rules (`logic.ts`, tested) and the stored state (`store.ts`).
+
 ## Units
 
 Units is a directory of every NSW SES unit, for looking up a unit that isn't yours: where it is and how to reach it. It is SESLogin only (`CONTACT_SYNC`; see [Instance features](#instance-features)): the list is NSW SES's, which Tally's own API doesn't have. It comes in the same sync feed as the contacts (see [Contacts and offline sync](#contacts-and-offline-sync)), so it works offline. Zones and State Headquarters are listed too.
@@ -508,7 +526,7 @@ src/app/                 Expo Router routes
                          Agendas (agendas, agendas-select, meeting, meeting-edit, meeting-minutes, topic, topic-edit, topic-task),
                          the Map (map, map-pin, map-select, map-layers), Locate (locate, locate-select),
                          WiFi (wifi, wifi-network), Contacts' member details (contact) and shared contacts (shared-contact),
-                         and Units (units, unit, unit-members)
+                         Hike tracker (hike, hike-setup) and Units (units, unit, unit-members)
   profile/               Profile modal (own stack): index (name, Units, Unit Settings, Passkeys, Signed-in Devices, logout), units (choose which units the app shows), passkeys and devices, unit-settings and unit-sop (SOP notes)
   oauth/callback.tsx     Catches the OAuth redirect if it arrives as a deep link (back to Passkeys after adding one)
 src/auth/                OAuth flow, token storage, the signed-in member
@@ -534,6 +552,7 @@ src/reservations/        Reservations: API operations, selected unit, overlap ru
 src/agendas/             Agendas: API operations, selected unit and its meetings, Upcoming/Past split and date text, topic links (links.ts) and their pickers (components/)
 src/calendar/            Calendar: API operations, selected unit and picked calendars, colours, day and month rules
 src/wifi/                WiFi: API operations, the downloaded networks and their local copy, QR codes and joining one
+src/hike/                Hike tracker: lap and target rules, the setup and hike kept on the phone
 src/units/               The units chosen in Profile, and the filter every feature's unit list goes through
 src/passkeys/            Passkeys in Profile: API operations and row text
 src/signins/             Signed-in devices in Profile: API operations and row text

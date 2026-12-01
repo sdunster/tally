@@ -13,6 +13,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 
 import { apiConfig } from '@/api/config';
 import { createGraphQLRequest } from '@/api/graphql';
+import { forgetHike } from '@/hike/store';
 import { createJoinApi } from '@/join/api';
 import type { OnboardingInstance } from '@/join/types';
 import { mockJoinApi } from '@/mocks/join';
@@ -137,9 +138,10 @@ async function persist(tokens: TokenResponse, user: User) {
 }
 
 async function clear() {
-  // The photo viewers' "don't ask me again" belongs to the member, so the next one is asked.
+  // The photo viewers' "don't ask me again" belongs to the member, so the next one is asked,
+  // and so does a hike in Hike tracker.
   clearSharedPhotos();
-  await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY), forgetPhotoWarnings()]);
+  await Promise.all([deleteItem(TOKENS_KEY), deleteItem(USER_KEY), forgetPhotoWarnings(), forgetHike()]);
 }
 
 async function refreshTokens(tokens: TokenResponse): Promise<TokenResponse> {

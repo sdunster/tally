@@ -136,6 +136,8 @@ export const apps: MiniApp[] = [
     // Its unit list comes from the same sync as the member directory.
     feature: 'CONTACT_SYNC',
   },
+  // On the phone only: no unit, no API. Opens from More only, like Checklists.
+  { id: 'hike', name: 'Hike tracker', icon: 'walk', color: '#2B8A3E', screen: 'hike' },
   { id: 'availability', name: 'Availability', icon: 'time', color: '#15AABF' },
   { id: 'settings', name: 'Settings', icon: 'settings', color: '#495057', href: '/profile' },
 ];

@@ -160,6 +160,11 @@ export default function AppsLayout() {
       />
       <Stack.Screen name="wifi" options={{ title: 'WiFi' }} />
       <Stack.Screen name="wifi-network" options={{ headerLargeTitle: false, title: 'WiFi' }} />
+      <Stack.Screen name="hike" options={{ headerLargeTitle: false, title: 'Hike tracker' }} />
+      <Stack.Screen
+        name="hike-setup"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Lap and targets' }}
+      />
       <Stack.Screen name="units" options={{ title: 'Units' }} />
       <Stack.Screen name="unit" options={{ headerLargeTitle: false, title: 'Unit' }} />
       <Stack.Screen name="unit-members" options={{ headerLargeTitle: false, title: 'Members' }} />
