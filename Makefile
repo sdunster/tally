@@ -23,13 +23,19 @@ export TURNSTILE_DISABLED ?= 1
 # Vite serves in about a second, but `cargo run` has to compile the API first, so
 # starting both at once means the browser can reach the web app minutes before
 # :8000 answers — every GraphQL call in that window fails. Build the API up front,
-# then hold vite until it is actually listening.
-dev:
+# then hold vite until it is actually listening. Relay's compiler watches web/src,
+# so a changed query is recompiled while vite runs.
+#
+# $(1) is the server binary to run; $(2) is a shell prelude, used by dev-local to
+# export local/local.env first.
+define run_dev
 	@set -e; \
+	$(2) \
 	trap 'kill 0' INT TERM EXIT; \
+	(cd web && npm run relay -- --watch) & \
 	echo "==> Building API (first build may take a few minutes)..."; \
-	(cd api && cargo build --bin poem); \
-	(cd api && RUST_LOG=info exec cargo run --bin poem -- --enable-mutations) & \
+	(cd api && cargo build --bin $(1)); \
+	(cd api && RUST_LOG=info exec cargo run --bin $(1) -- --enable-mutations) & \
 	api_pid=$$!; \
 	printf '==> Waiting for API on :8000'; \
 	ready=; \
@@ -47,6 +53,71 @@ dev:
 	fi; \
 	echo " ready"; \
 	(cd web && VITE_TURNSTILE_DISABLED=1 npm run dev)
+endef
+
+dev:
+	$(call run_dev,poem,)
+
+# ── AWS-free local stack ──────────────────────────────────────────────────────
+# As in seslogin and toolbox: the `poem-local` binary (DynamoDB, with SES and S3
+# mocked) against DynamoDB Local, run by Java or Docker depending on what the machine
+# has, with a database of its own (tally_local). Needs no AWS credentials and
+# touches no AWS account. Sign-in codes and invites land in local/mail-out/ (and the
+# API's log) instead of anyone's inbox. See local/README.md.
+#
+#   make local-fetch     once: download DynamoDB Local (checksum-verified)
+#   make dev-local       DynamoDB Local + tables + API + web
+#   make local-seed      NSW SES, a unit, and EMAIL (default dev@example.com) as its Admin
+#   make local-down      stop DynamoDB Local (its data stays, in local/.dynamodb-data)
+
+# Exported vars beat api/.env — dotenvy never overrides an already-set variable.
+LOCAL_ENV = set -a; . ./local/local.env; set +a;
+# Runs DynamoDB Local via Java or Docker, whichever this machine has. Force one
+# with LOCAL_DDB=java / LOCAL_DDB=docker.
+LOCAL_DDB_SH = ./local/dynamodb.sh
+
+dev-local: local-up local-tables
+	$(call run_dev,poem-local,$(LOCAL_ENV))
+
+local-up:
+	@$(LOCAL_DDB_SH) start
+
+local-down:
+	@$(LOCAL_DDB_SH) stop
+
+local-status:
+	@$(LOCAL_DDB_SH) status
+
+# Download Amazon's DynamoDB Local into local/, for the Java route without the
+# `dynamodb-local` brew cask. Checksum-verified against Amazon's published sum.
+local-fetch:
+	@$(LOCAL_DDB_SH) fetch
+
+# Also discards the stored data — every local table and row goes with it.
+local-reset:
+	@$(LOCAL_DDB_SH) reset
+
+local-tables:
+	@$(LOCAL_ENV) cd api && cargo run --quiet --bin local-tables
+
+# Fails if the local database is missing any table this codebase expects.
+local-tables-check:
+	@$(LOCAL_ENV) cd api && cargo run --quiet --bin local-tables -- --check
+
+# Something to sign in to: the NSW SES instance and one unit, with EMAIL as its
+# Admin. Rerunning adds another unit.
+EMAIL ?= dev@example.com
+NAME ?= Local Developer
+local-seed:
+	@set -e; $(LOCAL_ENV) cd api; \
+	cargo run --quiet --bin cli -- seed-nsw-ses; \
+	unit=$$(cargo run --quiet --bin cli -- create-location nsw-ses "Local Test Unit"); \
+	cargo run --quiet --bin cli -- add-member "$(EMAIL)" "$$unit" "$(NAME)"; \
+	echo "==> $(EMAIL) is an Admin of Local Test Unit ($$unit)"
+
+# The operator CLI against the local database.
+local-cli:
+	@$(LOCAL_ENV) cd api && cargo run --quiet --bin cli -- $(ARGS)
 
 # Run the operator CLI against the same database. Everything after ARGS= is passed
 # straight through:
@@ -72,6 +143,7 @@ check:
 	@echo "Running web checks..."
 	@cd web && npx prettier --check .
 	@cd web && npm run lint
+	@cd web && npm test
 	@cd web && npm run build
 	@echo "Running app checks..."
 	@cd app && npm run format:check
@@ -86,4 +158,4 @@ format:
 	@cd app && npx prettier --write .
 	@cd infra && terraform fmt -recursive
 
-.PHONY: dev cli seed-demo check format
+.PHONY: dev cli seed-demo check format dev-local local-up local-down local-status local-fetch local-reset local-tables local-tables-check local-seed local-cli

@@ -17,6 +17,12 @@
 //! [`crate::tally_sign_in`], and never at the consent screen. Its grants name a
 //! member, so its tokens are [`crate::auth::AuthInfo::Member`].
 //!
+//! A static client may also list redirect paths on this environment's own web app
+//! ([`StaticClient::web_redirect_paths`]), resolved against
+//! [`crate::base_url::web_base_url`] when the client is resolved. That is how the web
+//! app signs in as a member on each environment (prod, preprod, `localhost:5173`)
+//! without any of them accepting another's redirect.
+//!
 //! A static client may also list Expo Go development redirects
 //! ([`StaticClient::dev_expo_redirect_paths`]). Only a user flagged as a developer
 //! (`User.is_dev`) may approve one; see [`is_dev_expo_redirect`].
@@ -25,7 +31,7 @@
 //! (`<payload>.<sig>`), so the two can't collide and registration can't mint a
 //! static id. [`resolve_client`] is the one lookup every caller uses.
 
-use crate::base_url::{GRAPHQL_RESOURCE_PATH, MCP_RESOURCE_PATH};
+use crate::base_url::{GRAPHQL_RESOURCE_PATH, MCP_RESOURCE_PATH, web_base_url};
 use crate::oauth;
 
 /// A first-party OAuth client, defined in code. See the module docs.
@@ -36,6 +42,9 @@ pub struct StaticClient {
     pub client_name: &'static str,
     /// Matched exactly. May use a custom scheme.
     pub redirect_uris: &'static [&'static str],
+    /// Paths on this environment's web app ([`web_base_url`]) that are also redirect
+    /// URIs, matched exactly once resolved. See the module docs.
+    pub web_redirect_paths: &'static [&'static str],
     /// Paths of the `exp://<private IP>:<port><path>` redirects Expo Go uses while
     /// developing the app. Only a developer account may approve one; see
     /// [`is_dev_expo_redirect`].
@@ -48,15 +57,31 @@ pub struct StaticClient {
     pub member_sign_in: bool,
 }
 
+/// Path of the web app's OAuth callback (`web/src/auth/SignInCallback.tsx`).
+pub const WEB_CALLBACK_PATH: &str = "/app/callback";
+
 /// Tally's own OAuth clients.
-pub const STATIC_CLIENTS: &[StaticClient] = &[StaticClient {
-    client_id: "tally",
-    client_name: "Tally",
-    redirect_uris: &["tally://oauth/callback"],
-    dev_expo_redirect_paths: &["/--/oauth/callback"],
-    resources: &[GRAPHQL_RESOURCE_PATH],
-    member_sign_in: true,
-}];
+pub const STATIC_CLIENTS: &[StaticClient] = &[
+    StaticClient {
+        client_id: "tally",
+        client_name: "Tally",
+        redirect_uris: &["tally://oauth/callback"],
+        web_redirect_paths: &[],
+        dev_expo_redirect_paths: &["/--/oauth/callback"],
+        resources: &[GRAPHQL_RESOURCE_PATH],
+        member_sign_in: true,
+    },
+    // The member area of the web app (`web/src/app/`), a public client using PKCE.
+    StaticClient {
+        client_id: "tally-web",
+        client_name: "Tally on the web",
+        redirect_uris: &[],
+        web_redirect_paths: &[WEB_CALLBACK_PATH],
+        dev_expo_redirect_paths: &[],
+        resources: &[GRAPHQL_RESOURCE_PATH],
+        member_sign_in: true,
+    },
+];
 
 /// The only resource a dynamically registered client may be granted.
 pub const DYNAMIC_CLIENT_RESOURCES: &[&str] = &[MCP_RESOURCE_PATH];
@@ -175,10 +200,20 @@ pub fn static_client(client_id: &str) -> Option<&'static StaticClient> {
 /// unknown or tampered id.
 pub fn resolve_client(key: &[u8], client_id: &str) -> Option<Client> {
     if let Some(c) = static_client(client_id) {
+        let web_base = web_base_url();
+        let web_redirects = c
+            .web_redirect_paths
+            .iter()
+            .map(|path| format!("{web_base}{path}"));
         return Some(Client {
             kind: ClientKind::Static,
             client_name: c.client_name.to_string(),
-            redirect_uris: c.redirect_uris.iter().map(|u| u.to_string()).collect(),
+            redirect_uris: c
+                .redirect_uris
+                .iter()
+                .map(|u| u.to_string())
+                .chain(web_redirects)
+                .collect(),
             dev_expo_redirect_paths: c.dev_expo_redirect_paths,
             resources: c.resources,
             member_sign_in: c.member_sign_in,
@@ -223,7 +258,14 @@ mod tests {
                 c.client_id
             );
             assert!(ids.insert(c.client_id), "duplicate id {}", c.client_id);
-            assert!(!c.redirect_uris.is_empty(), "{}", c.client_id);
+            assert!(
+                !c.redirect_uris.is_empty() || !c.web_redirect_paths.is_empty(),
+                "{}",
+                c.client_id
+            );
+            for path in c.web_redirect_paths {
+                assert!(path.starts_with('/'), "{path}");
+            }
             for uri in c.redirect_uris {
                 let parsed = url::Url::parse(uri).expect("redirect URI parses");
                 assert!(parsed.fragment().is_none(), "{uri}");
@@ -248,6 +290,30 @@ mod tests {
         assert_eq!(client.client_name, "Tally");
         assert_eq!(client.redirect_uris, vec!["tally://oauth/callback"]);
         assert_eq!(client.resources, &["/graphql"]);
+    }
+
+    #[test]
+    fn tally_web_redirects_to_this_environments_web_app_only() {
+        let client = resolve_client(&KEY, "tally-web").expect("tally-web is listed");
+        assert_eq!(client.kind, ClientKind::Static);
+        assert!(client.member_sign_in);
+        assert_eq!(client.resources, &["/graphql"]);
+        // Read back rather than rebuilt from `web_base_url()`: base_url's tests set
+        // WEB_BASE_URL while others run, so a second read could differ.
+        assert_eq!(client.redirect_uris.len(), 1);
+        let own = client.redirect_uris[0].clone();
+        assert!(own.ends_with(WEB_CALLBACK_PATH), "{own}");
+        assert!(own.starts_with("http"), "{own}");
+        assert!(client.allows_redirect_uri(&own));
+        for uri in [
+            "https://evil.example/app/callback",
+            "tally://oauth/callback",
+            &format!("{own}/"),
+            &format!("{own}?x=1"),
+        ] {
+            assert!(!client.allows_redirect_uri(uri), "{uri}");
+        }
+        assert!(!client.allows_dev_redirect_uri("exp://192.168.1.20:8081/--/oauth/callback"));
     }
 
     #[test]

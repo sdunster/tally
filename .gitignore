@@ -1,1 +1,8 @@
 .DS_Store
+# DynamoDB Local and the local stack's mocks (see local/README.md)
+local/.dynamodb-data/
+local/.dynamodb.pid
+local/.dynamodb.log
+local/dynamodb-local/
+local/mail-out/
+local/storage/

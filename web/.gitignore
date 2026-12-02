@@ -1,3 +1,7 @@
 node_modules
 dist
 *.local
+
+# Relay codegen output, as in toolbox: `npm run relay` runs before dev, build,
+# typecheck and test (see package.json), so it is never committed.
+src/**/__generated__/
