@@ -227,7 +227,8 @@ impl<A: App + HasDb + Send + Sync + 'static> Equipment<A> {
             .ok_or_else(|| anyhow!("Location with ID {} missing", self.rec.location_id))
     }
 
-    /// Bumped by every edit (not by log entries); pass it back to `updateEquipment`.
+    /// Bumped by every change, status changes and checks included; pass it back to
+    /// `updateEquipment`.
     async fn version(&self) -> i32 {
         self.rec.version as i32
     }

@@ -178,6 +178,16 @@ locals {
       attrs = { id = "S", equipment_id = "S" }
       gsis  = [{ name = "equipment_id-index", hash = "equipment_id" }]
     }
+    # The change history; see SCHEMA.md. Kept forever.
+    audit_event = {
+      hash  = "id"
+      attrs = { id = "S", location_id = "S", entity_id = "S", actor_id = "S", sk = "S" }
+      gsis = [
+        { name = "location_id-sk-index", hash = "location_id", range = "sk" },
+        { name = "entity_id-sk-index", hash = "entity_id", range = "sk" },
+        { name = "actor_id-sk-index", hash = "actor_id", range = "sk" },
+      ]
+    }
     equipment_reservation = {
       hash  = "id"
       attrs = { id = "S", location_id = "S", end_time = "N" }

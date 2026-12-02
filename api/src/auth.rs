@@ -44,6 +44,8 @@ pub enum AuthInfo {
         is_super: bool,
         memberships: Vec<Membership>,
         grant_id: String,
+        /// The OAuth client the grant was made to, e.g. `tally-app` or `tally-web`.
+        client_id: String,
     },
 }
 
@@ -89,6 +91,7 @@ pub(crate) async fn load_auth_info<A: App + HasDb>(
     app: &A,
     user_id: &str,
     grant_id: String,
+    client_id: String,
 ) -> Result<AuthInfo, AuthError> {
     let user = app
         .db()
@@ -118,6 +121,7 @@ pub(crate) async fn load_auth_info<A: App + HasDb>(
         is_super: user.is_super,
         memberships,
         grant_id,
+        client_id,
     })
 }
 
@@ -147,7 +151,7 @@ pub async fn resolve_dev_auth<A: App + HasDb>(
     } else {
         id_or_email.clone()
     };
-    load_auth_info(app, &user_id, "dev".to_string()).await
+    load_auth_info(app, &user_id, "dev".to_string(), "dev".to_string()).await
 }
 
 /// What kind of caller made a request, used as a telemetry/logging dimension.

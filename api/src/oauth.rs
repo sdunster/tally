@@ -236,7 +236,13 @@ pub(crate) async fn grant_auth_info<A: App + HasDb>(
     app: &A,
     grant: &db::OAuthGrant,
 ) -> Result<AuthInfo, AuthError> {
-    crate::auth::load_auth_info(app, &grant.user_id, grant.id.clone()).await
+    crate::auth::load_auth_info(
+        app,
+        &grant.user_id,
+        grant.id.clone(),
+        grant.client_id.clone(),
+    )
+    .await
 }
 
 /// A dynamically-registered OAuth client, as encoded into its `client_id`. Nothing

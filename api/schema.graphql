@@ -434,7 +434,8 @@ type Equipment {
 	locationId: ID!
 	location: Location!
 	"""
-	Bumped by every edit (not by log entries); pass it back to `updateEquipment`.
+	Bumped by every change, status changes and checks included; pass it back to
+	`updateEquipment`.
 	"""
 	version: Int!
 	createdAt: Int!

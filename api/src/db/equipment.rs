@@ -1,4 +1,5 @@
-//! Equipment and its status log.
+//! Equipment and its status log. The log is read from the change history
+//! ([`AuditStore`]): each entry is the event that recorded a status change or a check.
 
 use super::*;
 
@@ -28,7 +29,7 @@ pub struct Equipment {
     pub note_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
-    /// Bumped by every [`EquipmentUpdateShape`] write, not by log entries.
+    /// Bumped by every change, log entries included.
     pub version: u64,
     pub deleted: Option<u64>,
     pub created_at: u64,
@@ -185,8 +186,7 @@ pub trait EquipmentStore: Sync {
         entry: NewEquipmentLogEntry<'_>,
     ) -> impl Future<Output = Result<(Equipment, EquipmentLogEntry)>> + Send;
 
-    /// A piece of equipment's log, in no particular order. Kept when the equipment is
-    /// deleted.
+    /// A piece of equipment's log, oldest first. Kept when the equipment is deleted.
     fn list_equipment_log(
         &self,
         equipment_id: &str,

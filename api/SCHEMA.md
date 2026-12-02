@@ -2,7 +2,7 @@
 
 DynamoDB, one table per entity, named `{DB_PREFIX}_{name}`. `src/bin/local-tables.rs` is the list of tables and indexes. Optional attributes are omitted rather than stored as Null.
 
-Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_log`, `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, Tally's original backend, so data could be copied across. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
+Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_log` (retired: see below), `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, Tally's original backend, so data could be copied across. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
 
 Since then, tasks, equipment reservations, on-call roles and agenda items can also name the location's own shared contacts and free-text names ("parties"; see `src/parties.rs`), beside the members they always held by person ID:
 
@@ -77,6 +77,27 @@ A join code, shown by a unit's Admin as a QR code. Anyone with a person in the u
 Someone's request to join a location, until an Admin approves or declines it, or they cancel. `user_id` and `instance_id` are copied from the person, as in `location_member`.
 
 `location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `created_at`.
+
+## Change history
+
+### `audit_event`
+
+Every change to a location's data, one row per change of one record, written in the same transaction as the change itself (`src/dynamodb/audit.rs`). It backs the unit's audit log, each record's history and equipment's status log. Kept forever; nothing edits or deletes a row.
+
+A write that is recorded reads the row first, checks its preconditions against it, and makes the change conditional on the version it read (`v`, which every recorded write bumps, adding it to rows that predate it), so the diff is exact and nothing changes without an event. A write that records nothing must be listed, with a reason, in `NOT_RECORDED` in that file; a test fails otherwise. Sign-in, passkeys, push devices, notifications, live position sharing, checklist runs (their own record), joining and operator configuration are not recorded.
+
+`id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `entity_id` (GSI `entity_id-sk-index`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
+
+- `action`: `created`, `updated`, `deleted` (a soft delete sets `deleted`; a hard delete has no row after), `restored`, or one a record type names: equipment's `status_changed` and `checked`.
+- `changes`: JSON, `[{"f": field, "b": before, "a": after}]`, one per attribute that differs, `b`/`a` absent when the attribute was. A creation lists every attribute it was created with. Bookkeeping (`id`, `v`, `location_id`, timestamps, `created_by`, `updated_by`, `deleted`) and each type's derived attributes are left out; secrets show as `"[redacted]"`. Absent when nothing but the action changed (a check).
+- `comment`: why, in the member's words, where the change asks for one (an equipment status change).
+- `actor_user_id`: the signed-in user; with no `actor_id`, a user acting where they have no person (a super user). Neither means the system: an operator command or a job.
+- `via`: how they were connected: `tally-app`, `tally-web`, `mcp` (any connected app) or `dev`.
+- `ip`: kept for investigations, never returned by the API.
+
+### `equipment_log` (retired)
+
+Equipment's status changes and checks, before they were events. `cli import-equipment-log` copies its rows into `audit_event` (as `created`, `status_changed` and `checked` events with the same IDs), after which nothing reads or writes it; it will be dropped.
 
 ## Checklists
 

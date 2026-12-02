@@ -13,6 +13,7 @@ use thiserror::Error;
 
 mod agendas;
 mod assets;
+mod audit;
 mod auth;
 mod calendar;
 mod checklists;
@@ -34,6 +35,7 @@ mod users;
 
 pub use agendas::*;
 pub use assets::*;
+pub use audit::*;
 pub use auth::*;
 pub use calendar::*;
 pub use checklists::*;
@@ -186,6 +188,7 @@ pub trait Handler:
     + NotificationStore
     + PushDeviceStore
     + AssetStore
+    + AuditStore
 {
 }
 
@@ -210,5 +213,6 @@ impl<T> Handler for T where
         + NotificationStore
         + PushDeviceStore
         + AssetStore
+        + AuditStore
 {
 }

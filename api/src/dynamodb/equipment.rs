@@ -1,50 +1,76 @@
 //! [`db::EquipmentStore`] on DynamoDB.
 
+use super::audit::{Audited, Planned};
 use super::*;
+use crate::db::AuditStore;
 
-/// The item for a new equipment log entry. An absent `from_status`, `created_by` or
-/// empty comment is omitted rather than stored as Null.
-fn equipment_log_item(entry: &db::EquipmentLogEntry) -> HashMap<String, AttributeValue> {
-    let mut item = HashMap::from([
-        ("id".to_string(), AttributeValue::S(entry.id.clone())),
-        (
-            "equipment_id".to_string(),
-            AttributeValue::S(entry.equipment_id.clone()),
-        ),
-        (
-            "location_id".to_string(),
-            AttributeValue::S(entry.location_id.clone()),
-        ),
-        (
-            "kind".to_string(),
-            AttributeValue::S(entry.kind.as_str().to_string()),
-        ),
-        (
-            "status".to_string(),
-            AttributeValue::S(entry.status.clone()),
-        ),
-        (
-            "created_at".to_string(),
-            AttributeValue::N(entry.created_at.to_string()),
-        ),
-        (
-            "created_us".to_string(),
-            AttributeValue::N(entry.created_us.to_string()),
-        ),
-    ]);
-    if let Some(from) = &entry.from_status {
-        item.insert("from_status".to_string(), AttributeValue::S(from.clone()));
+/// Equipment in the change history. Its status log is read back from these events:
+/// `created` and `status_changed` (with the comment saying why), and `checked`.
+const EQUIPMENT: Audited = Audited {
+    entity_type: "equipment",
+    table: "equipment",
+    label: &["name"],
+    // Follow from the status change or check the event already is.
+    skip: &["status_changed_at", "last_checked_at"],
+    redact: &[],
+    action: Some(equipment_action),
+};
+
+fn equipment_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
+    let (before, after) = (before?, after?);
+    let field = |i: &Item, f: &str| i.0.get(f).cloned();
+    if field(before, "status") != field(after, "status") {
+        Some("status_changed")
+    } else if field(before, "last_checked_at") != field(after, "last_checked_at") {
+        Some("checked")
+    } else {
+        None
     }
-    if !entry.comment.is_empty() {
-        item.insert(
-            "comment".to_string(),
-            AttributeValue::S(entry.comment.clone()),
-        );
-    }
-    if let Some(by) = &entry.created_by {
-        item.insert("created_by".to_string(), AttributeValue::S(by.clone()));
-    }
-    item
+}
+
+fn version(item: &Item) -> u64 {
+    item.i64_field("v").ok().flatten().unwrap_or(1) as u64
+}
+
+/// An event as a line of the equipment's status log, if it is one. `status` is the
+/// status it was in just before (a check names none of its own); `from` overrides the
+/// status a change came from.
+fn log_entry(
+    event: &db::AuditEvent,
+    status: &str,
+    from: Option<&str>,
+) -> Option<db::EquipmentLogEntry> {
+    let value =
+        |v: &Option<serde_json::Value>| v.as_ref().and_then(|v| v.as_str()).map(str::to_string);
+    let (kind, from_status, to) = match event.action.as_str() {
+        "created" => (
+            db::EquipmentLogKind::StatusChange,
+            None,
+            value(&event.change("status")?.after)?,
+        ),
+        "status_changed" => {
+            let change = event.change("status")?;
+            (
+                db::EquipmentLogKind::StatusChange,
+                from.map(str::to_string).or_else(|| value(&change.before)),
+                value(&change.after)?,
+            )
+        }
+        "checked" => (db::EquipmentLogKind::Check, None, status.to_string()),
+        _ => return None,
+    };
+    Some(db::EquipmentLogEntry {
+        id: event.id.clone(),
+        equipment_id: event.entity_id.clone(),
+        location_id: event.location_id.clone().unwrap_or_default(),
+        kind,
+        from_status,
+        status: to,
+        comment: event.comment.clone().unwrap_or_default(),
+        created_by: event.actor_person_id.clone(),
+        created_at: event.at_us / 1_000_000,
+        created_us: event.at_us,
+    })
 }
 
 impl TryInto<db::Equipment> for Item {
@@ -148,54 +174,29 @@ impl db::EquipmentStore for Handler {
         &self,
         equipment: db::NewEquipment<'_>,
     ) -> db::Result<(db::Equipment, db::EquipmentLogEntry)> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now_us = crate::clock::now_us();
-        let now = now_us / 1_000_000;
-        let row = db::Equipment {
-            id: equipment.id.to_string(),
-            location_id: equipment.location_id.to_string(),
-            equipment_type: equipment.equipment_type.to_string(),
-            name: equipment.name.to_string(),
-            description: equipment.description.to_string(),
-            status: equipment.status.to_string(),
-            status_changed_at: now,
-            last_checked_at: None,
-            photo_asset_ids: equipment.photo_asset_ids.to_vec(),
-            note_ids: equipment.note_ids.to_vec(),
-            created_by: equipment.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        };
-        let entry = db::EquipmentLogEntry {
-            id: new_id(),
-            equipment_id: row.id.clone(),
-            location_id: row.location_id.clone(),
-            kind: db::EquipmentLogKind::StatusChange,
-            from_status: None,
-            status: row.status.clone(),
-            comment: equipment.comment.to_string(),
-            created_by: row.created_by.clone(),
-            created_at: now,
-            created_us: now_us,
-        };
+        let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
         let mut item = HashMap::from([
-            ("id".to_string(), AttributeValue::S(row.id.clone())),
+            (
+                "id".to_string(),
+                AttributeValue::S(equipment.id.to_string()),
+            ),
             (
                 "location_id".to_string(),
-                AttributeValue::S(row.location_id.clone()),
+                AttributeValue::S(equipment.location_id.to_string()),
             ),
             (
                 "equipment_type".to_string(),
-                AttributeValue::S(row.equipment_type.clone()),
+                AttributeValue::S(equipment.equipment_type.to_string()),
             ),
-            ("name".to_string(), AttributeValue::S(row.name.clone())),
-            ("status".to_string(), AttributeValue::S(row.status.clone())),
+            (
+                "name".to_string(),
+                AttributeValue::S(equipment.name.to_string()),
+            ),
+            (
+                "status".to_string(),
+                AttributeValue::S(equipment.status.to_string()),
+            ),
             (
                 "status_changed_at".to_string(),
                 AttributeValue::N(now.to_string()),
@@ -204,42 +205,36 @@ impl db::EquipmentStore for Handler {
             ("created_at".to_string(), AttributeValue::N(now.to_string())),
             ("updated_at".to_string(), AttributeValue::N(now.to_string())),
         ]);
-        if !row.description.is_empty() {
+        if !equipment.description.is_empty() {
             item.insert(
                 "description".to_string(),
-                AttributeValue::S(row.description.clone()),
+                AttributeValue::S(equipment.description.to_string()),
             );
         }
-        if let Some(photos) = string_list_value(&row.photo_asset_ids) {
+        if let Some(photos) = string_list_value(equipment.photo_asset_ids) {
             item.insert("photo_asset_ids".to_string(), photos);
         }
-        if let Some(notes) = string_list_value(&row.note_ids) {
+        if let Some(notes) = string_list_value(equipment.note_ids) {
             item.insert("note_ids".to_string(), notes);
         }
-        if let Some(by) = &row.created_by {
-            item.insert("created_by".to_string(), AttributeValue::S(by.clone()));
+        if let Some(by) = equipment.created_by {
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let put = |table: &str, item: HashMap<String, AttributeValue>| {
-            aws_sdk_dynamodb::types::Put::builder()
-                .table_name(self.table_name(table))
-                .set_item(Some(item))
-                .condition_expression("attribute_not_exists(id)")
-                .build()
-                .map(|p| TransactWriteItem::builder().put(p).build())
-                .map_err(|e| Error::Infrastructure(e.to_string()))
-        };
-        let resp = self
-            .client
-            .transact_write_items()
-            .transact_items(put("equipment", item)?)
-            .transact_items(put("equipment_log", equipment_log_item(&entry))?)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
+        let row: db::Equipment = hydrate_item(item.clone())?;
+        let event = self
+            .audited_put(
+                &EQUIPMENT,
+                "create_equipment",
+                item,
+                Some(equipment.comment),
+                equipment.created_by,
+                Vec::new(),
+            )
             .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        for capacity in resp.consumed_capacity() {
-            record_capacity("create_equipment", Some(capacity), CapKind::Write);
-        }
+            .map_err(|e| {
+                e.into_db(|_| db::Error::Conflict(format!("Equipment {} exists", equipment.id)))
+            })?;
+        let entry = log_entry(&event, &row.status, None).expect("a creation is a log entry");
         Ok((row, entry))
     }
 
@@ -248,194 +243,368 @@ impl db::EquipmentStore for Handler {
         id: &str,
         change: db::EquipmentUpdateShape<'_>,
     ) -> db::Result<db::Equipment> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now = crate::clock::now_sec();
-        let mut update = UpdateExpr::default();
-        update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
-            db::EquipmentUpdateShape::Fields {
-                equipment_type,
-                name,
-                description,
-                photo_asset_ids,
-                note_ids,
-                by,
-                expected_version,
-            } => {
-                update.set(
-                    "equipment_type",
-                    AttributeValue::S(equipment_type.to_string()),
-                );
-                update.set("name", AttributeValue::S(name.to_string()));
-                update.set_or_remove(
-                    "description",
-                    (!description.is_empty()).then(|| AttributeValue::S(description.to_string())),
-                );
-                update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
-                update.set_or_remove("note_ids", string_list_value(note_ids));
+        let missing = || format!("Equipment {id} not found, or changed");
+        let (after, _) = self
+            .audited_update(&EQUIPMENT, "update_equipment", id, missing, |before| {
+                if before.has_field("deleted") {
+                    return Err(db::Error::NotFound(missing()));
+                }
+                let now = crate::clock::now_sec();
+                let mut update = UpdateExpr::default();
+                update.set("updated_at", AttributeValue::N(now.to_string()));
+                let by = match change {
+                    db::EquipmentUpdateShape::Fields {
+                        equipment_type,
+                        name,
+                        description,
+                        photo_asset_ids,
+                        note_ids,
+                        by,
+                        expected_version,
+                    } => {
+                        if version(before) != expected_version {
+                            return Err(db::Error::NotFound(missing()));
+                        }
+                        update.set(
+                            "equipment_type",
+                            AttributeValue::S(equipment_type.to_string()),
+                        );
+                        update.set("name", AttributeValue::S(name.to_string()));
+                        update.set_or_remove(
+                            "description",
+                            (!description.is_empty())
+                                .then(|| AttributeValue::S(description.to_string())),
+                        );
+                        update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
+                        update.set_or_remove("note_ids", string_list_value(note_ids));
+                        by
+                    }
+                    db::EquipmentUpdateShape::Delete { by } => {
+                        update.set("deleted", AttributeValue::N(now.to_string()));
+                        by
+                    }
+                };
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
-            }
-            db::EquipmentUpdateShape::Delete { by } => {
-                update.set("deleted", AttributeValue::N(now.to_string()));
-                update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
-            }
-        };
-
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("equipment"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Equipment {id} not found, or changed")))?;
-        record_capacity("update_equipment", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+                Ok(Planned {
+                    by: by.map(str::to_string),
+                    ..Planned::new(update)
+                })
+            })
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn add_equipment_log_entry(
         &self,
         entry: db::NewEquipmentLogEntry<'_>,
     ) -> db::Result<(db::Equipment, db::EquipmentLogEntry)> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now_us = crate::clock::now_us();
-        let now = now_us / 1_000_000;
-        let (kind, from_status, status) = match entry.change {
-            db::EquipmentLogChange::Status { from, to } => {
-                (db::EquipmentLogKind::StatusChange, Some(from), to)
-            }
-            db::EquipmentLogChange::Check { status } => (db::EquipmentLogKind::Check, None, status),
-        };
-        let row = db::EquipmentLogEntry {
-            id: new_id(),
-            equipment_id: entry.equipment_id.to_string(),
-            location_id: entry.location_id.to_string(),
-            kind,
-            from_status: from_status.map(str::to_string),
-            status: status.to_string(),
-            comment: entry.comment.to_string(),
-            created_by: entry.by.map(str::to_string),
-            created_at: now,
-            created_us: now_us,
-        };
-
-        // The equipment must still be live and in the status the entry starts from. A
-        // log entry is not an edit, so it leaves `v` and `updated_at` alone.
-        let mut update = UpdateExpr::default();
+        let id = entry.equipment_id;
+        let missing = || format!("Equipment {id} not found, or changed");
         let expected = match entry.change {
-            db::EquipmentLogChange::Status { from, to } => {
-                update.set("status", AttributeValue::S(to.to_string()));
-                update.set("status_changed_at", AttributeValue::N(now.to_string()));
-                from
-            }
-            db::EquipmentLogChange::Check { status } => {
-                update.set("last_checked_at", AttributeValue::N(now.to_string()));
-                status
-            }
+            db::EquipmentLogChange::Status { from, .. } => from,
+            db::EquipmentLogChange::Check { status } => status,
         };
-        update
-            .names
-            .insert("#cur_status".to_string(), "status".to_string());
-        update.values.insert(
-            ":expected_status".to_string(),
-            AttributeValue::S(expected.to_string()),
-        );
-        let equipment_update = aws_sdk_dynamodb::types::Update::builder()
-            .table_name(self.table_name("equipment"))
-            .key("id", AttributeValue::S(entry.equipment_id.to_string()))
-            .update_expression(update.expression(""))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .condition_expression(
-                "attribute_exists(id) AND attribute_not_exists(deleted) \
-                 AND #cur_status = :expected_status",
+        // The equipment must still be live and in the status the entry starts from. A
+        // check is a change too: it bumps the version, so the history and offline copies
+        // see it.
+        let (after, event) = self
+            .audited_update(
+                &EQUIPMENT,
+                "add_equipment_log_entry",
+                id,
+                missing,
+                |before| {
+                    if before.has_field("deleted")
+                        || before.string_field("status").ok().flatten().as_deref() != Some(expected)
+                    {
+                        return Err(db::Error::NotFound(missing()));
+                    }
+                    let now = crate::clock::now_sec();
+                    let mut update = UpdateExpr::default();
+                    match entry.change {
+                        db::EquipmentLogChange::Status { to, .. } => {
+                            update.set("status", AttributeValue::S(to.to_string()));
+                            update.set("status_changed_at", AttributeValue::N(now.to_string()));
+                        }
+                        db::EquipmentLogChange::Check { .. } => {
+                            update.set("last_checked_at", AttributeValue::N(now.to_string()));
+                        }
+                    }
+                    Ok(Planned {
+                        comment: Some(entry.comment.to_string()),
+                        by: entry.by.map(str::to_string),
+                        ..Planned::new(update)
+                    })
+                },
             )
-            .build()
-            .map_err(|e| Error::Infrastructure(e.to_string()))?;
-        let log_put = aws_sdk_dynamodb::types::Put::builder()
-            .table_name(self.table_name("equipment_log"))
-            .set_item(Some(equipment_log_item(&row)))
-            .condition_expression("attribute_not_exists(id)")
-            .build()
-            .map_err(|e| Error::Infrastructure(e.to_string()))?;
-        let resp = self
-            .client
-            .transact_write_items()
-            .transact_items(
-                TransactWriteItem::builder()
-                    .update(equipment_update)
-                    .build(),
-            )
-            .transact_items(TransactWriteItem::builder().put(log_put).build())
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| {
-                map_transact_err(
-                    e,
-                    format!("Equipment {} not found, or changed", entry.equipment_id),
-                )
-            })?;
-        for capacity in resp.consumed_capacity() {
-            record_capacity("add_equipment_log_entry", Some(capacity), CapKind::Write);
-        }
-
-        // A transaction returns no attributes, so read the equipment back — strongly
-        // consistent, so it shows this write.
-        let got = self
-            .client
-            .get_item()
-            .table_name(self.table_name("equipment"))
-            .key("id", AttributeValue::S(entry.equipment_id.to_string()))
-            .consistent_read(true)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("get_equipment", got.consumed_capacity(), CapKind::Read);
-        let equipment = got
-            .item
-            .ok_or_else(|| db::Error::NotFound(format!("Equipment {}", entry.equipment_id)))?;
-        Ok((hydrate_item(equipment)?, row))
+            .await?;
+        let equipment: db::Equipment = hydrate_item(after.0)?;
+        let event = event.ok_or_else(|| {
+            db::Error::Infrastructure(format!("Equipment {id}: log entry recorded nothing"))
+        })?;
+        let entry = log_entry(&event, &equipment.status, Some(expected))
+            .ok_or_else(|| db::Error::Infrastructure(format!("Equipment {id}: not a log entry")))?;
+        Ok((equipment, entry))
     }
 
     async fn list_equipment_log(
         &self,
         equipment_id: &str,
     ) -> db::Result<Vec<db::EquipmentLogEntry>> {
-        query_all("list_equipment_log", || {
+        let mut events = self.entity_history(equipment_id).await?;
+        events.sort_by_key(db::AuditEvent::sort_key);
+        // A check doesn't change the status, so its event doesn't name it: replay the
+        // status changes to know what it was.
+        let mut status = String::new();
+        let mut log = Vec::new();
+        for event in &events {
+            if let Some(entry) = log_entry(event, &status, None) {
+                status = entry.status.clone();
+                log.push(entry);
+            }
+        }
+        Ok(log)
+    }
+}
+
+impl Handler {
+    /// Copy the old `equipment_log` table into the change history, as the events the log
+    /// is now read from. Safe to run again: an entry already copied (same ID) is skipped.
+    /// Returns how many entries were read and how many were newly written.
+    pub async fn import_equipment_log(&self) -> db::Result<(usize, usize)> {
+        let entries: Vec<db::EquipmentLogEntry> = scan_all("scan_equipment_log", || {
             self.client
-                .query()
+                .scan()
                 .table_name(self.table_name("equipment_log"))
-                .index_name("equipment_id-index")
-                .key_condition_expression("equipment_id = :equipment_id")
-                .expression_attribute_values(
-                    ":equipment_id",
-                    AttributeValue::S(equipment_id.to_string()),
-                )
         })
-        .await
+        .await?;
+        let mut ids: Vec<&str> = entries.iter().map(|e| e.equipment_id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let names: HashMap<String, String> = self
+            .get_records::<db::Equipment, _>("equipment", &ids)
+            .await?
+            .into_iter()
+            .flatten()
+            .map(|e| (e.id, e.name))
+            .collect();
+        let events: Vec<db::AuditEvent> =
+            entries.iter().map(|e| imported_event(e, &names)).collect();
+        let written = self.import_audit_events(&events).await?;
+        Ok((entries.len(), written))
+    }
+}
+
+/// An old log entry as the event that would have recorded it.
+fn imported_event(e: &db::EquipmentLogEntry, names: &HashMap<String, String>) -> db::AuditEvent {
+    let status = |s: &Option<String>| s.clone().map(serde_json::Value::String);
+    let (action, changes) = match (e.kind, &e.from_status) {
+        (db::EquipmentLogKind::Check, _) => ("checked", Vec::new()),
+        (db::EquipmentLogKind::StatusChange, None) => (
+            "created",
+            vec![db::FieldChange {
+                field: "status".to_string(),
+                before: None,
+                after: status(&Some(e.status.clone())),
+            }],
+        ),
+        (db::EquipmentLogKind::StatusChange, from) => (
+            "status_changed",
+            vec![db::FieldChange {
+                field: "status".to_string(),
+                before: status(from),
+                after: status(&Some(e.status.clone())),
+            }],
+        ),
+    };
+    db::AuditEvent {
+        id: e.id.clone(),
+        location_id: Some(e.location_id.clone()),
+        at_us: e.created_us,
+        entity_type: EQUIPMENT.entity_type.to_string(),
+        entity_id: e.equipment_id.clone(),
+        // Unknown: these predate versions being tied to the history.
+        entity_version: 0,
+        action: action.to_string(),
+        label: names.get(&e.equipment_id).cloned().unwrap_or_default(),
+        changes,
+        comment: (!e.comment.is_empty()).then(|| e.comment.clone()),
+        actor_person_id: e.created_by.clone(),
+        actor_user_id: None,
+        via: None,
+        ip: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(
+        kind: db::EquipmentLogKind,
+        from: Option<&str>,
+        status: &str,
+        us: u64,
+    ) -> db::EquipmentLogEntry {
+        db::EquipmentLogEntry {
+            id: format!("l{us}"),
+            equipment_id: "e1".into(),
+            location_id: "L".into(),
+            kind,
+            from_status: from.map(str::to_string),
+            status: status.into(),
+            comment: format!("c{us}"),
+            created_by: Some("p1".into()),
+            created_at: us / 1_000_000,
+            created_us: us,
+        }
+    }
+
+    /// Against DynamoDB Local: every kind of change lands with its event, the log reads
+    /// back from the events, and a stale edit is refused.
+    #[tokio::test]
+    async fn equipment_changes_are_recorded_in_dynamodb_local() {
+        use db::{EquipmentStore, EquipmentUpdateShape};
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let id = new_id();
+        let location = format!("test-{}", new_id());
+        let (created, first) = db
+            .create_equipment(db::NewEquipment {
+                id: &id,
+                location_id: &location,
+                equipment_type: "generator",
+                name: "Gen 1",
+                description: "",
+                status: "in_service",
+                comment: "new",
+                photo_asset_ids: &[],
+                note_ids: &[],
+                created_by: Some("p1"),
+            })
+            .await
+            .unwrap();
+        assert_eq!(created.version, 1);
+        assert_eq!(first.created_by.as_deref(), Some("p1"));
+
+        let change = |from: &'static str, to: &'static str| db::NewEquipmentLogEntry {
+            equipment_id: &id,
+            location_id: &location,
+            change: db::EquipmentLogChange::Status { from, to },
+            comment: "broken",
+            by: Some("p2"),
+        };
+        let (changed, entry) = db
+            .add_equipment_log_entry(change("in_service", "has_issue"))
+            .await
+            .unwrap();
+        assert_eq!(changed.status, "has_issue");
+        assert_eq!(changed.version, 2);
+        assert_eq!(entry.from_status.as_deref(), Some("in_service"));
+        // It is no longer in the status this starts from.
+        assert!(matches!(
+            db.add_equipment_log_entry(change("in_service", "missing"))
+                .await,
+            Err(db::Error::NotFound(_))
+        ));
+        let (checked, _) = db
+            .add_equipment_log_entry(db::NewEquipmentLogEntry {
+                equipment_id: &id,
+                location_id: &location,
+                change: db::EquipmentLogChange::Check {
+                    status: "has_issue",
+                },
+                comment: "",
+                by: Some("p3"),
+            })
+            .await
+            .unwrap();
+        assert!(checked.last_checked_at.is_some());
+        assert_eq!(checked.version, 3);
+
+        let edit = |v: u64| EquipmentUpdateShape::Fields {
+            equipment_type: "generator",
+            name: "Gen One",
+            description: "Shed",
+            photo_asset_ids: &[],
+            note_ids: &[],
+            by: Some("p1"),
+            expected_version: v,
+        };
+        assert!(matches!(
+            db.update_equipment(&id, edit(2)).await,
+            Err(db::Error::NotFound(_))
+        ));
+        let edited = db.update_equipment(&id, edit(3)).await.unwrap();
+        assert_eq!((edited.name.as_str(), edited.version), ("Gen One", 4));
+        // Saving the same values again changes and records nothing.
+        let again = db.update_equipment(&id, edit(4)).await.unwrap();
+        assert_eq!(again.version, 4);
+        db.update_equipment(&id, EquipmentUpdateShape::Delete { by: Some("p1") })
+            .await
+            .unwrap();
+
+        let log = db.list_equipment_log(&id).await.unwrap();
+        let summary: Vec<_> = log
+            .iter()
+            .map(|e| {
+                (
+                    e.kind,
+                    e.status.as_str(),
+                    e.created_by.as_deref().unwrap_or(""),
+                )
+            })
+            .collect();
+        use db::EquipmentLogKind::{Check, StatusChange};
+        assert_eq!(
+            summary,
+            [
+                (StatusChange, "in_service", "p1"),
+                (StatusChange, "has_issue", "p2"),
+                (Check, "has_issue", "p3"),
+            ]
+        );
+        let history = db.entity_history(&id).await.unwrap();
+        let actions: Vec<_> = history.iter().map(|e| e.action.as_str()).collect();
+        assert_eq!(
+            actions,
+            ["created", "status_changed", "checked", "updated", "deleted"]
+        );
+        let edit_event = &history[3];
+        let fields: Vec<_> = edit_event
+            .changes
+            .iter()
+            .map(|c| c.field.as_str())
+            .collect();
+        assert_eq!(fields, ["description", "name"]);
+        assert_eq!(edit_event.label, "Gen One");
+        assert_eq!(edit_event.entity_version, 4);
+        assert_eq!(edit_event.location_id.as_deref(), Some(location.as_str()));
+    }
+
+    /// An imported log reads back exactly as it was written, checks included.
+    #[test]
+    fn imported_entries_read_back_as_the_same_log() {
+        use db::EquipmentLogKind::{Check, StatusChange};
+        let old = vec![
+            entry(StatusChange, None, "in_service", 1),
+            entry(Check, None, "in_service", 2),
+            entry(StatusChange, Some("in_service"), "has_issue", 3),
+            entry(Check, None, "has_issue", 4),
+        ];
+        let names = HashMap::from([("e1".to_string(), "Generator".to_string())]);
+        let mut status = String::new();
+        let back: Vec<_> = old
+            .iter()
+            .map(|e| imported_event(e, &names))
+            .filter_map(|ev| {
+                assert_eq!(ev.label, "Generator");
+                let entry = log_entry(&ev, &status, None)?;
+                status = entry.status.clone();
+                Some(entry)
+            })
+            .collect();
+        assert_eq!(back, old);
     }
 }

@@ -104,6 +104,11 @@ local-tables:
 local-tables-check:
 	@$(LOCAL_ENV) cd api && cargo run --quiet --bin local-tables -- --check
 
+# The API tests that need real DynamoDB transactions (the change history), against
+# DynamoDB Local. Needs `make local-up` and `make local-tables`.
+test-local-db:
+	@$(LOCAL_ENV) cd api && TALLY_LOCAL_DDB=1 cargo test --lib local
+
 # Something to sign in to: the NSW SES instance and one unit, with EMAIL as its
 # Admin. Rerunning adds another unit.
 EMAIL ?= dev@example.com
@@ -158,4 +163,4 @@ format:
 	@cd app && npx prettier --write .
 	@cd infra && terraform fmt -recursive
 
-.PHONY: dev cli seed-demo check format dev-local local-up local-down local-status local-fetch local-reset local-tables local-tables-check local-seed local-cli
+.PHONY: dev cli seed-demo check format dev-local local-up local-down local-status local-fetch local-reset local-tables local-tables-check test-local-db local-seed local-cli

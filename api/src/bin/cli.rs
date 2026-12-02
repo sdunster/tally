@@ -70,6 +70,9 @@ enum Command {
     },
     /// List the devices a user has registered for push.
     ListPushDevices { email: String },
+    /// Copy the old equipment_log table into the change history (audit_event), which the
+    /// equipment log is now read from. Safe to run more than once.
+    ImportEquipmentLog,
 }
 
 #[tokio::main]
@@ -248,6 +251,10 @@ async fn main() -> Result<()> {
                     device.apns_environment.map(|e| e.as_str())
                 );
             }
+        }
+        Command::ImportEquipmentLog => {
+            let (read, written) = db.import_equipment_log().await?;
+            println!("read {read} equipment log entries, wrote {written} new events");
         }
         Command::ListPushDevices { email } => {
             let user_id = db

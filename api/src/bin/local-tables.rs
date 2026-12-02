@@ -424,6 +424,24 @@ const TABLES: &[Table] = &[
         ttl: None,
     },
     Table {
+        name: "audit_event",
+        hash: "id",
+        range: None,
+        attrs: &[
+            Attr("id", S),
+            Attr("location_id", S),
+            Attr("entity_id", S),
+            Attr("actor_id", S),
+            Attr("sk", S),
+        ],
+        gsis: &[
+            all("location_id-sk-index", "location_id", Some("sk")),
+            all("entity_id-sk-index", "entity_id", Some("sk")),
+            all("actor_id-sk-index", "actor_id", Some("sk")),
+        ],
+        ttl: None,
+    },
+    Table {
         name: "equipment_reservation",
         hash: "id",
         range: None,

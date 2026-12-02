@@ -26,6 +26,7 @@ use std::collections::HashMap;
 
 mod agendas;
 mod assets;
+mod audit;
 mod auth;
 mod calendar;
 mod checklists;
@@ -100,18 +101,24 @@ struct UpdateExpr {
     removes: Vec<String>,
     names: HashMap<String, String>,
     values: HashMap<String, AttributeValue>,
+    /// What `set` assigned and `remove` removed, so [`UpdateExpr::apply`] can work out the
+    /// row after the update without asking DynamoDB.
+    assigned: Vec<(String, AttributeValue)>,
+    removed: Vec<String>,
 }
 
 impl UpdateExpr {
     fn set(&mut self, attr: &str, value: AttributeValue) {
         self.names.insert(format!("#{attr}"), attr.to_string());
-        self.values.insert(format!(":{attr}"), value);
+        self.values.insert(format!(":{attr}"), value.clone());
         self.sets.push(format!("#{attr} = :{attr}"));
+        self.assigned.push((attr.to_string(), value));
     }
 
     fn remove(&mut self, attr: &str) {
         self.names.insert(format!("#{attr}"), attr.to_string());
         self.removes.push(format!("#{attr}"));
+        self.removed.push(attr.to_string());
     }
 
     fn set_or_remove(&mut self, attr: &str, value: Option<AttributeValue>) {
