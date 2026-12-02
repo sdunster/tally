@@ -70,6 +70,10 @@ pub(super) struct Planned {
     /// The member the caller says is acting (the write's `by`), used when no member is
     /// acting in the request context: an operator command, the demo seeder.
     pub by: Option<String>,
+    /// The event's action, when the write knows it better than the row can show (a check
+    /// may leave every field as it was). A write with a named action is always made and
+    /// recorded, even if it changes nothing else.
+    pub action: Option<&'static str>,
     /// Other items the transaction must write or check, e.g. a reference row.
     pub extra: Vec<TransactWriteItem>,
 }
@@ -80,6 +84,7 @@ impl Planned {
             update,
             comment: None,
             by: None,
+            action: None,
             extra: Vec::new(),
         }
     }
@@ -99,6 +104,67 @@ impl TxError {
             TxError::Other(e) => e,
         }
     }
+}
+
+/// A new row of the simple named kind (a task list, note folder, map layer, calendar):
+/// `id`, `location_id`, `name`, timestamps, and `created_by` when known.
+pub(super) fn named_item(
+    id: &str,
+    location_id: &str,
+    name: &str,
+    created_by: Option<&str>,
+) -> HashMap<String, AttributeValue> {
+    let now = crate::clock::now_sec();
+    let mut item = HashMap::from([
+        ("id".to_string(), AttributeValue::S(id.to_string())),
+        (
+            "location_id".to_string(),
+            AttributeValue::S(location_id.to_string()),
+        ),
+        ("name".to_string(), AttributeValue::S(name.to_string())),
+        ("created_at".to_string(), AttributeValue::N(now.to_string())),
+        ("updated_at".to_string(), AttributeValue::N(now.to_string())),
+    ]);
+    if let Some(by) = created_by {
+        item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
+    }
+    item
+}
+
+/// The update that renames a simple named row, or (with no name) soft-deletes it.
+pub(super) fn rename_or_delete(name: Option<&str>) -> UpdateExpr {
+    let now = crate::clock::now_sec();
+    let mut update = UpdateExpr::default();
+    update.set("updated_at", AttributeValue::N(now.to_string()));
+    match name {
+        Some(name) => update.set("name", AttributeValue::S(name.to_string())),
+        None => update.set("deleted", AttributeValue::N(now.to_string())),
+    }
+    update
+}
+
+/// A row's version, as it hydrates: 1 when it has none yet.
+pub(super) fn version(item: &Item) -> u64 {
+    version_of(&item.0)
+}
+
+/// Fail with [`db::Error::NotFound`] unless `ok`: a precondition of an audited write.
+pub(super) fn require(ok: bool, missing: &impl Fn() -> String) -> db::Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(db::Error::NotFound(missing()))
+    }
+}
+
+/// A row that hasn't been soft-deleted.
+pub(super) fn is_live(item: &Item) -> bool {
+    !item.has_field("deleted")
+}
+
+/// Map a failed [`Handler::audited_put`]: the row already existing is a conflict.
+pub(super) fn put_err(e: TxError, what: impl FnOnce() -> String) -> db::Error {
+    e.into_db(|_| db::Error::Conflict(format!("{} already exists", what())))
 }
 
 fn version_of(item: &HashMap<String, AttributeValue>) -> u64 {
@@ -266,6 +332,7 @@ impl Handler {
                 mut update,
                 comment,
                 by,
+                action,
                 extra,
             } = plan(&before)?;
             let read_version = before.0.get("v").map(|_| version_of(&before.0));
@@ -274,7 +341,7 @@ impl Handler {
                 AttributeValue::N((read_version.unwrap_or(1) + 1).to_string()),
             );
             let after = update.apply(&before.0);
-            let event = build_event(
+            let mut event = build_event(
                 spec,
                 Some(&before.0),
                 Some(&after),
@@ -283,8 +350,10 @@ impl Handler {
                 crate::clock::now_us(),
                 new_id(),
             );
-            if event.changes.is_empty() && event.action == "updated" {
-                return Ok((before, None));
+            match action {
+                Some(action) => event.action = action.to_string(),
+                None if unchanged(&before.0, &after) => return Ok((before, None)),
+                None => {}
             }
 
             let mut names = update.names.clone();
@@ -326,6 +395,36 @@ impl Handler {
         Err(db::Error::Infrastructure(format!(
             "{op}: {id} kept changing; gave up after {MAX_ATTEMPTS} attempts"
         )))
+    }
+
+    /// The usual edit, as an [`Handler::audited_update`]: the row must exist and not be
+    /// soft-deleted, and must be at `expected_version` when one is given; then `update`
+    /// is applied. `by` is the member the caller says is acting. Returns the row after.
+    // Each argument is a distinct part of the edit, and every caller names them all.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn audited_edit(
+        &self,
+        spec: &Audited,
+        op: &str,
+        id: &str,
+        missing: impl Fn() -> String,
+        expected_version: Option<u64>,
+        by: Option<&str>,
+        update: UpdateExpr,
+    ) -> db::Result<Item> {
+        let (after, _) = self
+            .audited_update(spec, op, id, &missing, |before| {
+                require(
+                    is_live(before) && expected_version.is_none_or(|v| version(before) == v),
+                    &missing,
+                )?;
+                Ok(Planned {
+                    by: by.map(str::to_string),
+                    ..Planned::new(update.clone())
+                })
+            })
+            .await?;
+        Ok(after)
     }
 
     #[allow(dead_code)] // No audited table hard-deletes yet.
@@ -387,6 +486,19 @@ impl Handler {
             "{op}: {id} kept changing; gave up after {MAX_ATTEMPTS} attempts"
         )))
     }
+}
+
+/// Whether an update would change nothing but bookkeeping (when, by whom, the version),
+/// in which case it isn't written at all. Compares every attribute, recorded or not, so
+/// a change to a field the history skips is still written.
+fn unchanged(
+    before: &HashMap<String, AttributeValue>,
+    after: &HashMap<String, AttributeValue>,
+) -> bool {
+    const BOOKKEEPING: &[&str] = &["v", "updated_at", "updated_by"];
+    let keys = before.keys().chain(after.keys());
+    keys.filter(|k| !BOOKKEEPING.contains(&k.as_str()))
+        .all(|k| before.get(k).map(to_json) == after.get(k).map(to_json))
 }
 
 /// The event for a change from `before` to `after` (either absent: a creation or a hard
@@ -854,36 +966,6 @@ const NOT_RECORDED: &[(&str, &str, &str)] = &[
     ("locations.rs", "update_location", "not yet recorded"),
     ("locations.rs", "put_location_member", "not yet recorded"),
     ("locations.rs", "delete_location_member", "not yet recorded"),
-    ("assets.rs", "create_photo", "PENDING"),
-    ("assets.rs", "hide_photo", "PENDING"),
-    ("agendas.rs", "create_meeting", "PENDING"),
-    ("agendas.rs", "update_meeting", "PENDING"),
-    ("agendas.rs", "create_agenda_item", "PENDING"),
-    ("agendas.rs", "update_agenda_item", "PENDING"),
-    ("calendar.rs", "create_calendar", "PENDING"),
-    ("calendar.rs", "update_calendar", "PENDING"),
-    ("calendar.rs", "create_calendar_event", "PENDING"),
-    ("calendar.rs", "update_calendar_event", "PENDING"),
-    ("checklists.rs", "create_checklist", "PENDING"),
-    ("checklists.rs", "update_checklist", "PENDING"),
-    ("map.rs", "create_map_layer", "PENDING"),
-    ("map.rs", "update_map_layer", "PENDING"),
-    ("map.rs", "create_map_pin", "PENDING"),
-    ("map.rs", "update_map_pin", "PENDING"),
-    ("notes.rs", "create_note", "PENDING"),
-    ("notes.rs", "update_note", "PENDING"),
-    ("notes.rs", "create_note_folder", "PENDING"),
-    ("notes.rs", "update_note_folder", "PENDING"),
-    ("on_call.rs", "create_on_call_role", "PENDING"),
-    ("on_call.rs", "update_on_call_role", "PENDING"),
-    ("reservations.rs", "create_equipment_reservation", "PENDING"),
-    ("reservations.rs", "update_equipment_reservation", "PENDING"),
-    ("shared_contacts.rs", "create_shared_contact", "PENDING"),
-    ("shared_contacts.rs", "update_shared_contact", "PENDING"),
-    ("tasks.rs", "create_task", "PENDING"),
-    ("tasks.rs", "update_task", "PENDING"),
-    ("tasks.rs", "create_task_list", "PENDING"),
-    ("tasks.rs", "update_task_list", "PENDING"),
 ];
 
 #[cfg(test)]
@@ -1118,6 +1200,23 @@ mod tests {
         let back: db::AuditEvent = hydrate_item(event_item(&e)).unwrap();
         assert_eq!(back, e);
         assert_eq!(e.sort_key(), "00000000001234567#e1");
+    }
+
+    #[test]
+    fn only_bookkeeping_counts_as_unchanged() {
+        let before = row(&[
+            ("id", s("t1")),
+            ("title", s("A")),
+            ("v", n(1)),
+            ("updated_at", n(1)),
+        ]);
+        let mut after = before.clone();
+        after.insert("v".into(), n(2));
+        after.insert("updated_at".into(), n(2));
+        assert!(unchanged(&before, &after));
+        // A skipped field still changes the row.
+        after.insert("open_location_id".into(), s("L"));
+        assert!(!unchanged(&before, &after));
     }
 
     #[test]

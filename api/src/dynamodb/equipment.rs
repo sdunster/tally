@@ -1,6 +1,6 @@
 //! [`db::EquipmentStore`] on DynamoDB.
 
-use super::audit::{Audited, Planned};
+use super::audit::{Audited, Planned, version};
 use super::*;
 use crate::db::AuditStore;
 
@@ -26,10 +26,6 @@ fn equipment_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'sta
     } else {
         None
     }
-}
-
-fn version(item: &Item) -> u64 {
-    item.i64_field("v").ok().flatten().unwrap_or(1) as u64
 }
 
 /// An event as a line of the equipment's status log, if it is one. `status` is the
@@ -330,9 +326,14 @@ impl db::EquipmentStore for Handler {
                             update.set("last_checked_at", AttributeValue::N(now.to_string()));
                         }
                     }
+                    let action = match entry.change {
+                        db::EquipmentLogChange::Status { .. } => "status_changed",
+                        db::EquipmentLogChange::Check { .. } => "checked",
+                    };
                     Ok(Planned {
                         comment: Some(entry.comment.to_string()),
                         by: entry.by.map(str::to_string),
+                        action: Some(action),
                         ..Planned::new(update)
                     })
                 },
@@ -581,6 +582,54 @@ mod tests {
         assert_eq!(edit_event.label, "Gen One");
         assert_eq!(edit_event.entity_version, 4);
         assert_eq!(edit_event.location_id.as_deref(), Some(location.as_str()));
+    }
+
+    /// Against DynamoDB Local: writes that race re-read and retry, so none is lost and
+    /// each gets its own version and event.
+    #[tokio::test]
+    async fn concurrent_local_writes_all_land_once() {
+        use db::EquipmentStore;
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let id = new_id();
+        let location = format!("test-{}", new_id());
+        db.create_equipment(db::NewEquipment {
+            id: &id,
+            location_id: &location,
+            equipment_type: "generator",
+            name: "Gen",
+            description: "",
+            status: "in_service",
+            comment: "",
+            photo_asset_ids: &[],
+            note_ids: &[],
+            created_by: None,
+        })
+        .await
+        .unwrap();
+        let check = || {
+            db.add_equipment_log_entry(db::NewEquipmentLogEntry {
+                equipment_id: &id,
+                location_id: &location,
+                change: db::EquipmentLogChange::Check {
+                    status: "in_service",
+                },
+                comment: "",
+                by: None,
+            })
+        };
+        let (a, b, c, d) = tokio::join!(check(), check(), check(), check());
+        let mut versions: Vec<u64> = [a, b, c, d]
+            .into_iter()
+            .map(|r| r.unwrap().0.version)
+            .collect();
+        versions.sort();
+        assert_eq!(versions, [2, 3, 4, 5]);
+        let history = db.entity_history(&id).await.unwrap();
+        let mut event_versions: Vec<u64> = history.iter().map(|e| e.entity_version).collect();
+        event_versions.sort();
+        assert_eq!(event_versions, [1, 2, 3, 4, 5]);
     }
 
     /// An imported log reads back exactly as it was written, checks included.

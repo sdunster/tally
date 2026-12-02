@@ -1,6 +1,40 @@
 //! [`db::TaskStore`] on DynamoDB.
 
+use super::audit::{Audited, Planned, is_live, put_err, require, version};
 use super::*;
+
+/// Tasks in the change history. Completing one is its own action; who and when are the
+/// event's.
+const TASK: Audited = Audited {
+    entity_type: "task",
+    table: "task",
+    label: &["title"],
+    skip: &[
+        "open_location_id",
+        "completed_at",
+        "completed_by",
+        "last_completed_at",
+        "last_completed_by",
+    ],
+    redact: &[],
+    action: Some(task_action),
+};
+
+fn task_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
+    let (before, after) = (before?, after?);
+    let changed = |f: &str| before.0.get(f) != after.0.get(f);
+    (!after.has_field("deleted") && (changed("completed_at") || changed("last_completed_at")))
+        .then_some("completed")
+}
+
+const TASK_LIST: Audited = Audited {
+    entity_type: "task_list",
+    table: "task_list",
+    label: &["name"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::Task> for Item {
     type Error = HydrationError;
@@ -110,209 +144,170 @@ impl db::TaskStore for Handler {
     }
 
     async fn create_task(&self, task: db::NewTask<'_>) -> db::Result<db::Task> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let id = task.id.to_string();
         let now = crate::clock::now_sec();
+        let s = |v: &str| AttributeValue::S(v.to_string());
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("task"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item(
-                "location_id",
-                AttributeValue::S(task.location_id.to_string()),
-            )
-            .item(
-                "open_location_id",
-                AttributeValue::S(task.location_id.to_string()),
-            )
-            .item("title", AttributeValue::S(task.title.to_string()))
-            .item("show_date", date_value(task.show_date))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(list_id) = task.list_id {
-            put = put.item("list_id", AttributeValue::S(list_id.to_string()));
-        }
-        if let Some(description) = task.description {
-            put = put.item("description", AttributeValue::S(description.to_string()));
-        }
-        if let Some(due_date) = task.due_date {
-            put = put.item("due_date", date_value(due_date));
-        }
-        if let Some(r) = task.recurrence {
-            put = put
-                .item("recurrence_every", AttributeValue::N(r.every.to_string()))
-                .item(
-                    "recurrence_unit",
-                    AttributeValue::S(r.unit.as_str().to_string()),
-                );
-        }
-        if !task.assignee_ids.is_empty() {
-            put = put.item(
-                "assignee_ids",
-                AttributeValue::Ss(task.assignee_ids.to_vec()),
-            );
-        }
-        for (attr, value) in others_values("assignee", task.assignee_others) {
+        let mut item = HashMap::from([
+            ("id".to_string(), s(task.id)),
+            ("location_id".to_string(), s(task.location_id)),
+            ("open_location_id".to_string(), s(task.location_id)),
+            ("title".to_string(), s(task.title)),
+            ("show_date".to_string(), date_value(task.show_date)),
+            ("v".to_string(), AttributeValue::N("1".to_string())),
+            ("created_at".to_string(), AttributeValue::N(now.to_string())),
+            ("updated_at".to_string(), AttributeValue::N(now.to_string())),
+        ]);
+        let mut opt = |attr: &str, value: Option<AttributeValue>| {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr.to_string(), value);
             }
+        };
+        opt("list_id", task.list_id.map(s));
+        opt("description", task.description.map(s));
+        opt("due_date", task.due_date.map(date_value));
+        opt(
+            "recurrence_every",
+            task.recurrence
+                .map(|r| AttributeValue::N(r.every.to_string())),
+        );
+        opt(
+            "recurrence_unit",
+            task.recurrence.map(|r| s(r.unit.as_str())),
+        );
+        opt(
+            "assignee_ids",
+            (!task.assignee_ids.is_empty()).then(|| AttributeValue::Ss(task.assignee_ids.to_vec())),
+        );
+        for (attr, value) in others_values("assignee", task.assignee_others) {
+            opt(&attr, value);
         }
-        if let Some(photos) = string_list_value(task.photo_asset_ids) {
-            put = put.item("photo_asset_ids", photos);
-        }
-        if let Some(notes) = string_list_value(task.note_ids) {
-            put = put.item("note_ids", notes);
-        }
-        if let Some(by) = task.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
-        }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_task", resp.consumed_capacity(), CapKind::Write);
-
-        Ok(db::Task {
-            id,
-            location_id: task.location_id.to_string(),
-            list_id: task.list_id.map(str::to_string),
-            title: task.title.to_string(),
-            description: task.description.map(str::to_string),
-            due_date: task.due_date,
-            show_date: task.show_date,
-            recurrence: task.recurrence,
-            assignee_ids: task.assignee_ids.to_vec(),
-            assignee_others: task.assignee_others.clone(),
-            photo_asset_ids: task.photo_asset_ids.to_vec(),
-            note_ids: task.note_ids.to_vec(),
-            open: true,
-            created_by: task.created_by.map(str::to_string),
-            updated_by: None,
-            completed_at: None,
-            completed_by: None,
-            last_completed_at: None,
-            last_completed_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        opt("photo_asset_ids", string_list_value(task.photo_asset_ids));
+        opt("note_ids", string_list_value(task.note_ids));
+        opt("created_by", task.created_by.map(s));
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &TASK,
+            "create_task",
+            item,
+            None,
+            task.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Task {}", task.id)))?;
+        Ok(row)
     }
 
     async fn update_task(&self, id: &str, change: db::TaskUpdateShape<'_>) -> db::Result<db::Task> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now = crate::clock::now_sec();
-        let mut update = UpdateExpr::default();
-        update.set("updated_at", AttributeValue::N(now.to_string()));
-        let mut condition = "attribute_exists(open_location_id) AND v = :expected_version";
-        let expected_version = match change {
-            db::TaskUpdateShape::Fields {
-                list_id,
-                title,
-                description,
-                due_date,
-                show_date,
-                recurrence,
-                assignee_ids,
-                assignee_others,
-                photo_asset_ids,
-                note_ids,
-                by,
-                expected_version,
-            } => {
-                update.set("title", AttributeValue::S(title.to_string()));
-                update.set("show_date", date_value(show_date));
-                update.set_or_remove("list_id", list_id.map(|l| AttributeValue::S(l.to_string())));
-                update.set_or_remove(
-                    "description",
-                    description.map(|d| AttributeValue::S(d.to_string())),
-                );
-                update.set_or_remove("due_date", due_date.map(date_value));
-                update.set_or_remove(
-                    "recurrence_every",
-                    recurrence.map(|r| AttributeValue::N(r.every.to_string())),
-                );
-                update.set_or_remove(
-                    "recurrence_unit",
-                    recurrence.map(|r| AttributeValue::S(r.unit.as_str().to_string())),
-                );
-                update.set_or_remove(
-                    "assignee_ids",
-                    (!assignee_ids.is_empty()).then(|| AttributeValue::Ss(assignee_ids.to_vec())),
-                );
-                for (attr, value) in others_values("assignee", assignee_others) {
-                    update.set_or_remove(&attr, value);
-                }
-                update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
-                update.set_or_remove("note_ids", string_list_value(note_ids));
-                update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                Some(expected_version)
-            }
-            db::TaskUpdateShape::CompleteOccurrence {
-                next_date,
-                by,
-                expected_version,
-            } => {
-                update.set("due_date", date_value(next_date));
-                update.set("show_date", date_value(next_date));
-                update.set("last_completed_at", AttributeValue::N(now.to_string()));
-                update.set_or_remove(
-                    "last_completed_by",
-                    by.map(|b| AttributeValue::S(b.to_string())),
-                );
-                Some(expected_version)
-            }
-            db::TaskUpdateShape::Complete {
-                by,
-                expected_version,
-            } => {
-                update.set("completed_at", AttributeValue::N(now.to_string()));
-                update.set_or_remove("completed_by", by.map(|b| AttributeValue::S(b.to_string())));
-                update.remove("open_location_id");
-                Some(expected_version)
-            }
-            db::TaskUpdateShape::Delete { by } => {
-                update.set("deleted", AttributeValue::N(now.to_string()));
-                update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                update.remove("open_location_id");
-                condition = "attribute_exists(id) AND attribute_not_exists(deleted)";
-                None
-            }
-        };
-
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("task"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder.send().await.map_err(|e| {
-            map_update_err(
-                e,
-                format!("Task {id} not found, no longer open, or changed"),
-            )
-        })?;
-        record_capacity("update_task", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let missing = || format!("Task {id} not found, no longer open, or changed");
+        let (after, _) = self
+            .audited_update(&TASK, "update_task", id, missing, |before| {
+                let now = crate::clock::now_sec();
+                let mut update = UpdateExpr::default();
+                update.set("updated_at", AttributeValue::N(now.to_string()));
+                let open_at = |v: u64| {
+                    require(
+                        before.has_field("open_location_id") && version(before) == v,
+                        &missing,
+                    )
+                };
+                let by = match change {
+                    db::TaskUpdateShape::Fields {
+                        list_id,
+                        title,
+                        description,
+                        due_date,
+                        show_date,
+                        recurrence,
+                        assignee_ids,
+                        assignee_others,
+                        photo_asset_ids,
+                        note_ids,
+                        by,
+                        expected_version,
+                    } => {
+                        open_at(expected_version)?;
+                        update.set("title", AttributeValue::S(title.to_string()));
+                        update.set("show_date", date_value(show_date));
+                        update.set_or_remove(
+                            "list_id",
+                            list_id.map(|l| AttributeValue::S(l.to_string())),
+                        );
+                        update.set_or_remove(
+                            "description",
+                            description.map(|d| AttributeValue::S(d.to_string())),
+                        );
+                        update.set_or_remove("due_date", due_date.map(date_value));
+                        update.set_or_remove(
+                            "recurrence_every",
+                            recurrence.map(|r| AttributeValue::N(r.every.to_string())),
+                        );
+                        update.set_or_remove(
+                            "recurrence_unit",
+                            recurrence.map(|r| AttributeValue::S(r.unit.as_str().to_string())),
+                        );
+                        update.set_or_remove(
+                            "assignee_ids",
+                            (!assignee_ids.is_empty())
+                                .then(|| AttributeValue::Ss(assignee_ids.to_vec())),
+                        );
+                        for (attr, value) in others_values("assignee", assignee_others) {
+                            update.set_or_remove(&attr, value);
+                        }
+                        update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
+                        update.set_or_remove("note_ids", string_list_value(note_ids));
+                        update.set_or_remove(
+                            "updated_by",
+                            by.map(|b| AttributeValue::S(b.to_string())),
+                        );
+                        by
+                    }
+                    db::TaskUpdateShape::CompleteOccurrence {
+                        next_date,
+                        by,
+                        expected_version,
+                    } => {
+                        open_at(expected_version)?;
+                        update.set("due_date", date_value(next_date));
+                        update.set("show_date", date_value(next_date));
+                        update.set("last_completed_at", AttributeValue::N(now.to_string()));
+                        update.set_or_remove(
+                            "last_completed_by",
+                            by.map(|b| AttributeValue::S(b.to_string())),
+                        );
+                        by
+                    }
+                    db::TaskUpdateShape::Complete {
+                        by,
+                        expected_version,
+                    } => {
+                        open_at(expected_version)?;
+                        update.set("completed_at", AttributeValue::N(now.to_string()));
+                        update.set_or_remove(
+                            "completed_by",
+                            by.map(|b| AttributeValue::S(b.to_string())),
+                        );
+                        update.remove("open_location_id");
+                        by
+                    }
+                    db::TaskUpdateShape::Delete { by } => {
+                        require(is_live(before), &missing)?;
+                        update.set("deleted", AttributeValue::N(now.to_string()));
+                        update.set_or_remove(
+                            "updated_by",
+                            by.map(|b| AttributeValue::S(b.to_string())),
+                        );
+                        update.remove("open_location_id");
+                        by
+                    }
+                };
+                Ok(Planned {
+                    by: by.map(str::to_string),
+                    ..Planned::new(update)
+                })
+            })
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_task_lists<T: AsRef<str> + Sync>(
@@ -344,39 +339,33 @@ impl db::TaskStore for Handler {
         name: &str,
         created_by: Option<&str>,
     ) -> db::Result<db::TaskList> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("task_list"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(location_id.to_string()))
-            .item("name", AttributeValue::S(name.to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item = HashMap::from([
+            ("id".to_string(), AttributeValue::S(id.clone())),
+            (
+                "location_id".to_string(),
+                AttributeValue::S(location_id.to_string()),
+            ),
+            ("name".to_string(), AttributeValue::S(name.to_string())),
+            ("created_at".to_string(), AttributeValue::N(now.to_string())),
+            ("updated_at".to_string(), AttributeValue::N(now.to_string())),
+        ]);
         if let Some(by) = created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_task_list", resp.consumed_capacity(), CapKind::Write);
-        Ok(db::TaskList {
-            id,
-            location_id: location_id.to_string(),
-            name: name.to_string(),
-            created_by: created_by.map(str::to_string),
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &TASK_LIST,
+            "create_task_list",
+            item,
+            None,
+            created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Task list {id}")))?;
+        Ok(row)
     }
 
     async fn update_task_list(
@@ -384,35 +373,24 @@ impl db::TaskStore for Handler {
         id: &str,
         change: db::TaskListUpdateShape<'_>,
     ) -> db::Result<db::TaskList> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now = crate::clock::now_sec();
-        let mut update = UpdateExpr::default();
-        update.set("updated_at", AttributeValue::N(now.to_string()));
-        match change {
-            db::TaskListUpdateShape::Name { name } => {
-                update.set("name", AttributeValue::S(name.to_string()))
-            }
-            db::TaskListUpdateShape::Delete => {
-                update.set("deleted", AttributeValue::N(now.to_string()))
-            }
-        }
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("task_list"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression(""))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .condition_expression("attribute_exists(id) AND attribute_not_exists(deleted)")
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Task list {id} not found")))?;
-        record_capacity("update_task_list", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let missing = || format!("Task list {id} not found");
+        let (after, _) = self
+            .audited_update(&TASK_LIST, "update_task_list", id, missing, |before| {
+                require(is_live(before), &missing)?;
+                let now = crate::clock::now_sec();
+                let mut update = UpdateExpr::default();
+                update.set("updated_at", AttributeValue::N(now.to_string()));
+                match change {
+                    db::TaskListUpdateShape::Name { name } => {
+                        update.set("name", AttributeValue::S(name.to_string()))
+                    }
+                    db::TaskListUpdateShape::Delete => {
+                        update.set("deleted", AttributeValue::N(now.to_string()))
+                    }
+                }
+                Ok(Planned::new(update))
+            })
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

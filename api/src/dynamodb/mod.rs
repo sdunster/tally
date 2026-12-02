@@ -95,7 +95,7 @@ fn map_transact_err(
 /// An `UpdateExpression` built up one attribute at a time, every attribute name aliased
 /// (`#name`) so none can collide with a DynamoDB reserved word. `set_or_remove` is the
 /// "omit, don't write Null" rule from CLAUDE.md: an absent optional is REMOVEd.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct UpdateExpr {
     sets: Vec<String>,
     removes: Vec<String>,

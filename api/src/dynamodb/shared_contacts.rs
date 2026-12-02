@@ -1,6 +1,16 @@
 //! [`db::SharedContactStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+const SHARED_CONTACT: Audited = Audited {
+    entity_type: "shared_contact",
+    table: "shared_contact",
+    label: &["name"],
+    skip: &["scope", "instance_id"],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::SharedContact> for Item {
     type Error = HydrationError;
@@ -86,76 +96,64 @@ impl db::SharedContactStore for Handler {
         &self,
         contact: db::NewSharedContact<'_>,
     ) -> db::Result<db::SharedContact> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("shared_contact"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item(
-                "scope",
-                AttributeValue::S(shared_contact_scope(contact.scope)),
-            )
-            .item(
-                "instance_id",
-                AttributeValue::S(contact.instance_id.to_string()),
-            )
-            .item("name", AttributeValue::S(contact.name.to_string()))
-            .item("phone_can_sms", AttributeValue::Bool(contact.phone_can_sms))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "scope".to_string(),
+            AttributeValue::S(shared_contact_scope(contact.scope)),
+        );
+        item.insert(
+            "instance_id".to_string(),
+            AttributeValue::S(contact.instance_id.to_string()),
+        );
+        item.insert(
+            "name".to_string(),
+            AttributeValue::S(contact.name.to_string()),
+        );
+        item.insert(
+            "phone_can_sms".to_string(),
+            AttributeValue::Bool(contact.phone_can_sms),
+        );
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if let Some(location_id) = contact.scope.location_id() {
-            put = put.item("location_id", AttributeValue::S(location_id.to_string()));
+            item.insert(
+                "location_id".to_string(),
+                AttributeValue::S(location_id.to_string()),
+            );
         }
         if !contact.description.is_empty() {
-            put = put.item(
-                "description",
+            item.insert(
+                "description".to_string(),
                 AttributeValue::S(contact.description.to_string()),
             );
         }
         if let Some(phone) = contact.phone {
-            put = put.item("phone", AttributeValue::S(phone.to_string()));
+            item.insert("phone".to_string(), AttributeValue::S(phone.to_string()));
         }
         if let Some(email) = contact.email {
-            put = put.item("email", AttributeValue::S(email.to_string()));
+            item.insert("email".to_string(), AttributeValue::S(email.to_string()));
         }
         if let Some(by) = contact.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &SHARED_CONTACT,
             "create_shared_contact",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
+            item,
+            None,
+            contact.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Shared contact {}", id)))?;
 
-        Ok(db::SharedContact {
-            id,
-            location_id: contact.scope.location_id().map(str::to_string),
-            instance_id: contact.instance_id.to_string(),
-            name: contact.name.to_string(),
-            description: contact.description.to_string(),
-            phone: contact.phone.map(str::to_string),
-            phone_can_sms: contact.phone_can_sms,
-            email: contact.email.map(str::to_string),
-            created_by: contact.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(row)
     }
 
     async fn update_shared_contact(
@@ -163,14 +161,10 @@ impl db::SharedContactStore for Handler {
         id: &str,
         change: db::SharedContactUpdateShape<'_>,
     ) -> db::Result<db::SharedContact> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::SharedContactUpdateShape::Fields {
                 name,
                 description,
@@ -189,43 +183,26 @@ impl db::SharedContactStore for Handler {
                 update.set("phone_can_sms", AttributeValue::Bool(phone_can_sms));
                 update.set_or_remove("email", email.map(|e| AttributeValue::S(e.to_string())));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::SharedContactUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("shared_contact"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Shared contact {id} not found, or changed")))?;
-        record_capacity(
-            "update_shared_contact",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &SHARED_CONTACT,
+                "update_shared_contact",
+                id,
+                || format!("Shared contact {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

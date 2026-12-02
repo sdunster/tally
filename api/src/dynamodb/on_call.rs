@@ -1,6 +1,16 @@
 //! [`db::OnCallStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+const ON_CALL_ROLE: Audited = Audited {
+    entity_type: "on_call_role",
+    table: "on_call_role",
+    label: &["name"],
+    skip: &["members_changed_at"],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::OnCallRole> for Item {
     type Error = HydrationError;
@@ -59,91 +69,71 @@ impl db::OnCallStore for Handler {
     }
 
     async fn create_on_call_role(&self, role: db::NewOnCallRole<'_>) -> db::Result<db::OnCallRole> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = role.id.to_string();
         let now = crate::clock::now_sec();
         let members_changed_at = role.primary.map(|_| now);
         // Optional attributes are omitted when absent rather than stored as Null, and a
         // String Set cannot be stored empty.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("on_call_role"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item(
-                "location_id",
-                AttributeValue::S(role.location_id.to_string()),
-            )
-            .item("name", AttributeValue::S(role.name.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(role.location_id.to_string()),
+        );
+        item.insert("name".to_string(), AttributeValue::S(role.name.to_string()));
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if !role.description.is_empty() {
-            put = put.item(
-                "description",
+            item.insert(
+                "description".to_string(),
                 AttributeValue::S(role.description.to_string()),
             );
         }
         if let Some(phone) = role.phone {
-            put = put.item("phone", AttributeValue::S(phone.to_string()));
+            item.insert("phone".to_string(), AttributeValue::S(phone.to_string()));
         }
         for (attr, value) in party_values(PRIMARY_ATTRS, role.primary) {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr.to_string(), value);
             }
         }
         if !role.secondary_person_ids.is_empty() {
-            put = put.item(
-                "secondary_person_ids",
+            item.insert(
+                "secondary_person_ids".to_string(),
                 AttributeValue::Ss(role.secondary_person_ids.to_vec()),
             );
         }
         for (attr, value) in others_values("secondary", role.secondary_others) {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr.to_string(), value);
             }
         }
         if let Some(at) = members_changed_at {
-            put = put.item("members_changed_at", AttributeValue::N(at.to_string()));
+            item.insert(
+                "members_changed_at".to_string(),
+                AttributeValue::N(at.to_string()),
+            );
         }
         if let Some(notes) = string_list_value(role.note_ids) {
-            put = put.item("note_ids", notes);
+            item.insert("note_ids".to_string(), notes);
         }
         if let Some(by) = role.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &ON_CALL_ROLE,
             "create_on_call_role",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
+            item,
+            None,
+            role.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("On call role {}", id)))?;
 
-        Ok(db::OnCallRole {
-            id,
-            location_id: role.location_id.to_string(),
-            name: role.name.to_string(),
-            description: role.description.to_string(),
-            phone: role.phone.map(str::to_string),
-            primary: role.primary.cloned(),
-            secondary_person_ids: role.secondary_person_ids.to_vec(),
-            secondary_others: role.secondary_others.clone(),
-            members_changed_at,
-            note_ids: role.note_ids.to_vec(),
-            created_by: role.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(row)
     }
 
     async fn update_on_call_role(
@@ -151,14 +141,10 @@ impl db::OnCallStore for Handler {
         id: &str,
         change: db::OnCallRoleUpdateShape<'_>,
     ) -> db::Result<db::OnCallRole> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::OnCallRoleUpdateShape::Fields {
                 name,
                 description,
@@ -194,43 +180,26 @@ impl db::OnCallStore for Handler {
                 );
                 update.set_or_remove("note_ids", string_list_value(note_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::OnCallRoleUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("on_call_role"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("On-call role {id} not found, or changed")))?;
-        record_capacity(
-            "update_on_call_role",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &ON_CALL_ROLE,
+                "update_on_call_role",
+                id,
+                || format!("On-call role {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

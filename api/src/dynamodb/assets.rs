@@ -1,6 +1,30 @@
 //! [`db::AssetStore`] on DynamoDB.
 
+use super::audit::{Audited, Planned, is_live, require};
 use super::*;
+
+/// Photos in the change history: posting one, and hiding it. They have no name.
+const PHOTO: Audited = Audited {
+    entity_type: "photo",
+    table: "photo",
+    label: &[],
+    // Bookkeeping for the stream and expiry; hiding is the action.
+    skip: &[
+        "visible_location_id",
+        "expires_at",
+        "hidden_at",
+        "hidden_by",
+        "asset_id",
+    ],
+    redact: &[],
+    action: Some(photo_action),
+};
+
+fn photo_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
+    (before.is_some_and(|b| !b.has_field("hidden_at"))
+        && after.is_some_and(|a| a.has_field("hidden_at")))
+    .then_some("hidden")
+}
 
 /// Read a required field of an `asset`, `asset_ref` or `photo` row, naming the row kind
 /// if it is missing.
@@ -484,12 +508,6 @@ impl db::AssetStore for Handler {
         // The asset must be ready and the unit's, and the reference goes in with the
         // photo, so a photo never exists without one.
         let check = self.asset_ready_check(photo.asset_id, photo.location_id)?;
-        let put_photo = aws_sdk_dynamodb::types::Put::builder()
-            .table_name(self.table_name("photo"))
-            .set_item(Some(photo_item(&row)))
-            .condition_expression("attribute_not_exists(id)")
-            .build()
-            .map_err(build_err)?;
         let put_ref = aws_sdk_dynamodb::types::Put::builder()
             .table_name(self.table_name("asset_ref"))
             .set_item(Some(asset_ref_item(&db::AssetRef {
@@ -500,27 +518,26 @@ impl db::AssetStore for Handler {
             })))
             .build()
             .map_err(build_err)?;
-        let resp = self
-            .client
-            .transact_write_items()
-            .transact_items(TransactWriteItem::builder().condition_check(check).build())
-            .transact_items(TransactWriteItem::builder().put(put_photo).build())
-            .transact_items(TransactWriteItem::builder().put(put_ref).build())
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| {
-                map_transact_err(
-                    e,
-                    format!(
-                        "Asset {} is not ready at location {}",
-                        photo.asset_id, photo.location_id
-                    ),
-                )
-            })?;
-        for capacity in resp.consumed_capacity() {
-            record_capacity("create_photo", Some(capacity), CapKind::Write);
-        }
+        self.audited_put(
+            &PHOTO,
+            "create_photo",
+            photo_item(&row),
+            None,
+            Some(photo.created_by),
+            vec![
+                TransactWriteItem::builder().condition_check(check).build(),
+                TransactWriteItem::builder().put(put_ref).build(),
+            ],
+        )
+        .await
+        .map_err(|e| {
+            e.into_db(|_| {
+                db::Error::NotFound(format!(
+                    "Asset {} is not ready at location {}",
+                    photo.asset_id, photo.location_id
+                ))
+            })
+        })?;
         Ok(row)
     }
 
@@ -586,53 +603,35 @@ impl db::AssetStore for Handler {
     }
 
     async fn hide_photo(&self, id: &str, hidden_by: &str, now: u64) -> db::Result<db::Photo> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        // DynamoDB can't take the earlier of two values in an update, so read the expiry
-        // and make the write conditional on the row not having changed since.
-        let current = self
-            .get_photos(&[id])
-            .await?
-            .into_iter()
-            .next()
-            .flatten()
-            .ok_or_else(|| Error::NotFound(format!("Photo {id} not found")))?;
-        let mut update = UpdateExpr::default();
-        update.set("hidden_at", AttributeValue::N(now.to_string()));
-        update.set("hidden_by", AttributeValue::S(hidden_by.to_string()));
-        update.set(
-            "expires_at",
-            AttributeValue::N(db::hidden_photo_expires_at(current.expires_at, now).to_string()),
-        );
-        // Out of the stream.
-        update.remove("visible_location_id");
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("photo"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .expression_attribute_values(
-                ":expected_version",
-                AttributeValue::N(current.version.to_string()),
-            )
-            .condition_expression(
-                "attribute_exists(visible_location_id) AND attribute_not_exists(deleted) \
-                 AND v = :expected_version",
-            )
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| {
-                map_update_err(e, format!("Photo {id} not found, or no longer visible"))
-            })?;
-        record_capacity("hide_photo", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let missing = || format!("Photo {id} not found, or no longer visible");
+        let (after, _) = self
+            .audited_update(&PHOTO, "hide_photo", id, missing, |before| {
+                require(
+                    before.has_field("visible_location_id") && is_live(before),
+                    &missing,
+                )?;
+                // DynamoDB can't take the earlier of two values in an update, so it is
+                // worked out from the row as read (the write is conditional on it).
+                let expires_at = before
+                    .i64_field("expires_at")
+                    .map_err(|e| db::Error::Hydration(format!("Photo {id}: {e}")))?
+                    .unwrap_or_default() as u64;
+                let mut update = UpdateExpr::default();
+                update.set("hidden_at", AttributeValue::N(now.to_string()));
+                update.set("hidden_by", AttributeValue::S(hidden_by.to_string()));
+                update.set(
+                    "expires_at",
+                    AttributeValue::N(db::hidden_photo_expires_at(expires_at, now).to_string()),
+                );
+                // Out of the stream.
+                update.remove("visible_location_id");
+                Ok(Planned {
+                    by: Some(hidden_by.to_string()),
+                    ..Planned::new(update)
+                })
+            })
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn list_photos_due_for_sweep(

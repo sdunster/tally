@@ -1,6 +1,18 @@
 //! [`db::ChecklistStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+/// Checklists (the templates) in the change history. Runs are their own record and
+/// aren't recorded.
+const CHECKLIST: Audited = Audited {
+    entity_type: "checklist",
+    table: "checklist",
+    label: &["name"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::Checklist> for Item {
     type Error = HydrationError;
@@ -113,53 +125,44 @@ impl db::ChecklistStore for Handler {
     }
 
     async fn create_checklist(&self, c: db::NewChecklist<'_>) -> db::Result<db::Checklist> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("checklist"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(c.location_id.to_string()))
-            .item("name", AttributeValue::S(c.name.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(c.location_id.to_string()),
+        );
+        item.insert("name".to_string(), AttributeValue::S(c.name.to_string()));
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if let Some(description) = c.description {
-            put = put.item("description", AttributeValue::S(description.to_string()));
+            item.insert(
+                "description".to_string(),
+                AttributeValue::S(description.to_string()),
+            );
         }
         if let Some(items) = string_list_value(c.items) {
-            put = put.item("items", items);
+            item.insert("items".to_string(), items);
         }
         if let Some(by) = c.created_by {
-            put = put
-                .item("created_by", AttributeValue::S(by.to_string()))
-                .item("updated_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
+            item.insert("updated_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_checklist", resp.consumed_capacity(), CapKind::Write);
-        Ok(db::Checklist {
-            id,
-            location_id: c.location_id.to_string(),
-            name: c.name.to_string(),
-            description: c.description.map(str::to_string),
-            items: c.items.to_vec(),
-            created_by: c.created_by.map(str::to_string),
-            updated_by: c.created_by.map(str::to_string),
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &CHECKLIST,
+            "create_checklist",
+            item,
+            None,
+            c.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Checklist {}", id)))?;
+        Ok(row)
     }
 
     async fn update_checklist(
@@ -167,13 +170,10 @@ impl db::ChecklistStore for Handler {
         id: &str,
         change: db::ChecklistUpdateShape<'_>,
     ) -> db::Result<db::Checklist> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let (by, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::ChecklistUpdateShape::Fields {
                 name,
                 description,
@@ -187,42 +187,27 @@ impl db::ChecklistStore for Handler {
                     description.map(|d| AttributeValue::S(d.to_string())),
                 );
                 update.set_or_remove("items", string_list_value(items));
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::ChecklistUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
-                (by, None)
+                (None, by)
             }
         };
         update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let condition = match expected_version {
-            Some(_) => format!("{live} AND v = :expected_version"),
-            None => live.to_string(),
-        };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("checklist"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Checklist {id} not found, or changed")))?;
-        record_capacity("update_checklist", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &CHECKLIST,
+                "update_checklist",
+                id,
+                || format!("Checklist {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_checklist_runs<T: AsRef<str> + Sync>(

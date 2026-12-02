@@ -1,6 +1,16 @@
 //! [`db::ReservationStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+const RESERVATION: Audited = Audited {
+    entity_type: "equipment_reservation",
+    table: "equipment_reservation",
+    label: &["description"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::EquipmentReservation> for Item {
     type Error = HydrationError;
@@ -92,9 +102,6 @@ impl db::ReservationStore for Handler {
         &self,
         r: db::NewEquipmentReservation<'_>,
     ) -> db::Result<db::EquipmentReservation> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         if r.equipment_ids.is_empty() {
             return Err(Error::Infrastructure(
                 "A reservation needs at least one piece of equipment".to_string(),
@@ -103,66 +110,60 @@ impl db::ReservationStore for Handler {
         let id = new_id();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("equipment_reservation"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(r.location_id.to_string()))
-            .item(
-                "equipment_ids",
-                AttributeValue::Ss(r.equipment_ids.to_vec()),
-            )
-            .item("start_time", AttributeValue::N(r.start_time.to_string()))
-            .item("end_time", AttributeValue::N(r.end_time.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(r.location_id.to_string()),
+        );
+        item.insert(
+            "equipment_ids".to_string(),
+            AttributeValue::Ss(r.equipment_ids.to_vec()),
+        );
+        item.insert(
+            "start_time".to_string(),
+            AttributeValue::N(r.start_time.to_string()),
+        );
+        item.insert(
+            "end_time".to_string(),
+            AttributeValue::N(r.end_time.to_string()),
+        );
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if !r.reserved_for_person_ids.is_empty() {
-            put = put.item(
-                "reserved_for_person_ids",
+            item.insert(
+                "reserved_for_person_ids".to_string(),
                 AttributeValue::Ss(r.reserved_for_person_ids.to_vec()),
             );
         }
         for (attr, value) in others_values("reserved_for", r.reserved_for_others) {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr, value);
             }
         }
         if !r.description.is_empty() {
-            put = put.item("description", AttributeValue::S(r.description.to_string()));
+            item.insert(
+                "description".to_string(),
+                AttributeValue::S(r.description.to_string()),
+            );
         }
         if let Some(by) = r.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &RESERVATION,
             "create_equipment_reservation",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
+            item,
+            None,
+            r.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Equipment reservation {}", id)))?;
 
-        Ok(db::EquipmentReservation {
-            id,
-            location_id: r.location_id.to_string(),
-            equipment_ids: r.equipment_ids.to_vec(),
-            start_time: r.start_time,
-            end_time: r.end_time,
-            reserved_for_person_ids: r.reserved_for_person_ids.to_vec(),
-            reserved_for_others: r.reserved_for_others.clone(),
-            description: r.description.to_string(),
-            created_by: r.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(row)
     }
 
     async fn update_equipment_reservation(
@@ -170,14 +171,10 @@ impl db::ReservationStore for Handler {
         id: &str,
         change: db::EquipmentReservationUpdateShape<'_>,
     ) -> db::Result<db::EquipmentReservation> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::EquipmentReservationUpdateShape::Fields {
                 equipment_ids,
                 start_time,
@@ -213,45 +210,26 @@ impl db::ReservationStore for Handler {
                     (!description.is_empty()).then(|| AttributeValue::S(description.to_string())),
                 );
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::EquipmentReservationUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("equipment_reservation"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder.send().await.map_err(|e| {
-            map_update_err(
-                e,
-                format!("Equipment reservation {id} not found, or changed"),
+        let after = self
+            .audited_edit(
+                &RESERVATION,
+                "update_equipment_reservation",
+                id,
+                || format!("Equipment reservation {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
             )
-        })?;
-        record_capacity(
-            "update_equipment_reservation",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

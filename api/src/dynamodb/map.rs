@@ -1,6 +1,25 @@
 //! [`db::MapStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+const MAP_PIN: Audited = Audited {
+    entity_type: "map_pin",
+    table: "map_pin",
+    label: &["title"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
+
+const MAP_LAYER: Audited = Audited {
+    entity_type: "map_layer",
+    table: "map_layer",
+    label: &["name"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::MapPin> for Item {
     type Error = HydrationError;
@@ -87,75 +106,73 @@ impl db::MapStore for Handler {
     }
 
     async fn create_map_pin(&self, pin: db::NewMapPin<'_>) -> db::Result<db::MapPin> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = pin.id.to_string();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("map_pin"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item(
-                "location_id",
-                AttributeValue::S(pin.location_id.to_string()),
-            )
-            .item("title", AttributeValue::S(pin.title.to_string()))
-            .item("latitude", AttributeValue::N(pin.latitude.to_string()))
-            .item("longitude", AttributeValue::N(pin.longitude.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(pin.location_id.to_string()),
+        );
+        item.insert(
+            "title".to_string(),
+            AttributeValue::S(pin.title.to_string()),
+        );
+        item.insert(
+            "latitude".to_string(),
+            AttributeValue::N(pin.latitude.to_string()),
+        );
+        item.insert(
+            "longitude".to_string(),
+            AttributeValue::N(pin.longitude.to_string()),
+        );
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if let Some(layer_id) = pin.layer_id {
-            put = put.item("layer_id", AttributeValue::S(layer_id.to_string()));
+            item.insert(
+                "layer_id".to_string(),
+                AttributeValue::S(layer_id.to_string()),
+            );
         }
         if let Some(pin_type) = pin.pin_type {
-            put = put.item("pin_type", AttributeValue::S(pin_type.to_string()));
+            item.insert(
+                "pin_type".to_string(),
+                AttributeValue::S(pin_type.to_string()),
+            );
         }
         if !pin.address.is_empty() {
-            put = put.item("address", AttributeValue::S(pin.address.to_string()));
+            item.insert(
+                "address".to_string(),
+                AttributeValue::S(pin.address.to_string()),
+            );
         }
         if !pin.note.is_empty() {
-            put = put.item("note", AttributeValue::S(pin.note.to_string()));
+            item.insert("note".to_string(), AttributeValue::S(pin.note.to_string()));
         }
         if let Some(photos) = string_list_value(pin.photo_asset_ids) {
-            put = put.item("photo_asset_ids", photos);
+            item.insert("photo_asset_ids".to_string(), photos);
         }
         if let Some(notes) = string_list_value(pin.note_ids) {
-            put = put.item("note_ids", notes);
+            item.insert("note_ids".to_string(), notes);
         }
         if let Some(by) = pin.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_map_pin", resp.consumed_capacity(), CapKind::Write);
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &MAP_PIN,
+            "create_map_pin",
+            item,
+            None,
+            pin.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Map pin {}", id)))?;
 
-        Ok(db::MapPin {
-            id,
-            location_id: pin.location_id.to_string(),
-            layer_id: pin.layer_id.map(str::to_string),
-            pin_type: pin.pin_type.map(str::to_string),
-            title: pin.title.to_string(),
-            latitude: pin.latitude,
-            longitude: pin.longitude,
-            address: pin.address.to_string(),
-            note: pin.note.to_string(),
-            photo_asset_ids: pin.photo_asset_ids.to_vec(),
-            note_ids: pin.note_ids.to_vec(),
-            created_by: pin.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(row)
     }
 
     async fn update_map_pin(
@@ -163,14 +180,10 @@ impl db::MapStore for Handler {
         id: &str,
         change: db::MapPinUpdateShape<'_>,
     ) -> db::Result<db::MapPin> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::MapPinUpdateShape::Fields {
                 layer_id,
                 pin_type,
@@ -206,40 +219,27 @@ impl db::MapStore for Handler {
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::MapPinUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("map_pin"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Map pin {id} not found, or changed")))?;
-        record_capacity("update_map_pin", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &MAP_PIN,
+                "update_map_pin",
+                id,
+                || format!("Map pin {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_map_layers<T: AsRef<str> + Sync>(
@@ -271,39 +271,32 @@ impl db::MapStore for Handler {
         name: &str,
         created_by: Option<&str>,
     ) -> db::Result<db::MapLayer> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("map_layer"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(location_id.to_string()))
-            .item("name", AttributeValue::S(name.to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(location_id.to_string()),
+        );
+        item.insert("name".to_string(), AttributeValue::S(name.to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if let Some(by) = created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_map_layer", resp.consumed_capacity(), CapKind::Write);
-        Ok(db::MapLayer {
-            id,
-            location_id: location_id.to_string(),
-            name: name.to_string(),
-            created_by: created_by.map(str::to_string),
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &MAP_LAYER,
+            "create_map_layer",
+            item,
+            None,
+            created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Map layer {}", id)))?;
+        Ok(row)
     }
 
     async fn update_map_layer(
@@ -311,9 +304,6 @@ impl db::MapStore for Handler {
         id: &str,
         change: db::MapLayerUpdateShape<'_>,
     ) -> db::Result<db::MapLayer> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
@@ -325,21 +315,17 @@ impl db::MapStore for Handler {
                 update.set("deleted", AttributeValue::N(now.to_string()))
             }
         }
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("map_layer"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression(""))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .condition_expression("attribute_exists(id) AND attribute_not_exists(deleted)")
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Map layer {id} not found")))?;
-        record_capacity("update_map_layer", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &MAP_LAYER,
+                "update_map_layer",
+                id,
+                || format!("Map layer {id} not found"),
+                None,
+                None,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

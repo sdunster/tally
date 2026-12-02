@@ -1,6 +1,25 @@
 //! [`db::NoteStore`] on DynamoDB.
 
+use super::audit::{Audited, named_item, put_err, rename_or_delete};
 use super::*;
+
+const NOTE: Audited = Audited {
+    entity_type: "note",
+    table: "note",
+    label: &["title"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
+
+const NOTE_FOLDER: Audited = Audited {
+    entity_type: "note_folder",
+    table: "note_folder",
+    label: &["name"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::Note> for Item {
     type Error = HydrationError;
@@ -75,66 +94,57 @@ impl db::NoteStore for Handler {
     }
 
     async fn create_note(&self, note: db::NewNote<'_>) -> db::Result<db::Note> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("note"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item(
-                "location_id",
+        let mut item = HashMap::from([
+            ("id".to_string(), AttributeValue::S(id.clone())),
+            (
+                "location_id".to_string(),
                 AttributeValue::S(note.location_id.to_string()),
-            )
-            .item("title", AttributeValue::S(note.title.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+            ),
+            (
+                "title".to_string(),
+                AttributeValue::S(note.title.to_string()),
+            ),
+            ("v".to_string(), AttributeValue::N("1".to_string())),
+            ("created_at".to_string(), AttributeValue::N(now.to_string())),
+            ("updated_at".to_string(), AttributeValue::N(now.to_string())),
+        ]);
         if let Some(folder_id) = note.folder_id {
-            put = put.item("folder_id", AttributeValue::S(folder_id.to_string()));
+            item.insert(
+                "folder_id".to_string(),
+                AttributeValue::S(folder_id.to_string()),
+            );
         }
         if !note.content.is_empty() {
-            put = put.item("content", AttributeValue::S(note.content.to_string()));
+            item.insert(
+                "content".to_string(),
+                AttributeValue::S(note.content.to_string()),
+            );
         }
         if let Some(by) = note.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_note", resp.consumed_capacity(), CapKind::Write);
-
-        Ok(db::Note {
-            id,
-            location_id: note.location_id.to_string(),
-            folder_id: note.folder_id.map(str::to_string),
-            title: note.title.to_string(),
-            content: note.content.to_string(),
-            created_by: note.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &NOTE,
+            "create_note",
+            item,
+            None,
+            note.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Note {id}")))?;
+        Ok(row)
     }
 
     async fn update_note(&self, id: &str, change: db::NoteUpdateShape<'_>) -> db::Result<db::Note> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::NoteUpdateShape::Fields {
                 folder_id,
                 title,
@@ -151,41 +161,26 @@ impl db::NoteStore for Handler {
                     "content",
                     (!content.is_empty()).then(|| AttributeValue::S(content.to_string())),
                 );
-                update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::NoteUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
-                update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
-
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("note"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Note {id} not found, or changed")))?;
-        record_capacity("update_note", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
+        let after = self
+            .audited_edit(
+                &NOTE,
+                "update_note",
+                id,
+                || format!("Note {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_note_folders<T: AsRef<str> + Sync>(
@@ -217,43 +212,20 @@ impl db::NoteStore for Handler {
         name: &str,
         created_by: Option<&str>,
     ) -> db::Result<db::NoteFolder> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
-        let now = crate::clock::now_sec();
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("note_folder"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(location_id.to_string()))
-            .item("name", AttributeValue::S(name.to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(by) = created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
-        }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let item = named_item(&id, location_id, name, created_by);
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &NOTE_FOLDER,
             "create_note_folder",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(db::NoteFolder {
-            id,
-            location_id: location_id.to_string(),
-            name: name.to_string(),
-            created_by: created_by.map(str::to_string),
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+            item,
+            None,
+            created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Note folder {id}")))?;
+        Ok(row)
     }
 
     async fn update_note_folder(
@@ -261,39 +233,21 @@ impl db::NoteStore for Handler {
         id: &str,
         change: db::NoteFolderUpdateShape<'_>,
     ) -> db::Result<db::NoteFolder> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let now = crate::clock::now_sec();
-        let mut update = UpdateExpr::default();
-        update.set("updated_at", AttributeValue::N(now.to_string()));
-        match change {
-            db::NoteFolderUpdateShape::Name { name } => {
-                update.set("name", AttributeValue::S(name.to_string()))
-            }
-            db::NoteFolderUpdateShape::Delete => {
-                update.set("deleted", AttributeValue::N(now.to_string()))
-            }
-        }
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("note_folder"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression(""))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .condition_expression("attribute_exists(id) AND attribute_not_exists(deleted)")
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Note folder {id} not found")))?;
-        record_capacity(
-            "update_note_folder",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let name = match change {
+            db::NoteFolderUpdateShape::Name { name } => Some(name),
+            db::NoteFolderUpdateShape::Delete => None,
+        };
+        let after = self
+            .audited_edit(
+                &NOTE_FOLDER,
+                "update_note_folder",
+                id,
+                || format!("Note folder {id} not found"),
+                None,
+                None,
+                rename_or_delete(name),
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

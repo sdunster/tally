@@ -1,6 +1,39 @@
 //! [`db::AgendaStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+/// Meetings in the change history; starting and finishing one are their own actions.
+const MEETING: Audited = Audited {
+    entity_type: "meeting",
+    table: "meeting",
+    label: &["title"],
+    skip: &["started_at", "finished_at"],
+    redact: &[],
+    action: Some(meeting_action),
+};
+
+fn meeting_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
+    let (before, after) = (before?, after?);
+    let changed = |f: &str| before.0.get(f) != after.0.get(f);
+    if after.has_field("finished_at") && changed("finished_at") {
+        Some("finished")
+    } else if after.has_field("started_at") && (changed("started_at") || changed("finished_at")) {
+        Some("started")
+    } else {
+        None
+    }
+}
+
+const AGENDA_ITEM: Audited = Audited {
+    entity_type: "agenda_item",
+    table: "agenda_item",
+    label: &["text"],
+    // The meeting it belongs to never changes.
+    skip: &["meeting_id"],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::Meeting> for Item {
     type Error = HydrationError;
@@ -147,51 +180,44 @@ impl db::AgendaStore for Handler {
     }
 
     async fn create_meeting(&self, m: db::NewMeeting<'_>) -> db::Result<db::Meeting> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("meeting"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(m.location_id.to_string()))
-            .item("title", AttributeValue::S(m.title.to_string()))
-            .item("starts_at", AttributeValue::N(m.starts_at.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(m.location_id.to_string()),
+        );
+        item.insert("title".to_string(), AttributeValue::S(m.title.to_string()));
+        item.insert(
+            "starts_at".to_string(),
+            AttributeValue::N(m.starts_at.to_string()),
+        );
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if !m.description.is_empty() {
-            put = put.item("description", AttributeValue::S(m.description.to_string()));
+            item.insert(
+                "description".to_string(),
+                AttributeValue::S(m.description.to_string()),
+            );
         }
         if let Some(by) = m.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_meeting", resp.consumed_capacity(), CapKind::Write);
-        Ok(db::Meeting {
-            id,
-            location_id: m.location_id.to_string(),
-            title: m.title.to_string(),
-            description: m.description.to_string(),
-            starts_at: m.starts_at,
-            started_at: None,
-            finished_at: None,
-            created_by: m.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &MEETING,
+            "create_meeting",
+            item,
+            None,
+            m.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Meeting {}", id)))?;
+        Ok(row)
     }
 
     async fn update_meeting(
@@ -199,13 +225,10 @@ impl db::AgendaStore for Handler {
         id: &str,
         change: db::MeetingUpdateShape<'_>,
     ) -> db::Result<db::Meeting> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let (by, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::MeetingUpdateShape::Fields {
                 title,
                 description,
@@ -219,7 +242,7 @@ impl db::AgendaStore for Handler {
                     "description",
                     (!description.is_empty()).then(|| AttributeValue::S(description.to_string())),
                 );
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::MeetingUpdateShape::Start {
                 at,
@@ -229,7 +252,7 @@ impl db::AgendaStore for Handler {
                 update.set("started_at", AttributeValue::N(at.to_string()));
                 // Starting a finished meeting reopens it.
                 update.remove("finished_at");
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::MeetingUpdateShape::Finish {
                 at,
@@ -237,42 +260,27 @@ impl db::AgendaStore for Handler {
                 expected_version,
             } => {
                 update.set("finished_at", AttributeValue::N(at.to_string()));
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::MeetingUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
-                (by, None)
+                (None, by)
             }
         };
         update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let condition = match expected_version {
-            Some(_) => format!("{live} AND v = :expected_version"),
-            None => live.to_string(),
-        };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("meeting"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Meeting {id} not found, or changed")))?;
-        record_capacity("update_meeting", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &MEETING,
+                "update_meeting",
+                id,
+                || format!("Meeting {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_agenda_items<T: AsRef<str> + Sync>(
@@ -299,31 +307,32 @@ impl db::AgendaStore for Handler {
     }
 
     async fn create_agenda_item(&self, i: db::NewAgendaItem<'_>) -> db::Result<db::AgendaItem> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = i.id.to_string();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("agenda_item"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("meeting_id", AttributeValue::S(i.meeting_id.to_string()))
-            .item("location_id", AttributeValue::S(i.location_id.to_string()))
-            .item("position", AttributeValue::N(i.position.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "meeting_id".to_string(),
+            AttributeValue::S(i.meeting_id.to_string()),
+        );
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(i.location_id.to_string()),
+        );
+        item.insert(
+            "position".to_string(),
+            AttributeValue::N(i.position.to_string()),
+        );
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if !i.text.is_empty() {
-            put = put.item("text", AttributeValue::S(i.text.to_string()));
+            item.insert("text".to_string(), AttributeValue::S(i.text.to_string()));
         }
         for (attr, value) in party_values(PRESENTER_ATTRS, Some(i.presenter)) {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr.to_string(), value);
             }
         }
         for (attr, ids) in [
@@ -334,40 +343,24 @@ impl db::AgendaStore for Handler {
             ("note_ids", i.note_ids),
         ] {
             if let Some(list) = string_list_value(ids) {
-                put = put.item(attr, list);
+                item.insert(attr.to_string(), list);
             }
         }
         if let Some(by) = i.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &AGENDA_ITEM,
             "create_agenda_item",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(db::AgendaItem {
-            id,
-            meeting_id: i.meeting_id.to_string(),
-            location_id: i.location_id.to_string(),
-            text: i.text.to_string(),
-            presenter: i.presenter.clone(),
-            position: i.position,
-            task_ids: i.task_ids.to_vec(),
-            equipment_ids: i.equipment_ids.to_vec(),
-            on_call_role_ids: i.on_call_role_ids.to_vec(),
-            photo_asset_ids: i.photo_asset_ids.to_vec(),
-            note_ids: i.note_ids.to_vec(),
-            created_by: i.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+            item,
+            None,
+            i.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Agenda item {}", id)))?;
+        Ok(row)
     }
 
     async fn update_agenda_item(
@@ -375,13 +368,10 @@ impl db::AgendaStore for Handler {
         id: &str,
         change: db::AgendaItemUpdateShape<'_>,
     ) -> db::Result<db::AgendaItem> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let (by, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::AgendaItemUpdateShape::Fields {
                 text,
                 presenter,
@@ -405,7 +395,7 @@ impl db::AgendaStore for Handler {
                 update.set_or_remove("on_call_role_ids", string_list_value(on_call_role_ids));
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::AgendaItemUpdateShape::Position {
                 position,
@@ -413,45 +403,26 @@ impl db::AgendaStore for Handler {
                 expected_version,
             } => {
                 update.set("position", AttributeValue::N(position.to_string()));
-                (by, Some(expected_version))
+                (Some(expected_version), by)
             }
             db::AgendaItemUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
-                (by, None)
+                (None, by)
             }
         };
         update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let condition = match expected_version {
-            Some(_) => format!("{live} AND v = :expected_version"),
-            None => live.to_string(),
-        };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("agenda_item"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Agenda item {id} not found, or changed")))?;
-        record_capacity(
-            "update_agenda_item",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &AGENDA_ITEM,
+                "update_agenda_item",
+                id,
+                || format!("Agenda item {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }

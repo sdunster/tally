@@ -1,6 +1,26 @@
 //! [`db::CalendarStore`] on DynamoDB.
 
+use super::audit::{Audited, put_err};
 use super::*;
+
+const CALENDAR: Audited = Audited {
+    entity_type: "calendar",
+    table: "calendar",
+    label: &["name"],
+    skip: &[],
+    redact: &[],
+    action: None,
+};
+
+const CALENDAR_EVENT: Audited = Audited {
+    entity_type: "calendar_event",
+    table: "calendar_event",
+    label: &["title"],
+    // Derived from the schedule, for the index.
+    skip: &["last_end"],
+    redact: &[],
+    action: None,
+};
 
 impl TryInto<db::Calendar> for Item {
     type Error = HydrationError;
@@ -156,41 +176,33 @@ impl db::CalendarStore for Handler {
         color: &str,
         created_by: Option<&str>,
     ) -> db::Result<db::Calendar> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = new_id();
         let now = crate::clock::now_sec();
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("calendar"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(location_id.to_string()))
-            .item("name", AttributeValue::S(name.to_string()))
-            .item("color", AttributeValue::S(color.to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(location_id.to_string()),
+        );
+        item.insert("name".to_string(), AttributeValue::S(name.to_string()));
+        item.insert("color".to_string(), AttributeValue::S(color.to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         if let Some(by) = created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("create_calendar", resp.consumed_capacity(), CapKind::Write);
-        Ok(db::Calendar {
-            id,
-            location_id: location_id.to_string(),
-            name: name.to_string(),
-            color: color.to_string(),
-            created_by: created_by.map(str::to_string),
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &CALENDAR,
+            "create_calendar",
+            item,
+            None,
+            created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Calendar {}", id)))?;
+        Ok(row)
     }
 
     async fn update_calendar(
@@ -198,9 +210,6 @@ impl db::CalendarStore for Handler {
         id: &str,
         change: db::CalendarUpdateShape<'_>,
     ) -> db::Result<db::Calendar> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
@@ -213,22 +222,18 @@ impl db::CalendarStore for Handler {
                 update.set("deleted", AttributeValue::N(now.to_string()))
             }
         }
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("calendar"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression(""))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .condition_expression("attribute_exists(id) AND attribute_not_exists(deleted)")
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Calendar {id} not found")))?;
-        record_capacity("update_calendar", resp.consumed_capacity(), CapKind::Write);
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &CALENDAR,
+                "update_calendar",
+                id,
+                || format!("Calendar {id} not found"),
+                None,
+                None,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 
     async fn get_calendar_events<T: AsRef<str> + Sync>(
@@ -263,68 +268,55 @@ impl db::CalendarStore for Handler {
         &self,
         e: db::NewCalendarEvent<'_>,
     ) -> db::Result<db::CalendarEvent> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let id = e.id.to_string();
         let now = crate::clock::now_sec();
         // Optional attributes are omitted when absent rather than stored as Null.
-        let mut put = self
-            .client
-            .put_item()
-            .table_name(self.table_name("calendar_event"))
-            .item("id", AttributeValue::S(id.clone()))
-            .item("location_id", AttributeValue::S(e.location_id.to_string()))
-            .item("title", AttributeValue::S(e.title.to_string()))
-            .item("v", AttributeValue::N("1".to_string()))
-            .item("created_at", AttributeValue::N(now.to_string()))
-            .item("updated_at", AttributeValue::N(now.to_string()))
-            .condition_expression("attribute_not_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert("id".to_string(), AttributeValue::S(id.clone()));
+        item.insert(
+            "location_id".to_string(),
+            AttributeValue::S(e.location_id.to_string()),
+        );
+        item.insert("title".to_string(), AttributeValue::S(e.title.to_string()));
+        item.insert("v".to_string(), AttributeValue::N("1".to_string()));
+        item.insert("created_at".to_string(), AttributeValue::N(now.to_string()));
+        item.insert("updated_at".to_string(), AttributeValue::N(now.to_string()));
         for (attr, value) in calendar_event_schedule(e.timing, e.recurrence) {
             if let Some(value) = value {
-                put = put.item(attr, value);
+                item.insert(attr.to_string(), value);
             }
         }
         if let Some(calendar_id) = e.calendar_id {
-            put = put.item("calendar_id", AttributeValue::S(calendar_id.to_string()));
+            item.insert(
+                "calendar_id".to_string(),
+                AttributeValue::S(calendar_id.to_string()),
+            );
         }
         if !e.description.is_empty() {
-            put = put.item("description", AttributeValue::S(e.description.to_string()));
+            item.insert(
+                "description".to_string(),
+                AttributeValue::S(e.description.to_string()),
+            );
         }
         if let Some(notes) = string_list_value(e.note_ids) {
-            put = put.item("note_ids", notes);
+            item.insert("note_ids".to_string(), notes);
         }
         if let Some(by) = e.created_by {
-            put = put.item("created_by", AttributeValue::S(by.to_string()));
+            item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
-        let resp = put
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
+        let row = hydrate_item(item.clone())?;
+        self.audited_put(
+            &CALENDAR_EVENT,
             "create_calendar_event",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
+            item,
+            None,
+            e.created_by,
+            Vec::new(),
+        )
+        .await
+        .map_err(|e| put_err(e, || format!("Calendar event {}", id)))?;
 
-        Ok(db::CalendarEvent {
-            id,
-            location_id: e.location_id.to_string(),
-            calendar_id: e.calendar_id.map(str::to_string),
-            title: e.title.to_string(),
-            description: e.description.to_string(),
-            timing: e.timing,
-            recurrence: e.recurrence,
-            last_end: crate::calendar::last_end(e.timing, e.recurrence),
-            note_ids: e.note_ids.to_vec(),
-            created_by: e.created_by.map(str::to_string),
-            updated_by: None,
-            version: 1,
-            deleted: None,
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(row)
     }
 
     async fn update_calendar_event(
@@ -332,14 +324,10 @@ impl db::CalendarStore for Handler {
         id: &str,
         change: db::CalendarEventUpdateShape<'_>,
     ) -> db::Result<db::CalendarEvent> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
         let now = crate::clock::now_sec();
         let mut update = UpdateExpr::default();
         update.set("updated_at", AttributeValue::N(now.to_string()));
-        let live = "attribute_exists(id) AND attribute_not_exists(deleted)";
-        let (condition, expected_version) = match change {
+        let (expected_version, by) = match change {
             db::CalendarEventUpdateShape::Fields {
                 calendar_id,
                 title,
@@ -364,43 +352,26 @@ impl db::CalendarStore for Handler {
                 );
                 update.set_or_remove("note_ids", string_list_value(note_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (
-                    format!("{live} AND v = :expected_version"),
-                    Some(expected_version),
-                )
+                (Some(expected_version), by)
             }
             db::CalendarEventUpdateShape::Delete { by } => {
                 update.set("deleted", AttributeValue::N(now.to_string()));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
-                (live.to_string(), None)
+                (None, by)
             }
         };
 
-        let mut builder = self
-            .client
-            .update_item()
-            .table_name(self.table_name("calendar_event"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression(update.expression("ADD v :one"))
-            .set_expression_attribute_names(Some(update.names))
-            .set_expression_attribute_values(Some(update.values))
-            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
-            .condition_expression(condition)
-            .return_values(ReturnValue::AllNew)
-            .return_consumed_capacity(ReturnConsumedCapacity::Total);
-        if let Some(v) = expected_version {
-            builder = builder
-                .expression_attribute_values(":expected_version", AttributeValue::N(v.to_string()));
-        }
-        let resp = builder
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Calendar event {id} not found, or changed")))?;
-        record_capacity(
-            "update_calendar_event",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(hydrate_item(resp.attributes.unwrap_or_default())?)
+        let after = self
+            .audited_edit(
+                &CALENDAR_EVENT,
+                "update_calendar_event",
+                id,
+                || format!("Calendar event {id} not found, or changed"),
+                expected_version,
+                by,
+                update,
+            )
+            .await?;
+        Ok(hydrate_item(after.0)?)
     }
 }
