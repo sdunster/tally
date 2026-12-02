@@ -338,6 +338,11 @@ type ChangeEvent {
 	"""
 	via: String
 	"""
+	The other records the changed fields name (a task's list, a note's folder, a pin's
+	layer, an event's calendar), with their names.
+	"""
+	references: [ChangeReference!]!
+	"""
 	The people the changed fields name (assignees, presenters, who a reservation is
 	for), with their names, so their IDs in `changes` can be shown as names.
 	"""
@@ -380,6 +385,18 @@ type ChangePerson {
 	id: ID!
 	"""
 	Null for someone who has since left or deleted their account.
+	"""
+	name: String
+}
+
+"""
+Another record a change names (the list a task is on, a note's folder), with its
+name.
+"""
+type ChangeReference {
+	id: ID!
+	"""
+	Null when it has since been deleted.
 	"""
 	name: String
 }
@@ -2389,9 +2406,9 @@ type TallyLocation {
 	What changed at the unit, newest first: its audit log. `first` events (50 by
 	default, at most 200) after the `after` cursor. `entityTypes` keeps only those
 	kinds of record (see `ChangeEvent.entityType`); `personId` only what that member
-	did. Every member may read it.
+	did; `entityId` only one record's changes. Every member may read it.
 	"""
-	activity(first: Int, after: String, entityTypes: [String!], personId: ID): ChangeEventConnection!
+	activity(first: Int, after: String, entityTypes: [String!], personId: ID, entityId: ID): ChangeEventConnection!
 	"""
 	Everyone who belongs to the unit, by name.
 	"""

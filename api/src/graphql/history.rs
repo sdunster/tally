@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::auth::require_member_location;
 use super::tally::member_name;
 use crate::app::{App, HasDb};
-use crate::db::{self, AuditStore};
+use crate::db::{self, AuditStore, CalendarStore, MapStore, NoteStore, TaskStore};
 
 /// The most events one `activity` page may ask for.
 const MAX_PAGE: usize = 200;
@@ -26,6 +26,19 @@ const PERSON_FIELDS: &[&str] = &[
     "primary_person_id",
     "presenter_id",
 ];
+
+/// Fields that hold another of the unit's records by ID, and what kind: the event lists
+/// their names in `references`.
+const REFERENCE_FIELDS: &[&str] = &["list_id", "folder_id", "layer_id", "calendar_id"];
+
+/// Another record a change names (the list a task is on, a note's folder), with its
+/// name.
+#[derive(SimpleObject)]
+pub struct ChangeReference {
+    id: ID,
+    /// Null when it has since been deleted.
+    name: Option<String>,
+}
 
 /// One change to one record.
 pub struct ChangeEvent<A: App + HasDb + 'static> {
@@ -146,6 +159,32 @@ impl<A: App + HasDb + Send + Sync + 'static> ChangeEvent<A> {
         self.rec.via.as_deref()
     }
 
+    /// The other records the changed fields name (a task's list, a note's folder, a pin's
+    /// layer, an event's calendar), with their names.
+    async fn references(&self, ctx: &Context<'_>) -> Result<Vec<ChangeReference>> {
+        let app = ctx.data_unchecked::<Arc<A>>();
+        let mut refs: Vec<(String, String)> = Vec::new();
+        for change in &self.rec.changes {
+            if !REFERENCE_FIELDS.contains(&change.field.as_str()) {
+                continue;
+            }
+            for value in [&change.before, &change.after].into_iter().flatten() {
+                if let Some(id) = value.as_str() {
+                    refs.push((change.field.clone(), id.to_string()));
+                }
+            }
+        }
+        refs.sort();
+        refs.dedup();
+        let mut out = Vec::with_capacity(refs.len());
+        for (field, id) in refs {
+            let name =
+                reference_name(app.as_ref(), &field, &id, self.rec.location_id.as_deref()).await?;
+            out.push(ChangeReference { id: ID(id), name });
+        }
+        Ok(out)
+    }
+
     /// The people the changed fields name (assignees, presenters, who a reservation is
     /// for), with their names, so their IDs in `changes` can be shown as names.
     async fn people(&self, ctx: &Context<'_>) -> Result<Vec<ChangePerson>> {
@@ -175,9 +214,50 @@ impl<A: App + HasDb + Send + Sync + 'static> ChangeEvent<A> {
     }
 }
 
+/// The name of the record `field` names by `id`, if it still exists and is at `location_id`.
+async fn reference_name<A: App + HasDb + Send + Sync + 'static>(
+    app: &A,
+    field: &str,
+    id: &str,
+    location_id: Option<&str>,
+) -> Result<Option<String>> {
+    let db = app.db();
+    let found = match field {
+        "list_id" => db
+            .get_task_lists(&[id])
+            .await?
+            .pop()
+            .flatten()
+            .map(|r| (r.location_id, r.name, r.deleted)),
+        "folder_id" => db
+            .get_note_folders(&[id])
+            .await?
+            .pop()
+            .flatten()
+            .map(|r| (r.location_id, r.name, r.deleted)),
+        "layer_id" => db
+            .get_map_layers(&[id])
+            .await?
+            .pop()
+            .flatten()
+            .map(|r| (r.location_id, r.name, r.deleted)),
+        "calendar_id" => db
+            .get_calendars(&[id])
+            .await?
+            .pop()
+            .flatten()
+            .map(|r| (r.location_id, r.name, r.deleted)),
+        _ => None,
+    };
+    Ok(found
+        .filter(|(loc, _, deleted)| Some(loc.as_str()) == location_id && deleted.is_none())
+        .map(|(_, name, _)| name))
+}
+
 /// `TallyLocation.activity`: the unit's changes, newest first, `first` at a time (50 by
 /// default, at most 200) after the `after` cursor. `entityTypes` keeps only those kinds
-/// of record; `personId` only what that member did.
+/// of record; `personId` only what that member did; `entityId` only one record's.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn location_activity<A: App + HasDb + Send + Sync + 'static>(
     ctx: &Context<'_>,
     location_id: &str,
@@ -185,6 +265,7 @@ pub(super) async fn location_activity<A: App + HasDb + Send + Sync + 'static>(
     after: Option<String>,
     entity_types: Option<Vec<String>>,
     person_id: Option<ID>,
+    entity_id: Option<ID>,
 ) -> Result<Connection<String, ChangeEvent<A>, EmptyFields, EmptyFields>> {
     require_member_location(ctx, location_id, "History is only available in Tally")?;
     let app = ctx.data_unchecked::<Arc<A>>();
@@ -196,12 +277,16 @@ pub(super) async fn location_activity<A: App + HasDb + Send + Sync + 'static>(
     {
         return Err(anyhow!("Invalid cursor"));
     }
-    let scope = match &person_id {
-        Some(person) => db::AuditScope::Person(person.to_string()),
-        None => db::AuditScope::Location(location_id.to_string()),
+    let scope = match (&entity_id, &person_id) {
+        (Some(entity), _) => db::AuditScope::Entity(entity.to_string()),
+        (None, Some(person)) => db::AuditScope::Person(person.to_string()),
+        (None, None) => db::AuditScope::Location(location_id.to_string()),
     };
     let keep = |e: &db::AuditEvent| {
         e.location_id.as_deref() == Some(location_id)
+            && person_id
+                .as_ref()
+                .is_none_or(|p| e.actor_person_id.as_deref() == Some(p.as_str()))
             && entity_types
                 .as_ref()
                 .is_none_or(|types| types.contains(&e.entity_type))

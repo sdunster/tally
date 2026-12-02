@@ -1,11 +1,48 @@
-import { useViewer } from "../auth/useViewer";
+import { Link } from "react-router";
 
-/** The member area's home page. Blank for now; its tools will be listed here. */
+import { useViewer } from "../auth/useViewer";
+import { Muted } from "../components/ui/Muted";
+
+/** The tools Tally on the web has, per unit. */
+const TOOLS = [
+  {
+    path: "audit",
+    name: "Audit log",
+    description: "Every change to the unit's tasks, notes, equipment and more.",
+  },
+];
+
+/** The member area's home page: each of the member's units and its tools. */
 export default function Home() {
-  const { name } = useViewer();
+  const { name, locations } = useViewer();
+  const units = [...locations].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="m-0 font-title text-3xl text-navy">Welcome, {name}</h1>
+      <div className="mt-8 flex flex-col gap-8">
+        {units.map((unit) => (
+          <section key={unit.id}>
+            <h2 className="m-0 mb-3 text-xl font-semibold">{unit.name}</h2>
+            <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              {TOOLS.map((tool) => (
+                <li key={tool.path}>
+                  <Link
+                    to={`/app/u/${unit.id}/${tool.path}`}
+                    className="block h-full rounded-2xl border border-black/10 bg-surface-panel p-5 text-ink no-underline shadow-sm hover:border-navy/40 dark:border-white/10"
+                  >
+                    <span className="block text-lg font-semibold text-navy">
+                      {tool.name}
+                    </span>
+                    <Muted className="mt-1 mb-0 text-sm">
+                      {tool.description}
+                    </Muted>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

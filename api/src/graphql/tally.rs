@@ -318,7 +318,7 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
     /// What changed at the unit, newest first: its audit log. `first` events (50 by
     /// default, at most 200) after the `after` cursor. `entityTypes` keeps only those
     /// kinds of record (see `ChangeEvent.entityType`); `personId` only what that member
-    /// did. Every member may read it.
+    /// did; `entityId` only one record's changes. Every member may read it.
     async fn activity(
         &self,
         ctx: &Context<'_>,
@@ -326,6 +326,7 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
         after: Option<String>,
         entity_types: Option<Vec<String>>,
         person_id: Option<ID>,
+        entity_id: Option<ID>,
     ) -> Result<
         async_graphql::connection::Connection<
             String,
@@ -341,6 +342,7 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
             after,
             entity_types,
             person_id,
+            entity_id,
         )
         .await
     }

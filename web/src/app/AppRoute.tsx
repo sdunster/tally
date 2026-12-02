@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router";
 import AuthenticatedSession from "../auth/AuthenticatedSession";
 import SignInCallback from "../auth/SignInCallback";
 import AppShell from "./AppShell";
+import AuditLogPage from "./audit/AuditLogPage";
 import Home from "./Home";
 import NotFound from "./NotFound";
 import RequireUnit from "./RequireUnit";
@@ -27,6 +28,7 @@ export default function AppRoute() {
         }
       >
         <Route index element={<Home />} />
+        <Route path="u/:unitId/audit" element={<AuditLogPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
