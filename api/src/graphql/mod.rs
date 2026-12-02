@@ -25,6 +25,7 @@ pub mod checklists;
 pub mod dataloader;
 pub mod equipment;
 pub mod error;
+pub mod history;
 pub mod linked_items;
 pub mod linked_notes;
 pub mod location_share;

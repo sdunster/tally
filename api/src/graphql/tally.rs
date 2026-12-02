@@ -315,6 +315,36 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyLocation<A> {
         require_location_admin(ctx, &self.rec.id).is_ok()
     }
 
+    /// What changed at the unit, newest first: its audit log. `first` events (50 by
+    /// default, at most 200) after the `after` cursor. `entityTypes` keeps only those
+    /// kinds of record (see `ChangeEvent.entityType`); `personId` only what that member
+    /// did. Every member may read it.
+    async fn activity(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+        entity_types: Option<Vec<String>>,
+        person_id: Option<ID>,
+    ) -> Result<
+        async_graphql::connection::Connection<
+            String,
+            super::history::ChangeEvent<A>,
+            async_graphql::connection::EmptyFields,
+            async_graphql::connection::EmptyFields,
+        >,
+    > {
+        super::history::location_activity::<A>(
+            ctx,
+            &self.rec.id,
+            first,
+            after,
+            entity_types,
+            person_id,
+        )
+        .await
+    }
+
     /// Everyone who belongs to the unit, by name.
     async fn members(&self, ctx: &Context<'_>) -> Result<Vec<LocationMemberEntry>> {
         membership::location_members::<A>(ctx, &self.rec.id).await

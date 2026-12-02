@@ -53,6 +53,11 @@ impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
 
 #[Object]
 impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
+    /// Every change to it, oldest first. See `ChangeEvent`.
+    async fn history(&self, ctx: &Context<'_>) -> Result<Vec<super::history::ChangeEvent<A>>> {
+        super::history::record_history::<A>(ctx, &self.rec.location_id, &self.rec.id).await
+    }
+
     async fn id(&self) -> ID {
         ID(self.rec.id.clone())
     }
