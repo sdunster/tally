@@ -81,17 +81,26 @@ function Header() {
         <Logo className="size-10" />
         <span className="font-bold text-ink-strong">Tally</span>
       </a>
-      <nav className="flex gap-5 text-ink-muted max-sm:hidden">
-        <a className="hover:text-ink-strong" href="#features">
-          Features
+      <div className="flex items-center gap-5">
+        <nav className="flex gap-5 text-ink-muted max-sm:hidden">
+          <a className="hover:text-ink-strong" href="#features">
+            Features
+          </a>
+          <a className="hover:text-ink-strong" href="#organisations">
+            For organisations
+          </a>
+          <a className="hover:text-ink-strong" href="/support">
+            Support
+          </a>
+        </nav>
+        {/* The member area (app/AppRoute.tsx), which sends a signed-out visitor to sign in. */}
+        <a
+          href="/app"
+          className="rounded-full bg-navy px-4 py-1.5 font-bold text-white transition-colors hover:bg-navy-active dark:bg-accent-light dark:text-neutral-900 dark:hover:bg-accent"
+        >
+          Sign in
         </a>
-        <a className="hover:text-ink-strong" href="#organisations">
-          For organisations
-        </a>
-        <a className="hover:text-ink-strong" href="/support">
-          Support
-        </a>
-      </nav>
+      </div>
     </Container>
   );
 }
