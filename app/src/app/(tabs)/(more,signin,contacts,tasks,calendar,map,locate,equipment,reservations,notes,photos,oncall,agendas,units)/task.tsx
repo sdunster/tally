@@ -346,7 +346,7 @@ export default function EditTask() {
         onClose={() => setPicking(false)}
       />
 
-      {existing ? <HistoryLink entityType="task" id={existing.id} title={existing.title} c={c} /> : null}
+      {existing ? <HistoryLink entityType="task" inSheet id={existing.id} title={existing.title} c={c} /> : null}
       {existing ? (
         <Pressable
           onPress={remove}

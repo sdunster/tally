@@ -386,6 +386,7 @@ export default function ReservationScreen() {
       {existing ? (
         <HistoryLink
           entityType="equipment_reservation"
+          inSheet
           id={existing.id}
           title={existing.description || undefined}
           c={c}

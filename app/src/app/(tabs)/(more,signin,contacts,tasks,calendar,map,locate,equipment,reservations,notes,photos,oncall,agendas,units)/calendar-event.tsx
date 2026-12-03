@@ -248,7 +248,7 @@ export default function CalendarEventScreen() {
           );
         })}
         <Pressable
-          onPress={() => router.push('/calendar-calendars')}
+          onPress={() => router.push({ pathname: '/calendar-calendars', params: { sheet: '1' } })}
           accessibilityRole="button"
           style={({ pressed }) => [styles.manage, { opacity: pressed ? 0.6 : 1 }]}
         >
@@ -345,7 +345,9 @@ export default function CalendarEventScreen() {
         <LinkedNotes linked={linkedNotes} locationId={locationId} title={title} c={c} />
       </Section>
 
-      {existing ? <HistoryLink entityType="calendar_event" id={existing.id} title={existing.title} c={c} /> : null}
+      {existing ? (
+        <HistoryLink entityType="calendar_event" inSheet id={existing.id} title={existing.title} c={c} />
+      ) : null}
       {existing ? (
         <>
           {existing.repeat ? (

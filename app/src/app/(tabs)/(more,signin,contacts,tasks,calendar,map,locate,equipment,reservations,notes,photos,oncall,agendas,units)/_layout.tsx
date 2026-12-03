@@ -27,14 +27,29 @@ export const unstable_settings = {
   units: { anchor: 'units' },
 };
 
+// Each app's main screen (and More) has the profile button on the right, unless it puts
+// a button of its own there, such as Add. Other screens leave it out: they're a step into
+// an app, and their header has room for the title.
+const MAIN_SCREEN = { headerRight: () => <ProfileButton /> };
+
+// How a screen that opens both from a card and from a modal is shown: as a modal over a
+// modal (its opener passes `sheet: '1'`), else pushed as a card. Native stacks can't push a
+// card onto a modal, and leaving it to the router is deprecated.
+function presentation(route: { params?: object }): 'modal' | 'card' {
+  return (route.params as { sheet?: string } | undefined)?.sheet === '1' ? 'modal' : 'card';
+}
+
 export default function AppsLayout() {
   return (
-    <Stack screenOptions={{ headerLargeTitle: true, headerRight: () => <ProfileButton /> }}>
-      <Stack.Screen name="more" options={{ title: 'More' }} />
+    <Stack screenOptions={{ headerLargeTitle: true }}>
+      <Stack.Screen name="more" options={{ ...MAIN_SCREEN, title: 'More' }} />
       <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
       <Stack.Screen name="notifications" options={{ headerLargeTitle: false, title: 'Notifications' }} />
-      <Stack.Screen name="history" options={{ headerLargeTitle: false, title: 'History' }} />
-      <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
+      <Stack.Screen
+        name="history"
+        options={({ route }) => ({ presentation: presentation(route), headerLargeTitle: false, title: 'History' })}
+      />
+      <Stack.Screen name="signin" options={{ ...MAIN_SCREEN, title: 'Sign in' }} />
       <Stack.Screen
         name="signin-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Sign in at' }}
@@ -42,20 +57,20 @@ export default function AppsLayout() {
       <Stack.Screen name="signout-forgot" options={{ headerLargeTitle: false, title: 'Sign out' }} />
       <Stack.Screen name="signout-category" options={{ headerLargeTitle: false, title: 'What did you do?' }} />
       <Stack.Screen name="signout-confirm" options={{ headerLargeTitle: false, title: 'Confirm' }} />
-      <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
+      <Stack.Screen name="contacts" options={{ ...MAIN_SCREEN, title: 'Contacts' }} />
       <Stack.Screen name="contact" options={{ headerLargeTitle: false, title: 'Contact' }} />
       <Stack.Screen
         name="shared-contact"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Contact' }}
       />
-      <Stack.Screen name="tasks" options={{ title: 'Tasks' }} />
+      <Stack.Screen name="tasks" options={{ ...MAIN_SCREEN, title: 'Tasks' }} />
       <Stack.Screen name="task" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Task' }} />
       <Stack.Screen
         name="task-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show tasks for' }}
       />
       <Stack.Screen name="task-lists" options={{ headerLargeTitle: false, title: 'Lists' }} />
-      <Stack.Screen name="checklists" options={{ title: 'Checklists' }} />
+      <Stack.Screen name="checklists" options={{ ...MAIN_SCREEN, title: 'Checklists' }} />
       <Stack.Screen name="checklist" options={{ headerLargeTitle: false, title: 'Checklist' }} />
       <Stack.Screen name="checklist-run" options={{ headerLargeTitle: false, title: 'Checklist' }} />
       <Stack.Screen
@@ -66,7 +81,7 @@ export default function AppsLayout() {
         name="checklists-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show checklists for' }}
       />
-      <Stack.Screen name="notes" options={{ title: 'Notes' }} />
+      <Stack.Screen name="notes" options={{ ...MAIN_SCREEN, title: 'Notes' }} />
       <Stack.Screen name="note-item" options={{ headerLargeTitle: false, title: 'Note' }} />
       <Stack.Screen name="note" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Note' }} />
       <Stack.Screen
@@ -74,7 +89,7 @@ export default function AppsLayout() {
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
       />
       <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
-      <Stack.Screen name="photos" options={{ title: 'Photos' }} />
+      <Stack.Screen name="photos" options={{ ...MAIN_SCREEN, title: 'Photos' }} />
       <Stack.Screen
         name="photos-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show photos for' }}
@@ -92,21 +107,21 @@ export default function AppsLayout() {
         name="attached-photo"
         options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false, title: 'Photo' }}
       />
-      <Stack.Screen name="map" options={{ headerLargeTitle: false, title: 'Map' }} />
+      <Stack.Screen name="map" options={{ ...MAIN_SCREEN, headerLargeTitle: false, title: 'Map' }} />
       <Stack.Screen name="map-pin" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Pin' }} />
       <Stack.Screen
         name="map-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show map for' }}
       />
       <Stack.Screen name="map-layers" options={{ headerLargeTitle: false, title: 'Layers' }} />
-      <Stack.Screen name="oncall" options={{ title: 'On Call' }} />
+      <Stack.Screen name="oncall" options={{ ...MAIN_SCREEN, title: 'On Call' }} />
       <Stack.Screen name="oncall-item" options={{ headerLargeTitle: false, title: 'Role' }} />
       <Stack.Screen name="oncall-role" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Role' }} />
       <Stack.Screen
         name="oncall-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show roles for' }}
       />
-      <Stack.Screen name="agendas" options={{ title: 'Agendas' }} />
+      <Stack.Screen name="agendas" options={{ ...MAIN_SCREEN, title: 'Agendas' }} />
       <Stack.Screen name="meeting" options={{ headerLargeTitle: false, title: 'Meeting' }} />
       <Stack.Screen
         name="meeting-edit"
@@ -120,7 +135,7 @@ export default function AppsLayout() {
         name="agendas-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show agendas for' }}
       />
-      <Stack.Screen name="equipment" options={{ title: 'Equipment' }} />
+      <Stack.Screen name="equipment" options={{ ...MAIN_SCREEN, title: 'Equipment' }} />
       <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />
       <Stack.Screen
         name="equipment-edit"
@@ -135,7 +150,7 @@ export default function AppsLayout() {
         name="equipment-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show equipment for' }}
       />
-      <Stack.Screen name="reservations" options={{ title: 'Reservations' }} />
+      <Stack.Screen name="reservations" options={{ ...MAIN_SCREEN, title: 'Reservations' }} />
       <Stack.Screen
         name="reservation"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Reservation' }}
@@ -144,7 +159,7 @@ export default function AppsLayout() {
         name="reservation-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show reservations for' }}
       />
-      <Stack.Screen name="calendar" options={{ headerLargeTitle: false, title: 'Calendar' }} />
+      <Stack.Screen name="calendar" options={{ ...MAIN_SCREEN, headerLargeTitle: false, title: 'Calendar' }} />
       <Stack.Screen
         name="calendar-event"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Event' }}
@@ -153,20 +168,23 @@ export default function AppsLayout() {
         name="calendar-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show calendar for' }}
       />
-      <Stack.Screen name="calendar-calendars" options={{ headerLargeTitle: false, title: 'Calendars' }} />
-      <Stack.Screen name="locate" options={{ title: 'Locate' }} />
+      <Stack.Screen
+        name="calendar-calendars"
+        options={({ route }) => ({ presentation: presentation(route), headerLargeTitle: false, title: 'Calendars' })}
+      />
+      <Stack.Screen name="locate" options={{ ...MAIN_SCREEN, title: 'Locate' }} />
       <Stack.Screen
         name="locate-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Share with' }}
       />
-      <Stack.Screen name="wifi" options={{ title: 'WiFi' }} />
+      <Stack.Screen name="wifi" options={{ ...MAIN_SCREEN, title: 'WiFi' }} />
       <Stack.Screen name="wifi-network" options={{ headerLargeTitle: false, title: 'WiFi' }} />
-      <Stack.Screen name="hike" options={{ headerLargeTitle: false, title: 'Hike tracker' }} />
+      <Stack.Screen name="hike" options={{ ...MAIN_SCREEN, headerLargeTitle: false, title: 'Hike tracker' }} />
       <Stack.Screen
         name="hike-setup"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Lap and targets' }}
       />
-      <Stack.Screen name="units" options={{ title: 'Units' }} />
+      <Stack.Screen name="units" options={{ ...MAIN_SCREEN, title: 'Units' }} />
       <Stack.Screen name="unit" options={{ headerLargeTitle: false, title: 'Unit' }} />
       <Stack.Screen name="unit-members" options={{ headerLargeTitle: false, title: 'Members' }} />
     </Stack>

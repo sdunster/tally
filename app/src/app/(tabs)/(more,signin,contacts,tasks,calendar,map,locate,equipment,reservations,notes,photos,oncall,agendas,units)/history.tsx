@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -6,10 +6,16 @@ import { groupByDay, HistoryEventRow, useHistoryApi, type ChangeEvent, type Hist
 import { usePalette } from '@/theme/useTheme';
 
 // One record's history, newest first under a heading for each day: who changed what, and
-// how. Opened from the History row at the foot of the record's screen.
+// how. Opened from the History row at the foot of the record's screen; over a record
+// edited in a modal (`sheet`), it's a modal too, closed with Done.
 export default function History() {
   const c = usePalette();
-  const { type, id, title } = useLocalSearchParams<{ type: HistoryEntityType; id: string; title?: string }>();
+  const { type, id, title, sheet } = useLocalSearchParams<{
+    type: HistoryEntityType;
+    id: string;
+    title?: string;
+    sheet?: string;
+  }>();
   const api = useHistoryApi();
   const [events, setEvents] = useState<ChangeEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +47,21 @@ export default function History() {
     setRefreshing(false);
   };
 
-  const screen = <Stack.Screen options={{ title: title ? `History of ${title}` : 'History' }} />;
+  const screen = (
+    <Stack.Screen
+      options={{
+        title: title ? `History of ${title}` : 'History',
+        headerRight:
+          sheet === '1'
+            ? () => (
+                <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
+                  <Text style={{ color: c.accent, fontSize: 17, fontWeight: '600' }}>Done</Text>
+                </Pressable>
+              )
+            : undefined,
+      }}
+    />
+  );
 
   if (!events) {
     return (

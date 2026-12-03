@@ -292,7 +292,7 @@ export default function EditMapPin() {
         </Text>
       </Section>
 
-      {existing ? <HistoryLink entityType="map_pin" id={existing.id} title={existing.title} c={c} /> : null}
+      {existing ? <HistoryLink entityType="map_pin" inSheet id={existing.id} title={existing.title} c={c} /> : null}
       {existing ? (
         <Pressable
           onPress={remove}

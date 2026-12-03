@@ -211,7 +211,9 @@ export default function EditSharedContact() {
         />
       </Section>
 
-      {existing ? <HistoryLink entityType="shared_contact" id={existing.id} title={existing.name} c={c} /> : null}
+      {existing ? (
+        <HistoryLink entityType="shared_contact" inSheet id={existing.id} title={existing.name} c={c} />
+      ) : null}
       {existing ? (
         <Pressable
           onPress={remove}
