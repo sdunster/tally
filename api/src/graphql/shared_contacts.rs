@@ -44,6 +44,13 @@ impl<A: App + HasDb + Send + Sync + 'static> SharedContact<A> {
 
 #[Object]
 impl<A: App + HasDb + Send + Sync + 'static> SharedContact<A> {
+    /// Every change to it, oldest first. See `ChangeEvent`.
+    async fn history(&self, ctx: &Context<'_>) -> Result<Vec<super::history::ChangeEvent<A>>> {
+        require_shared_contact_access(ctx, self.scope(), false)?;
+        super::history::scoped_history::<A>(ctx, self.rec.location_id.as_deref(), &self.rec.id)
+            .await
+    }
+
     async fn id(&self) -> ID {
         ID(self.rec.id.clone())
     }

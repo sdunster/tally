@@ -23,6 +23,7 @@ import { preview } from '@/sopnotes/logic';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 function TopicRow({
   item,
@@ -534,6 +535,8 @@ export default function MeetingScreen() {
               .join(', ')}
           </Text>
         ) : null}
+
+        <HistoryLink entityType="meeting" id={meeting.id} title={meeting.title} c={c} />
       </KeyboardAwareScrollView>
       {Platform.OS !== 'web' && toolbar ? (
         <KeyboardStickyView>

@@ -8,6 +8,7 @@ import { useNotesContext } from '@/notes/NotesContext';
 import type { Note } from '@/notes/types';
 import { formatNoteTime } from '@/notes/useNotes';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 // One note: its title and text (rendered from Markdown), which folder it's in and who added and last edited it.
 // It's changed with Edit.
@@ -122,6 +123,8 @@ export default function NoteItem() {
           />
         ))}
       </DetailSection>
+
+      <HistoryLink entityType="note" id={note.id} title={note.title} c={c} />
     </ScrollView>
   );
 }

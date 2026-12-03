@@ -15,6 +15,7 @@ import { formatEdited } from '@/notes/useNotes';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 const MAX_TITLE = 200;
 const MAX_ADDRESS = 500;
@@ -291,6 +292,7 @@ export default function EditMapPin() {
         </Text>
       </Section>
 
+      {existing ? <HistoryLink entityType="map_pin" id={existing.id} title={existing.title} c={c} /> : null}
       {existing ? (
         <Pressable
           onPress={remove}

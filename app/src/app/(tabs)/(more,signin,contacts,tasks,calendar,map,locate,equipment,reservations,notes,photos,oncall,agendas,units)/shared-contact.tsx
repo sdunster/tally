@@ -9,6 +9,7 @@ import type { SharedContact } from '@/sharedcontacts/types';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 const MAX_NAME = 100;
 const MAX_DESCRIPTION = 2000;
@@ -210,6 +211,7 @@ export default function EditSharedContact() {
         />
       </Section>
 
+      {existing ? <HistoryLink entityType="shared_contact" id={existing.id} title={existing.name} c={c} /> : null}
       {existing ? (
         <Pressable
           onPress={remove}

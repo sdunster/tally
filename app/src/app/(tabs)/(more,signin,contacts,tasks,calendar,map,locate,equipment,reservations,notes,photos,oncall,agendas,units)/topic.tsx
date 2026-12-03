@@ -9,6 +9,7 @@ import { LinkedItems } from '@/agendas/components/LinkedItems';
 import { Avatar } from '@/components/Avatar';
 import { NoteContent } from '@/notes/NoteContent';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 // One topic of a meeting: its presenter, who added it, its text (Markdown, as in Notes) and
 // what it links to. Edit changes it.
@@ -117,6 +118,8 @@ export default function TopicScreen() {
       ) : null}
 
       <LinkedItems item={item} c={c} />
+
+      <HistoryLink entityType="agenda_item" id={item.id} c={c} />
     </ScrollView>
   );
 }

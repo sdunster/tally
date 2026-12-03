@@ -19,6 +19,7 @@ import { DateTimeField } from '@/signin/components/DateTimeField';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 const MAX_FOR = 20;
 const MAX_DESCRIPTION = 5000;
@@ -382,6 +383,14 @@ export default function ReservationScreen() {
         onClose={() => setPicking(false)}
       />
 
+      {existing ? (
+        <HistoryLink
+          entityType="equipment_reservation"
+          id={existing.id}
+          title={existing.description || undefined}
+          c={c}
+        />
+      ) : null}
       {existing ? (
         <>
           <Text style={[styles.footnote, { color: c.textMuted }]}>

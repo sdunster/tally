@@ -19,6 +19,7 @@ import { useTasksContext } from '@/tasks/TasksContext';
 import type { RecurrenceUnit, Task, TaskList } from '@/tasks/types';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 const MAX_TITLE = 200;
 
@@ -345,6 +346,7 @@ export default function EditTask() {
         onClose={() => setPicking(false)}
       />
 
+      {existing ? <HistoryLink entityType="task" id={existing.id} title={existing.title} c={c} /> : null}
       {existing ? (
         <Pressable
           onPress={remove}

@@ -12,6 +12,7 @@ import { formatLogTime, formatWhen } from '@/equipment/time';
 import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 function LogRow({ entry, last, c }: { entry: EquipmentLogEntry; last: boolean; c: Palette }) {
   const check = entry.kind === 'CHECK';
@@ -172,6 +173,8 @@ export default function EquipmentItem() {
           ))}
         </View>
       </View>
+
+      <HistoryLink entityType="equipment" id={item.id} title={item.name} c={c} />
     </ScrollView>
   );
 }

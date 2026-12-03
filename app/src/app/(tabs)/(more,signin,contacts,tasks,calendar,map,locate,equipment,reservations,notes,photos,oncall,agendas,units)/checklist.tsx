@@ -9,6 +9,7 @@ import type { Checklist } from '@/checklists/types';
 import { useRuns } from '@/checklists/useRuns';
 import { showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 // One checklist: what it is for and what it checks, with Start to work through it, the
 // runs of it in progress and its results. The checklist itself is changed with Edit.
@@ -175,6 +176,8 @@ export default function ChecklistDetail() {
           ) : null}
         </View>
       ) : null}
+
+      <HistoryLink entityType="checklist" id={checklist.id} title={checklist.name} c={c} />
     </ScrollView>
   );
 }

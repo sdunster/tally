@@ -33,6 +33,7 @@ export default function AppsLayout() {
       <Stack.Screen name="more" options={{ title: 'More' }} />
       <Stack.Screen name="tab-bar" options={{ headerLargeTitle: false, title: 'Tab Bar' }} />
       <Stack.Screen name="notifications" options={{ headerLargeTitle: false, title: 'Notifications' }} />
+      <Stack.Screen name="history" options={{ headerLargeTitle: false, title: 'History' }} />
       <Stack.Screen name="signin" options={{ title: 'Sign in' }} />
       <Stack.Screen
         name="signin-select"

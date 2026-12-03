@@ -15,6 +15,7 @@ import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 const MAX_TITLE = 200;
 const MAX_DESCRIPTION = 5000;
@@ -344,6 +345,7 @@ export default function CalendarEventScreen() {
         <LinkedNotes linked={linkedNotes} locationId={locationId} title={title} c={c} />
       </Section>
 
+      {existing ? <HistoryLink entityType="calendar_event" id={existing.id} title={existing.title} c={c} /> : null}
       {existing ? (
         <>
           {existing.repeat ? (

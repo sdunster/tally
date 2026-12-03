@@ -13,6 +13,7 @@ import { PartyPicker } from '@/parties/PartyPicker';
 import { memberContact, useRoleContacts } from '@/oncall/useRoleContacts';
 import { confirm, showError } from '@/tasks/confirm';
 import { usePalette } from '@/theme/useTheme';
+import { HistoryLink } from '@/history';
 
 // One on-call role: what it does, its phone, who is in it and its linked notes, with controls to swap,
 // add or take off people. Everything else is changed with Edit.
@@ -234,6 +235,8 @@ export default function OnCallItem() {
       </View>
 
       <LinkedNotesList noteIds={role.noteIds} notes={role.notes} locationId={role.locationId} c={c} />
+
+      <HistoryLink entityType="on_call_role" id={role.id} title={role.name} c={c} />
 
       <PartyPicker
         visible={picking !== null}

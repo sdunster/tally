@@ -331,9 +331,19 @@ pub(super) async fn record_history<A: App + HasDb + Send + Sync + 'static>(
     entity_id: &str,
 ) -> Result<Vec<ChangeEvent<A>>> {
     require_member_location(ctx, location_id, "History is only available in Tally")?;
+    scoped_history(ctx, Some(location_id), entity_id).await
+}
+
+/// A record's changes made where it lives now (`location_id`, or none for a record outside
+/// any unit), oldest first. The caller has checked the viewer may see it.
+pub(super) async fn scoped_history<A: App + HasDb + Send + Sync + 'static>(
+    ctx: &Context<'_>,
+    location_id: Option<&str>,
+    entity_id: &str,
+) -> Result<Vec<ChangeEvent<A>>> {
     let app = ctx.data_unchecked::<Arc<A>>();
     let mut events = app.db().entity_history(entity_id).await?;
-    events.retain(|e| e.location_id.as_deref() == Some(location_id));
+    events.retain(|e| e.location_id.as_deref() == location_id);
     events.sort_by_key(db::AuditEvent::sort_key);
     Ok(events.into_iter().map(ChangeEvent::new).collect())
 }

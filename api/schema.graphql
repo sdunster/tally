@@ -2269,6 +2269,10 @@ enum SesLoginTarget {
 }
 
 type SharedContact {
+	"""
+	Every change to it, oldest first. See `ChangeEvent`.
+	"""
+	history: [ChangeEvent!]!
 	id: ID!
 	"""
 	One line, e.g. "Duty Officer" or "Peer Support".
