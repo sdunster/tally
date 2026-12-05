@@ -30,6 +30,7 @@ mod audit;
 mod auth;
 mod calendar;
 mod checklists;
+mod documents;
 mod ephemeral;
 mod equipment;
 mod instances;
@@ -491,12 +492,17 @@ impl Handler {
         &self,
         asset_id: &str,
         location_id: &str,
+        kind: db::AssetKind,
     ) -> db::Result<aws_sdk_dynamodb::types::ConditionCheck> {
         aws_sdk_dynamodb::types::ConditionCheck::builder()
             .table_name(self.table_name("asset"))
             .key("id", AttributeValue::S(asset_id.to_string()))
-            .condition_expression("#status = :ready AND location_id = :location_id")
+            .condition_expression(
+                "#status = :ready AND location_id = :location_id AND #kind = :kind",
+            )
             .expression_attribute_names("#status", "status")
+            .expression_attribute_names("#kind", "kind")
+            .expression_attribute_values(":kind", AttributeValue::S(kind.as_str().to_string()))
             .expression_attribute_values(
                 ":ready",
                 AttributeValue::S(db::AssetStatus::Ready.as_str().to_string()),

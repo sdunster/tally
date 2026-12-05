@@ -17,6 +17,7 @@ mod audit;
 mod auth;
 mod calendar;
 mod checklists;
+mod documents;
 mod ephemeral;
 mod equipment;
 mod instances;
@@ -39,6 +40,7 @@ pub use audit::*;
 pub use auth::*;
 pub use calendar::*;
 pub use checklists::*;
+pub use documents::*;
 pub use ephemeral::*;
 pub use equipment::*;
 pub use instances::*;
@@ -138,6 +140,9 @@ pub enum Error {
     Conflict(String),
     #[error("Mutation disabled")]
     MutationDisabled,
+    /// returned when a write would take a scope past its storage quota
+    #[error("Quota exceeded: {0}")]
+    QuotaExceeded(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -177,6 +182,7 @@ pub trait Handler:
     + TaskStore
     + ChecklistStore
     + NoteStore
+    + DocumentStore
     + EquipmentStore
     + ReservationStore
     + MapStore
@@ -202,6 +208,7 @@ impl<T> Handler for T where
         + TaskStore
         + ChecklistStore
         + NoteStore
+        + DocumentStore
         + EquipmentStore
         + ReservationStore
         + MapStore

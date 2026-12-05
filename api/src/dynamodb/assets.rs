@@ -173,7 +173,7 @@ fn asset_item(asset: &db::Asset) -> HashMap<String, AttributeValue> {
     item
 }
 
-fn asset_ref_item(asset_ref: &db::AssetRef) -> HashMap<String, AttributeValue> {
+pub(super) fn asset_ref_item(asset_ref: &db::AssetRef) -> HashMap<String, AttributeValue> {
     HashMap::from([
         (
             "asset_id".to_string(),
@@ -383,7 +383,7 @@ impl db::AssetStore for Handler {
         }
         let build_err =
             |e: aws_sdk_dynamodb::error::BuildError| Error::Infrastructure(e.to_string());
-        let check = self.asset_ready_check(asset_id, location_id)?;
+        let check = self.asset_ready_check(asset_id, location_id, db::AssetKind::Image)?;
         let put = aws_sdk_dynamodb::types::Put::builder()
             .table_name(self.table_name("asset_ref"))
             .set_item(Some(asset_ref_item(&db::AssetRef {
@@ -507,7 +507,8 @@ impl db::AssetStore for Handler {
         };
         // The asset must be ready and the unit's, and the reference goes in with the
         // photo, so a photo never exists without one.
-        let check = self.asset_ready_check(photo.asset_id, photo.location_id)?;
+        let check =
+            self.asset_ready_check(photo.asset_id, photo.location_id, db::AssetKind::Image)?;
         let put_ref = aws_sdk_dynamodb::types::Put::builder()
             .table_name(self.table_name("asset_ref"))
             .set_item(Some(asset_ref_item(&db::AssetRef {

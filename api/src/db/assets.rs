@@ -28,6 +28,8 @@ pub const COUNTER_KIND: &str = "counter";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssetKind {
     Image,
+    /// A document's file (a PDF), served as uploaded.
+    File,
 }
 
 impl AssetKind {
@@ -35,6 +37,7 @@ impl AssetKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Image => "image",
+            Self::File => "file",
         }
     }
 
@@ -42,6 +45,7 @@ impl AssetKind {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "image" => Some(Self::Image),
+            "file" => Some(Self::File),
             _ => None,
         }
     }
