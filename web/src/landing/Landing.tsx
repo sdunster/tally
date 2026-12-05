@@ -13,8 +13,7 @@ import {
   type Feature,
 } from "./content";
 
-// Shown greyed out, without a link, until the repository is public.
-const GITHUB_URL: string | null = null;
+const GITHUB_URL = "https://github.com/sdunster/tally";
 
 // From the app's screenshot scripts (scripts/import-screenshots.sh). A screen that
 // hasn't been captured yet shows a placeholder.
@@ -411,18 +410,9 @@ function Footer() {
           <a className={link} href="/support">
             Support
           </a>
-          {GITHUB_URL ? (
-            <a className={link} href={GITHUB_URL}>
-              GitHub
-            </a>
-          ) : (
-            <span
-              aria-disabled="true"
-              className="cursor-not-allowed opacity-50"
-            >
-              GitHub
-            </span>
-          )}
+          <a className={link} href={GITHUB_URL}>
+            GitHub
+          </a>
         </nav>
       </Container>
     </footer>

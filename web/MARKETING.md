@@ -99,7 +99,7 @@ wants to see them.
 
 - **Privacy policy** → `/privacy` (exists).
 - **Support** → `/support` (exists).
-- **GitHub**: disabled for now (greyed out, no link), enabled later with the repo URL.
+- **GitHub**: the repository, https://github.com/sdunster/tally.
 - "Built by volunteers" and © year, Tally.
 
 ## Tone and guardrails
