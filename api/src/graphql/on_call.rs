@@ -16,7 +16,9 @@ use std::sync::Arc;
 
 use super::auth::require_on_call_access;
 use super::dataloader::DatabaseLoader;
+use super::documents::Document;
 use super::error::{ApiError, ErrorCode};
+use super::linked_documents;
 use super::linked_notes;
 use super::notes::Note;
 use super::parties::{self, Party, PartyInput};
@@ -86,9 +88,20 @@ impl<A: App + HasDb + Send + Sync + 'static> OnCallRole<A> {
         linked_notes::load(ctx, &self.rec.note_ids).await
     }
 
+    /// The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+    /// no longer be read is left out.
+    async fn documents(&self, ctx: &Context<'_>) -> Result<Vec<Document<A>>> {
+        linked_documents::load(ctx, &self.rec.document_ids).await
+    }
+
     /// The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
     async fn note_ids(&self) -> Vec<ID> {
         self.rec.note_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+    async fn document_ids(&self) -> Vec<ID> {
+        self.rec.document_ids.iter().cloned().map(ID).collect()
     }
 
     /// A number that reaches whoever holds the role, e.g. a duty phone that diverts to
@@ -403,6 +416,7 @@ pub(super) struct CreateOnCallRoleArgs {
     pub secondary_person_ids: Option<Vec<ID>>,
     pub secondary_parties: Option<Vec<PartyInput>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
@@ -446,6 +460,14 @@ pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         &[],
     )
     .await?;
+    let document_ids = linked_documents::validate(
+        app,
+        &args.location_id,
+        args.document_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
+    linked_documents::check_total(&note_ids, &document_ids)?;
     let id = db::new_id();
     linked_notes::add_refs(
         app,
@@ -453,6 +475,14 @@ pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         &id,
         &args.location_id,
         &linked_notes::added(&[], &note_ids),
+    )
+    .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::ON_CALL_ROLE,
+        &id,
+        &args.location_id,
+        &linked_documents::added(&[], &document_ids),
     )
     .await?;
     let rec = app
@@ -467,6 +497,7 @@ pub(super) async fn create_on_call_role<A: App + HasDb + Send + Sync + 'static>(
             secondary_person_ids: &secondary_people,
             secondary_others: &secondary_others,
             note_ids: &note_ids,
+            document_ids: &document_ids,
             created_by: caller_id(ctx, &args.location_id),
         })
         .await?;
@@ -485,6 +516,7 @@ pub(super) struct UpdateOnCallRoleArgs {
     pub secondary_person_ids: Option<Vec<ID>>,
     pub secondary_parties: Option<Vec<PartyInput>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
@@ -554,6 +586,13 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         Some(ids) => linked_notes::validate(app, &rec.location_id, ids, &rec.note_ids).await?,
         None => rec.note_ids.clone(),
     };
+    let document_ids = match &args.document_ids {
+        Some(ids) => {
+            linked_documents::validate(app, &rec.location_id, ids, &rec.document_ids).await?
+        }
+        None => rec.document_ids.clone(),
+    };
+    linked_documents::check_total(&note_ids, &document_ids)?;
     linked_notes::add_refs(
         app,
         linked_notes::ON_CALL_ROLE,
@@ -562,7 +601,16 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&rec.note_ids, &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::ON_CALL_ROLE,
+        &rec.id,
+        &rec.location_id,
+        &linked_documents::added(&rec.document_ids, &document_ids),
+    )
+    .await?;
     let previous_notes = rec.note_ids.clone();
+    let previous_documents = rec.document_ids.clone();
 
     let previous = (
         rec.primary
@@ -584,6 +632,7 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
                 secondary_others: &secondary_others,
                 members_changed_at,
                 note_ids: &note_ids,
+                document_ids: &document_ids,
                 by: caller_id(ctx, &rec.location_id),
                 expected_version,
             },
@@ -598,6 +647,13 @@ pub(super) async fn update_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::ON_CALL_ROLE,
         &rec.id,
         &linked_notes::added(&rec.note_ids, &previous_notes),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::ON_CALL_ROLE,
+        &rec.id,
+        &linked_documents::added(&rec.document_ids, &previous_documents),
     )
     .await;
     notify_assigned(app, &rec, previous.0.as_deref(), &previous.1).await;
@@ -627,6 +683,13 @@ pub(super) async fn delete_on_call_role<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::ON_CALL_ROLE,
         &rec.id,
         &linked_notes::added(&[], &rec.note_ids),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::ON_CALL_ROLE,
+        &rec.id,
+        &linked_documents::added(&[], &rec.document_ids),
     )
     .await;
     Ok(ID(rec.id))

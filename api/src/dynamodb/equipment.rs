@@ -95,6 +95,7 @@ impl TryInto<db::Equipment> for Item {
             last_checked_at: self.i64_field("last_checked_at")?.map(|i| i as u64),
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
+            document_ids: self.string_list_field("document_ids")?,
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
             version: self.i64_field("v")?.unwrap_or(1) as u64,
@@ -213,6 +214,9 @@ impl db::EquipmentStore for Handler {
         if let Some(notes) = string_list_value(equipment.note_ids) {
             item.insert("note_ids".to_string(), notes);
         }
+        if let Some(documents) = string_list_value(equipment.document_ids) {
+            item.insert("document_ids".to_string(), documents);
+        }
         if let Some(by) = equipment.created_by {
             item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
@@ -255,6 +259,7 @@ impl db::EquipmentStore for Handler {
                         description,
                         photo_asset_ids,
                         note_ids,
+                        document_ids,
                         by,
                         expected_version,
                     } => {
@@ -273,6 +278,7 @@ impl db::EquipmentStore for Handler {
                         );
                         update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                         update.set_or_remove("note_ids", string_list_value(note_ids));
+                        update.set_or_remove("document_ids", string_list_value(document_ids));
                         by
                     }
                     db::EquipmentUpdateShape::Delete { by } => {
@@ -483,6 +489,7 @@ mod tests {
                 comment: "new",
                 photo_asset_ids: &[],
                 note_ids: &[],
+                document_ids: &[],
                 created_by: Some("p1"),
             })
             .await
@@ -531,6 +538,7 @@ mod tests {
             description: "Shed",
             photo_asset_ids: &[],
             note_ids: &[],
+            document_ids: &[],
             by: Some("p1"),
             expected_version: v,
         };
@@ -605,6 +613,7 @@ mod tests {
             comment: "",
             photo_asset_ids: &[],
             note_ids: &[],
+            document_ids: &[],
             created_by: None,
         })
         .await

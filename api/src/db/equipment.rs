@@ -27,6 +27,7 @@ pub struct Equipment {
     /// Notes linked to it, as IDs of live notes at its location, in the order shown (at
     /// most [`MAX_LINKED_NOTES`]). Each has a `note_ref` owned by it.
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
     /// Bumped by every change, log entries included.
@@ -57,6 +58,7 @@ pub struct NewEquipment<'a> {
     pub comment: &'a str,
     pub photo_asset_ids: &'a [String],
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -74,6 +76,7 @@ pub enum EquipmentUpdateShape<'a> {
         photo_asset_ids: &'a [String],
         /// Empty removes every link.
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

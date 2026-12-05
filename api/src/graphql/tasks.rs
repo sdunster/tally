@@ -20,7 +20,9 @@ use super::assets::Asset;
 use super::attached_photos;
 use super::auth::require_task_access;
 use super::dataloader::DatabaseLoader;
+use super::documents::Document;
 use super::error::{ApiError, ErrorCode};
+use super::linked_documents;
 use super::linked_notes;
 use super::notes::Note;
 use super::on_call::load_people;
@@ -219,9 +221,20 @@ impl<A: App + HasDb + Send + Sync + 'static> Task<A> {
         linked_notes::load(ctx, &self.rec.note_ids).await
     }
 
+    /// The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+    /// no longer be read is left out.
+    async fn documents(&self, ctx: &Context<'_>) -> Result<Vec<Document<A>>> {
+        linked_documents::load(ctx, &self.rec.document_ids).await
+    }
+
     /// The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
     async fn note_ids(&self) -> Vec<ID> {
         self.rec.note_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+    async fn document_ids(&self) -> Vec<ID> {
+        self.rec.document_ids.iter().cloned().map(ID).collect()
     }
 
     /// Everyone it is assigned to: members, the unit's shared contacts and free-text
@@ -501,6 +514,7 @@ pub(super) struct CreateTaskArgs {
     pub assignee_parties: Option<Vec<PartyInput>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
@@ -547,6 +561,14 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
         &[],
     )
     .await?;
+    let document_ids = linked_documents::validate(
+        app,
+        &args.location_id,
+        args.document_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
+    linked_documents::check_total(&note_ids, &document_ids)?;
     let today = tasks::today_sydney();
     let (due_date, show_date) = tasks::schedule(due_date, recurrence, today, today);
     let id = db::new_id();
@@ -567,6 +589,14 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&[], &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::TASK,
+        &id,
+        &args.location_id,
+        &linked_documents::added(&[], &document_ids),
+    )
+    .await?;
     let rec = app
         .db()
         .create_task(db::NewTask {
@@ -582,6 +612,7 @@ pub(super) async fn create_task<A: App + HasDb + Send + Sync + 'static>(
             assignee_others: &assignee_others,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
+            document_ids: &document_ids,
             created_by: caller_id(ctx, &args.location_id),
         })
         .await?;
@@ -602,6 +633,7 @@ pub(super) struct UpdateTaskArgs {
     pub assignee_parties: Option<Vec<PartyInput>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
@@ -658,6 +690,13 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
         Some(ids) => linked_notes::validate(app, &rec.location_id, ids, &rec.note_ids).await?,
         None => rec.note_ids.clone(),
     };
+    let document_ids = match &args.document_ids {
+        Some(ids) => {
+            linked_documents::validate(app, &rec.location_id, ids, &rec.document_ids).await?
+        }
+        None => rec.document_ids.clone(),
+    };
+    linked_documents::check_total(&note_ids, &document_ids)?;
     attached_photos::add_refs(
         app,
         attached_photos::TASK,
@@ -674,6 +713,14 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&rec.note_ids, &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::TASK,
+        &rec.id,
+        &rec.location_id,
+        &linked_documents::added(&rec.document_ids, &document_ids),
+    )
+    .await?;
     let (due_date, show_date) = tasks::schedule(
         due_date,
         recurrence,
@@ -683,6 +730,7 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
     let previous = rec.assignee_ids.clone();
     let previous_photos = rec.photo_asset_ids.clone();
     let previous_notes = rec.note_ids.clone();
+    let previous_documents = rec.document_ids.clone();
     let rec = app
         .db()
         .update_task(
@@ -698,6 +746,7 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
                 assignee_others: &assignee_others,
                 photo_asset_ids: &photo_asset_ids,
                 note_ids: &note_ids,
+                document_ids: &document_ids,
                 by: caller_id(ctx, &rec.location_id),
                 expected_version,
             },
@@ -716,6 +765,13 @@ pub(super) async fn update_task<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::TASK,
         &rec.id,
         &linked_notes::added(&rec.note_ids, &previous_notes),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::TASK,
+        &rec.id,
+        &linked_documents::added(&rec.document_ids, &previous_documents),
     )
     .await;
     let told = tasks::newly_assigned(&previous, &rec.assignee_ids);
@@ -783,6 +839,13 @@ pub(super) async fn delete_task<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::TASK,
         &rec.id,
         &linked_notes::added(&[], &rec.note_ids),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::TASK,
+        &rec.id,
+        &linked_documents::added(&[], &rec.document_ids),
     )
     .await;
     Ok(ID(rec.id))

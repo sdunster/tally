@@ -850,6 +850,7 @@ impl<S: storage::Handler> Seed<S> {
                     assignee_others: &db::Others::default(),
                     photo_asset_ids: &photos,
                     note_ids: &notes,
+                    document_ids: &[],
                     created_by: Some(&by),
                 })
                 .await?;
@@ -894,6 +895,7 @@ impl<S: storage::Handler> Seed<S> {
                     comment: &e.comment,
                     photo_asset_ids: &photos,
                     note_ids: &notes,
+                    document_ids: &[],
                     created_by: Some(&self.person_id(&e.by)?),
                 })
                 .await?;
@@ -981,6 +983,7 @@ impl<S: storage::Handler> Seed<S> {
                     note: &p.note,
                     photo_asset_ids: &photos,
                     note_ids: &notes,
+                    document_ids: &[],
                     created_by: Some(&self.person_id(&p.by)?),
                 })
                 .await?;
@@ -1042,6 +1045,7 @@ impl<S: storage::Handler> Seed<S> {
                     timing,
                     recurrence,
                     note_ids: &notes,
+                    document_ids: &[],
                     created_by: Some(&self.person_id(&e.by)?),
                 })
                 .await?;
@@ -1073,6 +1077,7 @@ impl<S: storage::Handler> Seed<S> {
                     secondary_person_ids: &secondary,
                     secondary_others: &db::Others::default(),
                     note_ids: &notes,
+                    document_ids: &[],
                     created_by: Some(&self.person_id(&r.by)?),
                 })
                 .await?;
@@ -1126,6 +1131,7 @@ impl<S: storage::Handler> Seed<S> {
                         on_call_role_ids: &on_call,
                         photo_asset_ids: &photos,
                         note_ids: &notes,
+                        document_ids: &[],
                         created_by: Some(&by),
                     })
                     .await?;

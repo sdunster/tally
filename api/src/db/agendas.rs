@@ -123,6 +123,7 @@ pub struct AgendaItem {
     pub on_call_role_ids: Vec<String>,
     pub photo_asset_ids: Vec<String>,
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
     /// Bumped by every [`AgendaItemUpdateShape`] write.
@@ -154,6 +155,7 @@ pub struct NewAgendaItem<'a> {
     pub on_call_role_ids: &'a [String],
     pub photo_asset_ids: &'a [String],
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -171,6 +173,7 @@ pub enum AgendaItemUpdateShape<'a> {
         on_call_role_ids: &'a [String],
         photo_asset_ids: &'a [String],
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

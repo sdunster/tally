@@ -21,8 +21,10 @@ use super::assets::Asset;
 use super::attached_photos;
 use super::auth::require_meeting_access;
 use super::dataloader::DatabaseLoader;
+use super::documents::Document;
 use super::equipment::Equipment;
 use super::error::ApiError;
+use super::linked_documents;
 use super::linked_items;
 use super::linked_notes;
 use super::meetings::{Meeting, bad_request, caller_id, first, load_meeting, version_arg};
@@ -34,7 +36,8 @@ use super::{AgendaItemId, MeetingId};
 use crate::agenda_text::MAX_TEXT_CHARS;
 use crate::app::{App, HasDb};
 use crate::db::{
-    self, AgendaStore, EquipmentStore, Handler, NoteStore, OnCallStore, TaskStore, UserStore,
+    self, AgendaStore, DocumentStore, EquipmentStore, Handler, NoteStore, OnCallStore, TaskStore,
+    UserStore,
 };
 
 pub struct AgendaItem<A: App + HasDb + 'static> {
@@ -166,9 +169,20 @@ impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
         linked_notes::load(ctx, &self.rec.note_ids).await
     }
 
+    /// The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+    /// no longer be read is left out.
+    async fn documents(&self, ctx: &Context<'_>) -> Result<Vec<Document<A>>> {
+        linked_documents::load(ctx, &self.rec.document_ids).await
+    }
+
     /// The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
     async fn note_ids(&self) -> Vec<ID> {
         self.rec.note_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+    async fn document_ids(&self) -> Vec<ID> {
+        self.rec.document_ids.iter().cloned().map(ID).collect()
     }
 
     /// Bumped by every change; pass it back to `updateAgendaItem`.
@@ -302,6 +316,7 @@ pub(super) struct CreateAgendaItemArgs {
     pub on_call_role_ids: Option<Vec<ID>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 /// The presenter given by `presenterId` (the older, member-only form) or
@@ -365,13 +380,18 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
     .await?;
     let note_ids =
         linked_notes::validate(app, loc, args.note_ids.as_deref().unwrap_or(&[]), &[]).await?;
+    let document_ids =
+        linked_documents::validate(app, loc, args.document_ids.as_deref().unwrap_or(&[]), &[])
+            .await?;
+    linked_documents::check_total(&note_ids, &document_ids)?;
     require_content(
         &text,
         task_ids.len()
             + equipment_ids.len()
             + on_call_role_ids.len()
             + photo_asset_ids.len()
-            + note_ids.len(),
+            + note_ids.len()
+            + document_ids.len(),
     )
     .map_err(bad_request)?;
     let position = app
@@ -400,6 +420,14 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&[], &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::AGENDA_ITEM,
+        &id,
+        loc,
+        &linked_documents::added(&[], &document_ids),
+    )
+    .await?;
     let rec = app
         .db()
         .create_agenda_item(db::NewAgendaItem {
@@ -414,6 +442,7 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             on_call_role_ids: &on_call_role_ids,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
+            document_ids: &document_ids,
             created_by: caller_id(ctx, &meeting.location_id),
         })
         .await?;
@@ -478,6 +507,11 @@ async fn first_link_name(app: &(impl HasDb + Sync), item: &db::AgendaItem) -> Op
     {
         return Some(n.title);
     }
+    if let Ok(rows) = db.get_documents(&item.document_ids).await
+        && let Some(d) = rows.into_iter().flatten().find(|d| live(d.deleted))
+    {
+        return Some(d.title);
+    }
     None
 }
 
@@ -492,6 +526,7 @@ pub(super) struct UpdateAgendaItemArgs {
     pub on_call_role_ids: Option<Vec<ID>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
@@ -546,13 +581,19 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         Some(ids) => linked_notes::validate(app, loc, ids, &rec.note_ids).await?,
         None => rec.note_ids.clone(),
     };
+    let document_ids = match &args.document_ids {
+        Some(ids) => linked_documents::validate(app, loc, ids, &rec.document_ids).await?,
+        None => rec.document_ids.clone(),
+    };
+    linked_documents::check_total(&note_ids, &document_ids)?;
     require_content(
         &text,
         task_ids.len()
             + equipment_ids.len()
             + on_call_role_ids.len()
             + photo_asset_ids.len()
-            + note_ids.len(),
+            + note_ids.len()
+            + document_ids.len(),
     )
     .map_err(bad_request)?;
     attached_photos::add_refs(
@@ -571,8 +612,17 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&rec.note_ids, &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::AGENDA_ITEM,
+        &rec.id,
+        loc,
+        &linked_documents::added(&rec.document_ids, &document_ids),
+    )
+    .await?;
     let previous_photos = rec.photo_asset_ids.clone();
     let previous_notes = rec.note_ids.clone();
+    let previous_documents = rec.document_ids.clone();
     let previous_presenter = rec.presenter.clone();
     let rec = apply(
         app.db(),
@@ -585,6 +635,7 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             on_call_role_ids: &on_call_role_ids,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
+            document_ids: &document_ids,
             by: caller_id(ctx, &rec.location_id),
             expected_version,
         },
@@ -602,6 +653,13 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::AGENDA_ITEM,
         &rec.id,
         &linked_notes::added(&rec.note_ids, &previous_notes),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::AGENDA_ITEM,
+        &rec.id,
+        &linked_documents::added(&rec.document_ids, &previous_documents),
     )
     .await;
     if rec.presenter != previous_presenter
@@ -647,6 +705,13 @@ pub(super) async fn delete_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::AGENDA_ITEM,
         &rec.id,
         &linked_notes::added(&[], &rec.note_ids),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::AGENDA_ITEM,
+        &rec.id,
+        &linked_documents::added(&[], &rec.document_ids),
     )
     .await;
     Ok(ID(rec.id))

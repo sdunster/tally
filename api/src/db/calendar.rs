@@ -52,6 +52,7 @@ pub struct CalendarEvent {
     /// Notes linked to it, as IDs of live notes at its location, in the order shown (at
     /// most [`MAX_LINKED_NOTES`]). Each has a `note_ref` owned by it.
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
     /// Bumped by every [`CalendarEventUpdateShape`] write.
@@ -80,6 +81,7 @@ pub struct NewCalendarEvent<'a> {
     pub timing: crate::calendar::Timing,
     pub recurrence: Option<crate::calendar::Recurrence>,
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -98,6 +100,7 @@ pub enum CalendarEventUpdateShape<'a> {
         recurrence: Option<crate::calendar::Recurrence>,
         /// Empty removes every link.
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

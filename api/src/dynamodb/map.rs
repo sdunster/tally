@@ -42,6 +42,7 @@ impl TryInto<db::MapPin> for Item {
             note: self.string_field("note")?.unwrap_or_default(),
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
+            document_ids: self.string_list_field("document_ids")?,
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
             version: self.i64_field("v")?.unwrap_or(1) as u64,
@@ -157,6 +158,9 @@ impl db::MapStore for Handler {
         if let Some(notes) = string_list_value(pin.note_ids) {
             item.insert("note_ids".to_string(), notes);
         }
+        if let Some(documents) = string_list_value(pin.document_ids) {
+            item.insert("document_ids".to_string(), documents);
+        }
         if let Some(by) = pin.created_by {
             item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
@@ -194,6 +198,7 @@ impl db::MapStore for Handler {
                 note,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
                 by,
                 expected_version,
             } => {
@@ -218,6 +223,7 @@ impl db::MapStore for Handler {
                 );
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
+                update.set_or_remove("document_ids", string_list_value(document_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
                 (Some(expected_version), by)
             }

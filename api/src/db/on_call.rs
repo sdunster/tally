@@ -25,6 +25,7 @@ pub struct OnCallRole {
     /// Notes linked to it, as IDs of live notes at its location, in the order shown (at
     /// most [`MAX_LINKED_NOTES`]). Each has a `note_ref` owned by it.
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
     pub version: u64,
@@ -53,6 +54,7 @@ pub struct NewOnCallRole<'a> {
     pub secondary_person_ids: &'a [String],
     pub secondary_others: &'a Others,
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -73,6 +75,7 @@ pub enum OnCallRoleUpdateShape<'a> {
         members_changed_at: Option<u64>,
         /// Empty removes every link.
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

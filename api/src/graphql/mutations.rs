@@ -526,6 +526,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         assignee_parties: Option<Vec<PartyInput>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<Task<A>> {
         tasks::create_task(
             ctx,
@@ -541,6 +542,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 assignee_parties,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -571,6 +573,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         assignee_parties: Option<Vec<PartyInput>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<Task<A>> {
         tasks::update_task(
             ctx,
@@ -587,6 +590,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 assignee_parties,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1000,6 +1004,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         comment: Option<String>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<Equipment<A>> {
         equipment::create_equipment(
             ctx,
@@ -1013,6 +1018,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 comment,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1036,6 +1042,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         description: Option<String>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<Equipment<A>> {
         equipment::update_equipment(
             ctx,
@@ -1048,6 +1055,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 description,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1184,6 +1192,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         #[graphql(name = "type")] pin_type: Option<MapPinType>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<MapPin<A>> {
         map::create_map_pin(
             ctx,
@@ -1199,6 +1208,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 pin_type,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1226,6 +1236,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         #[graphql(name = "type")] pin_type: MaybeUndefined<MapPinType>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<MapPin<A>> {
         map::update_map_pin(
             ctx,
@@ -1242,6 +1253,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 pin_type,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1301,6 +1313,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         repeat: Option<EventRepeat>,
         repeat_until: Option<String>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<CalendarEvent<A>> {
         calendar::create_event(
             ctx,
@@ -1318,6 +1331,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 repeat,
                 repeat_until,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1347,6 +1361,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         repeat: MaybeUndefined<EventRepeat>,
         repeat_until: MaybeUndefined<String>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<CalendarEvent<A>> {
         calendar::update_event(
             ctx,
@@ -1365,6 +1380,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 repeat,
                 repeat_until,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1480,6 +1496,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         on_call_role_ids: Option<Vec<ID>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<AgendaItem<A>> {
         agenda_items::create_agenda_item(
             ctx,
@@ -1494,6 +1511,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 on_call_role_ids,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1518,6 +1536,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         on_call_role_ids: Option<Vec<ID>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<AgendaItem<A>> {
         agenda_items::update_agenda_item(
             ctx,
@@ -1533,6 +1552,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 on_call_role_ids,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1707,6 +1727,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         secondary_person_ids: Option<Vec<ID>>,
         secondary_parties: Option<Vec<PartyInput>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<OnCallRole<A>> {
         on_call::create_on_call_role(
             ctx,
@@ -1721,6 +1742,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 secondary_person_ids,
                 secondary_parties,
                 note_ids,
+                document_ids,
             },
         )
         .await
@@ -1748,6 +1770,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         secondary_person_ids: Option<Vec<ID>>,
         secondary_parties: Option<Vec<PartyInput>>,
         note_ids: Option<Vec<ID>>,
+        document_ids: Option<Vec<ID>>,
     ) -> Result<OnCallRole<A>> {
         on_call::update_on_call_role(
             ctx,
@@ -1763,6 +1786,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 secondary_person_ids,
                 secondary_parties,
                 note_ids,
+                document_ids,
             },
         )
         .await

@@ -116,6 +116,8 @@ A `pdf` document also has its file: `asset_id` (an `asset` of kind `file`, refer
 
 `id` (PK), `scope` (GSI `scope-index`), `instance_id`, `location_id`, `name`, `v`, `created_at`, `created_by`, `updated_at`, `deleted`. One level only. Deleting a folder leaves its documents unfiled.
 
+Tasks, map pins, equipment, calendar events, on-call roles and agenda items link documents as they link notes: `document_ids` (a list in the order shown) beside `note_ids`, at most 10 of the two together, each with a `document_ref`.
+
 ### `document_ref`
 
 `document_id` (PK), `owner` (SK: `<owner_type>#<owner_id>`, e.g. `task#abc`), `location_id`. Which records link a document: the reverse index of their `document_ids`, kept by the same protocol as `note_ref` (written before the owner names the document, removed after it stops).

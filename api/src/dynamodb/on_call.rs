@@ -28,6 +28,7 @@ impl TryInto<db::OnCallRole> for Item {
             secondary_others: self.others_field("secondary")?,
             members_changed_at: self.i64_field("members_changed_at")?.map(|i| i as u64),
             note_ids: self.string_list_field("note_ids")?,
+            document_ids: self.string_list_field("document_ids")?,
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
             version: self.i64_field("v")?.unwrap_or(1) as u64,
@@ -118,6 +119,9 @@ impl db::OnCallStore for Handler {
         if let Some(notes) = string_list_value(role.note_ids) {
             item.insert("note_ids".to_string(), notes);
         }
+        if let Some(documents) = string_list_value(role.document_ids) {
+            item.insert("document_ids".to_string(), documents);
+        }
         if let Some(by) = role.created_by {
             item.insert("created_by".to_string(), AttributeValue::S(by.to_string()));
         }
@@ -154,6 +158,7 @@ impl db::OnCallStore for Handler {
                 secondary_others,
                 members_changed_at,
                 note_ids,
+                document_ids,
                 by,
                 expected_version,
             } => {
@@ -179,6 +184,7 @@ impl db::OnCallStore for Handler {
                     members_changed_at.map(|t| AttributeValue::N(t.to_string())),
                 );
                 update.set_or_remove("note_ids", string_list_value(note_ids));
+                update.set_or_remove("document_ids", string_list_value(document_ids));
                 update.set_or_remove("updated_by", by.map(|b| AttributeValue::S(b.to_string())));
                 (Some(expected_version), by)
             }

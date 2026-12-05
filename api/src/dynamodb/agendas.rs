@@ -90,6 +90,7 @@ impl TryInto<db::AgendaItem> for Item {
             on_call_role_ids: self.string_list_field("on_call_role_ids")?,
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
+            document_ids: self.string_list_field("document_ids")?,
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
             version: self.i64_field("v")?.unwrap_or(1) as u64,
@@ -341,6 +342,7 @@ impl db::AgendaStore for Handler {
             ("on_call_role_ids", i.on_call_role_ids),
             ("photo_asset_ids", i.photo_asset_ids),
             ("note_ids", i.note_ids),
+            ("document_ids", i.document_ids),
         ] {
             if let Some(list) = string_list_value(ids) {
                 item.insert(attr.to_string(), list);
@@ -380,6 +382,7 @@ impl db::AgendaStore for Handler {
                 on_call_role_ids,
                 photo_asset_ids,
                 note_ids,
+                document_ids,
                 by,
                 expected_version,
             } => {
@@ -395,6 +398,7 @@ impl db::AgendaStore for Handler {
                 update.set_or_remove("on_call_role_ids", string_list_value(on_call_role_ids));
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
+                update.set_or_remove("document_ids", string_list_value(document_ids));
                 (Some(expected_version), by)
             }
             db::AgendaItemUpdateShape::Position {

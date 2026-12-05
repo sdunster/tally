@@ -17,8 +17,8 @@ use crate::agendas::{
 };
 use crate::app::{App, HasDb};
 use crate::db::{
-    self, AgendaStore, EquipmentStore, LocationStore, NoteStore, OnCallStore, SharedContactStore,
-    TaskStore, UserStore,
+    self, AgendaStore, DocumentStore, EquipmentStore, LocationStore, NoteStore, OnCallStore,
+    SharedContactStore, TaskStore, UserStore,
 };
 
 /// The live linked rows of one kind, in the order of `ids`.
@@ -72,6 +72,13 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
         })
         .into_iter()
         .map(|n| (n.id.clone(), n))
+        .collect();
+    let document_rows: HashMap<String, db::Document> =
+        live(db.get_documents(&all(|i| &i.document_ids)).await?, |d| {
+            d.deleted.is_some()
+        })
+        .into_iter()
+        .map(|d| (d.id.clone(), d))
         .collect();
 
     // Everyone named anywhere (presenters, assignees, people on call), members and
@@ -170,6 +177,13 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                 .iter()
                 .filter_map(|id| note_rows.get(id))
                 .map(|n| n.title.clone())
+                // Documents are listed with the notes: they are notes' successor.
+                .chain(
+                    item.document_ids
+                        .iter()
+                        .filter_map(|id| document_rows.get(id))
+                        .map(|d| d.title.clone()),
+                )
                 .collect(),
             photo_count,
         });

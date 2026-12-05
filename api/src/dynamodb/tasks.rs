@@ -68,6 +68,7 @@ impl TryInto<db::Task> for Item {
             assignee_others: self.others_field("assignee")?,
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
+            document_ids: self.string_list_field("document_ids")?,
             open: self.has_field("open_location_id"),
             created_by: self.string_field("created_by")?,
             updated_by: self.string_field("updated_by")?,
@@ -183,6 +184,7 @@ impl db::TaskStore for Handler {
         }
         opt("photo_asset_ids", string_list_value(task.photo_asset_ids));
         opt("note_ids", string_list_value(task.note_ids));
+        opt("document_ids", string_list_value(task.document_ids));
         opt("created_by", task.created_by.map(s));
         let row = hydrate_item(item.clone())?;
         self.audited_put(
@@ -223,6 +225,7 @@ impl db::TaskStore for Handler {
                         assignee_others,
                         photo_asset_ids,
                         note_ids,
+                        document_ids,
                         by,
                         expected_version,
                     } => {
@@ -256,6 +259,7 @@ impl db::TaskStore for Handler {
                         }
                         update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                         update.set_or_remove("note_ids", string_list_value(note_ids));
+                        update.set_or_remove("document_ids", string_list_value(document_ids));
                         update.set_or_remove(
                             "updated_by",
                             by.map(|b| AttributeValue::S(b.to_string())),

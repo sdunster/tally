@@ -16,7 +16,9 @@ use std::sync::Arc;
 
 use super::auth::require_calendar_access;
 use super::dataloader::DatabaseLoader;
+use super::documents::Document;
 use super::error::{ApiError, ErrorCode};
+use super::linked_documents;
 use super::linked_notes;
 use super::notes::Note;
 use super::query::Location;
@@ -288,9 +290,20 @@ impl<A: App + HasDb + Send + Sync + 'static> CalendarEvent<A> {
         linked_notes::load(ctx, &self.rec.note_ids).await
     }
 
+    /// The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+    /// no longer be read is left out.
+    async fn documents(&self, ctx: &Context<'_>) -> Result<Vec<Document<A>>> {
+        linked_documents::load(ctx, &self.rec.document_ids).await
+    }
+
     /// The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
     async fn note_ids(&self) -> Vec<ID> {
         self.rec.note_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+    async fn document_ids(&self) -> Vec<ID> {
+        self.rec.document_ids.iter().cloned().map(ID).collect()
     }
 
     /// Bumped by every change; pass it back to `updateCalendarEvent`.
@@ -549,6 +562,7 @@ pub(super) struct CreateEventArgs {
     pub repeat: Option<EventRepeat>,
     pub repeat_until: Option<String>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn create_event<A: App + HasDb + Send + Sync + 'static>(
@@ -588,6 +602,14 @@ pub(super) async fn create_event<A: App + HasDb + Send + Sync + 'static>(
         &[],
     )
     .await?;
+    let document_ids = linked_documents::validate(
+        app,
+        &args.location_id,
+        args.document_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
+    linked_documents::check_total(&note_ids, &document_ids)?;
     let id = db::new_id();
     linked_notes::add_refs(
         app,
@@ -595,6 +617,14 @@ pub(super) async fn create_event<A: App + HasDb + Send + Sync + 'static>(
         &id,
         &args.location_id,
         &linked_notes::added(&[], &note_ids),
+    )
+    .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::CALENDAR_EVENT,
+        &id,
+        &args.location_id,
+        &linked_documents::added(&[], &document_ids),
     )
     .await?;
     let rec = app
@@ -608,6 +638,7 @@ pub(super) async fn create_event<A: App + HasDb + Send + Sync + 'static>(
             timing,
             recurrence,
             note_ids: &note_ids,
+            document_ids: &document_ids,
             created_by: caller_id(ctx, &args.location_id),
         })
         .await?;
@@ -628,6 +659,7 @@ pub(super) struct UpdateEventArgs {
     pub repeat: MaybeUndefined<EventRepeat>,
     pub repeat_until: MaybeUndefined<String>,
     pub note_ids: Option<Vec<ID>>,
+    pub document_ids: Option<Vec<ID>>,
 }
 
 pub(super) async fn update_event<A: App + HasDb + Send + Sync + 'static>(
@@ -694,6 +726,13 @@ pub(super) async fn update_event<A: App + HasDb + Send + Sync + 'static>(
         Some(ids) => linked_notes::validate(app, &rec.location_id, ids, &rec.note_ids).await?,
         None => rec.note_ids.clone(),
     };
+    let document_ids = match &args.document_ids {
+        Some(ids) => {
+            linked_documents::validate(app, &rec.location_id, ids, &rec.document_ids).await?
+        }
+        None => rec.document_ids.clone(),
+    };
+    linked_documents::check_total(&note_ids, &document_ids)?;
     linked_notes::add_refs(
         app,
         linked_notes::CALENDAR_EVENT,
@@ -702,7 +741,16 @@ pub(super) async fn update_event<A: App + HasDb + Send + Sync + 'static>(
         &linked_notes::added(&rec.note_ids, &note_ids),
     )
     .await?;
+    linked_documents::add_refs(
+        app,
+        linked_documents::CALENDAR_EVENT,
+        &rec.id,
+        &rec.location_id,
+        &linked_documents::added(&rec.document_ids, &document_ids),
+    )
+    .await?;
     let previous_notes = rec.note_ids.clone();
+    let previous_documents = rec.document_ids.clone();
     let rec = app
         .db()
         .update_calendar_event(
@@ -714,6 +762,7 @@ pub(super) async fn update_event<A: App + HasDb + Send + Sync + 'static>(
                 timing,
                 recurrence,
                 note_ids: &note_ids,
+                document_ids: &document_ids,
                 by: caller_id(ctx, &rec.location_id),
                 expected_version,
             },
@@ -728,6 +777,13 @@ pub(super) async fn update_event<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::CALENDAR_EVENT,
         &rec.id,
         &linked_notes::added(&rec.note_ids, &previous_notes),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::CALENDAR_EVENT,
+        &rec.id,
+        &linked_documents::added(&rec.document_ids, &previous_documents),
     )
     .await;
     Ok(CalendarEvent::new(rec))
@@ -756,6 +812,13 @@ pub(super) async fn delete_event<A: App + HasDb + Send + Sync + 'static>(
         linked_notes::CALENDAR_EVENT,
         &rec.id,
         &linked_notes::added(&[], &rec.note_ids),
+    )
+    .await;
+    linked_documents::drop_refs(
+        app,
+        linked_documents::CALENDAR_EVENT,
+        &rec.id,
+        &linked_documents::added(&[], &rec.document_ids),
     )
     .await;
     Ok(ID(rec.id))

@@ -25,6 +25,7 @@ pub struct MapPin {
     /// Notes linked to it, as IDs of live notes at its location, in the order shown (at
     /// most [`MAX_LINKED_NOTES`]). Each has a `note_ref` owned by it.
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
     pub version: u64,
@@ -55,6 +56,7 @@ pub struct NewMapPin<'a> {
     pub note: &'a str,
     pub photo_asset_ids: &'a [String],
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -78,6 +80,7 @@ pub enum MapPinUpdateShape<'a> {
         photo_asset_ids: &'a [String],
         /// Empty removes every link.
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

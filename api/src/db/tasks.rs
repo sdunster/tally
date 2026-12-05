@@ -63,6 +63,7 @@ pub struct Task {
     /// Notes linked to it, as IDs of live notes at its location, in the order shown (at
     /// most [`MAX_LINKED_NOTES`]). Each has a `note_ref` owned by it.
     pub note_ids: Vec<String>,
+    pub document_ids: Vec<String>,
     /// Whether the task is still to be done, i.e. it carries `open_location_id` and so
     /// is in `open_location_id-show_date-index`.
     pub open: bool,
@@ -103,6 +104,7 @@ pub struct NewTask<'a> {
     pub assignee_others: &'a Others,
     pub photo_asset_ids: &'a [String],
     pub note_ids: &'a [String],
+    pub document_ids: &'a [String],
     pub created_by: Option<&'a str>,
 }
 
@@ -146,6 +148,7 @@ pub enum TaskUpdateShape<'a> {
         photo_asset_ids: &'a [String],
         /// Empty removes every link.
         note_ids: &'a [String],
+        document_ids: &'a [String],
         by: Option<&'a str>,
         expected_version: u64,
     },

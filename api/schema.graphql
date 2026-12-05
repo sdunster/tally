@@ -74,9 +74,18 @@ type AgendaItem {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	"""
 	Bumped by every change; pass it back to `updateAgendaItem`.
 	"""
@@ -241,9 +250,18 @@ type CalendarEvent {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	"""
 	Bumped by every change; pass it back to `updateCalendarEvent`.
 	"""
@@ -656,9 +674,18 @@ type Equipment {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	status: EquipmentStatus!
 	"""
 	When the status last changed, or the equipment was added.
@@ -1133,9 +1160,18 @@ type MapPin {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	locationId: ID!
 	location: Location!
 	"""
@@ -1487,7 +1523,7 @@ type MutationRoot {
 	unit (with `createAssetUpload`), or ones from its photo stream.
 	`noteIds` links up to 10 of the unit's notes, in order (live notes only).
 	"""
-	createTask(locationId: ID!, title: String!, description: String, listId: ID, dueDate: String, recurrence: TaskRecurrenceInput, assigneeIds: [ID!], assigneeParties: [PartyInput!], photoAssetIds: [ID!], noteIds: [ID!]): Task!
+	createTask(locationId: ID!, title: String!, description: String, listId: ID, dueDate: String, recurrence: TaskRecurrenceInput, assigneeIds: [ID!], assigneeParties: [PartyInput!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): Task!
 	"""
 	Change an open task. Omitted arguments are left as they are; `null` clears
 	`description`, `listId`, `dueDate` or `recurrence`. `assigneeParties` replaces
@@ -1500,7 +1536,7 @@ type MutationRoot {
 	`noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
 	are left as they are). The notes themselves are never changed.
 	"""
-	updateTask(id: ID!, expectedVersion: Int!, title: String, description: String, listId: ID, dueDate: String, recurrence: TaskRecurrenceInput, assigneeIds: [ID!], assigneeParties: [PartyInput!], photoAssetIds: [ID!], noteIds: [ID!]): Task!
+	updateTask(id: ID!, expectedVersion: Int!, title: String, description: String, listId: ID, dueDate: String, recurrence: TaskRecurrenceInput, assigneeIds: [ID!], assigneeParties: [PartyInput!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): Task!
 	"""
 	Complete a task. A recurring task stays open, due again its interval after
 	today; any other task is done. Fails with `CONFLICT` if someone else completed
@@ -1648,7 +1684,7 @@ type MutationRoot {
 	unit (with `createAssetUpload`), or ones from its photo stream.
 	`noteIds` links up to 10 of the unit's notes, in order (live notes only).
 	"""
-	createEquipment(locationId: ID!, type: EquipmentType!, name: String!, description: String, status: EquipmentStatus! = IN_SERVICE, comment: String, photoAssetIds: [ID!], noteIds: [ID!]): Equipment!
+	createEquipment(locationId: ID!, type: EquipmentType!, name: String!, description: String, status: EquipmentStatus! = IN_SERVICE, comment: String, photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): Equipment!
 	"""
 	Edit a piece of equipment's type, name, description or photos; omitted arguments
 	are left as they are. The status is changed with `changeEquipmentStatus`. Fails
@@ -1658,7 +1694,7 @@ type MutationRoot {
 	`noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
 	are left as they are). The notes themselves are never changed.
 	"""
-	updateEquipment(id: ID!, expectedVersion: Int!, type: EquipmentType, name: String, description: String, photoAssetIds: [ID!], noteIds: [ID!]): Equipment!
+	updateEquipment(id: ID!, expectedVersion: Int!, type: EquipmentType, name: String, description: String, photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): Equipment!
 	"""
 	Delete a piece of equipment. Returns its ID.
 	"""
@@ -1703,7 +1739,7 @@ type MutationRoot {
 	unit (with `createAssetUpload`), or ones from its photo stream.
 	`noteIds` links up to 10 of the unit's notes, in order (live notes only).
 	"""
-	createMapPin(locationId: ID!, title: String!, latitude: Float!, longitude: Float!, address: String, note: String, layerId: ID, type: MapPinType, photoAssetIds: [ID!], noteIds: [ID!]): MapPin!
+	createMapPin(locationId: ID!, title: String!, latitude: Float!, longitude: Float!, address: String, note: String, layerId: ID, type: MapPinType, photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): MapPin!
 	"""
 	Change a map pin. Omitted arguments are left as they are; `layerId: null` takes
 	it off its layer and `type: null` makes it a plain pin. Fails with `CONFLICT` if the pin is no longer at
@@ -1713,7 +1749,7 @@ type MutationRoot {
 	`noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
 	are left as they are). The notes themselves are never changed.
 	"""
-	updateMapPin(id: ID!, expectedVersion: Int!, title: String, latitude: Float, longitude: Float, address: String, note: String, layerId: ID, type: MapPinType, photoAssetIds: [ID!], noteIds: [ID!]): MapPin!
+	updateMapPin(id: ID!, expectedVersion: Int!, title: String, latitude: Float, longitude: Float, address: String, note: String, layerId: ID, type: MapPinType, photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): MapPin!
 	"""
 	Delete a map pin. Returns its ID.
 	"""
@@ -1732,7 +1768,7 @@ type MutationRoot {
 	member who can use the unit in Tally may.
 	`noteIds` links up to 10 of the unit's notes, in order (live notes only).
 	"""
-	createCalendarEvent(locationId: ID!, calendarId: ID, title: String!, description: String, allDay: Boolean!, startTime: Int, endTime: Int, startDate: String, endDate: String, repeat: EventRepeat, repeatUntil: String, noteIds: [ID!]): CalendarEvent!
+	createCalendarEvent(locationId: ID!, calendarId: ID, title: String!, description: String, allDay: Boolean!, startTime: Int, endTime: Int, startDate: String, endDate: String, repeat: EventRepeat, repeatUntil: String, noteIds: [ID!], documentIds: [ID!]): CalendarEvent!
 	"""
 	Change an event, every occurrence of it. Omitted arguments are left as they are:
 	`calendarId: null` takes it out of its calendar, `repeat: null` stops it
@@ -1742,7 +1778,7 @@ type MutationRoot {
 	`noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
 	are left as they are). The notes themselves are never changed.
 	"""
-	updateCalendarEvent(id: ID!, expectedVersion: Int!, calendarId: ID, title: String, description: String, allDay: Boolean, startTime: Int, endTime: Int, startDate: String, endDate: String, repeat: EventRepeat, repeatUntil: String, noteIds: [ID!]): CalendarEvent!
+	updateCalendarEvent(id: ID!, expectedVersion: Int!, calendarId: ID, title: String, description: String, allDay: Boolean, startTime: Int, endTime: Int, startDate: String, endDate: String, repeat: EventRepeat, repeatUntil: String, noteIds: [ID!], documentIds: [ID!]): CalendarEvent!
 	"""
 	Delete an event, every occurrence of it. Returns its ID.
 	"""
@@ -1784,7 +1820,7 @@ type MutationRoot {
 	`NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
 	that is not usable or a topic with neither text nor a link.
 	"""
-	createAgendaItem(meetingId: ID!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!]): AgendaItem!
+	createAgendaItem(meetingId: ID!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
 	"""
 	Change a topic. Omitted arguments are left as they are; the presenter cannot be
 	cleared. A list of links replaces the topic's (`[]` clears it); ones already
@@ -1792,7 +1828,7 @@ type MutationRoot {
 	one link (else `BAD_REQUEST`). Fails with `CONFLICT` if it is no longer at
 	`expectedVersion`.
 	"""
-	updateAgendaItem(id: ID!, expectedVersion: Int!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!]): AgendaItem!
+	updateAgendaItem(id: ID!, expectedVersion: Int!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
 	"""
 	Delete a topic. Returns its ID.
 	"""
@@ -1858,7 +1894,7 @@ type MutationRoot {
 	(give one form of each, not both). Any member who can use the unit in Tally may.
 	`noteIds` links up to 10 of the unit's notes, in order (live notes only).
 	"""
-	createOnCallRole(locationId: ID!, name: String!, description: String, phone: String, primaryPersonId: ID, primaryParty: PartyInput, secondaryPersonIds: [ID!], secondaryParties: [PartyInput!], noteIds: [ID!]): OnCallRole!
+	createOnCallRole(locationId: ID!, name: String!, description: String, phone: String, primaryPersonId: ID, primaryParty: PartyInput, secondaryPersonIds: [ID!], secondaryParties: [PartyInput!], noteIds: [ID!], documentIds: [ID!]): OnCallRole!
 	"""
 	Change an on-call role, or who is in it. Omitted arguments are left as they are;
 	`phone: null` removes the number and `primaryParty: null` (with
@@ -1869,7 +1905,7 @@ type MutationRoot {
 	`noteIds` replaces the linked notes (an empty list unlinks them all; omitted, they
 	are left as they are). The notes themselves are never changed.
 	"""
-	updateOnCallRole(id: ID!, expectedVersion: Int!, name: String, description: String, phone: String, primaryPersonId: ID, primaryParty: PartyInput, secondaryPersonIds: [ID!], secondaryParties: [PartyInput!], noteIds: [ID!]): OnCallRole!
+	updateOnCallRole(id: ID!, expectedVersion: Int!, name: String, description: String, phone: String, primaryPersonId: ID, primaryParty: PartyInput, secondaryPersonIds: [ID!], secondaryParties: [PartyInput!], noteIds: [ID!], documentIds: [ID!]): OnCallRole!
 	"""
 	Delete an on-call role. Returns its ID.
 	"""
@@ -2039,9 +2075,18 @@ type OnCallRole {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	"""
 	A number that reaches whoever holds the role, e.g. a duty phone that diverts to
 	them; null when there is none. Kept as the unit wrote it.
@@ -2924,9 +2969,18 @@ type Task {
 	"""
 	notes: [Note!]!
 	"""
+	The linked documents (beta), in the order shown; at most 10 with the notes. One that was deleted or can
+	no longer be read is left out.
+	"""
+	documents: [Document!]!
+	"""
 	The linked notes' IDs, in order: pass these back, changed, as `noteIds`.
 	"""
 	noteIds: [ID!]!
+	"""
+	The linked documents' IDs, in order: pass these back, changed, as `documentIds`.
+	"""
+	documentIds: [ID!]!
 	"""
 	Everyone it is assigned to: members, the unit's shared contacts and free-text
 	names (see `Party`). Empty when it is the whole unit's.
