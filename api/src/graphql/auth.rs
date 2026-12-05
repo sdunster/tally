@@ -124,6 +124,22 @@ pub(crate) fn require_note_access(ctx: &Context<'_>, location_id: &str) -> Resul
     require_member_location(ctx, location_id, "Notes are only available in Tally")
 }
 
+/// Check the caller may use a list of documents: for now only a unit's, by its members.
+/// Instance-wide documents are not built yet, so their scope is refused.
+pub(crate) fn require_document_access(
+    ctx: &Context<'_>,
+    scope: db::DocumentScope<'_>,
+) -> Result<()> {
+    match scope {
+        db::DocumentScope::Location(id) => {
+            require_member_location(ctx, id, "Documents are only available in Tally")
+        }
+        db::DocumentScope::Instance(_) => {
+            Err(ApiError::forbidden("Instance-wide documents aren't available yet").into())
+        }
+    }
+}
+
 /// Check the caller may use a location's Map (its shared map pins and layers). See
 /// [`require_member_location`].
 pub(crate) fn require_map_access(ctx: &Context<'_>, location_id: &str) -> Result<()> {

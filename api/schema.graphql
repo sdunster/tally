@@ -520,6 +520,111 @@ input CreateAssetUploadInput {
 	cameraModel: String
 }
 
+type Document {
+	id: ID!
+	kind: DocumentKind!
+	"""
+	One line of plain text.
+	"""
+	title: String!
+	"""
+	Markdown: a note's text, or a PDF's description. Empty when there is none.
+	"""
+	content: String!
+	"""
+	The unit whose list it is on; null for an instance-wide document.
+	"""
+	locationId: ID
+	folderId: ID
+	"""
+	The folder it is in, if any. Null too when that folder has been deleted.
+	"""
+	folder: DocumentFolder
+	"""
+	A PDF's file; null for a note.
+	"""
+	file: DocumentFile
+	"""
+	Bumped by every change; pass it back to `updateDocument`.
+	"""
+	version: Int!
+	createdAt: Int!
+	"""
+	Name of the member who added it.
+	"""
+	createdBy: String
+	updatedAt: Int!
+	"""
+	Name of the member who last changed it.
+	"""
+	updatedBy: String
+	"""
+	When it was deleted (Unix seconds); null while it is live.
+	"""
+	deletedAt: Int
+	"""
+	When a deleted document goes for good, and can no longer be restored.
+	"""
+	purgeAt: Int
+	"""
+	Every change to it, oldest first. See `ChangeEvent`.
+	"""
+	history: [ChangeEvent!]!
+}
+
+"""
+A link that opens a PDF, for a short while.
+"""
+type DocumentDownload {
+	"""
+	Absolute, or relative to the API origin (on a local server).
+	"""
+	url: String!
+	contentType: String!
+	fileName: String!
+	"""
+	Unix seconds after which the link stops working; ask for another.
+	"""
+	expiresAt: Int!
+}
+
+"""
+A PDF document's file.
+"""
+type DocumentFile {
+	"""
+	As it was picked, e.g. `Flood plan.pdf`.
+	"""
+	fileName: String!
+	byteSize: Int!
+}
+
+type DocumentFolder {
+	id: ID!
+	name: String!
+	locationId: ID
+	createdAt: Int!
+}
+
+enum DocumentKind {
+	"""
+	Markdown written in Tally.
+	"""
+	NOTE
+	"""
+	An uploaded PDF, with an optional description.
+	"""
+	PDF
+}
+
+"""
+How much of a unit's space its PDFs use.
+"""
+type DocumentUsage {
+	bytes: Int!
+	quotaBytes: Int!
+}
+
 type Equipment {
 	"""
 	Every change to it, oldest first. See `ChangeEvent`.
@@ -1494,6 +1599,38 @@ type MutationRoot {
 	"""
 	setSopNote(locationId: ID!, place: SopPlace!, noteId: ID): TallyLocation!
 	"""
+	Add a document (beta) to a unit's list. With `assetId` (a ready PDF uploaded with
+	`createAssetUpload`) it is a PDF, titled after its file unless `title` is given,
+	with `content` as its description; otherwise a note, which needs a `title`. Any
+	member may. Fails with `QUOTA_EXCEEDED` when the unit's PDFs have no room.
+	"""
+	createDocument(locationId: ID!, title: String, content: String, folderId: ID, assetId: ID): Document!
+	"""
+	Change a document. Omitted arguments are left as they are; a `null` folder takes
+	it out of its folder. Fails with `CONFLICT` if it is no longer at
+	`expectedVersion`.
+	"""
+	updateDocument(id: ID!, expectedVersion: Int!, title: String, content: String, folderId: ID): Document!
+	"""
+	Give a PDF document a new file (a ready PDF uploaded for its unit), keeping its
+	title, description, links and history.
+	"""
+	replaceDocumentFile(id: ID!, expectedVersion: Int!, assetId: ID!): Document!
+	"""
+	Move a document to Recently deleted, from which it can be restored for 30 days.
+	"""
+	deleteDocument(id: ID!): Document!
+	"""
+	Bring a document back from Recently deleted.
+	"""
+	restoreDocument(id: ID!): Document!
+	createDocumentFolder(locationId: ID!, name: String!): DocumentFolder!
+	renameDocumentFolder(id: ID!, name: String!): DocumentFolder!
+	"""
+	Delete a document folder. Its documents stay on the list, unfiled. Returns its ID.
+	"""
+	deleteDocumentFolder(id: ID!): ID!
+	"""
 	Delete a note. Returns its ID.
 	"""
 	deleteNote(id: ID!): ID!
@@ -2151,6 +2288,36 @@ type QueryRoot {
 	was deleted.
 	"""
 	checklistRun(id: ID!): ChecklistRun
+	"""
+	A unit's documents (beta), notes and PDFs together, most recently changed first.
+	`folderId` keeps one folder's; `search` matches titles.
+	"""
+	documents(locationId: ID!, folderId: ID, search: String): [Document!]!
+	"""
+	A unit's Recently deleted documents, which can be restored until their `purgeAt`.
+	"""
+	deletedDocuments(locationId: ID!): [Document!]!
+	"""
+	A unit's document folders, by name.
+	"""
+	documentFolders(locationId: ID!): [DocumentFolder!]!
+	"""
+	One document; null if it does not exist or was deleted.
+	"""
+	document(id: ID!): Document
+	"""
+	How much of a unit's space for PDFs is used.
+	"""
+	documentUsage(locationId: ID!): DocumentUsage!
+	"""
+	A link that opens a PDF document's file for the next hour.
+	"""
+	documentDownload(id: ID!): DocumentDownload!
+	"""
+	Whether Notes has been replaced by Documents: when true, the app hides Notes.
+	Set by the `NOTES_RETIRED` environment variable at the cutover.
+	"""
+	notesRetired: Boolean!
 	"""
 	One note; null if it does not exist or was deleted.
 	"""

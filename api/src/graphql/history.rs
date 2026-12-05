@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::auth::require_member_location;
 use super::tally::member_name;
 use crate::app::{App, HasDb};
-use crate::db::{self, AuditStore, CalendarStore, MapStore, NoteStore, TaskStore};
+use crate::db::{self, AuditStore, CalendarStore, DocumentStore, MapStore, NoteStore, TaskStore};
 
 /// The most events one `activity` page may ask for.
 const MAX_PAGE: usize = 200;
@@ -229,12 +229,16 @@ async fn reference_name<A: App + HasDb + Send + Sync + 'static>(
             .pop()
             .flatten()
             .map(|r| (r.location_id, r.name, r.deleted)),
-        "folder_id" => db
-            .get_note_folders(&[id])
-            .await?
-            .pop()
-            .flatten()
-            .map(|r| (r.location_id, r.name, r.deleted)),
+        // A note's folder or a document's: IDs are unique across tables.
+        "folder_id" => match db.get_note_folders(&[id]).await?.pop().flatten() {
+            Some(r) => Some((r.location_id, r.name, r.deleted)),
+            None => db
+                .get_document_folders(&[id])
+                .await?
+                .pop()
+                .flatten()
+                .and_then(|r| Some((r.location_id?, r.name, r.deleted))),
+        },
         "layer_id" => db
             .get_map_layers(&[id])
             .await?

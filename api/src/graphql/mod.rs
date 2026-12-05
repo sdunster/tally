@@ -23,6 +23,7 @@ pub mod auth;
 pub mod calendar;
 pub mod checklists;
 pub mod dataloader;
+pub mod documents;
 pub mod equipment;
 pub mod error;
 pub mod history;
@@ -106,6 +107,13 @@ pub struct NoteFolderId(pub String);
 /// DataLoader key for a [`notes::Note`]'s row, used by anything that links to a note.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NoteId(pub String);
+
+/// DataLoader key for a [`documents::Document`]'s row, used by anything that links to one.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DocumentId(pub String);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DocumentFolderId(pub String);
 
 /// DataLoader key for [`assets::Asset`]'s row, used by anything that points at an asset.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

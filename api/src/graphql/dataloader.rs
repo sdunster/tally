@@ -7,14 +7,14 @@ use std::sync::Arc;
 use crate::app::App;
 use crate::app::HasDb;
 use crate::db::{
-    self, AgendaStore, AssetStore, CalendarStore, LocationStore, MapStore, NoteStore, TaskStore,
-    UserStore,
+    self, AgendaStore, AssetStore, CalendarStore, DocumentStore, LocationStore, MapStore,
+    NoteStore, TaskStore, UserStore,
 };
 
 use super::query::{Location, Person};
 use super::{
-    AgendaItemId, AssetId, CalendarId, LocationId, MapLayerId, MeetingId, NoteFolderId, NoteId,
-    PersonId, TaskListId,
+    AgendaItemId, AssetId, CalendarId, DocumentFolderId, DocumentId, LocationId, MapLayerId,
+    MeetingId, NoteFolderId, NoteId, PersonId, TaskListId,
 };
 
 pub struct DatabaseLoader<A: App + HasDb + Send + Sync> {
@@ -105,6 +105,49 @@ impl<A: App + HasDb + Send + Sync + 'static> Loader<NoteFolderId> for DatabaseLo
             .app
             .db()
             .get_note_folders(&ids)
+            .await
+            .map_err(|e| Arc::new(anyhow!("DB error: {:?}", e)))?;
+        Ok(zip(keys.iter().cloned(), recs)
+            .filter_map(|(key, rec)| rec.map(|r| (key, r)))
+            .collect())
+    }
+}
+
+impl<A: App + HasDb + Send + Sync + 'static> Loader<DocumentId> for DatabaseLoader<A> {
+    type Value = db::Document;
+    type Error = Arc<anyhow::Error>;
+
+    async fn load(
+        &self,
+        keys: &[DocumentId],
+    ) -> std::result::Result<HashMap<DocumentId, db::Document>, Arc<anyhow::Error>> {
+        let ids = keys.iter().map(|k| k.0.as_str()).collect::<Vec<&str>>();
+        let recs = self
+            .app
+            .db()
+            .get_documents(&ids)
+            .await
+            .map_err(|e| Arc::new(anyhow!("DB error: {:?}", e)))?;
+        Ok(zip(keys.iter().cloned(), recs)
+            .filter_map(|(key, rec)| rec.map(|r| (key, r)))
+            .collect())
+    }
+}
+
+impl<A: App + HasDb + Send + Sync + 'static> Loader<DocumentFolderId> for DatabaseLoader<A> {
+    type Value = db::DocumentFolder;
+    type Error = Arc<anyhow::Error>;
+
+    async fn load(
+        &self,
+        keys: &[DocumentFolderId],
+    ) -> std::result::Result<HashMap<DocumentFolderId, db::DocumentFolder>, Arc<anyhow::Error>>
+    {
+        let ids = keys.iter().map(|k| k.0.as_str()).collect::<Vec<&str>>();
+        let recs = self
+            .app
+            .db()
+            .get_document_folders(&ids)
             .await
             .map_err(|e| Arc::new(anyhow!("DB error: {:?}", e)))?;
         Ok(zip(keys.iter().cloned(), recs)

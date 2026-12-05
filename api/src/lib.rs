@@ -9,6 +9,7 @@ pub mod checklists;
 pub mod client_info;
 pub mod clock;
 pub mod db;
+pub mod documents;
 pub mod dynamodb;
 pub mod environment;
 pub mod equipment;

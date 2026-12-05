@@ -9,6 +9,7 @@ use super::agenda_items::{self, AgendaItem};
 use super::auth::{AuthGuard, AuthRequirement};
 use super::calendar::{self, CalendarEvent};
 use super::checklists::{self, Checklist, ChecklistRun};
+use super::documents::{self, Document, DocumentDownload, DocumentFolder, DocumentUsage};
 use super::equipment::{self, Equipment};
 use super::location_share::{self, LocationShare};
 use super::map::{self, MapPin};
@@ -21,6 +22,7 @@ use super::reservations::{self, EquipmentReservation};
 use super::shared_contacts::{self, SharedContact};
 use super::tally::{self, TallyViewer};
 use super::tasks::{self, Task};
+use crate::documents as documents_flag;
 
 /// Someone Tally knows by name: a user's identity within one instance.
 pub struct Person<A: App + HasDb + Send + Sync> {
@@ -192,6 +194,63 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn checklist_run(&self, ctx: &Context<'_>, id: ID) -> Result<Option<ChecklistRun<A>>> {
         checklists::checklist_run(ctx, &id).await
+    }
+
+    /// A unit's documents (beta), notes and PDFs together, most recently changed first.
+    /// `folderId` keeps one folder's; `search` matches titles.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn documents(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        folder_id: Option<ID>,
+        search: Option<String>,
+    ) -> Result<Vec<Document<A>>> {
+        documents::documents(ctx, &location_id, folder_id, search).await
+    }
+
+    /// A unit's Recently deleted documents, which can be restored until their `purgeAt`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn deleted_documents(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+    ) -> Result<Vec<Document<A>>> {
+        documents::deleted_documents(ctx, &location_id).await
+    }
+
+    /// A unit's document folders, by name.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn document_folders(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+    ) -> Result<Vec<DocumentFolder<A>>> {
+        documents::document_folders(ctx, &location_id).await
+    }
+
+    /// One document; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn document(&self, ctx: &Context<'_>, id: ID) -> Result<Option<Document<A>>> {
+        documents::document(ctx, &id).await
+    }
+
+    /// How much of a unit's space for PDFs is used.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn document_usage(&self, ctx: &Context<'_>, location_id: ID) -> Result<DocumentUsage> {
+        documents::document_usage::<A>(ctx, &location_id).await
+    }
+
+    /// A link that opens a PDF document's file for the next hour.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn document_download(&self, ctx: &Context<'_>, id: ID) -> Result<DocumentDownload> {
+        documents::document_download::<A>(ctx, &id).await
+    }
+
+    /// Whether Notes has been replaced by Documents: when true, the app hides Notes.
+    /// Set by the `NOTES_RETIRED` environment variable at the cutover.
+    async fn notes_retired(&self) -> bool {
+        documents_flag::notes_retired()
     }
 
     /// One note; null if it does not exist or was deleted.

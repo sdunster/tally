@@ -12,6 +12,7 @@ use super::assets::{self, Asset, AssetUpload, CreateAssetUploadInput};
 use super::auth::{AuthGuard, AuthRequirement};
 use super::calendar::{self, Calendar, CalendarColor, CalendarEvent, EventRepeat};
 use super::checklists::{self, Checklist, ChecklistRun};
+use super::documents::{self, Document, DocumentFolder};
 use super::equipment::{self, Equipment, EquipmentStatus, EquipmentType};
 use super::location_share::{self, LocationShare, LocationSharePositionInput};
 use super::map::{self, MapLayer, MapPin, MapPinType};
@@ -840,6 +841,113 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         note_id: Option<ID>,
     ) -> Result<TallyLocation<A>> {
         sop_notes::set_sop_note(ctx, self.app.as_ref(), &location_id, place.into(), note_id).await
+    }
+
+    /// Add a document (beta) to a unit's list. With `assetId` (a ready PDF uploaded with
+    /// `createAssetUpload`) it is a PDF, titled after its file unless `title` is given,
+    /// with `content` as its description; otherwise a note, which needs a `title`. Any
+    /// member may. Fails with `QUOTA_EXCEEDED` when the unit's PDFs have no room.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_document(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        title: Option<String>,
+        content: Option<String>,
+        folder_id: Option<ID>,
+        asset_id: Option<ID>,
+    ) -> Result<Document<A>> {
+        documents::create_document(
+            ctx,
+            self.app.as_ref(),
+            documents::CreateDocumentArgs {
+                location_id,
+                title,
+                content,
+                folder_id,
+                asset_id,
+            },
+        )
+        .await
+    }
+
+    /// Change a document. Omitted arguments are left as they are; a `null` folder takes
+    /// it out of its folder. Fails with `CONFLICT` if it is no longer at
+    /// `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_document(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        title: Option<String>,
+        content: Option<String>,
+        folder_id: MaybeUndefined<ID>,
+    ) -> Result<Document<A>> {
+        documents::update_document(
+            ctx,
+            self.app.as_ref(),
+            documents::UpdateDocumentArgs {
+                id,
+                expected_version,
+                title,
+                content,
+                folder_id,
+            },
+        )
+        .await
+    }
+
+    /// Give a PDF document a new file (a ready PDF uploaded for its unit), keeping its
+    /// title, description, links and history.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn replace_document_file(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i32,
+        asset_id: ID,
+    ) -> Result<Document<A>> {
+        documents::replace_document_file(ctx, self.app.as_ref(), &id, expected_version, &asset_id)
+            .await
+    }
+
+    /// Move a document to Recently deleted, from which it can be restored for 30 days.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_document(&self, ctx: &Context<'_>, id: ID) -> Result<Document<A>> {
+        documents::delete_document(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Bring a document back from Recently deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn restore_document(&self, ctx: &Context<'_>, id: ID) -> Result<Document<A>> {
+        documents::restore_document(ctx, self.app.as_ref(), &id).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_document_folder(
+        &self,
+        ctx: &Context<'_>,
+        location_id: ID,
+        name: String,
+    ) -> Result<DocumentFolder<A>> {
+        documents::create_document_folder(ctx, self.app.as_ref(), &location_id, &name).await
+    }
+
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn rename_document_folder(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        name: String,
+    ) -> Result<DocumentFolder<A>> {
+        documents::rename_document_folder(ctx, self.app.as_ref(), &id, &name).await
+    }
+
+    /// Delete a document folder. Its documents stay on the list, unfiled. Returns its ID.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn delete_document_folder(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        documents::delete_document_folder(ctx, self.app.as_ref(), &id).await
     }
 
     /// Delete a note. Returns its ID.
