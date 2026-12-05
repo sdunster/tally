@@ -14,6 +14,17 @@ export async function fetchFeatures(request: GraphQLRequest): Promise<InstanceFe
   return parseFeatures(data.tallyViewer.instance?.features ?? []);
 }
 
+// Whether Notes has been replaced by Documents (`notesRetired`), so the app hides Notes.
+// False on a server from before Documents, which has no such field.
+export async function fetchNotesRetired(request: GraphQLRequest): Promise<boolean> {
+  try {
+    const data = await request<{ notesRetired: boolean }>('query TallyNotesRetired { notesRetired }');
+    return data.notesRetired === true;
+  } catch {
+    return false;
+  }
+}
+
 // Drops names this version of the app doesn't know, so a newer server can add features.
 export function parseFeatures(names: unknown): InstanceFeature[] {
   if (!Array.isArray(names)) return [];

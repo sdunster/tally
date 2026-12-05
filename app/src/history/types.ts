@@ -4,6 +4,7 @@
 export type HistoryEntityType =
   | 'task'
   | 'note'
+  | 'document'
   | 'map_pin'
   | 'equipment'
   | 'equipment_reservation'

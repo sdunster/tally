@@ -14,7 +14,7 @@ export default function More() {
   const { width } = useWindowDimensions();
   const tile = Math.min(76, (width - 32) / COLUMNS - 36);
   const { slots, openApp, pinApp, removeApp } = useTabBar();
-  const { has } = useInstanceFeatures();
+  const { has, notesRetired } = useInstanceFeatures();
 
   const onPress = (app: MiniApp) => {
     if (app.screen || app.href) {
@@ -58,7 +58,7 @@ export default function More() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.grid}
       contentInsetAdjustmentBehavior="automatic"
-      data={enabledApps(moreApps, has)}
+      data={enabledApps(moreApps, has, notesRetired)}
       numColumns={COLUMNS}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={
@@ -84,7 +84,7 @@ export default function More() {
             onPress={() => onPress(item)}
             onLongPress={() => onLongPress(item)}
             accessibilityRole="button"
-            accessibilityLabel={built ? item.name : `${item.name}, coming soon`}
+            accessibilityLabel={built ? (item.beta ? `${item.name}, beta` : item.name) : `${item.name}, coming soon`}
             accessibilityHint={item.tab ? 'Long press to add or remove from the tab bar' : undefined}
             style={({ pressed }) => [styles.cell, { opacity: pressed ? 0.6 : 1 }]}
           >
@@ -100,6 +100,11 @@ export default function More() {
                   <Text style={[styles.soonText, { color: c.textMuted }]}>Soon</Text>
                 </View>
               )}
+              {built && item.beta ? (
+                <View style={[styles.soon, { backgroundColor: c.accent, borderColor: c.background }]}>
+                  <Text style={[styles.soonText, { color: c.accentText }]}>Beta</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>
               {item.name}

@@ -3,6 +3,8 @@
 // reads. The web's audit log (web/src/app/audit/format.ts) words the same events; keep the
 // two in step.
 
+import { formatBytes } from '@/documents/format';
+
 import type { ChangeEvent, FieldChange } from './types';
 
 const TZ = 'Australia/Sydney';
@@ -11,6 +13,8 @@ const TZ = 'Australia/Sydney';
 const TYPE_NOUNS: Record<string, string> = {
   task: 'task',
   note: 'note',
+  document: 'document',
+  document_folder: 'folder',
   map_pin: 'pin',
   equipment: 'equipment',
   equipment_reservation: 'reservation',
@@ -58,6 +62,10 @@ const FIELD_LABELS: Record<string, string> = {
   presenter_text: 'presenter',
   photo_asset_ids: 'photos',
   note_ids: 'linked notes',
+  document_ids: 'linked documents',
+  asset_id: 'file',
+  file_name: 'file name',
+  byte_size: 'file size',
   task_ids: 'linked tasks',
   equipment_ids: 'equipment',
   on_call_role_ids: 'linked on-call roles',
@@ -103,6 +111,7 @@ export function statusLabel(status: string): string {
 const COUNTED: Record<string, [string, string]> = {
   photo_asset_ids: ['photo', 'photos'],
   note_ids: ['note', 'notes'],
+  document_ids: ['document', 'documents'],
   task_ids: ['task', 'tasks'],
   equipment_ids: ['item', 'items'],
   on_call_role_ids: ['role', 'roles'],
@@ -203,6 +212,10 @@ export function formatValue(
     return typeof value === 'string' ? (names.get(value) ?? 'one since deleted') : '—';
   }
   if (field === 'status' && typeof value === 'string') return statusLabel(value);
+  // A document's file is named by `file_name`; its asset ID means nothing to a member.
+  if (field === 'asset_id') return 'a PDF';
+  if (field === 'byte_size' && typeof value === 'number') return formatBytes(value);
+  if (field === 'kind' && typeof value === 'string') return value === 'pdf' ? 'PDF' : 'Note';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number' && (field.endsWith('_at') || field.endsWith('_time') || field === 'last_end')) {
     return formatDateTime(value);

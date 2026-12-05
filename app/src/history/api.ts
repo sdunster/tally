@@ -6,6 +6,7 @@ import type { ChangeEvent, HistoryApi, HistoryEntityType } from './types';
 const ROOT_FIELDS: Record<HistoryEntityType, string> = {
   task: 'task',
   note: 'note',
+  document: 'document',
   map_pin: 'mapPin',
   equipment: 'equipment',
   equipment_reservation: 'equipmentReservation',

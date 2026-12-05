@@ -50,8 +50,8 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
   const segments = useSegments() as string[];
   const focused = segments[0] === '(tabs)' ? segments[1]?.replace(/^\((.*)\)$/, '$1') : undefined;
   // Apps the instance doesn't turn on can't have a tab; a change here re-fits the slots.
-  const { has } = useInstanceFeatures();
-  const eligible = useMemo(() => enabledApps(tabApps, has).map((app) => app.id), [has]);
+  const { has, notesRetired } = useInstanceFeatures();
+  const eligible = useMemo(() => enabledApps(tabApps, has, notesRetired).map((app) => app.id), [has, notesRetired]);
 
   const [slots, setSlotsState] = useState<Slot[] | null>(null);
   const [tabBarHidden, setTabBarHidden] = useState(false);

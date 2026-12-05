@@ -40,7 +40,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 // Up to 1 + delays.length attempts (3 by default).
-async function withRetries<T>(fn: () => Promise<T>, delays: number[], signal?: AbortSignal): Promise<T> {
+export async function withRetries<T>(fn: () => Promise<T>, delays: number[], signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fn();

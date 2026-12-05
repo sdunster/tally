@@ -19,6 +19,10 @@ export type MiniApp = {
   tab?: { sf: SFSymbol | { default: SFSymbol; selected: SFSymbol }; md: AndroidSymbol };
   // Shown only when the user's instance turns this on.
   feature?: InstanceFeature;
+  // Marked "Beta" in More: new, and may change.
+  beta?: boolean;
+  // Hidden once Notes has moved into Documents (the server's `notesRetired`).
+  retiredWithNotes?: boolean;
 };
 
 // The tools Tally will grow into. Apps with a screen or href work; the rest are placeholders.
@@ -100,7 +104,11 @@ export const apps: MiniApp[] = [
     color: '#F59F00',
     screen: 'notes',
     tab: { sf: { default: 'doc.text', selected: 'doc.text.fill' }, md: 'description' },
+    retiredWithNotes: true,
   },
+  // Notes' successor, in beta beside it. Opens from More only, like Checklists, until it
+  // takes Notes' place in the tab route group.
+  { id: 'documents', name: 'Documents', icon: 'folder-open', color: '#E8590C', screen: 'documents', beta: true },
   {
     id: 'photos',
     name: 'Photos',
@@ -147,9 +155,13 @@ export const moreApps = HIDE_UNBUILT_APPS ? apps.filter((app) => app.screen || a
 
 export const tabApps = apps.filter((app) => app.screen && app.tab);
 
-// Leaves out apps the user's instance doesn't turn on.
-export function enabledApps(list: MiniApp[], has: (feature: InstanceFeature) => boolean): MiniApp[] {
-  return list.filter((app) => !app.feature || has(app.feature));
+// Leaves out apps the user's instance doesn't turn on, and Notes once it's retired.
+export function enabledApps(
+  list: MiniApp[],
+  has: (feature: InstanceFeature) => boolean,
+  notesRetired = false,
+): MiniApp[] {
+  return list.filter((app) => (!app.feature || has(app.feature)) && !(notesRetired && app.retiredWithNotes));
 }
 
 export function findApp(id: string): MiniApp | undefined {

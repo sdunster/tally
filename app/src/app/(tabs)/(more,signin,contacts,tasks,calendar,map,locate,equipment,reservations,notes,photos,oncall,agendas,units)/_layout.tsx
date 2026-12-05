@@ -89,6 +89,15 @@ export default function AppsLayout() {
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show notes for' }}
       />
       <Stack.Screen name="note-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+      <Stack.Screen name="documents" options={{ ...MAIN_SCREEN, title: 'Documents' }} />
+      <Stack.Screen name="document-item" options={{ headerLargeTitle: false, title: 'Document' }} />
+      <Stack.Screen name="document" options={{ presentation: 'modal', headerLargeTitle: false, title: 'Document' }} />
+      <Stack.Screen
+        name="document-select"
+        options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show documents for' }}
+      />
+      <Stack.Screen name="document-folders" options={{ headerLargeTitle: false, title: 'Folders' }} />
+      <Stack.Screen name="documents-deleted" options={{ headerLargeTitle: false, title: 'Recently deleted' }} />
       <Stack.Screen name="photos" options={{ ...MAIN_SCREEN, title: 'Photos' }} />
       <Stack.Screen
         name="photos-select"

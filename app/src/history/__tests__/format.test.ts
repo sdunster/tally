@@ -68,6 +68,10 @@ describe('formatValue', () => {
     expect(formatValue('phone_can_sms', 'true', names)).toBe('Yes');
     expect(formatValue('description', null, names)).toBe('—');
     expect(formatValue('secret', '"[redacted]"', names)).toBe('(hidden)');
+    expect(formatValue('asset_id', '"a1"', names)).toBe('a PDF');
+    expect(formatValue('byte_size', '2480000', names)).toBe('2.4 MB');
+    expect(formatValue('kind', '"pdf"', names)).toBe('PDF');
+    expect(formatValue('document_ids', '["d1"]', names)).toBe('1 document');
   });
 
   it('shows a location as one value', () => {
