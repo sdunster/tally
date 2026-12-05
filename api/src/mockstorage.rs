@@ -62,6 +62,25 @@ pub struct Handler {
     inner: Arc<Inner>,
 }
 
+/// What a download token says may be fetched, until when.
+#[derive(Serialize, Deserialize)]
+struct Download {
+    key: String,
+    content_type: String,
+    file_name: String,
+    expires_at: u64,
+}
+
+/// What a download link serves: the bytes, their content type and disposition.
+pub struct Served {
+    pub bytes: Vec<u8>,
+    pub content_type: String,
+    pub disposition: String,
+}
+
+/// Where the dev server serves downloads, relative to the API origin.
+pub const DOWNLOAD_PATH: &str = "/dev/storage/object";
+
 /// What a `policy` token says the one permitted upload is.
 #[derive(Serialize, Deserialize)]
 struct Policy {
@@ -131,6 +150,34 @@ impl Handler {
         let payload =
             BASE64_URL_SAFE_NO_PAD.encode(serde_json::to_vec(policy).expect("a policy serialises"));
         format!("{payload}.{}", self.sign(&payload))
+    }
+
+    /// The object a [`DOWNLOAD_PATH`] link's `t` names, if the token is genuine and
+    /// unexpired and the object exists. The error is a short message for the client.
+    pub async fn serve_download(&self, token: &str, now: u64) -> Result<Served, String> {
+        use storage::Handler as _;
+        let (payload, signature) = token.split_once('.').ok_or("invalid link")?;
+        if !constant_time_eq(&self.sign(payload), signature) {
+            return Err("invalid link".into());
+        }
+        let download: Download = BASE64_URL_SAFE_NO_PAD
+            .decode(payload)
+            .ok()
+            .and_then(|json| serde_json::from_slice(&json).ok())
+            .ok_or("invalid link")?;
+        if now >= download.expires_at {
+            return Err("the link has expired".into());
+        }
+        let bytes = self
+            .get(&download.key)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or("no such file")?;
+        Ok(Served {
+            bytes,
+            disposition: storage::inline_disposition(&download.file_name),
+            content_type: download.content_type,
+        })
     }
 
     /// Check an upload form against the policy it was presigned with, then store it.
@@ -262,6 +309,28 @@ impl storage::Handler for Handler {
         Ok(bytes[start..end].to_vec())
     }
 
+    async fn presign_get(
+        &self,
+        key: &str,
+        content_type: &str,
+        file_name: &str,
+        expires_in: Duration,
+    ) -> storage::Result<String> {
+        self.store()?;
+        let download = Download {
+            key: key.to_string(),
+            content_type: content_type.to_string(),
+            file_name: file_name.to_string(),
+            expires_at: crate::clock::now_sec() + expires_in.as_secs(),
+        };
+        let payload = BASE64_URL_SAFE_NO_PAD
+            .encode(serde_json::to_vec(&download).expect("a download serialises"));
+        Ok(format!(
+            "{DOWNLOAD_PATH}?t={payload}.{}",
+            self.sign(&payload)
+        ))
+    }
+
     async fn get(&self, key: &str) -> storage::Result<Option<Vec<u8>>> {
         match self.store()? {
             Store::Dir(dir) => read_file(&path_for(dir, key)?, key),
@@ -319,6 +388,33 @@ impl storage::Handler for Handler {
 mod tests {
     use super::*;
     use crate::storage::Handler as _;
+
+    #[tokio::test]
+    async fn download_links_serve_until_they_expire() {
+        let storage = Handler::in_memory();
+        storage
+            .put("originals/a1", b"%PDF-1.7".to_vec(), "application/pdf")
+            .await
+            .unwrap();
+        let url = storage
+            .presign_get(
+                "originals/a1",
+                "application/pdf",
+                "Plan.pdf",
+                Duration::from_secs(60),
+            )
+            .await
+            .unwrap();
+        let token = url.strip_prefix(&format!("{DOWNLOAD_PATH}?t=")).unwrap();
+        let now = crate::clock::now_sec();
+        let served = storage.serve_download(token, now).await.unwrap();
+        assert_eq!(served.bytes, b"%PDF-1.7");
+        assert_eq!(served.content_type, "application/pdf");
+        assert!(served.disposition.contains("Plan.pdf"));
+        assert!(storage.serve_download(token, now + 61).await.is_err());
+        let forged = format!("{}x", token);
+        assert!(storage.serve_download(&forged, now).await.is_err());
+    }
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

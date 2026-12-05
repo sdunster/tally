@@ -11,7 +11,19 @@ use chrono::TimeZone;
 use chrono_tz::Australia::Sydney;
 
 /// The only types the server accepts. Tally converts HEIC to JPEG before uploading.
-pub const ALLOWED_CONTENT_TYPES: [&str; 2] = ["image/jpeg", "image/webp"];
+/// PDFs are documents' files.
+pub const ALLOWED_CONTENT_TYPES: [&str; 3] = ["image/jpeg", "image/webp", PDF];
+
+pub const PDF: &str = "application/pdf";
+
+/// What an asset of this (allowed) content type is.
+pub fn kind_of(content_type: &str) -> crate::db::AssetKind {
+    if content_type == PDF {
+        crate::db::AssetKind::File
+    } else {
+        crate::db::AssetKind::Image
+    }
+}
 
 /// 30 MiB.
 pub const MAX_UPLOAD_BYTES: u64 = 31_457_280;
@@ -40,7 +52,7 @@ pub fn validate_content_type(content_type: &str) -> Result<&'static str, String>
     ALLOWED_CONTENT_TYPES
         .into_iter()
         .find(|t| *t == content_type)
-        .ok_or_else(|| "Only JPEG and WebP images can be uploaded".to_string())
+        .ok_or_else(|| "Only JPEG and WebP images, and PDFs, can be uploaded".to_string())
 }
 
 pub fn validate_byte_size(byte_size: i64) -> Result<u64, String> {
@@ -55,9 +67,11 @@ pub fn validate_byte_size(byte_size: i64) -> Result<u64, String> {
 }
 
 /// The content type a file's first bytes announce, if it is one we accept: JPEG
-/// (`FF D8 FF`) or WebP (`RIFF????WEBP`).
+/// (`FF D8 FF`), WebP (`RIFF????WEBP`) or PDF (`%PDF-`).
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+    if bytes.starts_with(b"%PDF-") {
+        Some(PDF)
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         Some("image/jpeg")
     } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         Some("image/webp")
@@ -140,15 +154,16 @@ mod tests {
     const NOW: u64 = 1_800_000_000;
 
     #[test]
-    fn only_jpeg_and_webp_are_accepted() {
+    fn only_jpeg_webp_and_pdf_are_accepted() {
         assert_eq!(validate_content_type("image/jpeg"), Ok("image/jpeg"));
         assert_eq!(validate_content_type("image/webp"), Ok("image/webp"));
+        assert_eq!(validate_content_type(PDF), Ok(PDF));
         for bad in [
             "image/png",
             "image/heic",
             "IMAGE/JPEG",
             "",
-            "application/pdf",
+            "application/msword",
         ] {
             assert!(validate_content_type(bad).is_err(), "{bad:?}");
         }
@@ -177,6 +192,10 @@ mod tests {
         assert_eq!(sniff(b"RIFF\x10\0\0\0WEB"), None);
         assert_eq!(sniff(&[0xFF, 0xD8]), None);
         assert_eq!(sniff(&[]), None);
+        assert_eq!(sniff(b"%PDF-1.7\n"), Some(PDF));
+        assert_eq!(sniff(b"%PD"), None);
+        assert_eq!(kind_of(PDF), crate::db::AssetKind::File);
+        assert_eq!(kind_of("image/jpeg"), crate::db::AssetKind::Image);
     }
 
     #[test]

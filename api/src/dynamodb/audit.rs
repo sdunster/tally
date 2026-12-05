@@ -959,6 +959,12 @@ const NOT_RECORDED: &[(&str, &str, &str)] = &[
     ("assets.rs", "put_asset_ref", "internal reference count"),
     ("assets.rs", "delete_asset_ref", "internal reference count"),
     ("assets.rs", "put_note_ref", "internal reference count"),
+    ("documents.rs", "put_document_ref", "internal reference count"),
+    ("documents.rs", "delete_document_ref", "internal reference count"),
+    // Items for a document's own audited transaction, not writes by themselves.
+    ("documents.rs", "usage_change", "part of an audited document write"),
+    ("documents.rs", "file_ref_items", "part of an audited document write"),
+    ("documents.rs", "drop_file_ref_item", "part of an audited document write"),
     ("assets.rs", "delete_note_ref", "internal reference count"),
     ("assets.rs", "increment_daily_counter", "upload rate limit"),
     (

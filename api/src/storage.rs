@@ -67,6 +67,24 @@ pub fn derived_key(asset_id: &str, variant: &str) -> String {
     format!("derived/{asset_id}/{variant}.webp")
 }
 
+/// A `Content-Disposition` that shows the file in place, named `file_name`: an ASCII
+/// fallback, and the exact name RFC 6266-encoded.
+pub fn inline_disposition(file_name: &str) -> String {
+    let ascii: String = file_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let encoded =
+        percent_encoding::utf8_percent_encode(file_name, percent_encoding::NON_ALPHANUMERIC);
+    format!("inline; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+}
+
 /// `Sync` is required for the same reason as [`crate::db::Handler`].
 pub trait Handler: Sync {
     /// Whether a bucket is configured. Every other method fails with [`Error::Unavailable`] when this is false.
@@ -105,6 +123,17 @@ pub trait Handler: Sync {
         content_type: &str,
     ) -> impl Future<Output = Result<()>> + Send;
 
+    /// A URL (possibly relative to the API origin) that downloads `key` until
+    /// `expires_in` has passed, served as `content_type` and named `file_name`. Nothing
+    /// is checked: the caller decides who may have it.
+    fn presign_get(
+        &self,
+        key: &str,
+        content_type: &str,
+        file_name: &str,
+        expires_in: Duration,
+    ) -> impl Future<Output = Result<String>> + Send;
+
     /// Copy within the bucket. [`Error::NotFound`] if `from` does not exist.
     fn copy(&self, from: &str, to: &str) -> impl Future<Output = Result<()>> + Send;
 
@@ -115,6 +144,17 @@ pub trait Handler: Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disposition_names_the_file_safely() {
+        assert_eq!(
+            inline_disposition("Flood plan.pdf"),
+            "inline; filename=\"Flood plan.pdf\"; filename*=UTF-8''Flood%20plan%2Epdf"
+        );
+        assert!(
+            inline_disposition("a\"b\nc–d.pdf").starts_with("inline; filename=\"a_b_c_d.pdf\";")
+        );
+    }
 
     #[test]
     fn key_layout() {

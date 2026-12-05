@@ -134,7 +134,12 @@ pub fn dev_routes(
     mail: crate::mockmail::Handler,
     storage: crate::mockstorage::Handler,
 ) -> BoxEndpoint<'static> {
-    let mut route = Route::new().at("/storage/upload", post(storage_upload).data(storage));
+    let mut route = Route::new()
+        .at(
+            "/storage/upload",
+            post(storage_upload).data(storage.clone()),
+        )
+        .at("/storage/object", get(storage_download).data(storage));
     if dev_routes_allowed(db_prefix, require_local_dynamodb_endpoint()) {
         tracing::warn!("dev routes on at /dev, localhost callers only");
         route = route.nest("/", routes(mail));
@@ -142,6 +147,35 @@ pub fn dev_routes(
         tracing::info!("dev routes off: they need DB_PREFIX=seslogin_local on a local DynamoDB");
     }
     route.boxed()
+}
+
+#[derive(serde::Deserialize)]
+struct DownloadQuery {
+    t: String,
+}
+
+/// The mock storage download endpoint: what an S3 presigned GET is for the real thing.
+/// 400 for a bad or expired link or a missing object, never 403 or 404 (see below).
+#[handler]
+async fn storage_download(
+    storage: Data<&crate::mockstorage::Handler>,
+    Query(query): Query<DownloadQuery>,
+) -> poem::Response {
+    match storage
+        .serve_download(&query.t, crate::clock::now_sec())
+        .await
+    {
+        Ok(served) => poem::Response::builder()
+            .status(StatusCode::OK)
+            .content_type(served.content_type)
+            .header("Content-Disposition", served.disposition)
+            .header("Cache-Control", "private, no-store")
+            .body(served.bytes),
+        Err(message) => poem::Response::builder()
+            .status(StatusCode::BAD_REQUEST)
+            .content_type("text/plain; charset=utf-8")
+            .body(message),
+    }
 }
 
 /// The mock storage upload endpoint: what an S3 presigned POST is for the real thing.

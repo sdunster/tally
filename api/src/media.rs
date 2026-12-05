@@ -815,6 +815,15 @@ mod tests {
         async fn get(&self, key: &str) -> storage::Result<Option<Vec<u8>>> {
             self.0.get(key).await
         }
+        async fn presign_get(
+            &self,
+            key: &str,
+            ct: &str,
+            name: &str,
+            expires_in: std::time::Duration,
+        ) -> storage::Result<String> {
+            self.0.presign_get(key, ct, name, expires_in).await
+        }
         async fn put(&self, _: &str, _: Vec<u8>, _: &str) -> storage::Result<()> {
             Err(storage::Error::Infrastructure("disk full".into()))
         }

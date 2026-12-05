@@ -233,7 +233,7 @@ where
         .db()
         .create_asset(db::NewAsset {
             location_id: &input.location_id,
-            kind: db::AssetKind::Image,
+            kind: assets::kind_of(content_type),
             content_type,
             byte_size,
             original_filename: filename.as_deref(),
@@ -306,7 +306,7 @@ where
             warn!("Failed to delete rejected upload {pending}: {e}");
         }
         return Err(bad_request(
-            "The uploaded file isn't the image that was described",
+            "The uploaded file isn't the one that was described",
         ));
     }
 

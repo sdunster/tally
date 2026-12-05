@@ -81,6 +81,28 @@ impl storage::Handler for Handler {
         self.bucket.is_some()
     }
 
+    async fn presign_get(
+        &self,
+        key: &str,
+        content_type: &str,
+        file_name: &str,
+        expires_in: Duration,
+    ) -> storage::Result<String> {
+        let config =
+            aws_sdk_s3::presigning::PresigningConfig::expires_in(expires_in).map_err(infra)?;
+        let request = self
+            .client
+            .get_object()
+            .bucket(self.bucket()?)
+            .key(key)
+            .response_content_type(content_type)
+            .response_content_disposition(storage::inline_disposition(file_name))
+            .presigned(config)
+            .await
+            .map_err(infra)?;
+        Ok(request.uri().to_string())
+    }
+
     async fn presign_post(
         &self,
         key: &str,
