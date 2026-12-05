@@ -421,6 +421,7 @@ fn imported_event(e: &db::EquipmentLogEntry, names: &HashMap<String, String>) ->
     db::AuditEvent {
         id: e.id.clone(),
         location_id: Some(e.location_id.clone()),
+        scope: Some(e.location_id.clone()),
         at_us: e.created_us,
         entity_type: EQUIPMENT.entity_type.to_string(),
         entity_id: e.equipment_id.clone(),

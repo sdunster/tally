@@ -73,6 +73,9 @@ enum Command {
     /// Copy the old equipment_log table into the change history (audit_event), which the
     /// equipment log is now read from. Safe to run more than once.
     ImportEquipmentLog,
+    /// Give change records written before scopes their `scope` (their unit, or a statewide
+    /// contact's instance), so they show in scope-based feeds. Safe to run more than once.
+    BackfillAuditScope,
 }
 
 #[tokio::main]
@@ -251,6 +254,10 @@ async fn main() -> Result<()> {
                     device.apns_environment.map(|e| e.as_str())
                 );
             }
+        }
+        Command::BackfillAuditScope => {
+            let (read, written) = db.backfill_audit_scope().await?;
+            println!("read {read} change records without a scope, gave {written} one");
         }
         Command::ImportEquipmentLog => {
             let (read, written) = db.import_equipment_log().await?;

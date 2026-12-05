@@ -10,8 +10,8 @@
 use anyhow::{Result, anyhow, bail};
 use aws_sdk_dynamodb::Client;
 use aws_sdk_dynamodb::types::{
-    AttributeDefinition, BillingMode, GlobalSecondaryIndex, KeySchemaElement, KeyType, Projection,
-    ProjectionType, ScalarAttributeType, TimeToLiveSpecification,
+    AttributeDefinition, BillingMode, GlobalSecondaryIndex, IndexStatus, KeySchemaElement, KeyType,
+    Projection, ProjectionType, ScalarAttributeType, TimeToLiveSpecification,
 };
 use clap::Parser;
 
@@ -400,6 +400,38 @@ const TABLES: &[Table] = &[
         ttl: None,
     },
     Table {
+        name: "document",
+        hash: "id",
+        range: None,
+        attrs: &[Attr("id", S), Attr("scope", S)],
+        gsis: &[all("scope-index", "scope", None)],
+        ttl: None,
+    },
+    Table {
+        name: "document_folder",
+        hash: "id",
+        range: None,
+        attrs: &[Attr("id", S), Attr("scope", S)],
+        gsis: &[all("scope-index", "scope", None)],
+        ttl: None,
+    },
+    Table {
+        name: "document_ref",
+        hash: "document_id",
+        range: Some("owner"),
+        attrs: &[Attr("document_id", S), Attr("owner", S)],
+        gsis: &[],
+        ttl: None,
+    },
+    Table {
+        name: "document_usage",
+        hash: "scope",
+        range: None,
+        attrs: &[Attr("scope", S)],
+        gsis: &[],
+        ttl: None,
+    },
+    Table {
         name: "shared_contact",
         hash: "id",
         range: None,
@@ -430,12 +462,14 @@ const TABLES: &[Table] = &[
         attrs: &[
             Attr("id", S),
             Attr("location_id", S),
+            Attr("scope", S),
             Attr("entity_id", S),
             Attr("actor_id", S),
             Attr("sk", S),
         ],
         gsis: &[
             all("location_id-sk-index", "location_id", Some("sk")),
+            all("scope-sk-index", "scope", Some("sk")),
             all("entity_id-sk-index", "entity_id", Some("sk")),
             all("actor_id-sk-index", "actor_id", Some("sk")),
         ],
@@ -496,32 +530,7 @@ async fn create(client: &Client, prefix: &str, table: &Table) -> Result<()> {
         );
     }
     for gsi in table.gsis {
-        let mut index = GlobalSecondaryIndex::builder()
-            .index_name(gsi.name)
-            .key_schema(
-                KeySchemaElement::builder()
-                    .attribute_name(gsi.hash)
-                    .key_type(KeyType::Hash)
-                    .build()?,
-            )
-            .projection(
-                Projection::builder()
-                    .projection_type(if gsi.keys_only {
-                        ProjectionType::KeysOnly
-                    } else {
-                        ProjectionType::All
-                    })
-                    .build(),
-            );
-        if let Some(range) = gsi.range {
-            index = index.key_schema(
-                KeySchemaElement::builder()
-                    .attribute_name(range)
-                    .key_type(KeyType::Range)
-                    .build()?,
-            );
-        }
-        req = req.global_secondary_indexes(index.build()?);
+        req = req.global_secondary_indexes(gsi_definition(gsi)?);
     }
     req.send().await?;
 
@@ -539,6 +548,96 @@ async fn create(client: &Client, prefix: &str, table: &Table) -> Result<()> {
             .await?;
     }
     println!("created {full_name}");
+    Ok(())
+}
+
+fn gsi_definition(gsi: &Gsi) -> Result<GlobalSecondaryIndex> {
+    let mut index = GlobalSecondaryIndex::builder()
+        .index_name(gsi.name)
+        .key_schema(
+            KeySchemaElement::builder()
+                .attribute_name(gsi.hash)
+                .key_type(KeyType::Hash)
+                .build()?,
+        )
+        .projection(
+            Projection::builder()
+                .projection_type(if gsi.keys_only {
+                    ProjectionType::KeysOnly
+                } else {
+                    ProjectionType::All
+                })
+                .build(),
+        );
+    if let Some(range) = gsi.range {
+        index = index.key_schema(
+            KeySchemaElement::builder()
+                .attribute_name(range)
+                .key_type(KeyType::Range)
+                .build()?,
+        );
+    }
+    Ok(index.build()?)
+}
+
+/// Rebuilds `full_name` when `table` has gained indexes since it was created, keeping its
+/// items: DynamoDB Local leaves an index added to an existing table stuck "creating", and
+/// writes to the table then fail. Local data is small, so copying it out and back is quick.
+async fn add_missing_gsis(
+    client: &Client,
+    prefix: &str,
+    full_name: &str,
+    table: &Table,
+) -> Result<()> {
+    let described = client.describe_table().table_name(full_name).send().await?;
+    let have: Vec<String> = described
+        .table()
+        .map(|t| t.global_secondary_indexes())
+        .unwrap_or_default()
+        .iter()
+        .filter(|g| g.index_status() == Some(&IndexStatus::Active))
+        .filter_map(|g| g.index_name().map(str::to_string))
+        .collect();
+    let missing: Vec<&str> = table
+        .gsis
+        .iter()
+        .map(|g| g.name)
+        .filter(|name| !have.iter().any(|h| h == name))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+
+    let mut items = Vec::new();
+    let mut start = None;
+    loop {
+        let page = client
+            .scan()
+            .table_name(full_name)
+            .set_exclusive_start_key(start)
+            .send()
+            .await?;
+        items.extend(page.items.unwrap_or_default());
+        start = page.last_evaluated_key;
+        if start.is_none() {
+            break;
+        }
+    }
+    client.delete_table().table_name(full_name).send().await?;
+    create(client, prefix, table).await?;
+    for item in &items {
+        client
+            .put_item()
+            .table_name(full_name)
+            .set_item(Some(item.clone()))
+            .send()
+            .await?;
+    }
+    println!(
+        "rebuilt {full_name} for {} ({} item(s) kept)",
+        missing.join(", "),
+        items.len()
+    );
     Ok(())
 }
 
@@ -582,6 +681,7 @@ async fn main() -> Result<()> {
         if existing.contains(&full_name) {
             if !cli.recreate {
                 println!("exists  {full_name}");
+                add_missing_gsis(&client, &prefix, &full_name, table).await?;
                 continue;
             }
             client.delete_table().table_name(&full_name).send().await?;

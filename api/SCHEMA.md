@@ -86,9 +86,9 @@ Every change to a location's data, one row per change of one record, written in 
 
 A write that is recorded reads the row first, checks its preconditions against it, and makes the change conditional on the version it read (`v`, which every recorded write bumps, adding it to rows that predate it), so the diff is exact and nothing changes without an event. A write that records nothing must be listed, with a reason, in `NOT_RECORDED` in that file; a test fails otherwise. Sign-in, passkeys, push devices, notifications, live position sharing, checklist runs (their own record), joining and operator configuration are not recorded.
 
-`id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `entity_id` (GSI `entity_id-sk-index`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
+`id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `scope` (whose list the record is on: its location's ID, or `instance#<id>` for an instance-wide record such as a statewide shared contact; the row's own `scope` where it has one, else its `location_id`; GSI `scope-sk-index`, the feed for instance-wide records; `cli backfill-audit-scope` filled it in for records from before it), `entity_id` (GSI `entity_id-sk-index`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
 
-- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact` or `photo`.
+- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`, `document` or `document_folder`.
 - `action`: `created`, `updated`, `deleted` (a soft delete sets `deleted`; a hard delete has no row after), `restored`, or one a record type names: a task's `completed` (or one occurrence of a repeating task), a meeting's `started` and `finished`, equipment's `status_changed` and `checked`, a photo's `hidden`.
 - `changes`: JSON, `[{"f": field, "b": before, "a": after}]`, one per attribute that differs, `b`/`a` absent when the attribute was. A creation lists every attribute it was created with. Bookkeeping (`id`, `v`, `location_id`, timestamps, `created_by`, `updated_by`, `deleted`) and each type's derived attributes are left out; secrets show as `"[redacted]"`. Absent when nothing but the action changed (a check).
 - `comment`: why, in the member's words, where the change asks for one (an equipment status change).
@@ -99,6 +99,30 @@ A write that is recorded reads the row first, checks its preconditions against i
 ### `equipment_log` (retired)
 
 Equipment's status changes and checks, before they were events. `cli import-equipment-log` copies its rows into `audit_event` (as `created`, `status_changed` and `checked` events with the same IDs), after which nothing reads or writes it; it will be dropped.
+
+## Documents (beta)
+
+The successor to Notes: a unit's notes and PDFs in one list, in folders, linkable from other records. It runs beside Notes until a one-time migration copies every note and folder across (keeping each note's ID, so its history and links carry over, and merging folders with the same name) and retires Notes.
+
+Every document and folder has a `scope`, as shared contacts do: a location's ID, or later `instance#<id>` for an instance-wide one, which a member picks to view as they pick a unit. Only location scopes are written for now. `instance_id` is always set and `location_id` only for a location's. Every write is recorded in `audit_event` (`document`, `document_folder`).
+
+### `document`
+
+`id` (PK), `scope` (GSI `scope-index`), `instance_id`, `location_id`, `folder_id` (a `document_folder` in the same scope; absent when unfiled), `kind` (`note` or `pdf`), `title`, `content` (Markdown: a note's text, or a PDF's optional description; absent when empty), `v`, `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted` (Unix seconds when it was deleted; it shows in Recently deleted and can be restored until `purge_at`), `purge_at` (when a deleted document's file may be removed for good: 30 days after deletion).
+
+A `pdf` document also has its file: `asset_id` (an `asset` of kind `file`, referenced by an `asset_ref` owned by `document#<id>`), `file_name` (as picked), `byte_size`. Replacing the file changes all three; the old asset's reference is dropped.
+
+### `document_folder`
+
+`id` (PK), `scope` (GSI `scope-index`), `instance_id`, `location_id`, `name`, `v`, `created_at`, `created_by`, `updated_at`, `deleted`. One level only. Deleting a folder leaves its documents unfiled.
+
+### `document_ref`
+
+`document_id` (PK), `owner` (SK: `<owner_type>#<owner_id>`, e.g. `task#abc`), `location_id`. Which records link a document: the reverse index of their `document_ids`, kept by the same protocol as `note_ref` (written before the owner names the document, removed after it stops).
+
+### `document_usage`
+
+`scope` (PK), `bytes`: the bytes of the live PDFs on that scope's list, against its quota (2 GB for a location). Adjusted atomically with each upload, replacement, delete and restore.
 
 ## Checklists
 

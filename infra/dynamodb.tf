@@ -178,12 +178,28 @@ locals {
       attrs = { id = "S", equipment_id = "S" }
       gsis  = [{ name = "equipment_id-index", hash = "equipment_id" }]
     }
+    # Documents (beta): notes and PDFs, on a unit's list or (later) an instance's. See
+    # SCHEMA.md's "Documents" section.
+    document = {
+      hash  = "id"
+      attrs = { id = "S", scope = "S" }
+      gsis  = [{ name = "scope-index", hash = "scope" }]
+    }
+    document_folder = {
+      hash  = "id"
+      attrs = { id = "S", scope = "S" }
+      gsis  = [{ name = "scope-index", hash = "scope" }]
+    }
+    document_ref   = { hash = "document_id", range = "owner", attrs = { document_id = "S", owner = "S" } }
+    document_usage = { hash = "scope", attrs = { scope = "S" } }
     # The change history; see SCHEMA.md. Kept forever.
     audit_event = {
       hash  = "id"
-      attrs = { id = "S", location_id = "S", entity_id = "S", actor_id = "S", sk = "S" }
+      attrs = { id = "S", location_id = "S", scope = "S", entity_id = "S", actor_id = "S", sk = "S" }
       gsis = [
         { name = "location_id-sk-index", hash = "location_id", range = "sk" },
+        # Whose list the record is on: a location, or `instance#<id>`. See SCHEMA.md.
+        { name = "scope-sk-index", hash = "scope", range = "sk" },
         { name = "entity_id-sk-index", hash = "entity_id", range = "sk" },
         { name = "actor_id-sk-index", hash = "actor_id", range = "sk" },
       ]

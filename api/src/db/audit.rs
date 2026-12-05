@@ -13,6 +13,10 @@ pub struct AuditEvent {
     /// The location the record belongs to. `None` for something outside any location (a
     /// statewide shared contact), which then appears only in its own history.
     pub location_id: Option<String>,
+    /// Whose list the record is on: its location's ID, or `instance#<id>` for an
+    /// instance-wide record (a statewide shared contact, later instance-wide documents).
+    /// `None` only for events recorded before scopes were (see `cli backfill-audit-scope`).
+    pub scope: Option<String>,
     /// When, in Unix microseconds.
     pub at_us: u64,
     /// What kind of record, e.g. `task` or `equipment`.

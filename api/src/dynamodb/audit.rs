@@ -519,6 +519,13 @@ fn build_event(
         .get("location_id")
         .and_then(|v| v.as_s().ok())
         .cloned();
+    // A row with a `scope` of its own (shared contacts, documents) names it; any other
+    // belongs to its location.
+    let scope = latest
+        .get("scope")
+        .and_then(|v| v.as_s().ok())
+        .cloned()
+        .or_else(|| location_id.clone());
     let entity_id = latest
         .get("id")
         .and_then(|v| v.as_s().ok())
@@ -544,6 +551,7 @@ fn build_event(
     db::AuditEvent {
         id,
         location_id,
+        scope,
         at_us,
         entity_type: spec.entity_type.to_string(),
         entity_id,
@@ -682,6 +690,7 @@ fn event_item(e: &db::AuditEvent) -> HashMap<String, AttributeValue> {
         }
     };
     opt("location_id", e.location_id.as_ref());
+    opt("scope", e.scope.as_ref());
     opt("label", Some(&e.label));
     opt("comment", e.comment.as_ref());
     opt("actor_id", e.actor_person_id.as_ref());
@@ -729,6 +738,7 @@ impl TryInto<db::AuditEvent> for Item {
         Ok(db::AuditEvent {
             id: self.id()?,
             location_id: self.string_field("location_id")?,
+            scope: self.string_field("scope")?,
             at_us: self
                 .i64_field("at_us")?
                 .ok_or_else(|| anyhow!("AuditEvent missing at_us"))? as u64,
@@ -832,6 +842,61 @@ impl db::AuditStore for Handler {
             }
         }
         Ok(written)
+    }
+}
+
+impl Handler {
+    /// Gives every change record written before scopes a `scope`: its location, or for a
+    /// statewide shared contact, the contact's own scope. Safe to run again: records that
+    /// have one are left alone. Returns how many were read and how many were given one.
+    pub async fn backfill_audit_scope(&self) -> db::Result<(usize, usize)> {
+        let rows = scan_all_items("scan_audit_scope", || {
+            self.client
+                .scan()
+                .table_name(self.table_name("audit_event"))
+                .filter_expression("attribute_not_exists(#scope)")
+                .expression_attribute_names("#scope", "scope")
+        })
+        .await?;
+        let mut contact_scopes: HashMap<String, Option<String>> = HashMap::new();
+        let mut updated = 0;
+        for row in &rows {
+            let field = |k: &str| row.get(k).and_then(|v| v.as_s().ok()).cloned();
+            let (Some(id), entity_type) = (field("id"), field("entity_type")) else {
+                continue;
+            };
+            let scope = match (field("location_id"), entity_type.as_deref()) {
+                (Some(location_id), _) => Some(location_id),
+                (None, Some("shared_contact")) => {
+                    let entity_id = field("entity_id").unwrap_or_default();
+                    if !contact_scopes.contains_key(&entity_id) {
+                        let scope = self
+                            .get_item_consistent("shared_contact", &entity_id)
+                            .await?
+                            .and_then(|c| c.get("scope").and_then(|v| v.as_s().ok()).cloned());
+                        contact_scopes.insert(entity_id.clone(), scope);
+                    }
+                    contact_scopes[&entity_id].clone()
+                }
+                _ => None,
+            };
+            let Some(scope) = scope else { continue };
+            self.client
+                .update_item()
+                .table_name(self.table_name("audit_event"))
+                .key("id", AttributeValue::S(id))
+                .update_expression("SET #scope = :scope")
+                .condition_expression("attribute_exists(id)")
+                .expression_attribute_names("#scope", "scope")
+                .expression_attribute_values(":scope", AttributeValue::S(scope))
+                .send()
+                .await
+                .map_err(|e| {
+                    db::Error::Infrastructure(format!("backfill_audit_scope: {}", sdk_err_msg(e)))
+                })?;
+            updated += 1;
+        }
+        Ok((rows.len(), updated))
     }
 }
 
@@ -1116,6 +1181,22 @@ mod tests {
         assert_eq!(e.changes[0].field, "title");
         assert_eq!(e.changes[0].before, None);
         assert!(e.actor_person_id.is_none() && e.actor_user_id.is_none());
+    }
+
+    #[test]
+    fn scope_is_the_rows_own_else_its_location() {
+        let task = row(&[("id", s("t1")), ("location_id", s("L")), ("title", s("A"))]);
+        let e = build_event(&TASK, None, Some(&task), None, None, 7, "e1".into());
+        assert_eq!(e.scope.as_deref(), Some("L"));
+
+        let statewide = row(&[
+            ("id", s("c1")),
+            ("scope", s("instance#I")),
+            ("title", s("A")),
+        ]);
+        let e = build_event(&TASK, None, Some(&statewide), None, None, 7, "e2".into());
+        assert_eq!(e.scope.as_deref(), Some("instance#I"));
+        assert_eq!(e.location_id, None);
     }
 
     #[test]
