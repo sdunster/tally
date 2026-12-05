@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -15,10 +14,7 @@ import { usePalette } from '@/theme/useTheme';
 
 import { useContactsSync } from './ContactsContext';
 import { getContactsByIds, type ContactRow } from './db';
-import { displayName, syncedFromSes, type ContactPhone, type UnitAssignment } from './types';
-
-// Where members change the details SES holds for them.
-export const PORTAL_URL = 'https://example.com';
+import { displayName, type ContactPhone, type UnitAssignment } from './types';
 
 // Every number we have for the member. Contacts saved before the directory sent `phones`
 // only have the mobile.
@@ -135,8 +131,6 @@ export function ContactCard({
         ]
       : [];
   const tags = contact.capabilityTags.filter((t) => t.name);
-  // SES owns these details, so members change their own in the member portal.
-  const editInPortal = user?.id === contact.id && syncedFromSes(contact);
 
   return (
     <ScrollView
@@ -160,24 +154,6 @@ export function ContactCard({
         </View>
         <ContactActions name={name} mobile={contact.mobile} email={contact.email} c={c} />
       </View>
-
-      {editInPortal ? (
-        <View style={styles.portal}>
-          <Pressable
-            onPress={() => WebBrowser.openBrowserAsync(PORTAL_URL)}
-            accessibilityRole="link"
-            accessibilityHint="Opens the member portal"
-            style={({ pressed }) => [styles.portalButton, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Ionicons name="create-outline" size={20} color={c.accent} />
-            <Text style={[styles.portalText, { color: c.accent }]}>Change your details in the member portal</Text>
-            <Ionicons name="open-outline" size={18} color={c.textMuted} />
-          </Pressable>
-          <Text style={[styles.footnote, { color: c.textMuted }]}>
-            These details come from SES. Changes made in the member portal show here after the next sync.
-          </Text>
-        </View>
-      ) : null}
 
       {phones.length ? (
         <DetailSection title="PHONE" c={c}>
@@ -270,17 +246,6 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   name: { fontSize: 22, fontWeight: '700' },
   sub: { fontSize: 15, marginTop: 2 },
-  portal: { gap: 6 },
-  portalButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  portalText: { flex: 1, fontSize: 16, fontWeight: '500' },
-  footnote: { fontSize: 13, paddingHorizontal: 16 },
   assignment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   assignmentName: { fontSize: 16, fontWeight: '500' },
   assignmentTitles: { fontSize: 14, marginTop: 2 },

@@ -3,7 +3,7 @@ import type { RemoteSharedContact } from '@/contacts/types';
 // A shared contact is one added by hand: a unit's own, such as its Duty Officer phone, or
 // a statewide one, such as the SOC, the EAP or peer support. Timestamps are Unix seconds.
 
-// What Contacts shows, from the offline sync (see docs/sync-api.md), so it works without
+// What Contacts shows, from the offline sync, so it works without
 // a connection.
 export type SharedContactSummary = {
   id: string;

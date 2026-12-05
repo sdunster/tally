@@ -92,7 +92,7 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 
 ## Contacts and offline sync
 
-Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`). On Tally's own API the sync carries [shared contacts](#shared-contacts) and, as `contacts`, the people who share a unit with the member, so the member search can find them; it has no member or unit directory, so `units` is never sent. See [`docs/sync-api.md`](docs/sync-api.md). The member directory below is SESLogin's, and stays empty on Tally's API (`CONTACT_SYNC`; see [Instance features](#instance-features)).
+Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.db`). On Tally's own API the sync carries [shared contacts](#shared-contacts) and, as `contacts`, the people who share a unit with the member, so the member search can find them; it has no member or unit directory, so `units` is never sent. The member directory below is SESLogin's, and stays empty on Tally's API (`CONTACT_SYNC`; see [Instance features](#instance-features)).
 
 - **Search** uses an FTS5 full-text index over name, preferred name, units, ranks and roles, capabilities, member number, email and phone numbers. Matching is by word prefix, ignores accents and punctuation (so "oconnor" finds "O’Connor"), and accepts phone numbers with or without spaces or `+61`. Results load 100 at a time in name order as you scroll. The web build of SQLite has no FTS5, so the web preview falls back to a slower `LIKE` scan.
 - **Sync** pulls the API's cursor-based change feed, `/api/v1/sync` on the chosen [environment](#environments), automatically once the local copy is more than 24 hours old, and straight away on pull-to-refresh or Profile → Update Now. It checks the copy's age 12 seconds after launch or sign-in (so it doesn't compete with the first screen's requests), when the app returns to the foreground and every minute while it's open; after a failure it waits at least a minute before trying again. Until the first sync starts, Contacts says the download will start soon. The feed carries contacts and, whenever it changes, the whole unit list. Each page is committed in its own transaction together with the cursor, so an interrupted first download resumes where it stopped. If the server expires the cursor, Tally downloads everything again and then removes contacts it didn't receive. The first sync after upgrading to this version is a full one.
@@ -100,7 +100,7 @@ Contacts and units live in a local SQLite database (`expo-sqlite`, file `tally.d
 - **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
 
-The feed also carries the member's [shared contacts](#shared-contacts). The endpoint's contract is in [`docs/sync-api.md`](docs/sync-api.md).
+The feed also carries the member's [shared contacts](#shared-contacts). The client is `src/contacts/api.ts`.
 
 ## Shared contacts
 

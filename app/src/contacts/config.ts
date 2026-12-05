@@ -1,7 +1,7 @@
 import { authConfig } from '@/auth/config';
 
 export type ContactsConfig = {
-  // The offline sync feed: shared contacts, and the member and unit directories. See docs/sync-api.md.
+  // The offline sync feed: shared contacts, and the member and unit directories.
   readonly syncUrl: string;
 };
 
