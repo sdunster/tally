@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
@@ -41,6 +42,9 @@ export type Equipment = {
   // but stay in `noteIds`.
   notes: LinkedNote[];
   noteIds: string[];
+  // The documents (beta) it links, like `notes`.
+  documents: LinkedDocument[];
+  documentIds: string[];
   locationId: string;
   version: number;
   createdBy: string | null;
@@ -61,6 +65,7 @@ export type EquipmentInput = {
   photoAssetIds?: string[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
+  documentIds?: string[];
 };
 
 export type EquipmentApi = {

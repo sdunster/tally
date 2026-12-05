@@ -8,15 +8,15 @@ const PIN = `
   layer { id name }
   createdBy updatedBy createdAt updatedAt
   photos { ${ASSET_FIELDS} } photoAssetIds
-  notes { id title } noteIds
+  notes { id title } noteIds documents { id title kind } documentIds
 `;
 
 const LAYER = 'id name locationId';
 
 const PIN_INPUT_ARGS =
-  '$type: MapPinType, $title: String!, $latitude: Float!, $longitude: Float!, $address: String, $note: String, $layerId: ID, $photoAssetIds: [ID!], $noteIds: [ID!]';
+  '$type: MapPinType, $title: String!, $latitude: Float!, $longitude: Float!, $address: String, $note: String, $layerId: ID, $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]';
 const PIN_INPUT_VALUES =
-  'type: $type, title: $title, latitude: $latitude, longitude: $longitude, address: $address, note: $note, layerId: $layerId, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
+  'type: $type, title: $title, latitude: $latitude, longitude: $longitude, address: $address, note: $note, layerId: $layerId, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds';
 
 // The Map API (`Location.mapPins`, `createMapPin`, …).
 export function createMapApi(request: GraphQLRequest): MapApi {

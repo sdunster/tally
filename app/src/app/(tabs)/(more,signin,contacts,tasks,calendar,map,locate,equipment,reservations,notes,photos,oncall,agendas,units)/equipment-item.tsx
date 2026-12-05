@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PhotoGallery } from '@/attachments';
+import { LinkedDocumentsList } from '@/linkeddocuments';
 import { LinkedNotesList } from '@/linkednotes';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge, statusColor } from '@/equipment/StatusBadge';
@@ -164,6 +165,12 @@ export default function EquipmentItem() {
       ) : null}
 
       <LinkedNotesList noteIds={item.noteIds} notes={item.notes} locationId={item.locationId} c={c} />
+      <LinkedDocumentsList
+        documentIds={item.documentIds}
+        documents={item.documents}
+        locationId={item.locationId}
+        c={c}
+      />
 
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>LOG</Text>

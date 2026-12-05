@@ -54,3 +54,21 @@ describe('createDocumentsApi', () => {
     expect(JSON.stringify(request.mock.calls[0][1])).toContain('a1');
   });
 });
+
+describe('linked documents', () => {
+  it('shares the limit of 10 with notes', () => {
+    const { remainingSlots, withAdded } = jest.requireActual('@/linkeddocuments/logic');
+    const doc = (id: string) => ({ id, title: id, kind: 'PDF' });
+    expect(remainingSlots([], 7)).toBe(3);
+    const items = withAdded([], ['a', 'b', 'c', 'd'].map(doc), remainingSlots([], 7));
+    expect(items.map((i: { id: string }) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('counts notes and documents together on an agenda topic', () => {
+    const { emptyLinkIds, remainingFor } = jest.requireActual('@/agendas/links');
+    const ids = { ...emptyLinkIds(), noteIds: ['n1', 'n2'], documentIds: ['d1'] };
+    expect(remainingFor({ ids, rows: {} }, 'document')).toBe(7);
+    expect(remainingFor({ ids, rows: {} }, 'note')).toBe(7);
+    expect(remainingFor({ ids, rows: {} }, 'task')).toBe(10);
+  });
+});

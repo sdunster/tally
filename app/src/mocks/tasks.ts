@@ -4,6 +4,7 @@ import type { Party } from '@/parties/types';
 import type { Task, TaskInput, TaskList, TasksApi } from '@/tasks/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { MOCK_ME, mockCheckParties, mockMember, mockShowParties } from './parties';
@@ -33,6 +34,7 @@ type Row = Omit<
   | 'assignedToViewer'
   | 'photos'
   | 'notes'
+  | 'documents'
 > & {
   // Everyone it's assigned to, as saved.
   assigned: Party[];
@@ -66,6 +68,7 @@ function present(r: Row): Task {
     assignedToViewer: assigned.some((p) => p.kind === 'MEMBER' && p.id === MOCK_ME.id),
     photos: mockAttachedPhotos(r.photoAssetIds),
     notes: mockLinkedNotes(r.noteIds),
+    documents: mockLinkedDocuments(r.documentIds),
   };
 }
 
@@ -83,6 +86,7 @@ function seed(locationId: string, { assigneeIds, ...input }: TaskInput & { assig
     assigned: (assigneeIds ?? []).map(mockMember).filter((p): p is Party => p !== null),
     photoAssetIds: input.photoAssetIds ?? [],
     noteIds: input.noteIds ?? [],
+    documentIds: input.documentIds ?? [],
     open: true,
     version: 1,
     createdBy: 'sam.lee@example.com',
@@ -200,6 +204,7 @@ export const mockTasksApi: TasksApi = {
       assigned: checkAssignees(input.assignees, []) ?? [],
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+      documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
       open: true,
       version: 1,
       createdBy: ME,
@@ -223,6 +228,9 @@ export const mockTasksApi: TasksApi = {
       assigned: checkAssignees(input.assignees, row.assigned) ?? row.assigned,
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
+      documentIds:
+        checkDocumentIds(input.documentIds, row.documentIds, row.locationId, (input.noteIds ?? row.noteIds).length) ??
+        row.documentIds,
       version: row.version + 1,
     });
     return present(row);

@@ -27,6 +27,7 @@ const base = {
   onCallRoles: [],
   photos: [],
   notes: [],
+  documents: [],
 };
 
 describe('titleFromItem', () => {

@@ -1,6 +1,7 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Asset } from '@/uploads/types';
 
@@ -33,6 +34,9 @@ export type MapPin = {
   // but stay in `noteIds`.
   notes: LinkedNote[];
   noteIds: string[];
+  // The documents (beta) it links, like `notes`.
+  documents: LinkedDocument[];
+  documentIds: string[];
   locationId: string;
   layer: { id: string; name: string } | null;
   version: number;
@@ -56,6 +60,7 @@ export type MapPinInput = {
   photoAssetIds?: string[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
+  documentIds?: string[];
 };
 
 export type MapApi = {

@@ -23,6 +23,7 @@ export const SHEET_KINDS: { kind: LinkKind; title: string; noun: string }[] = [
   { kind: 'role', title: 'On-call roles', noun: 'on-call roles' },
   { kind: 'photo', title: 'Photos', noun: 'photos' },
   { kind: 'note', title: 'Notes', noun: 'notes' },
+  { kind: 'document', title: 'Documents (beta)', noun: 'documents' },
 ];
 
 export const kindTitle = (kind: LinkKind): string => SHEET_KINDS.find((k) => k.kind === kind)!.title;
@@ -59,7 +60,7 @@ export const kindIsFull = (selected: LinkRow[], kind: LinkKind, remaining: (kind
 // The line under a section's title once a limit matters: that no more can be chosen, or how
 // many are. Null while nothing is chosen and room remains.
 export function sectionHint(kind: LinkKind, chosen: number, remaining: number): string | null {
-  const noun = kindTitle(kind).toLowerCase();
+  const noun = kind === 'note' || kind === 'document' ? 'notes and documents' : kindTitle(kind).toLowerCase();
   if (remaining <= 0) return `A topic can link at most ${MAX_LINKS} ${noun}.`;
   if (chosen >= remaining) return `${chosen} chosen. A topic can link at most ${MAX_LINKS} ${noun}.`;
   return chosen > 0 ? `${chosen} chosen` : null;

@@ -9,6 +9,7 @@ import type {
   EventInput,
 } from '@/calendar/types';
 
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockReservationsApi } from './reservations';
@@ -27,11 +28,15 @@ type CalendarRow = Calendar & { locationId: string };
 const calendars: CalendarRow[] = [];
 // An event as stored: its linked notes are looked up when it is read, so one deleted since
 // drops out, as on the server.
-type EventRow = Omit<CalendarEvent, 'notes'>;
+type EventRow = Omit<CalendarEvent, 'notes' | 'documents'>;
 type RowOccurrence = Omit<CalendarOccurrence, 'event'> & { event: EventRow };
 const events: EventRow[] = [];
 
-const presentEvent = (e: EventRow): CalendarEvent => ({ ...e, notes: mockLinkedNotes(e.noteIds) });
+const presentEvent = (e: EventRow): CalendarEvent => ({
+  ...e,
+  notes: mockLinkedNotes(e.noteIds),
+  documents: mockLinkedDocuments(e.documentIds),
+});
 
 const delay = () => new Promise((r) => setTimeout(r, 150));
 let seeded = false;
@@ -71,6 +76,7 @@ function seed() {
       repeatUntil: null,
       calendarId: null,
       noteIds: [],
+      documentIds: [],
       version: 1,
       createdBy: 'sam.lee@example.com',
       updatedBy: null,
@@ -183,7 +189,7 @@ function findCalendar(calendarId: string): CalendarRow {
 // Everything but the notes, which are checked against the event's unit by the caller.
 function fields(
   input: EventInput,
-): Omit<EventRow, 'id' | 'locationId' | 'noteIds' | 'version' | 'createdBy' | 'updatedBy'> {
+): Omit<EventRow, 'id' | 'locationId' | 'noteIds' | 'documentIds' | 'version' | 'createdBy' | 'updatedBy'> {
   const problem = eventProblem(input);
   if (problem) throw new GraphQLRequestError(problem, 'BAD_REQUEST');
   if (input.calendarId) findCalendar(input.calendarId);
@@ -252,6 +258,7 @@ export const mockCalendarApi: CalendarApi = {
       locationId,
       ...fields(input),
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+      documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
       version: 1,
       createdBy: ME_EMAIL,
       updatedBy: null,
@@ -267,6 +274,13 @@ export const mockCalendarApi: CalendarApi = {
     }
     Object.assign(event, fields(input), {
       noteIds: checkNoteIds(input.noteIds, event.noteIds, event.locationId) ?? event.noteIds,
+      documentIds:
+        checkDocumentIds(
+          input.documentIds,
+          event.documentIds,
+          event.locationId,
+          (input.noteIds ?? event.noteIds).length,
+        ) ?? event.documentIds,
       version: event.version + 1,
       updatedBy: ME_EMAIL,
     });

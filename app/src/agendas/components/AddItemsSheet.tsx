@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
+import { useDocumentsContext } from '@/documents/DocumentsContext';
 import { useNotesContext } from '@/notes/NotesContext';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { assetThumbSource } from '@/photos/images';
@@ -36,7 +37,7 @@ import {
   type SheetSection,
 } from '../addItems';
 import { photoRow, rowKey, type LinkKind, type LinkRow } from '../links';
-import { equipmentOptions, noteOptions, roleOptions, taskOptions, type PickOption } from '../pickers';
+import { documentOptions, equipmentOptions, noteOptions, roleOptions, taskOptions, type PickOption } from '../pickers';
 
 const PHOTO_PAGE = 30;
 
@@ -46,6 +47,7 @@ const EMPTY: SheetSection[] = [
   { kind: 'role', status: 'loading', options: [], photos: [], hasMore: false },
   { kind: 'photo', status: 'loading', options: [], photos: [], hasMore: false },
   { kind: 'note', status: 'loading', options: [], photos: [], hasMore: false },
+  { kind: 'document', status: 'loading', options: [], photos: [], hasMore: false },
 ];
 
 type Props = {
@@ -83,6 +85,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
   const roles = useOnCall().api;
   const equipment = useEquipmentContext().api;
   const notes = useNotesContext().api;
+  const documents = useDocumentsContext().api;
   const photosApi = usePhotosContext().api;
 
   const [sections, setSections] = useState<SheetSection[]>(EMPTY);
@@ -136,6 +139,12 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
       (list) => ({ options: noteOptions(list) }),
     );
     run(
+      'document',
+      'documents',
+      () => documents.documents(locationId, null),
+      (list) => ({ options: documentOptions(list) }),
+    );
+    run(
       'photo',
       'photos',
       () => photosApi.stream(locationId, PHOTO_PAGE, null),
@@ -147,7 +156,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
     return () => {
       cancelled = true;
     };
-  }, [tasks, roles, equipment, notes, photosApi, locationId, patch]);
+  }, [tasks, roles, equipment, notes, documents, photosApi, locationId, patch]);
 
   const morePhotos = async () => {
     if (loadingMore) return;
@@ -307,7 +316,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search tasks, equipment, roles and notes"
+                placeholder="Search tasks, equipment, roles, notes and documents"
                 placeholderTextColor={c.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}

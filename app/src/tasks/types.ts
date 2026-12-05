@@ -1,3 +1,4 @@
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Party } from '@/parties/types';
 import type { Asset } from '@/uploads/types';
@@ -39,6 +40,9 @@ export type Task = {
   // but stay in `noteIds`.
   notes: LinkedNote[];
   noteIds: string[];
+  // The documents (beta) it links, like `notes`.
+  documents: LinkedDocument[];
+  documentIds: string[];
   open: boolean;
   version: number;
   createdBy: string | null;
@@ -60,6 +64,7 @@ export type TaskInput = {
   photoAssetIds?: string[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
+  documentIds?: string[];
 };
 
 export type TasksApi = {

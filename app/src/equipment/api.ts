@@ -7,7 +7,7 @@ const EQUIPMENT = `
   id type name description status statusChangedAt lastCheckedAt locationId version
   createdBy updatedBy createdAt updatedAt
   photos { ${ASSET_FIELDS} } photoAssetIds
-  notes { id title } noteIds
+  notes { id title } noteIds documents { id title kind } documentIds
 `;
 
 const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
@@ -35,11 +35,11 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
       const data = await request<{ createEquipment: Equipment }>(
         `mutation TallyCreateEquipment(
           $locationId: ID!, $type: EquipmentType!, $name: String!, $description: String,
-          $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!], $noteIds: [ID!]
+          $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]
         ) {
           createEquipment(
             locationId: $locationId, type: $type, name: $name, description: $description,
-            status: $status, comment: $comment, photoAssetIds: $photoAssetIds, noteIds: $noteIds
+            status: $status, comment: $comment, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds
           ) { ${EQUIPMENT} }
         }`,
         { locationId, ...input, status, comment },
@@ -51,11 +51,11 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
       const data = await request<{ updateEquipment: Equipment }>(
         `mutation TallyUpdateEquipment(
           $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!,
-          $photoAssetIds: [ID!], $noteIds: [ID!]
+          $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]
         ) {
           updateEquipment(
             id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description,
-            photoAssetIds: $photoAssetIds, noteIds: $noteIds
+            photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds
           ) { ${EQUIPMENT} }
         }`,
         { id, expectedVersion, ...input },

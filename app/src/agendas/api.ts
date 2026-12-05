@@ -11,7 +11,7 @@ const PARTY = PARTY_FIELDS;
 const ITEM_SUMMARY = `
   id meetingId text presenter: presenterParty { ${PARTY} } presenterId position
   createdBy createdById createdAt version
-  taskIds equipmentIds onCallRoleIds photoAssetIds noteIds
+  taskIds equipmentIds onCallRoleIds photoAssetIds noteIds documentIds
 `;
 
 // The linked items, by what the topic's Linked section shows of each.
@@ -21,14 +21,15 @@ const LINKED = `
   onCallRoles { id name primary: primaryParty { ${PARTY} } }
   photos { ${ASSET_FIELDS} }
   notes { id title }
+  documents { id title kind }
 `;
 
 const ITEM = `${ITEM_SUMMARY} locationId updatedAt updatedBy ${LINKED}`;
 
 const LINK_ARGS =
-  '$taskIds: [ID!], $equipmentIds: [ID!], $onCallRoleIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!]';
+  '$taskIds: [ID!], $equipmentIds: [ID!], $onCallRoleIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]';
 const LINK_VALUES =
-  'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
+  'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds';
 
 const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterParty: PartyInput, ${LINK_ARGS}) {
   updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {

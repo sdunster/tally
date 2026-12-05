@@ -11,16 +11,16 @@ const TASK = `
   recurrence { every unit }
   assigneeIds assignees: assigneeParties { ${PARTY_FIELDS} } assignedToViewer
   photos { ${ASSET_FIELDS} } photoAssetIds
-  notes { id title } noteIds
+  notes { id title } noteIds documents { id title kind } documentIds
   createdBy lastCompletedAt lastCompletedBy
 `;
 
 const LIST = 'id name locationId';
 
 const TASK_INPUT_ARGS =
-  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeParties: [PartyInput!], $photoAssetIds: [ID!], $noteIds: [ID!]';
+  '$title: String!, $description: String, $listId: ID, $dueDate: String, $recurrence: TaskRecurrenceInput, $assigneeParties: [PartyInput!], $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]';
 const TASK_INPUT_VALUES =
-  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeParties: $assigneeParties, photoAssetIds: $photoAssetIds, noteIds: $noteIds';
+  'title: $title, description: $description, listId: $listId, dueDate: $dueDate, recurrence: $recurrence, assigneeParties: $assigneeParties, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds';
 
 // A task's input as the mutations' variables: the assignees as `PartyInput`s.
 function variables({ assignees, ...rest }: TaskInput) {

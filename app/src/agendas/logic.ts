@@ -139,6 +139,7 @@ type NamedLinks = {
   equipment?: { name: string }[];
   onCallRoles?: { name: string }[];
   notes?: { title: string }[];
+  documents?: { title: string }[];
 };
 
 // What a topic is called where only a name fits (a label, a confirmation): the first line of
@@ -148,7 +149,11 @@ export function itemTitle(item: Pick<AgendaItemSummary, 'text'> & NamedLinks, nu
   const { line } = preview(item.text);
   if (!line) {
     const linked =
-      item.tasks?.[0]?.title ?? item.equipment?.[0]?.name ?? item.onCallRoles?.[0]?.name ?? item.notes?.[0]?.title;
+      item.tasks?.[0]?.title ??
+      item.equipment?.[0]?.name ??
+      item.onCallRoles?.[0]?.name ??
+      item.notes?.[0]?.title ??
+      item.documents?.[0]?.title;
     return linked?.trim() || `Topic ${number}`;
   }
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;

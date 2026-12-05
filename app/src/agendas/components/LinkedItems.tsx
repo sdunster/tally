@@ -17,6 +17,7 @@ const ICON: Record<LinkRow['kind'], IconName> = {
   equipment: 'construct-outline',
   role: 'call-outline',
   note: 'document-text-outline',
+  document: 'folder-open-outline',
 };
 
 const KIND_LABEL: Record<LinkRow['kind'], string> = {
@@ -25,6 +26,7 @@ const KIND_LABEL: Record<LinkRow['kind'], string> = {
   equipment: 'Equipment',
   role: 'On-call role',
   note: 'Note',
+  document: 'Document',
 };
 
 // Opens a linked item on its own screen: the task, the piece of equipment, the on-call
@@ -43,6 +45,9 @@ export function openLink(row: Pick<LinkRow, 'kind' | 'id'>) {
       break;
     case 'note':
       router.push({ pathname: '/note-item', params: { id: row.id } });
+      break;
+    case 'document':
+      router.push({ pathname: '/document-item', params: { id: row.id } });
       break;
     case 'photo':
       break;

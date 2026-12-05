@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedDocuments, useLinkedDocuments } from '@/linkeddocuments';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { addParty, memberParty, removeParty, sameParties } from '@/parties/logic';
 import { PartyList } from '@/parties/PartyList';
@@ -70,6 +71,8 @@ export default function EditTask() {
   const { reset: resetPhotos } = photos;
   const linkedNotes = useLinkedNotes();
   const { reset: resetNotes } = linkedNotes;
+  const linkedDocuments = useLinkedDocuments();
+  const { reset: resetDocuments } = linkedDocuments;
 
   useEffect(() => {
     if (!id) return;
@@ -86,6 +89,7 @@ export default function EditTask() {
         setAssignees(task.assignees);
         resetPhotos(task.photos);
         resetNotes(task.noteIds, task.notes);
+        resetDocuments(task.documentIds, task.documents);
         setRepeats(!!task.recurrence);
         if (task.recurrence) {
           setEvery(String(task.recurrence.every));
@@ -97,7 +101,7 @@ export default function EditTask() {
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetPhotos, resetNotes]);
+  }, [api, id, resetPhotos, resetNotes, resetDocuments]);
 
   useEffect(() => {
     if (!otherUnit || !existing) return;
@@ -135,6 +139,7 @@ export default function EditTask() {
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
       // Likewise the linked notes.
       ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
+      ...(linkedDocuments.changed ? { documentIds: linkedDocuments.documentIds } : {}),
     };
     try {
       if (existing) await api.updateTask(existing.id, existing.version, input);
@@ -233,6 +238,16 @@ export default function EditTask() {
           linked={linkedNotes}
           locationId={existing?.locationId ?? location?.id ?? null}
           title={title}
+          documentCount={linkedDocuments.documentIds.length}
+          c={c}
+        />
+      </Section>
+
+      <Section title="DOCUMENTS (BETA)" c={c}>
+        <LinkedDocuments
+          linked={linkedDocuments}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          noteCount={linkedNotes.noteIds.length}
           c={c}
         />
       </Section>

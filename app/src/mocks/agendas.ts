@@ -15,6 +15,7 @@ import type { OnCallPerson } from '@/oncall/types';
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { mockCheckParties, mockMember, mockResolve } from './parties';
 import { mockEquipmentApi, mockEquipmentIdByName } from './equipment';
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockOnCallApi, mockRoleIdByName } from './oncall';
@@ -36,7 +37,7 @@ const newId = () => `mock-meeting-${nextId++}`;
 type Row = Omit<Meeting, 'items'>;
 const rows: Row[] = [];
 // A topic as stored: its linked items are looked up when it is read.
-type ItemRow = Omit<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes'>;
+type ItemRow = Omit<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes' | 'documents'>;
 const itemRows: ItemRow[] = [];
 const delay = () => new Promise((r) => setTimeout(r, 150));
 const now = () => Math.floor(Date.now() / 1000);
@@ -152,7 +153,14 @@ function personName(p: OnCallPerson): string {
   return p.name;
 }
 
-const NO_LINKS: LinkIds = { taskIds: [], equipmentIds: [], onCallRoleIds: [], photoAssetIds: [], noteIds: [] };
+const NO_LINKS: LinkIds = {
+  taskIds: [],
+  equipmentIds: [],
+  onCallRoleIds: [],
+  photoAssetIds: [],
+  noteIds: [],
+  documentIds: [],
+};
 
 const summary = (i: ItemRow): AgendaItemSummary => ({
   id: i.id,
@@ -170,6 +178,7 @@ const summary = (i: ItemRow): AgendaItemSummary => ({
   onCallRoleIds: i.onCallRoleIds,
   photoAssetIds: i.photoAssetIds,
   noteIds: i.noteIds,
+  documentIds: i.documentIds,
 });
 
 // The meeting's live topics, in order.
@@ -221,6 +230,7 @@ async function present(row: ItemRow): Promise<AgendaItem> {
     onCallRoles: roles.flatMap((r) => (r ? [{ id: r.id, name: r.name, primary: r.primary }] : [])),
     photos: mockAttachedPhotos(row.photoAssetIds),
     notes: mockLinkedNotes(row.noteIds),
+    documents: mockLinkedDocuments(row.documentIds),
   };
 }
 
@@ -264,6 +274,9 @@ async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId:
     }),
     photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, current.photoAssetIds) ?? current.photoAssetIds,
     noteIds: checkNoteIds(input.noteIds, current.noteIds, locationId) ?? current.noteIds,
+    documentIds:
+      checkDocumentIds(input.documentIds, current.documentIds, locationId, (input.noteIds ?? current.noteIds).length) ??
+      current.documentIds,
   };
 }
 
@@ -310,6 +323,7 @@ async function minutesOf(row: Row): Promise<string> {
     ...t.equipment.map((k) => `- Equipment: ${k.name} — ${k.status}`),
     ...t.onCallRoles.map((k) => `- On call: ${k.name}${k.primary ? ` — ${personName(k.primary)}` : ''}`),
     ...t.notes.map((k) => `- Note: ${k.title}`),
+    ...t.documents.map((k) => `- Document: ${k.title}`),
     ...(t.photos.length ? [`- Photos: ${t.photos.length} attached`] : []),
   ];
   topics.forEach((t, i) => {

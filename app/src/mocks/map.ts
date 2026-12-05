@@ -2,6 +2,7 @@ import { GraphQLRequestError } from '@/api/graphql';
 import type { MapApi, MapLayer, MapPin, MapPinInput } from '@/map/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 
@@ -19,7 +20,7 @@ const layers: MapLayer[] = [
   { id: 'resources', name: 'Resources', locationId: 'kiama' },
 ];
 
-type Row = Omit<MapPin, 'layer' | 'photos' | 'notes'> & { layerId: string | null };
+type Row = Omit<MapPin, 'layer' | 'photos' | 'notes' | 'documents'> & { layerId: string | null };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -32,6 +33,7 @@ function present(r: Row): MapPin {
     layer: layer ? { id: layer.id, name: layer.name } : null,
     photos: mockAttachedPhotos(r.photoAssetIds),
     notes: mockLinkedNotes(r.noteIds),
+    documents: mockLinkedDocuments(r.documentIds),
   };
 }
 
@@ -43,6 +45,7 @@ function seed(locationId: string, input: MapPinInput, hoursAgo: number) {
     ...input,
     photoAssetIds: [],
     noteIds: input.noteIds ?? [],
+    documentIds: input.documentIds ?? [],
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: 'sam.lee@example.com',
@@ -187,6 +190,7 @@ export const mockMapApi: MapApi = {
       ...check(input),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+      documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -206,6 +210,9 @@ export const mockMapApi: MapApi = {
       ...check(input),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
+      documentIds:
+        checkDocumentIds(input.documentIds, row.documentIds, row.locationId, (input.noteIds ?? row.noteIds).length) ??
+        row.documentIds,
       version: row.version + 1,
       updatedBy: ME,
       updatedAt: now(),

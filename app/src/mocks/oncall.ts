@@ -3,6 +3,7 @@ import type { OnCallApi, OnCallPerson, OnCallRole, OnCallRoleInput } from '@/onc
 
 import { partyKey, sameParties } from '@/parties/logic';
 
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockCheckParties, mockMember, mockResolve, mockShowParties } from './parties';
@@ -18,7 +19,7 @@ let nextId = 1;
 const id = () => `mock-role-${nextId++}`;
 
 // Who is in each role, as saved.
-type Row = Omit<OnCallRole, 'primary' | 'secondaries' | 'notes'> & {
+type Row = Omit<OnCallRole, 'primary' | 'secondaries' | 'notes' | 'documents'> & {
   primarySaved: OnCallPerson | null;
   secondariesSaved: OnCallPerson[];
 };
@@ -33,6 +34,7 @@ function present(r: Row): OnCallRole {
     primary: primarySaved ? mockResolve(primarySaved) : null,
     secondaries: mockShowParties(secondariesSaved),
     notes: mockLinkedNotes(r.noteIds),
+    documents: mockLinkedDocuments(r.documentIds),
   };
 }
 
@@ -41,7 +43,10 @@ function present(r: Row): OnCallRole {
 function check(
   input: OnCallRoleInput,
   before: OnCallPerson[],
-): Omit<Row, 'id' | 'locationId' | 'noteIds' | 'membersChangedAt' | 'version' | 'updatedBy' | 'updatedAt'> {
+): Omit<
+  Row,
+  'id' | 'locationId' | 'noteIds' | 'documentIds' | 'membersChangedAt' | 'version' | 'updatedBy' | 'updatedAt'
+> {
   const name = input.name.trim();
   if (!name) throw new GraphQLRequestError('An on-call role needs a name', 'BAD_REQUEST');
   const phone = input.phone?.trim() || null;
@@ -96,6 +101,7 @@ function seed(
       [],
     ),
     noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+    documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
     membersChangedAt: primary ? at : null,
     version: 1,
     updatedBy: 'sam.lee@example.com',
@@ -157,6 +163,7 @@ export const mockOnCallApi: OnCallApi = {
       locationId,
       ...check(input, []),
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+      documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
       membersChangedAt: input.primary ? at : null,
       version: 1,
       updatedBy: null,
@@ -179,6 +186,9 @@ export const mockOnCallApi: OnCallApi = {
     Object.assign(row, {
       ...next,
       noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
+      documentIds:
+        checkDocumentIds(input.documentIds, row.documentIds, row.locationId, (input.noteIds ?? row.noteIds).length) ??
+        row.documentIds,
       membersChangedAt: !next.primarySaved ? null : unchanged ? row.membersChangedAt : now(),
       version: row.version + 1,
       updatedBy: ME,

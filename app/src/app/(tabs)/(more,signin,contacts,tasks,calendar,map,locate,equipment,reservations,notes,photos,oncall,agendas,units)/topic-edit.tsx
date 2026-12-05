@@ -35,7 +35,7 @@ import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 import { GraphQLRequestError } from '@/api/graphql';
 
-const NO_LINKS = { ...emptyLinkIds(), tasks: [], equipment: [], onCallRoles: [], photos: [], notes: [] };
+const NO_LINKS = { ...emptyLinkIds(), tasks: [], equipment: [], onCallRoles: [], photos: [], notes: [], documents: [] };
 
 type TextInputInstance = ComponentRef<typeof TextInput>;
 

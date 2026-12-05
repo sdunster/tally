@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ContactActions } from '@/components/ContactActions';
+import { LinkedDocumentsList } from '@/linkeddocuments';
 import { LinkedNotesList } from '@/linkednotes';
 import { PersonRow } from '@/oncall/components/RoleCard';
 import { formatSince, useOnCall } from '@/oncall/OnCallContext';
@@ -235,6 +236,12 @@ export default function OnCallItem() {
       </View>
 
       <LinkedNotesList noteIds={role.noteIds} notes={role.notes} locationId={role.locationId} c={c} />
+      <LinkedDocumentsList
+        documentIds={role.documentIds}
+        documents={role.documents}
+        locationId={role.locationId}
+        c={c}
+      />
 
       <HistoryLink entityType="on_call_role" id={role.id} title={role.name} c={c} />
 

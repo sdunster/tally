@@ -24,6 +24,7 @@ function summary(id: string, version: number, text = ''): AgendaItemSummary {
     onCallRoleIds: [],
     photoAssetIds: [],
     noteIds: [],
+    documentIds: [],
   };
 }
 

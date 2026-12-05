@@ -1,11 +1,12 @@
 import type { Equipment, EquipmentStatus } from '@/equipment/types';
 import { statusLabel } from '@/equipment/types';
+import type { Document } from '@/documents/types';
 import type { Note } from '@/notes/types';
 import type { OnCallRole } from '@/oncall/types';
 import { personName } from '@/oncall/types';
 import type { Task } from '@/tasks/types';
 
-import { equipmentRow, noteRow, roleRow, taskRow, type LinkRow } from './links';
+import { documentRow, equipmentRow, noteRow, roleRow, taskRow, type LinkRow } from './links';
 
 // One choice in the task, equipment and on-call role pickers. Equipment also has its `status`,
 // shown as a badge in place of the `detail`, which still names it for search.
@@ -63,4 +64,15 @@ export function matchingOptions(options: PickOption[], query: string): PickOptio
   return q
     ? options.filter((o) => o.title.toLowerCase().includes(q) || (o.detail ?? '').toLowerCase().includes(q))
     : options;
+}
+
+export function documentOptions(documents: Document[]): PickOption[] {
+  return [...documents]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((d) => ({
+      id: d.id,
+      title: d.title,
+      detail: [d.kind === 'PDF' ? 'PDF' : null, d.folder?.name].filter(Boolean).join(' · ') || null,
+      row: documentRow(d),
+    }));
 }

@@ -144,6 +144,7 @@ function topic(id: string, position: number, extra: Partial<AgendaItemSummary> =
     onCallRoleIds: [],
     photoAssetIds: [],
     noteIds: [],
+    documentIds: [],
     ...extra,
   };
 }

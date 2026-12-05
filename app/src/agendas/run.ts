@@ -67,6 +67,7 @@ export function toSummary(item: AgendaItem): AgendaItemSummary {
     onCallRoleIds: item.onCallRoleIds,
     photoAssetIds: item.photoAssetIds,
     noteIds: item.noteIds,
+    documentIds: item.documentIds,
   };
 }
 

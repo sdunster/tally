@@ -6,10 +6,11 @@ import type { Asset } from '@/uploads/types';
 import { MAX_TITLE } from './logic';
 import type { AgendaItem, LinkIds } from './types';
 
-// What a topic can link to: the API allows at most 10 of each, each once.
+// What a topic can link to: the API allows at most 10 of each, each once; notes and
+// documents share their 10.
 export const MAX_LINKS = 10;
 
-export type LinkKind = 'task' | 'photo' | 'equipment' | 'role' | 'note';
+export type LinkKind = 'task' | 'photo' | 'equipment' | 'role' | 'note' | 'document';
 
 // In the order the Linked section lists them and the Link… sheet offers them.
 export const LINK_KINDS: { kind: LinkKind; label: string; field: keyof LinkIds }[] = [
@@ -18,12 +19,13 @@ export const LINK_KINDS: { kind: LinkKind; label: string; field: keyof LinkIds }
   { kind: 'equipment', label: 'Equipment', field: 'equipmentIds' },
   { kind: 'role', label: 'On-call role', field: 'onCallRoleIds' },
   { kind: 'note', label: 'Note', field: 'noteIds' },
+  { kind: 'document', label: 'Document', field: 'documentIds' },
 ];
 
 export const linkField = (kind: LinkKind): keyof LinkIds => LINK_KINDS.find((k) => k.kind === kind)!.field;
 
 export function emptyLinkIds(): LinkIds {
-  return { taskIds: [], equipmentIds: [], onCallRoleIds: [], photoAssetIds: [], noteIds: [] };
+  return { taskIds: [], equipmentIds: [], onCallRoleIds: [], photoAssetIds: [], noteIds: [], documentIds: [] };
 }
 
 // Just the link lists of a topic (or of anything that carries them).
@@ -34,6 +36,7 @@ export function linkIdsOf(item: LinkIds): LinkIds {
     onCallRoleIds: [...item.onCallRoleIds],
     photoAssetIds: [...item.photoAssetIds],
     noteIds: [...item.noteIds],
+    documentIds: [...item.documentIds],
   };
 }
 
@@ -94,6 +97,14 @@ export const noteRow = (n: { id: string; title: string }): LinkRow => ({
   asset: null,
 });
 
+export const documentRow = (d: { id: string; title: string; kind: 'NOTE' | 'PDF' }): LinkRow => ({
+  kind: 'document',
+  id: d.id,
+  title: d.title,
+  detail: d.kind === 'PDF' ? 'PDF' : null,
+  asset: null,
+});
+
 export const photoRow = (asset: Asset): LinkRow => ({
   kind: 'photo',
   id: asset.id,
@@ -108,7 +119,7 @@ export const photoRow = (asset: Asset): LinkRow => ({
 export type LinkState = { ids: LinkIds; rows: Record<string, LinkRow> };
 
 export function linkState(
-  item: LinkIds & Pick<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes'>,
+  item: LinkIds & Pick<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes' | 'documents'>,
 ): LinkState {
   const rows: Record<string, LinkRow> = {};
   const all = [
@@ -117,6 +128,7 @@ export function linkState(
     ...item.onCallRoles.map(roleRow),
     ...item.photos.map(photoRow),
     ...item.notes.map(noteRow),
+    ...item.documents.map(documentRow),
   ];
   for (const row of all) rows[rowKey(row.kind, row.id)] = row;
   return { ids: linkIdsOf(item), rows };
@@ -134,7 +146,14 @@ export function shownRows(state: LinkState): LinkRow[] {
 
 // How many more of `kind` may be linked. Links to deleted items count: the API counts them.
 export function remainingFor(state: LinkState, kind: LinkKind): number {
-  return Math.max(0, MAX_LINKS - state.ids[linkField(kind)].length);
+  return Math.max(0, MAX_LINKS - countFor(state.ids, kind));
+}
+
+// How many links count towards `kind`'s limit: notes and documents count together.
+function countFor(ids: LinkIds, kind: LinkKind): number {
+  return kind === 'note' || kind === 'document'
+    ? ids.noteIds.length + ids.documentIds.length
+    : ids[linkField(kind)].length;
 }
 
 // The IDs of `kind` linked already, deleted items' included.
@@ -145,7 +164,7 @@ export function withRows(state: LinkState, add: LinkRow[]): LinkState {
   let next = state;
   for (const row of add) {
     const field = linkField(row.kind);
-    if (next.ids[field].includes(row.id) || next.ids[field].length >= MAX_LINKS) continue;
+    if (next.ids[field].includes(row.id) || countFor(next.ids, row.kind) >= MAX_LINKS) continue;
     next = {
       ids: { ...next.ids, [field]: [...next.ids[field], row.id] },
       rows: { ...next.rows, [rowKey(row.kind, row.id)]: row },
@@ -186,6 +205,7 @@ export function linkSummary(item: LinkIds): string | null {
     part(item.onCallRoleIds.length, 'on-call role', 'on-call roles'),
     part(item.photoAssetIds.length, 'photo', 'photos'),
     part(item.noteIds.length, 'note', 'notes'),
+    part(item.documentIds.length, 'document', 'documents'),
   ]
     .filter(Boolean)
     .join(' · ');

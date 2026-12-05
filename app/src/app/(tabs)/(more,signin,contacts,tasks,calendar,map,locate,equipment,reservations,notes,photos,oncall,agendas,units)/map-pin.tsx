@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedDocuments, useLinkedDocuments } from '@/linkeddocuments';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { DEFAULT_CAMERA, formatPosition, type LatLng } from '@/map/geo';
 import { MapCanvas } from '@/map/MapCanvas';
@@ -61,6 +62,8 @@ export default function EditMapPin() {
   const { reset: resetPhotos } = photos;
   const linkedNotes = useLinkedNotes();
   const { reset: resetNotes } = linkedNotes;
+  const linkedDocuments = useLinkedDocuments();
+  const { reset: resetDocuments } = linkedDocuments;
 
   useEffect(() => {
     if (!id) return;
@@ -77,13 +80,14 @@ export default function EditMapPin() {
         setLayerId(pin.layer?.id ?? null);
         resetPhotos(pin.photos);
         resetNotes(pin.noteIds, pin.notes);
+        resetDocuments(pin.documentIds, pin.documents);
       })
       .catch((e) => {
         showError('Couldn’t open the pin', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetPhotos, resetNotes]);
+  }, [api, id, resetPhotos, resetNotes, resetDocuments]);
 
   const canSave = title.trim().length > 0 && !saving && !loading && !photos.blocking;
 
@@ -101,6 +105,7 @@ export default function EditMapPin() {
       ...(photos.changed ? { photoAssetIds: photos.assetIds } : {}),
       // Likewise the linked notes.
       ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
+      ...(linkedDocuments.changed ? { documentIds: linkedDocuments.documentIds } : {}),
     };
     try {
       if (existing) await api.updateMapPin(existing.id, existing.version, input);
@@ -242,6 +247,16 @@ export default function EditMapPin() {
           linked={linkedNotes}
           locationId={existing?.locationId ?? location?.id ?? null}
           title={title}
+          documentCount={linkedDocuments.documentIds.length}
+          c={c}
+        />
+      </Section>
+
+      <Section title="DOCUMENTS (BETA)" c={c}>
+        <LinkedDocuments
+          linked={linkedDocuments}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          noteCount={linkedNotes.noteIds.length}
           c={c}
         />
       </Section>

@@ -8,13 +8,13 @@ import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
 const ROLE = `
   id name description phone locationId
   primary: primaryParty { ${PARTY_FIELDS} } secondaries: secondaryParties { ${PARTY_FIELDS} }
-  membersChangedAt notes { id title } noteIds version updatedBy updatedAt
+  membersChangedAt notes { id title } noteIds documents { id title kind } documentIds version updatedBy updatedAt
 `;
 
 const INPUT_ARGS =
-  '$name: String!, $description: String, $phone: String, $primaryParty: PartyInput, $secondaryParties: [PartyInput!], $noteIds: [ID!]';
+  '$name: String!, $description: String, $phone: String, $primaryParty: PartyInput, $secondaryParties: [PartyInput!], $noteIds: [ID!], $documentIds: [ID!]';
 const INPUT_VALUES =
-  'name: $name, description: $description, phone: $phone, primaryParty: $primaryParty, secondaryParties: $secondaryParties, noteIds: $noteIds';
+  'name: $name, description: $description, phone: $phone, primaryParty: $primaryParty, secondaryParties: $secondaryParties, noteIds: $noteIds, documentIds: $documentIds';
 
 // A role's input as the mutations' variables: the people as `PartyInput`s.
 function variables({ primary, secondaries, ...rest }: OnCallRoleInput) {

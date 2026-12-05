@@ -1,5 +1,6 @@
 // Mirrors the API's Agendas GraphQL types (`Meeting`, `TallyLocation.meetings`, …). Timestamps are Unix seconds.
 
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { EquipmentStatus } from '@/equipment/types';
 import type { OnCallPerson } from '@/oncall/types';
@@ -10,7 +11,8 @@ export type AgendasLocation = { id: string; name: string };
 export type MeetingStatus = 'PLANNED' | 'IN_PROGRESS' | 'FINISHED';
 
 // What a topic links to, by ID, in the order shown: tasks, equipment, on-call roles, photos
-// (asset IDs) and notes of the meeting's unit, at most 10 of each. The API lets an ID stay
+// (asset IDs), notes and documents of the meeting's unit, at most 10 of each (notes and
+// documents together). The API lets an ID stay
 // after what it names is deleted, so these can name more than the topic's objects list.
 export type LinkIds = {
   taskIds: string[];
@@ -18,6 +20,7 @@ export type LinkIds = {
   onCallRoleIds: string[];
   photoAssetIds: string[];
   noteIds: string[];
+  documentIds: string[];
 };
 
 // A topic on a meeting's agenda, as the meeting lists it (with its whole text, so a row can
@@ -64,6 +67,7 @@ export type AgendaItem = AgendaItemSummary & {
   onCallRoles: LinkedRole[];
   photos: Asset[];
   notes: LinkedNote[];
+  documents: LinkedDocument[];
 };
 
 // The editable fields of a topic.

@@ -1,3 +1,4 @@
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Party } from '@/parties/types';
 
@@ -36,6 +37,9 @@ export type CalendarEvent = {
   // but stay in `noteIds`. They belong to the event, so to every occurrence of a repeating one.
   notes: LinkedNote[];
   noteIds: string[];
+  // The documents (beta) it links, like `notes`.
+  documents: LinkedDocument[];
+  documentIds: string[];
   version: number;
   createdBy: string | null;
   updatedBy: string | null;
@@ -73,6 +77,7 @@ export type EventInput = EventTiming & {
   repeatUntil: string | null;
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
+  documentIds?: string[];
 };
 
 export type CalendarApi = {

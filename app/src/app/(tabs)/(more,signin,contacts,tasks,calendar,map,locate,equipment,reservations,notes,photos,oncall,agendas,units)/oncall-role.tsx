@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedDocuments, useLinkedDocuments } from '@/linkeddocuments';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { personName, type OnCallPerson, type OnCallRole } from '@/oncall/types';
@@ -80,6 +81,8 @@ export default function EditOnCallRole() {
   const [secondaries, setSecondaries] = useState<OnCallPerson[]>([]);
   const linkedNotes = useLinkedNotes();
   const { reset: resetNotes } = linkedNotes;
+  const linkedDocuments = useLinkedDocuments();
+  const { reset: resetDocuments } = linkedDocuments;
 
   useEffect(() => {
     if (!id) return;
@@ -94,13 +97,14 @@ export default function EditOnCallRole() {
         setPrimary(role.primary);
         setSecondaries(role.secondaries);
         resetNotes(role.noteIds, role.notes);
+        resetDocuments(role.documentIds, role.documents);
       })
       .catch((e) => {
         showError('Couldn’t open the role', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetNotes]);
+  }, [api, id, resetNotes, resetDocuments]);
 
   const canSave = name.trim().length > 0 && !saving && !loading;
 
@@ -115,6 +119,7 @@ export default function EditOnCallRole() {
       secondaries,
       // Unchanged, an edit leaves the linked notes alone.
       ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
+      ...(linkedDocuments.changed ? { documentIds: linkedDocuments.documentIds } : {}),
     };
     try {
       if (existing) await api.updateRole(existing.id, existing.version, input);
@@ -289,6 +294,16 @@ export default function EditOnCallRole() {
           linked={linkedNotes}
           locationId={existing?.locationId ?? location?.id ?? null}
           title={name}
+          documentCount={linkedDocuments.documentIds.length}
+          c={c}
+        />
+      </Section>
+
+      <Section title="DOCUMENTS (BETA)" c={c}>
+        <LinkedDocuments
+          linked={linkedDocuments}
+          locationId={existing?.locationId ?? location?.id ?? null}
+          noteCount={linkedNotes.noteIds.length}
           c={c}
         />
       </Section>

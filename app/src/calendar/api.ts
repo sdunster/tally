@@ -11,7 +11,7 @@ import type {
 
 const EVENT = `
   id locationId title description allDay startTime endTime startDate endDate repeat repeatUntil
-  calendarId notes { id title } noteIds version createdBy updatedBy
+  calendarId notes { id title } noteIds documents { id title kind } documentIds version createdBy updatedBy
 `;
 
 const CALENDAR = 'id name color';
@@ -32,19 +32,20 @@ function variables(input: EventInput) {
     repeatUntil: input.repeat ? input.repeatUntil : null,
     // Left out (undefined), the links stay as they are.
     noteIds: input.noteIds,
+    documentIds: input.documentIds,
   };
 }
 
 const EVENT_VARS = `
   $calendarId: ID, $title: String!, $description: String!, $allDay: Boolean!,
   $startTime: Int, $endTime: Int, $startDate: String, $endDate: String,
-  $repeat: EventRepeat, $repeatUntil: String, $noteIds: [ID!]
+  $repeat: EventRepeat, $repeatUntil: String, $noteIds: [ID!], $documentIds: [ID!]
 `;
 
 const EVENT_ARGS = `
   calendarId: $calendarId, title: $title, description: $description, allDay: $allDay,
   startTime: $startTime, endTime: $endTime, startDate: $startDate, endDate: $endDate,
-  repeat: $repeat, repeatUntil: $repeatUntil, noteIds: $noteIds
+  repeat: $repeat, repeatUntil: $repeatUntil, noteIds: $noteIds, documentIds: $documentIds
 `;
 
 // The Calendar API (`Location.calendarEvents`, `createCalendarEvent`, …), plus its equipment reservations for the Reservations

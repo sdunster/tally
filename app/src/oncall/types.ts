@@ -1,3 +1,4 @@
+import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { Party } from '@/parties/types';
 
@@ -27,6 +28,9 @@ export type OnCallRole = {
   // but stay in `noteIds`.
   notes: LinkedNote[];
   noteIds: string[];
+  // The documents (beta) it links, like `notes`.
+  documents: LinkedDocument[];
+  documentIds: string[];
   version: number;
   updatedBy: string | null;
   updatedAt: number;
@@ -41,6 +45,7 @@ export type OnCallRoleInput = {
   secondaries: OnCallPerson[];
   // Replaces the linked notes, in order ([] for none). Left out, they stay as they are.
   noteIds?: string[];
+  documentIds?: string[];
 };
 
 export type OnCallApi = {

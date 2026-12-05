@@ -8,6 +8,7 @@ import { colorHex, NO_CALENDAR_COLOR } from '@/calendar/colors';
 import { addDays, dateToDay, defaultTimes, eventProblem, repeatText, RESERVATIONS, toSeconds } from '@/calendar/time';
 import type { CalendarEvent, EventInput, EventRepeat } from '@/calendar/types';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
+import { LinkedDocuments, useLinkedDocuments } from '@/linkeddocuments';
 import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
 import { DateTimeField } from '@/signin/components/DateTimeField';
 import { DateField } from '@/tasks/components/DateField';
@@ -58,6 +59,8 @@ export default function CalendarEventScreen() {
   const [until, setUntil] = useState<string | null>(null);
   const linkedNotes = useLinkedNotes();
   const { reset: resetNotes } = linkedNotes;
+  const linkedDocuments = useLinkedDocuments();
+  const { reset: resetDocuments } = linkedDocuments;
 
   useEffect(() => {
     if (!id) return;
@@ -81,13 +84,14 @@ export default function CalendarEventScreen() {
         setRepeat(found.repeat ?? 'NEVER');
         setUntil(found.repeatUntil);
         resetNotes(found.noteIds, found.notes);
+        resetDocuments(found.documentIds, found.documents);
       })
       .catch((e) => {
         showError('Couldn’t open the event', e);
         router.back();
       })
       .finally(() => setLoading(false));
-  }, [api, id, resetNotes]);
+  }, [api, id, resetNotes, resetDocuments]);
 
   const locationId = existing?.locationId ?? (id ? null : location?.id) ?? null;
 
@@ -100,6 +104,7 @@ export default function CalendarEventScreen() {
     ...(allDay ? { allDay: true as const, ...dates } : { allDay: false as const, ...times }),
     // Unchanged, an edit leaves the linked notes alone.
     ...(linkedNotes.changed ? { noteIds: linkedNotes.noteIds } : {}),
+    ...(linkedDocuments.changed ? { documentIds: linkedDocuments.documentIds } : {}),
   };
   const problem = eventProblem(input);
   const canSave = !problem && !saving && !loading && !!locationId;
@@ -342,7 +347,22 @@ export default function CalendarEventScreen() {
       </Section>
 
       <Section title="NOTES" c={c}>
-        <LinkedNotes linked={linkedNotes} locationId={locationId} title={title} c={c} />
+        <LinkedNotes
+          linked={linkedNotes}
+          locationId={locationId}
+          title={title}
+          documentCount={linkedDocuments.documentIds.length}
+          c={c}
+        />
+      </Section>
+
+      <Section title="DOCUMENTS (BETA)" c={c}>
+        <LinkedDocuments
+          linked={linkedDocuments}
+          locationId={locationId}
+          noteCount={linkedNotes.noteIds.length}
+          c={c}
+        />
       </Section>
 
       {existing ? (

@@ -9,6 +9,7 @@ import type {
 } from '@/equipment/types';
 
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
+import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 
@@ -21,7 +22,7 @@ const ME = 'alex.morgan@example.com';
 let nextId = 1;
 const id = () => `mock-equipment-${nextId++}`;
 
-type Row = Omit<Equipment, 'photos' | 'notes'> & { log: EquipmentLogEntry[] };
+type Row = Omit<Equipment, 'photos' | 'notes' | 'documents'> & { log: EquipmentLogEntry[] };
 const rows: Row[] = [];
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -73,6 +74,7 @@ function seed(
     lastCheckedAt,
     photoAssetIds: [],
     noteIds,
+    documentIds: [],
     version: 1,
     createdBy: 'sam.lee@example.com',
     updatedBy: null,
@@ -143,7 +145,12 @@ function checkName(name: string): string {
 
 function present(r: Row): Equipment {
   const { log: _log, ...rest } = r;
-  return { ...rest, photos: mockAttachedPhotos(r.photoAssetIds), notes: mockLinkedNotes(r.noteIds) };
+  return {
+    ...rest,
+    photos: mockAttachedPhotos(r.photoAssetIds),
+    notes: mockLinkedNotes(r.noteIds),
+    documents: mockLinkedDocuments(r.documentIds),
+  };
 }
 
 function withLog(r: Row): EquipmentWithLog {
@@ -177,6 +184,7 @@ export const mockEquipmentApi: EquipmentApi = {
       lastCheckedAt: null,
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, []) ?? [],
       noteIds: checkNoteIds(input.noteIds, [], locationId) ?? [],
+      documentIds: checkDocumentIds(input.documentIds, [], locationId, input.noteIds?.length ?? 0) ?? [],
       version: 1,
       createdBy: ME,
       updatedBy: null,
@@ -199,6 +207,9 @@ export const mockEquipmentApi: EquipmentApi = {
       description: input.description.trim(),
       photoAssetIds: checkPhotoAssetIds(input.photoAssetIds, row.photoAssetIds) ?? row.photoAssetIds,
       noteIds: checkNoteIds(input.noteIds, row.noteIds, row.locationId) ?? row.noteIds,
+      documentIds:
+        checkDocumentIds(input.documentIds, row.documentIds, row.locationId, (input.noteIds ?? row.noteIds).length) ??
+        row.documentIds,
       version: row.version + 1,
       updatedBy: ME,
       updatedAt: now(),

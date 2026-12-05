@@ -101,6 +101,7 @@ describe('topicForRows', () => {
       onCallRoleIds: [],
       photoAssetIds: ['a1'],
       noteIds: [],
+      documentIds: [],
     });
   });
 

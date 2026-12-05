@@ -13,25 +13,29 @@ import { NotePicker } from './NotePicker';
 
 // The NOTES part of an edit form: the notes linked from the item (tap one to read it, × to
 // unlink it), and buttons to link existing notes of the item's unit or start a new one.
-// `title` is the item's title so far, which a new note starts with.
+// `title` is the item's title so far, which a new note starts with. `documentCount` is how
+// many documents the item links: the two share the limit.
 export function LinkedNotes({
   linked,
   locationId,
   title,
+  documentCount = 0,
   c,
 }: {
   linked: LinkedNotesState;
   locationId: string | null;
   title: string;
+  documentCount?: number;
   c: Palette;
 }) {
   const { api, changed } = useNotesContext();
   const [picking, setPicking] = useState(false);
   const [creating, setCreating] = useState(false);
-  const { notes, remaining, noteIds, refresh } = linked;
+  const { notes, noteIds, refresh } = linked;
+  const remaining = Math.max(0, linked.remaining - documentCount);
   const hasLinks = noteIds.length > 0;
   // Links to notes deleted since count towards the limit, though they aren't shown.
-  const count = MAX_LINKED_NOTES - remaining;
+  const count = MAX_LINKED_NOTES - linked.remaining;
 
   // Back from reading or editing a note: show its latest title, or hide it if it was deleted.
   useFocusEffect(
@@ -144,7 +148,9 @@ export function LinkedNotes({
         {notes.length === 0
           ? `Optional. Link up to ${MAX_LINKED_NOTES} of the unit’s notes. New note starts one with this title, once it has one.`
           : remaining === 0
-            ? `${count} of ${MAX_LINKED_NOTES}, the most there can be. Unlinking keeps the note in Notes.`
+            ? documentCount > 0
+              ? `${count} notes and ${documentCount} documents, the most there can be together.`
+              : `${count} of ${MAX_LINKED_NOTES}, the most there can be. Unlinking keeps the note in Notes.`
             : `${count} of ${MAX_LINKED_NOTES}. Everyone at the unit can read them. Unlinking keeps the note in Notes.`}
       </Text>
       {locationId && picking ? (
