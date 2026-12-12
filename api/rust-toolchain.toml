@@ -6,5 +6,5 @@
 # and every CI job (checks and deploys) installs this version through
 # .github/actions/setup-rust, so this file is the only place to bump.
 [toolchain]
-channel = "1.99.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
