@@ -44,10 +44,11 @@ export function useUnsavedWarning(session: MeetingSession) {
   }, [session]);
 }
 
+/** The time now, kept to the second. */
 export function useNow(): number {
   const [now, setNow] = useState(() => nowSeconds());
   useEffect(() => {
-    const timer = setInterval(() => setNow(nowSeconds()), 15_000);
+    const timer = setInterval(() => setNow(nowSeconds()), 1000);
     return () => clearInterval(timer);
   }, []);
   return now;

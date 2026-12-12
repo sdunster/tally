@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "../../lib/tw";
 
-/** The ⋯ button in a meeting's bar, and the menu it opens. */
+/** The ⋯ button floating over a meeting, and the menu it opens. */
 export default function HeaderMenu({
   className,
   children,
@@ -57,21 +57,41 @@ function close(menu: Element | null | undefined) {
 /** Something to do from the menu, which closes it. */
 export function MenuItem({
   onClick,
+  shortcut,
+  disabled,
+  className,
   children,
 }: {
   onClick: () => void;
+  /** The key that does the same, shown beside it. */
+  shortcut?: string;
+  disabled?: boolean;
+  className?: string;
   children: string;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
+      aria-keyshortcuts={shortcut}
       onClick={(e) => {
         close(e.currentTarget.closest("details"));
         onClick();
       }}
-      className="cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-surface-raised"
+      className={cn(
+        "flex cursor-pointer items-center rounded-lg px-2 py-2 text-left hover:bg-surface-raised disabled:cursor-default disabled:opacity-50",
+        className,
+      )}
     >
       {children}
+      {shortcut && (
+        <kbd
+          aria-hidden
+          className="ml-auto font-[inherit] text-sm text-ink-muted"
+        >
+          {shortcut}
+        </kbd>
+      )}
     </button>
   );
 }

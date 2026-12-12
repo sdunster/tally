@@ -124,3 +124,12 @@ export function elapsedText(fromSeconds: number, toSeconds: number): string {
     ? `${minutes} min`
     : `${Math.floor(minutes / 60)} h ${pad(minutes % 60)} min`;
 }
+
+/** A running meeting's timer: minutes and seconds ("12:05"), then from an hour, hours and minutes ("1:05"). */
+export function timerText(fromSeconds: number, toSeconds: number): string {
+  const seconds = Math.max(0, toSeconds - fromSeconds);
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60
+    ? `${minutes}:${pad(seconds % 60)}`
+    : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
+}

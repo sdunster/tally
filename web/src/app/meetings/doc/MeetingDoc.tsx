@@ -8,7 +8,7 @@ import NotFound from "../../NotFound";
 import type { sessionMeetingQuery } from "../__generated__/sessionMeetingQuery.graphql";
 import { MAX_LINKS, type LinkField } from "../links";
 import { MeetingContext, type MeetingTools } from "../MeetingContext";
-import MeetingHeader from "../MeetingHeader";
+import { BackBubble, MeetingControls } from "../MeetingHeader";
 import Message from "../Message";
 import { moved, placed } from "../order";
 import { partyInput } from "../parties";
@@ -411,10 +411,10 @@ function Doc({
       }}
     >
       <DocContext value={tools}>
-        <div className="flex h-dvh flex-col bg-surface text-ink">
-          <MeetingHeader
+        <div className="relative flex h-dvh flex-col bg-surface text-ink">
+          <BackBubble />
+          <MeetingControls
             meeting={meeting}
-            quiet
             otherView={{
               label: "Show as an agenda",
               to: `/app/u/${session.unitId}/meetings/${session.meetingId}/agenda`,
@@ -438,7 +438,7 @@ function Doc({
                 );
             }}
           >
-            <article className="mx-auto max-w-4xl px-6 pt-10 pb-[40dvh]">
+            <article className="mx-auto max-w-4xl px-6 pt-18 pb-[40dvh]">
               <div className="mb-6 ml-9 flex flex-wrap items-baseline gap-x-4">
                 <h1 className="m-0 min-w-0 text-4xl/tight font-bold wrap-break-word text-ink-strong">
                   {meeting.title}

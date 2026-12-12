@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<cec1746b4c10da7221e087ef3e3affca>>
+ * @generated SignedSource<<c0e6dfb946d7e4c416d485930baa8fc8>>
  * @lightSyntaxTransform
  */
 
@@ -17,6 +17,7 @@ export type MeetingScreen_meeting$data = {
     readonly " $fragmentSpreads": FragmentRefs<"AddPanel_item" | "AgendaRail_item" | "TopicView_item">;
   }>;
   readonly status: MeetingStatus;
+  readonly title: string;
   readonly " $fragmentSpreads": FragmentRefs<"MeetingHeader_meeting">;
   readonly " $fragmentType": "MeetingScreen_meeting";
 };
@@ -31,6 +32,13 @@ const node: ReaderFragment = {
   "metadata": null,
   "name": "MeetingScreen_meeting",
   "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "title",
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -88,6 +96,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "c8d64176d19568daba93eee5d3c4e3b4";
+(node as any).hash = "3659ecbc3bd831f1428ff392b23ab32f";
 
 export default node;

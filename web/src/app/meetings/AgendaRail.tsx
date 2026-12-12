@@ -37,10 +37,13 @@ type Item = AgendaRail_item$data[number];
  * the up and down arrows, to move it; the box below adds one.
  */
 export default function AgendaRail({
+  title,
   items: itemKeys,
   inputRef,
   onMove,
 }: {
+  /** The meeting's. */
+  title: string;
   items: AgendaRail_item$key;
   inputRef: React.Ref<HTMLInputElement>;
   onMove: (itemIds: string[]) => void;
@@ -69,8 +72,12 @@ export default function AgendaRail({
       aria-label="Agenda"
       className="flex w-84 shrink-0 flex-col border-r border-line bg-surface-raised max-md:w-56"
     >
+      {/* Room on the left for the back button floating over it. */}
+      <h2 className="m-0 flex min-h-17 items-center py-3 pr-3 pl-17 text-xl/tight font-bold">
+        <span className="line-clamp-2 min-w-0 wrap-break-word">{title}</span>
+      </h2>
       <ol
-        className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-3"
+        className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-3 pt-0"
         onDragOver={(e) => {
           if (dragging !== null) e.preventDefault();
         }}

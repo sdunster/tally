@@ -10,7 +10,7 @@ import type { sessionMeetingQuery } from "./__generated__/sessionMeetingQuery.gr
 import AddPanel from "./AddPanel";
 import AgendaRail from "./AgendaRail";
 import { MeetingContext, type MeetingTools } from "./MeetingContext";
-import MeetingHeader from "./MeetingHeader";
+import { BackBubble, MeetingControls } from "./MeetingHeader";
 import Message from "./Message";
 import { moved } from "./order";
 import { PhotoStream } from "./PhotoViewer";
@@ -28,7 +28,7 @@ import TopicView from "./TopicView";
 import { upload } from "./uploads";
 
 /**
- * A meeting on the big screen: the agenda down the side, the topic being talked about
+ * A meeting being presented: the agenda down the side, the topic being talked about
  * large beside it, and a panel for adding things that stays shut until asked for. Run by
  * one person at a laptop while a room reads along, so the text comes first and the
  * controls stay quiet.
@@ -59,6 +59,7 @@ function Screen({
   const meeting = useFragment(
     graphql`
       fragment MeetingScreen_meeting on Meeting {
+        title
         status
         ...MeetingHeader_meeting
         items {
@@ -72,7 +73,7 @@ function Screen({
     `,
     meetingKey,
   );
-  const { items, status } = meeting;
+  const { title, items, status } = meeting;
 
   // The topic is in the URL, so reloading the page comes back to it.
   const [params, setParams] = useSearchParams();
@@ -155,88 +156,97 @@ function Screen({
   return (
     <MeetingContext value={tools}>
       <div className="relative flex h-dvh flex-col bg-surface text-ink">
-        <MeetingHeader
-          meeting={meeting}
-          otherView={{
-            label: "Show as a document",
-            to: `/app/u/${session.unitId}/meetings/${session.meetingId}`,
-          }}
-        />
+        <BackBubble />
         <div className="relative flex min-h-0 flex-1">
-          <AgendaRail items={items} inputRef={addInput} onMove={move} />
-          <main
-            ref={main}
-            className="relative min-w-0 flex-1 overflow-y-auto"
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes("Files")) return;
-              e.preventDefault();
-              setDropping(true);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          <AgendaRail
+            title={title}
+            items={items}
+            inputRef={addInput}
+            onMove={move}
+          />
+          {/* The controls are in here so that they stay clear of the panel. */}
+          <div className="relative flex min-w-0 flex-1">
+            <MeetingControls
+              meeting={meeting}
+              otherView={{
+                label: "Show as a document",
+                to: `/app/u/${session.unitId}/meetings/${session.meetingId}`,
+              }}
+            />
+            <main
+              ref={main}
+              className="relative min-w-0 flex-1 overflow-y-auto"
+              onDragOver={(e) => {
+                if (!e.dataTransfer.types.includes("Files")) return;
+                e.preventDefault();
+                setDropping(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                  setDropping(false);
+              }}
+              onDrop={(e) => {
                 setDropping(false);
-            }}
-            onDrop={(e) => {
-              setDropping(false);
-              if (e.dataTransfer.files.length === 0) return;
-              e.preventDefault();
-              void addFiles([...e.dataTransfer.files]);
-            }}
-          >
-            <div className="mx-auto flex min-h-full max-w-5xl flex-col px-10 py-6">
-              {topic ? (
-                <TopicView
-                  key={topic.id}
-                  item={topic}
-                  number={index + 1}
-                  count={items.length}
-                  editing={editing}
-                  onEdit={setEditing}
-                  onDelete={() =>
-                    void run(async () => {
-                      const neighbour = items[index + 1] ?? items[index - 1];
-                      await session.deleteTopic(topic.id);
-                      if (neighbour) showTopic(neighbour.id);
-                    })
-                  }
-                />
-              ) : (
-                <div className="m-auto text-center">
-                  <p className="text-3xl">Nothing on the agenda yet</p>
-                  <p className="text-xl text-ink-muted">
-                    Type a topic at the bottom left, or add what's coming up.
-                  </p>
+                if (e.dataTransfer.files.length === 0) return;
+                e.preventDefault();
+                void addFiles([...e.dataTransfer.files]);
+              }}
+            >
+              <div className="mx-auto flex min-h-full max-w-5xl flex-col px-10 pt-18 pb-6">
+                {topic ? (
+                  <TopicView
+                    key={topic.id}
+                    item={topic}
+                    number={index + 1}
+                    count={items.length}
+                    editing={editing}
+                    onEdit={setEditing}
+                    onDelete={() =>
+                      void run(async () => {
+                        const neighbour = items[index + 1] ?? items[index - 1];
+                        await session.deleteTopic(topic.id);
+                        if (neighbour) showTopic(neighbour.id);
+                      })
+                    }
+                  />
+                ) : (
+                  <div className="m-auto text-center">
+                    <p className="text-3xl">Nothing on the agenda yet</p>
+                    <p className="text-xl text-ink-muted">
+                      Type a topic at the bottom left, or add what's coming up.
+                    </p>
+                  </div>
+                )}
+                <div className="mt-auto flex items-center gap-4 pt-8">
+                  {!adding && (
+                    <button
+                      type="button"
+                      title="Add to this topic (A)"
+                      onClick={() => setAdding(true)}
+                      className={`${outlineButton} px-4 py-2 text-lg`}
+                    >
+                      + Add
+                    </button>
+                  )}
+                  {next && (
+                    <button
+                      type="button"
+                      title="Next topic (down arrow)"
+                      onClick={() => showTopic(next.id)}
+                      className="ml-auto min-w-0 cursor-pointer truncate rounded-lg px-4 py-2 text-lg text-ink-muted hover:bg-surface-raised hover:text-ink"
+                    >
+                      Next: {topicTitle(next.text, [], index + 2)} ›
+                    </button>
+                  )}
+                </div>
+              </div>
+              {dropping && (
+                <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-3xl border-4 border-dashed border-navy bg-surface/90 text-3xl">
+                  Drop a PDF or picture to add it to this topic
                 </div>
               )}
-              <div className="mt-auto flex items-center gap-4 pt-8">
-                {!adding && (
-                  <button
-                    type="button"
-                    title="Add to this topic (A)"
-                    onClick={() => setAdding(true)}
-                    className={`${outlineButton} px-4 py-2 text-lg`}
-                  >
-                    + Add
-                  </button>
-                )}
-                {next && (
-                  <button
-                    type="button"
-                    title="Next topic (down arrow)"
-                    onClick={() => showTopic(next.id)}
-                    className="ml-auto min-w-0 cursor-pointer truncate rounded-lg px-4 py-2 text-lg text-ink-muted hover:bg-surface-raised hover:text-ink"
-                  >
-                    Next: {topicTitle(next.text, [], index + 2)} ›
-                  </button>
-                )}
-              </div>
-            </div>
-            {dropping && (
-              <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-3xl border-4 border-dashed border-navy bg-surface/90 text-3xl">
-                Drop a PDF or picture to add it to this topic
-              </div>
-            )}
-          </main>
+            </main>
+          </div>
           {adding && (
             <AddPanel
               item={topic}

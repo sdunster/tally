@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fetchQuery, graphql, useFragment } from "react-relay";
 import { Link } from "react-router";
 
-import { cn } from "../../lib/tw";
+import { cn, tw } from "../../lib/tw";
 import type { MeetingHeader_meeting$key } from "./__generated__/MeetingHeader_meeting.graphql";
 import type { MeetingHeaderFinishMutation } from "./__generated__/MeetingHeaderFinishMutation.graphql";
 import type { MeetingHeaderMinutesQuery } from "./__generated__/MeetingHeaderMinutesQuery.graphql";
@@ -10,27 +10,45 @@ import type { MeetingHeaderStartMutation } from "./__generated__/MeetingHeaderSt
 import HeaderMenu, { MenuItem } from "./HeaderMenu";
 import { useMeeting } from "./MeetingContext";
 import { toggleFullScreen, useNow, useTextSize } from "./screen";
-import { outlineButton, primaryButton } from "./styles";
-import { elapsedText, whenText } from "./time";
+import { outlineButton } from "./styles";
+import { elapsedText, timerText, whenText } from "./time";
 
-const pill = "cursor-pointer rounded-full border px-3 py-1";
+/** A control floating over the meeting, rather than in a bar that takes space from it. */
+const bubble = tw`flex h-11 min-w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-lg backdrop-blur-sm`;
 
-/** The bar over a meeting: when it is, starting and finishing it, and the rest. */
-export default function MeetingHeader({
+/** Back to the unit's meetings, floating at the top left of what it is in. */
+export function BackBubble() {
+  const { session } = useMeeting();
+  return (
+    <Link
+      to={`/app/u/${session.unitId}/meetings`}
+      aria-label="All meetings"
+      title="All meetings"
+      className={cn(
+        bubble,
+        "absolute top-3 left-3 z-5 pb-1 text-2xl/none no-underline hover:bg-surface-raised",
+      )}
+    >
+      ‹
+    </Link>
+  );
+}
+
+/**
+ * How long the meeting has been going, while it is, and the menu of everything to do
+ * with it, floating at the top right of what they are in.
+ */
+export function MeetingControls({
   meeting: meetingKey,
   otherView,
-  quiet = false,
 }: {
   meeting: MeetingHeader_meeting$key;
-  /** Plain, over a page that shows the title and when it starts itself. */
-  quiet?: boolean;
   /** The meeting's other screen, for the menu. */
   otherView: { label: string; to: string };
 }) {
   const meeting = useFragment(
     graphql`
       fragment MeetingHeader_meeting on Meeting {
-        title
         startsAt
         startedAt
         finishedAt
@@ -40,17 +58,10 @@ export default function MeetingHeader({
     `,
     meetingKey,
   );
-  const { title, status, version, startsAt } = meeting;
-  const bar = cn(
-    pill,
-    quiet
-      ? "border-line text-ink hover:bg-surface-raised"
-      : "border-white/60 hover:bg-white/15",
-  );
+  const { status, version, startsAt } = meeting;
   const startedAt = meeting.startedAt ?? null;
   const finishedAt = meeting.finishedAt ?? null;
   const { session, run, say, openPhotos } = useMeeting();
-  const now = useNow();
   const [size, setSize] = useTextSize();
   const [busy, setBusy] = useState(false);
   const variables = { id: session.meetingId, expectedVersion: version };
@@ -127,102 +138,90 @@ export default function MeetingHeader({
     startedAt === null
       ? whenText(startsAt)
       : finishedAt === null
-        ? `Started ${elapsedText(startedAt, now)} ago`
+        ? `Started: ${whenText(startedAt)}`
         : `Finished after ${elapsedText(startedAt, finishedAt)}`;
 
   return (
-    <header
-      className={cn(
-        "flex items-center gap-4 px-5 py-2",
-        quiet ? "border-b border-line-faint" : "bg-brand text-white",
+    <div className="absolute top-3 right-4 z-5 flex items-center gap-2">
+      {status === "IN_PROGRESS" && startedAt !== null && (
+        <Timer startedAt={startedAt} />
       )}
-    >
-      <Link
-        to={`/app/u/${session.unitId}/meetings`}
-        aria-label="All meetings"
-        className="text-2xl/none text-inherit no-underline"
+      <HeaderMenu
+        className={cn(
+          bubble,
+          "cursor-pointer text-2xl/none hover:bg-surface-raised",
+        )}
       >
-        ‹
-      </Link>
-      {!quiet && (
-        <h2 className="m-0 min-w-0 truncate text-xl font-bold">{title}</h2>
-      )}
-      {!(quiet && startedAt === null) && (
-        <span className="whitespace-nowrap max-md:hidden">{when}</span>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <p className="m-0 px-2 py-1 text-sm text-ink-muted">{when}</p>
         {status === "PLANNED" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void start()}
-            className={cn(
-              primaryButton,
-              "rounded-full py-1",
-              !quiet && "dark:bg-white",
-            )}
-          >
+          <MenuItem disabled={busy} onClick={() => void start()}>
             Start meeting
-          </button>
+          </MenuItem>
         )}
         {status === "IN_PROGRESS" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void finish()}
-            className={bar}
-          >
-            Finish
-          </button>
+          <MenuItem disabled={busy} onClick={() => void finish()}>
+            Finish meeting
+          </MenuItem>
         )}
-        <button
-          type="button"
-          title="Unit photos (P)"
-          onClick={openPhotos}
-          className={bar}
-        >
+        {status === "FINISHED" && (
+          <MenuItem disabled={busy} onClick={() => void start()}>
+            Reopen meeting
+          </MenuItem>
+        )}
+        <MenuItem disabled={busy} onClick={() => void copyMinutes()}>
+          Copy minutes
+        </MenuItem>
+        <hr className="my-1 w-full border-0 border-t border-line-faint" />
+        <MenuItem shortcut="P" onClick={openPhotos}>
           Photos
-        </button>
-        <button
-          type="button"
-          title="Full screen (F)"
+        </MenuItem>
+        <Link
+          to={otherView.to}
+          className="rounded-lg px-2 py-2 text-ink no-underline hover:bg-surface-raised"
+        >
+          {otherView.label}
+        </Link>
+        <MenuItem
+          shortcut="F"
           onClick={toggleFullScreen}
-          className={cn(bar, "max-md:hidden")}
+          className="max-md:hidden"
         >
           Full screen
-        </button>
-        <HeaderMenu className={bar}>
-          <div className="flex items-center gap-2 px-2">
-            <span className="flex-1">Text size</span>
-            <button
-              type="button"
-              aria-label="Smaller text"
-              className={outlineButton}
-              onClick={() => setSize(size - 1)}
-            >
-              −
-            </button>
-            <button
-              type="button"
-              aria-label="Larger text"
-              className={outlineButton}
-              onClick={() => setSize(size + 1)}
-            >
-              +
-            </button>
-          </div>
-          <MenuItem onClick={() => void copyMinutes()}>Copy minutes</MenuItem>
-          <Link
-            to={otherView.to}
-            className="rounded-lg px-2 py-2 text-ink no-underline hover:bg-surface-raised"
+        </MenuItem>
+        <div className="flex items-center gap-2 px-2 py-1">
+          <span className="flex-1">Text size</span>
+          <button
+            type="button"
+            aria-label="Smaller text"
+            className={outlineButton}
+            onClick={() => setSize(size - 1)}
           >
-            {otherView.label}
-          </Link>
-          {status === "FINISHED" && (
-            <MenuItem onClick={() => void start()}>Reopen meeting</MenuItem>
-          )}
-        </HeaderMenu>
-      </div>
-    </header>
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Larger text"
+            className={outlineButton}
+            onClick={() => setSize(size + 1)}
+          >
+            +
+          </button>
+        </div>
+      </HeaderMenu>
+    </div>
+  );
+}
+
+/** On its own, so only it is drawn again each second. */
+function Timer({ startedAt }: { startedAt: number }) {
+  const now = useNow();
+  return (
+    <span
+      role="timer"
+      title={`Going for ${elapsedText(startedAt, now)}`}
+      className={cn(bubble, "px-4 text-lg font-semibold tabular-nums")}
+    >
+      {timerText(startedAt, now)}
+    </span>
   );
 }
