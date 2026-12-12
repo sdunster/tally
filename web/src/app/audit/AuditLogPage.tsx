@@ -15,7 +15,7 @@ const selectClass =
 /**
  * A unit's audit log: every change to its shared tools, newest first. The filters live
  * in the URL (`type`, `person`, and `entity` for one record's history), so a filtered
- * view can be linked to, reloaded, and shown on a projector.
+ * view can be linked to and reloaded.
  */
 export default function AuditLogPage() {
   const { unitId = "" } = useParams();

@@ -9,7 +9,7 @@ const TOOLS = [
     path: "meetings",
     name: "Meetings",
     description:
-      "Show a meeting's agenda on a projector, and take notes and make changes as you go.",
+      "Present the meeting agenda, take notes and make changes as you go.",
   },
   {
     path: "audit",

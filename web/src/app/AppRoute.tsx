@@ -33,7 +33,7 @@ export default function AppRoute() {
           </AuthenticatedSession>
         }
       >
-        {/* Outside the shell: each is the whole screen, for a projector. */}
+        {/* Outside the shell: each takes up the whole window. */}
         <Route
           path="u/:unitId/meetings/:meetingId"
           element={

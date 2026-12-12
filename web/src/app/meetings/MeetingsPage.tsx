@@ -23,7 +23,7 @@ import {
   whenText,
 } from "./time";
 
-/** A unit's meetings, to open one on the big screen. */
+/** A unit's meetings, to open one and present it. */
 export default function MeetingsPage() {
   const { unitId = "" } = useParams();
   const { locations } = useViewer();
@@ -89,7 +89,8 @@ function Meetings({ unitId, unitName }: { unitId: string; unitName: string }) {
         </button>
       </div>
       <Muted className="mt-1 mb-6">
-        Open a meeting to show it on a projector and run it from there.
+        Open a meeting to present the agenda, take notes and make changes as you
+        go.
       </Muted>
       {upcoming.length === 0 && (
         <Muted className="py-6">No meetings are planned.</Muted>

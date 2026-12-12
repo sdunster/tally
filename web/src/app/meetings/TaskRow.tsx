@@ -50,7 +50,7 @@ export default function TaskRow({
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Completing a task can't be undone, so one stray click on a projector doesn't.
+  // Completing a task can't be undone, so one stray click doesn't.
   useEffect(() => {
     if (!asking) return;
     const timer = setTimeout(() => setAsking(false), 5000);
