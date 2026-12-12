@@ -12,13 +12,14 @@ use super::agenda_items::sort_items;
 use super::attached_photos;
 use super::auth::require_meeting_access;
 use crate::agendas::{
-    MinutesEquipment, MinutesInput, MinutesItem, MinutesRole, MinutesTask, equipment_status_label,
-    format_due, format_when, render_minutes,
+    MinutesEquipment, MinutesEvent, MinutesInput, MinutesItem, MinutesReservation, MinutesRole,
+    MinutesTask, equipment_status_label, format_due, format_span, format_timing, format_when,
+    render_minutes,
 };
 use crate::app::{App, HasDb};
 use crate::db::{
-    self, AgendaStore, DocumentStore, EquipmentStore, LocationStore, NoteStore, OnCallStore,
-    SharedContactStore, TaskStore, UserStore,
+    self, AgendaStore, CalendarStore, DocumentStore, EquipmentStore, LocationStore, NoteStore,
+    OnCallStore, ReservationStore, SharedContactStore, TaskStore, UserStore,
 };
 
 /// The live linked rows of one kind, in the order of `ids`.
@@ -66,6 +67,36 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
     .into_iter()
     .map(|r| (r.id.clone(), r))
     .collect();
+    let event_rows: HashMap<String, db::CalendarEvent> = live(
+        db.get_calendar_events(&all(|i| &i.calendar_event_ids))
+            .await?,
+        |e| e.deleted.is_some(),
+    )
+    .into_iter()
+    .map(|e| (e.id.clone(), e))
+    .collect();
+    let reservation_rows: HashMap<String, db::EquipmentReservation> = live(
+        db.get_equipment_reservations(&all(|i| &i.reservation_ids))
+            .await?,
+        |r| r.deleted.is_some(),
+    )
+    .into_iter()
+    .map(|r| (r.id.clone(), r))
+    .collect();
+    // What is reserved needn't be linked itself.
+    let mut reserved_ids: Vec<String> = reservation_rows
+        .values()
+        .flat_map(|r| r.equipment_ids.iter().cloned())
+        .collect();
+    reserved_ids.sort();
+    reserved_ids.dedup();
+    let reserved_names: HashMap<String, String> =
+        live(db.get_equipment(&reserved_ids).await?, |e| {
+            e.deleted.is_some()
+        })
+        .into_iter()
+        .map(|e| (e.id, e.name))
+        .collect();
     let note_rows: HashMap<String, db::Note> =
         live(db.get_notes(&all(|i| &i.note_ids)).await?, |n| {
             n.deleted.is_some()
@@ -92,6 +123,12 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
         named.extend(crate::parties::join(
             &r.secondary_person_ids,
             &r.secondary_others,
+        ));
+    }
+    for r in reservation_rows.values() {
+        named.extend(crate::parties::join(
+            &r.reserved_for_person_ids,
+            &r.reserved_for_others,
         ));
     }
     let (mut person_ids, others) = crate::parties::split(&named);
@@ -170,6 +207,37 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                     name: r.name.clone(),
                     primary: r.primary.as_ref().and_then(name_of),
                     secondaries: names_of(&r.secondary_person_ids, &r.secondary_others),
+                })
+                .collect(),
+            events: item
+                .calendar_event_ids
+                .iter()
+                .filter_map(|id| event_rows.get(id))
+                .map(|e| MinutesEvent {
+                    title: e.title.clone(),
+                    when: format_timing(crate::calendar::occurrence_from(
+                        e.timing,
+                        e.recurrence,
+                        meeting.started_at.unwrap_or(meeting.starts_at),
+                    )),
+                })
+                .collect(),
+            reservations: item
+                .reservation_ids
+                .iter()
+                .filter_map(|id| reservation_rows.get(id))
+                .map(|r| {
+                    let mut equipment: Vec<String> = r
+                        .equipment_ids
+                        .iter()
+                        .filter_map(|id| reserved_names.get(id).cloned())
+                        .collect();
+                    equipment.sort();
+                    MinutesReservation {
+                        equipment,
+                        reserved_for: names_of(&r.reserved_for_person_ids, &r.reserved_for_others),
+                        when: format_span(r.start_time, r.end_time),
+                    }
                 })
                 .collect(),
             notes: item

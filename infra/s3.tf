@@ -32,6 +32,19 @@ resource "aws_s3_bucket_ownership_controls" "assets" {
   }
 }
 
+# The web app posts uploads straight to the bucket from the browser (the phone app
+# needs no CORS). The presigned form is the credential, so this only names the sites.
+resource "aws_s3_bucket_cors_configuration" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  cors_rule {
+    allowed_methods = ["POST"]
+    allowed_origins = [for env in local.environments : "https://${env.domain}"]
+    allowed_headers = ["*"]
+    max_age_seconds = 3600
+  }
+}
+
 # Uploads that were never completed are removed after a day (the asset row's TTL
 # does the same for its record), as are abandoned multipart uploads.
 resource "aws_s3_bucket_lifecycle_configuration" "assets" {

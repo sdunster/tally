@@ -59,6 +59,27 @@ type AgendaItem {
 	"""
 	onCallRoleIds: [ID!]!
 	"""
+	The linked calendar events (at most 10), in the order shown, each as the
+	occurrence that matters to the meeting: for one that repeats, the first to end
+	after the meeting starts. Deleted ones are left out.
+	"""
+	calendarEvents: [CalendarEventOccurrence!]!
+	"""
+	The linked calendar events' IDs, in order, as stored: pass these back, changed,
+	as `calendarEventIds`.
+	"""
+	calendarEventIds: [ID!]!
+	"""
+	The linked equipment reservations (at most 10), in the order shown. Deleted
+	(cancelled) ones are left out.
+	"""
+	reservations: [EquipmentReservation!]!
+	"""
+	The linked reservations' IDs, in order, as stored: pass these back, changed, as
+	`reservationIds`.
+	"""
+	reservationIds: [ID!]!
+	"""
 	The attached photos (at most 10), in the order shown. Their `url(variant:)` is
 	what to show; one that can no longer be read is left out.
 	"""
@@ -1815,12 +1836,13 @@ type MutationRoot {
 	link. The presenter (`presenterParty`: one of the unit's members, its own shared
 	contacts or free text, such as a guest speaker) defaults to the caller;
 	`presenterId` is the older, member-only form (give one or the other). It may link up to ten each of the unit's tasks, equipment, on-call roles,
-	photos (ready image assets) and notes (`taskIds`, `equipmentIds`,
-	`onCallRoleIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
+	calendar events, equipment reservations, photos (ready image assets) and notes
+	(`taskIds`, `equipmentIds`, `onCallRoleIds`, `calendarEventIds`,
+	`reservationIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
 	`NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
 	that is not usable or a topic with neither text nor a link.
 	"""
-	createAgendaItem(meetingId: ID!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
+	createAgendaItem(meetingId: ID!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], calendarEventIds: [ID!], reservationIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
 	"""
 	Change a topic. Omitted arguments are left as they are; the presenter cannot be
 	cleared. A list of links replaces the topic's (`[]` clears it); ones already
@@ -1828,7 +1850,7 @@ type MutationRoot {
 	one link (else `BAD_REQUEST`). Fails with `CONFLICT` if it is no longer at
 	`expectedVersion`.
 	"""
-	updateAgendaItem(id: ID!, expectedVersion: Int!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
+	updateAgendaItem(id: ID!, expectedVersion: Int!, text: String, presenterId: ID, presenterParty: PartyInput, taskIds: [ID!], equipmentIds: [ID!], onCallRoleIds: [ID!], calendarEventIds: [ID!], reservationIds: [ID!], photoAssetIds: [ID!], noteIds: [ID!], documentIds: [ID!]): AgendaItem!
 	"""
 	Delete a topic. Returns its ID.
 	"""

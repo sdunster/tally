@@ -11,6 +11,8 @@ Since then, tasks, equipment reservations, on-call roles and agenda items can al
 - `on_call_role`: the primary is one of `primary_person_id`, `primary_contact_id` or `primary_text`; `secondary_contact_ids` (SS) and `secondary_texts` (L of S) sit beside `secondary_person_ids`.
 - `agenda_item`: the presenter is one of `presenter_id` (a person), `presenter_contact_id` or `presenter_text`.
 
+An `agenda_item` also links calendar events and equipment reservations: `calendar_event_ids` and `reservation_ids` (lists in the order shown, at most 10 of each), kept as `task_ids`, `equipment_ids` and `on_call_role_ids` are: with no reverse index, so one may name something deleted since. An event is linked as a whole; which occurrence of a repeating one to show is worked out from when the meeting starts.
+
 Nothing here comes from NSW SES: there is no member directory, member number or official unit list. A person is someone who signed in, with the name they typed; a location is a unit someone created, with the name they gave it.
 
 ## Who can use what

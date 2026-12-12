@@ -1,4 +1,5 @@
-//! Tasks, equipment and on-call roles linked from an agenda item: up to
+//! Tasks, equipment, on-call roles, calendar events and equipment reservations linked
+//! from an agenda item: up to
 //! [`MAX_LINKED_ITEMS`] of each, from the item's own unit, in the order shown. Linking
 //! never changes the thing linked, and neither does unlinking or deleting the topic.
 //!
@@ -15,14 +16,16 @@ use async_graphql::{Context, ID};
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use super::calendar::CalendarEventOccurrence;
 use super::equipment::Equipment;
 use super::error::ApiError;
 use super::on_call::OnCallRole;
+use super::reservations::EquipmentReservation;
 use super::tasks::Task;
 use crate::app::{App, HasDb};
-use crate::db::{EquipmentStore, OnCallStore, TaskStore};
+use crate::db::{CalendarStore, EquipmentStore, OnCallStore, ReservationStore, TaskStore};
 
-/// The most tasks, pieces of equipment or on-call roles one topic may link.
+/// The most of any one kind of item one topic may link.
 pub const MAX_LINKED_ITEMS: usize = 10;
 
 /// The limit and duplicate checks shared by every kind. Returns the IDs requested and
@@ -125,6 +128,50 @@ where
     Ok(ids)
 }
 
+/// As [`validate_tasks`], for calendar events.
+pub(super) async fn validate_calendar_events<A>(
+    app: &A,
+    location_id: &str,
+    requested: &[ID],
+    current: &[String],
+) -> Result<Vec<String>>
+where
+    A: App + HasDb + Send + Sync + 'static,
+{
+    let (ids, new) = check_list("calendar event", requested, current)?;
+    if new.is_empty() {
+        return Ok(ids);
+    }
+    for rec in app.db().get_calendar_events(&new).await? {
+        if !rec.is_some_and(|e| e.deleted.is_none() && e.location_id == location_id) {
+            return Err(unavailable("calendar event"));
+        }
+    }
+    Ok(ids)
+}
+
+/// As [`validate_tasks`], for equipment reservations.
+pub(super) async fn validate_reservations<A>(
+    app: &A,
+    location_id: &str,
+    requested: &[ID],
+    current: &[String],
+) -> Result<Vec<String>>
+where
+    A: App + HasDb + Send + Sync + 'static,
+{
+    let (ids, new) = check_list("reservation", requested, current)?;
+    if new.is_empty() {
+        return Ok(ids);
+    }
+    for rec in app.db().get_equipment_reservations(&new).await? {
+        if !rec.is_some_and(|r| r.deleted.is_none() && r.location_id == location_id) {
+            return Err(unavailable("reservation"));
+        }
+    }
+    Ok(ids)
+}
+
 /// The linked tasks, in order, for `AgendaItem.tasks`; deleted ones are left out.
 pub(super) async fn load_tasks<A>(ctx: &Context<'_>, ids: &[String]) -> Result<Vec<Task<A>>>
 where
@@ -189,5 +236,51 @@ where
         .flatten()
         .filter(|r| r.deleted.is_none())
         .map(OnCallRole::new)
+        .collect())
+}
+
+/// The linked calendar events, in order, for `AgendaItem.calendarEvents`, each as its
+/// occurrence at `at` (the meeting's start); deleted ones are left out.
+pub(super) async fn load_calendar_events<A>(
+    ctx: &Context<'_>,
+    ids: &[String],
+    at: u64,
+) -> Result<Vec<CalendarEventOccurrence<A>>>
+where
+    A: App + HasDb + Send + Sync + 'static,
+{
+    let app = ctx.data_unchecked::<Arc<A>>();
+    Ok(app
+        .db()
+        .get_calendar_events(ids)
+        .await?
+        .into_iter()
+        .flatten()
+        .filter(|e| e.deleted.is_none())
+        .map(|e| CalendarEventOccurrence::from_time(e, at))
+        .collect())
+}
+
+/// The linked reservations, in order, for `AgendaItem.reservations`; deleted ones are
+/// left out.
+pub(super) async fn load_reservations<A>(
+    ctx: &Context<'_>,
+    ids: &[String],
+) -> Result<Vec<EquipmentReservation<A>>>
+where
+    A: App + HasDb + Send + Sync + 'static,
+{
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let app = ctx.data_unchecked::<Arc<A>>();
+    Ok(app
+        .db()
+        .get_equipment_reservations(ids)
+        .await?
+        .into_iter()
+        .flatten()
+        .filter(|r| r.deleted.is_none())
+        .map(EquipmentReservation::new)
         .collect())
 }

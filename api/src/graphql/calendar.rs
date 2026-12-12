@@ -337,6 +337,17 @@ pub struct CalendarEventOccurrence<A: App + HasDb + 'static> {
     _marker: std::marker::PhantomData<A>,
 }
 
+impl<A: App + HasDb + Send + Sync + 'static> CalendarEventOccurrence<A> {
+    /// The occurrence of `event` that matters at `at`: see [`rules::occurrence_from`].
+    pub fn from_time(event: db::CalendarEvent, at: u64) -> Self {
+        Self {
+            timing: rules::occurrence_from(event.timing, event.recurrence, at),
+            event,
+            _marker: Default::default(),
+        }
+    }
+}
+
 #[Object]
 impl<A: App + HasDb + Send + Sync + 'static> CalendarEventOccurrence<A> {
     async fn event(&self) -> CalendarEvent<A> {

@@ -2,7 +2,8 @@
 //! holds the GraphQL type, `Meeting.items`, `Query.agendaItem` and the item mutations,
 //! which `meetings.rs`, `query.rs` and `mutations.rs` call through thin resolvers.
 //! Storage is described in SCHEMA.md. A topic links to up to ten of the unit's tasks,
-//! equipment and on-call roles ([`super::linked_items`]), photos
+//! equipment, on-call roles, calendar events and equipment reservations
+//! ([`super::linked_items`]), photos
 //! ([`super::attached_photos`], owner `agenda_item`) and notes ([`super::linked_notes`],
 //! owner `agenda_item`); each photo and note has a reference row written before the
 //! topic names it and removed after it stops (or the topic is deleted).
@@ -20,6 +21,7 @@ use std::sync::Arc;
 use super::assets::Asset;
 use super::attached_photos;
 use super::auth::require_meeting_access;
+use super::calendar::CalendarEventOccurrence;
 use super::dataloader::DatabaseLoader;
 use super::documents::Document;
 use super::equipment::Equipment;
@@ -31,13 +33,14 @@ use super::meetings::{Meeting, bad_request, caller_id, first, load_meeting, vers
 use super::notes::Note;
 use super::on_call::{OnCallRole, load_people};
 use super::parties::{self, Party, PartyInput};
+use super::reservations::EquipmentReservation;
 use super::tasks::Task;
 use super::{AgendaItemId, MeetingId};
 use crate::agenda_text::MAX_TEXT_CHARS;
 use crate::app::{App, HasDb};
 use crate::db::{
-    self, AgendaStore, DocumentStore, EquipmentStore, Handler, NoteStore, OnCallStore, TaskStore,
-    UserStore,
+    self, AgendaStore, CalendarStore, DocumentStore, EquipmentStore, Handler, NoteStore,
+    OnCallStore, TaskStore, UserStore,
 };
 
 pub struct AgendaItem<A: App + HasDb + 'static> {
@@ -149,6 +152,45 @@ impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
     /// `onCallRoleIds`.
     async fn on_call_role_ids(&self) -> Vec<ID> {
         self.rec.on_call_role_ids.iter().cloned().map(ID).collect()
+    }
+
+    /// The linked calendar events (at most 10), in the order shown, each as the
+    /// occurrence that matters to the meeting: for one that repeats, the first to end
+    /// after the meeting starts. Deleted ones are left out.
+    async fn calendar_events(&self, ctx: &Context<'_>) -> Result<Vec<CalendarEventOccurrence<A>>> {
+        if self.rec.calendar_event_ids.is_empty() {
+            return Ok(vec![]);
+        }
+        let loader = ctx.data_unchecked::<DataLoader<DatabaseLoader<A>>>();
+        let at = loader
+            .load_one(MeetingId(self.rec.meeting_id.clone()))
+            .await
+            .map_err(|e| anyhow!("Failed to load meeting via DataLoader: {}", e))?
+            .map_or(self.rec.created_at, |m| m.started_at.unwrap_or(m.starts_at));
+        linked_items::load_calendar_events(ctx, &self.rec.calendar_event_ids, at).await
+    }
+
+    /// The linked calendar events' IDs, in order, as stored: pass these back, changed,
+    /// as `calendarEventIds`.
+    async fn calendar_event_ids(&self) -> Vec<ID> {
+        self.rec
+            .calendar_event_ids
+            .iter()
+            .cloned()
+            .map(ID)
+            .collect()
+    }
+
+    /// The linked equipment reservations (at most 10), in the order shown. Deleted
+    /// (cancelled) ones are left out.
+    async fn reservations(&self, ctx: &Context<'_>) -> Result<Vec<EquipmentReservation<A>>> {
+        linked_items::load_reservations(ctx, &self.rec.reservation_ids).await
+    }
+
+    /// The linked reservations' IDs, in order, as stored: pass these back, changed, as
+    /// `reservationIds`.
+    async fn reservation_ids(&self) -> Vec<ID> {
+        self.rec.reservation_ids.iter().cloned().map(ID).collect()
     }
 
     /// The attached photos (at most 10), in the order shown. Their `url(variant:)` is
@@ -314,6 +356,8 @@ pub(super) struct CreateAgendaItemArgs {
     pub task_ids: Option<Vec<ID>>,
     pub equipment_ids: Option<Vec<ID>>,
     pub on_call_role_ids: Option<Vec<ID>>,
+    pub calendar_event_ids: Option<Vec<ID>>,
+    pub reservation_ids: Option<Vec<ID>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
     pub document_ids: Option<Vec<ID>>,
@@ -371,6 +415,20 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         &[],
     )
     .await?;
+    let calendar_event_ids = linked_items::validate_calendar_events(
+        app,
+        loc,
+        args.calendar_event_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
+    let reservation_ids = linked_items::validate_reservations(
+        app,
+        loc,
+        args.reservation_ids.as_deref().unwrap_or(&[]),
+        &[],
+    )
+    .await?;
     let photo_asset_ids = attached_photos::validate(
         app,
         loc,
@@ -389,6 +447,8 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         task_ids.len()
             + equipment_ids.len()
             + on_call_role_ids.len()
+            + calendar_event_ids.len()
+            + reservation_ids.len()
             + photo_asset_ids.len()
             + note_ids.len()
             + document_ids.len(),
@@ -440,6 +500,8 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             task_ids: &task_ids,
             equipment_ids: &equipment_ids,
             on_call_role_ids: &on_call_role_ids,
+            calendar_event_ids: &calendar_event_ids,
+            reservation_ids: &reservation_ids,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
             document_ids: &document_ids,
@@ -482,7 +544,8 @@ async fn notify_presenter(
     crate::agendas::notify_presenter(app, meeting, item, &topic, verb, &by_name).await;
 }
 
-/// The name of the item's first live link (tasks, then equipment, on-call roles and notes),
+/// The name of the item's first live link (tasks, then equipment, on-call roles,
+/// calendar events and notes),
 /// for naming a topic that has no text. `None` if it has none or they can't be read.
 async fn first_link_name(app: &(impl HasDb + Sync), item: &db::AgendaItem) -> Option<String> {
     let db = app.db();
@@ -501,6 +564,11 @@ async fn first_link_name(app: &(impl HasDb + Sync), item: &db::AgendaItem) -> Op
         && let Some(r) = rows.into_iter().flatten().find(|r| live(r.deleted))
     {
         return Some(r.name);
+    }
+    if let Ok(rows) = db.get_calendar_events(&item.calendar_event_ids).await
+        && let Some(e) = rows.into_iter().flatten().find(|e| live(e.deleted))
+    {
+        return Some(e.title);
     }
     if let Ok(rows) = db.get_notes(&item.note_ids).await
         && let Some(n) = rows.into_iter().flatten().find(|n| live(n.deleted))
@@ -524,6 +592,8 @@ pub(super) struct UpdateAgendaItemArgs {
     pub task_ids: Option<Vec<ID>>,
     pub equipment_ids: Option<Vec<ID>>,
     pub on_call_role_ids: Option<Vec<ID>>,
+    pub calendar_event_ids: Option<Vec<ID>>,
+    pub reservation_ids: Option<Vec<ID>>,
     pub photo_asset_ids: Option<Vec<ID>>,
     pub note_ids: Option<Vec<ID>>,
     pub document_ids: Option<Vec<ID>>,
@@ -573,6 +643,18 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         }
         None => rec.on_call_role_ids.clone(),
     };
+    let calendar_event_ids = match &args.calendar_event_ids {
+        Some(ids) => {
+            linked_items::validate_calendar_events(app, loc, ids, &rec.calendar_event_ids).await?
+        }
+        None => rec.calendar_event_ids.clone(),
+    };
+    let reservation_ids = match &args.reservation_ids {
+        Some(ids) => {
+            linked_items::validate_reservations(app, loc, ids, &rec.reservation_ids).await?
+        }
+        None => rec.reservation_ids.clone(),
+    };
     let photo_asset_ids = match &args.photo_asset_ids {
         Some(ids) => attached_photos::validate(app, loc, ids, &rec.photo_asset_ids).await?,
         None => rec.photo_asset_ids.clone(),
@@ -591,6 +673,8 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         task_ids.len()
             + equipment_ids.len()
             + on_call_role_ids.len()
+            + calendar_event_ids.len()
+            + reservation_ids.len()
             + photo_asset_ids.len()
             + note_ids.len()
             + document_ids.len(),
@@ -633,6 +717,8 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             task_ids: &task_ids,
             equipment_ids: &equipment_ids,
             on_call_role_ids: &on_call_role_ids,
+            calendar_event_ids: &calendar_event_ids,
+            reservation_ids: &reservation_ids,
             photo_asset_ids: &photo_asset_ids,
             note_ids: &note_ids,
             document_ids: &document_ids,

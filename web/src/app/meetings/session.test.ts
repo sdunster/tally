@@ -1,0 +1,107 @@
+import { Environment, Network, RecordSource, Store } from "relay-runtime";
+import { describe, expect, it, vi } from "vitest";
+
+import { MutationFieldError } from "../../lib/relayErrors";
+import { MeetingSession, TextConflictError } from "./session";
+
+/** An API holding one topic, which refuses a change made against an old version. */
+function setUp() {
+  const topic = {
+    __typename: "AgendaItem",
+    id: "t1",
+    version: 1,
+    text: "Roster",
+    taskIds: ["a"] as string[],
+  };
+  const answer = () => ({
+    ...topic,
+    equipmentIds: [],
+    onCallRoleIds: [],
+    calendarEventIds: [],
+    reservationIds: [],
+    photoAssetIds: [],
+    noteIds: [],
+    documentIds: [],
+    presenterParty: null,
+    tasks: [],
+    equipment: [],
+    onCallRoles: [],
+    calendarEvents: [],
+    reservations: [],
+    photos: [],
+    notes: [],
+    documents: [],
+  });
+  const updates: Record<string, unknown>[] = [];
+  const fetch = vi.fn(
+    async (request: { name: string }, variables: Record<string, unknown>) => {
+      if (request.name === "sessionTopicQuery")
+        return { data: { agendaItem: answer() } };
+      updates.push(variables);
+      if (variables.expectedVersion !== topic.version) {
+        throw new MutationFieldError([
+          { message: "Changed", extensions: { code: "CONFLICT" } } as never,
+        ]);
+      }
+      const { text, taskIds } = variables;
+      if (text != null) topic.text = text as string;
+      if (taskIds != null) topic.taskIds = taskIds as string[];
+      topic.version++;
+      return { data: { updateAgendaItem: answer() } };
+    },
+  );
+  const environment = new Environment({
+    network: Network.create(fetch as never),
+    store: new Store(new RecordSource({ t1: { __id: "t1", ...topic } })),
+  });
+  return {
+    session: new MeetingSession(environment, "m1", "u1"),
+    topic,
+    updates,
+  };
+}
+
+describe("MeetingSession", () => {
+  it("sends one change at a time, each against the version the last left", async () => {
+    const { session, topic, updates } = setUp();
+    await Promise.all([
+      session.saveText("t1", "Roster", "Roster\n\n- Done"),
+      session.link("t1", "taskIds", ["b"]),
+    ]);
+    expect(updates.map((u) => u.expectedVersion)).toEqual([1, 2]);
+    expect(topic).toMatchObject({
+      text: "Roster\n\n- Done",
+      taskIds: ["a", "b"],
+    });
+  });
+
+  it("adds to what someone else linked meanwhile", async () => {
+    const { session, topic } = setUp();
+    Object.assign(topic, { version: 5, taskIds: ["a", "theirs"] });
+    await session.link("t1", "taskIds", ["b"]);
+    expect(topic.taskIds).toEqual(["a", "theirs", "b"]);
+  });
+
+  it("saves over a change that left the text alone, but not over new text", async () => {
+    const { session, topic } = setUp();
+    topic.version = 5;
+    await session.saveText("t1", "Roster", "Mine");
+    expect(topic.text).toBe("Mine");
+
+    Object.assign(topic, { version: 9, text: "Theirs" });
+    await expect(session.saveText("t1", "Mine", "Mine 2")).rejects.toThrow(
+      TextConflictError,
+    );
+    expect(topic.text).toBe("Theirs");
+  });
+
+  it("goes on after a change that failed", async () => {
+    const { session, topic } = setUp();
+    const tooMany = Array.from({ length: 10 }, (_, i) => `n${i}`);
+    await expect(session.link("t1", "taskIds", tooMany)).rejects.toThrow(
+      /at most 10/,
+    );
+    await session.unlink("t1", "taskIds", "a");
+    expect(topic.taskIds).toEqual([]);
+  });
+});

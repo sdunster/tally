@@ -1129,6 +1129,8 @@ impl<S: storage::Handler> Seed<S> {
                         task_ids: &tasks,
                         equipment_ids: &equipment,
                         on_call_role_ids: &on_call,
+                        calendar_event_ids: &[],
+                        reservation_ids: &[],
                         photo_asset_ids: &photos,
                         note_ids: &notes,
                         document_ids: &[],

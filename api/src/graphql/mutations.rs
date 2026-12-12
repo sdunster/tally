@@ -1479,8 +1479,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     /// link. The presenter (`presenterParty`: one of the unit's members, its own shared
     /// contacts or free text, such as a guest speaker) defaults to the caller;
     /// `presenterId` is the older, member-only form (give one or the other). It may link up to ten each of the unit's tasks, equipment, on-call roles,
-    /// photos (ready image assets) and notes (`taskIds`, `equipmentIds`,
-    /// `onCallRoleIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
+    /// calendar events, equipment reservations, photos (ready image assets) and notes
+    /// (`taskIds`, `equipmentIds`, `onCallRoleIds`, `calendarEventIds`,
+    /// `reservationIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
     /// `NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
     /// that is not usable or a topic with neither text nor a link.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
@@ -1494,6 +1495,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
+        calendar_event_ids: Option<Vec<ID>>,
+        reservation_ids: Option<Vec<ID>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
         document_ids: Option<Vec<ID>>,
@@ -1509,6 +1512,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
+                calendar_event_ids,
+                reservation_ids,
                 photo_asset_ids,
                 note_ids,
                 document_ids,
@@ -1534,6 +1539,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
+        calendar_event_ids: Option<Vec<ID>>,
+        reservation_ids: Option<Vec<ID>>,
         photo_asset_ids: Option<Vec<ID>>,
         note_ids: Option<Vec<ID>>,
         document_ids: Option<Vec<ID>>,
@@ -1550,6 +1557,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
+                calendar_event_ids,
+                reservation_ids,
                 photo_asset_ids,
                 note_ids,
                 document_ids,

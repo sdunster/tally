@@ -88,6 +88,8 @@ impl TryInto<db::AgendaItem> for Item {
             task_ids: self.string_list_field("task_ids")?,
             equipment_ids: self.string_list_field("equipment_ids")?,
             on_call_role_ids: self.string_list_field("on_call_role_ids")?,
+            calendar_event_ids: self.string_list_field("calendar_event_ids")?,
+            reservation_ids: self.string_list_field("reservation_ids")?,
             photo_asset_ids: self.string_list_field("photo_asset_ids")?,
             note_ids: self.string_list_field("note_ids")?,
             document_ids: self.string_list_field("document_ids")?,
@@ -340,6 +342,8 @@ impl db::AgendaStore for Handler {
             ("task_ids", i.task_ids),
             ("equipment_ids", i.equipment_ids),
             ("on_call_role_ids", i.on_call_role_ids),
+            ("calendar_event_ids", i.calendar_event_ids),
+            ("reservation_ids", i.reservation_ids),
             ("photo_asset_ids", i.photo_asset_ids),
             ("note_ids", i.note_ids),
             ("document_ids", i.document_ids),
@@ -380,6 +384,8 @@ impl db::AgendaStore for Handler {
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
+                calendar_event_ids,
+                reservation_ids,
                 photo_asset_ids,
                 note_ids,
                 document_ids,
@@ -396,6 +402,8 @@ impl db::AgendaStore for Handler {
                 update.set_or_remove("task_ids", string_list_value(task_ids));
                 update.set_or_remove("equipment_ids", string_list_value(equipment_ids));
                 update.set_or_remove("on_call_role_ids", string_list_value(on_call_role_ids));
+                update.set_or_remove("calendar_event_ids", string_list_value(calendar_event_ids));
+                update.set_or_remove("reservation_ids", string_list_value(reservation_ids));
                 update.set_or_remove("photo_asset_ids", string_list_value(photo_asset_ids));
                 update.set_or_remove("note_ids", string_list_value(note_ids));
                 update.set_or_remove("document_ids", string_list_value(document_ids));

@@ -330,6 +330,21 @@ pub fn occurrences(
     out
 }
 
+/// The occurrence of an event that matters at `at`: the first to end after it, or the
+/// event's own first timing when every occurrence is over (or it doesn't repeat).
+pub fn occurrence_from(timing: Timing, recurrence: Option<Recurrence>, at: u64) -> Timing {
+    let today = sydney_local(at).date();
+    // An all-day occurrence overlaps until its day ends everywhere, which is hours after
+    // it ends in Sydney: look past one that is over here.
+    occurrences(timing, recurrence, at, FOREVER, 3)
+        .into_iter()
+        .find(|t| match t {
+            Timing::Timed { .. } => true,
+            Timing::AllDay { end, .. } => *end >= today,
+        })
+        .unwrap_or(timing)
+}
+
 /// A window to read, in Unix seconds: `to` after `from`, at most [`MAX_WINDOW_SECS`]
 /// apart.
 pub fn validate_window(from: i64, to: i64) -> Result<(u64, u64), String> {
@@ -413,6 +428,32 @@ mod tests {
     }
 
     const HOUR: u64 = 60 * 60;
+
+    #[test]
+    fn the_occurrence_that_matters_is_the_first_to_end_after_a_time() {
+        let weekly = Some(Recurrence {
+            repeat: Repeat::Weekly,
+            until: Some(day(2026, 11, 24)),
+        });
+        let timed = |d| Timing::Timed {
+            start: sydney(2026, 11, d, 19, 0),
+            end: sydney(2026, 11, d, 21, 0),
+        };
+        let at = |d, h| sydney(2026, 11, d, h, 0);
+        assert_eq!(occurrence_from(timed(3), weekly, at(1, 9)), timed(3));
+        assert_eq!(occurrence_from(timed(3), weekly, at(10, 20)), timed(10));
+        assert_eq!(occurrence_from(timed(3), weekly, at(10, 21)), timed(17));
+        // Over, or never repeating: the event's own time.
+        assert_eq!(occurrence_from(timed(3), weekly, at(30, 9)), timed(3));
+        assert_eq!(occurrence_from(timed(3), None, at(30, 9)), timed(3));
+        // Yesterday's all-day one is over in Sydney, whatever the day is elsewhere.
+        let all_day = |d| Timing::AllDay {
+            start: day(2026, 11, d),
+            end: day(2026, 11, d),
+        };
+        assert_eq!(occurrence_from(all_day(3), weekly, at(10, 19)), all_day(10));
+        assert_eq!(occurrence_from(all_day(3), weekly, at(11, 19)), all_day(17));
+    }
 
     #[test]
     fn colours_and_repeats_round_trip() {

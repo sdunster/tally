@@ -59,6 +59,8 @@ pub struct MinutesItem {
     pub tasks: Vec<MinutesTask>,
     pub equipment: Vec<MinutesEquipment>,
     pub on_call: Vec<MinutesRole>,
+    pub events: Vec<MinutesEvent>,
+    pub reservations: Vec<MinutesReservation>,
     /// Titles.
     pub notes: Vec<String>,
     pub photo_count: usize,
@@ -85,6 +87,22 @@ pub struct MinutesRole {
     pub name: String,
     pub primary: Option<String>,
     pub secondaries: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MinutesEvent {
+    pub title: String,
+    /// From [`format_timing`].
+    pub when: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MinutesReservation {
+    /// The names of what is reserved.
+    pub equipment: Vec<String>,
+    pub reserved_for: Vec<String>,
+    /// From [`format_span`].
+    pub when: String,
 }
 
 /// An equipment status as people read it, as Tally labels it. An unknown stored value is
@@ -142,6 +160,33 @@ pub fn format_when(starts_at: u64, started_at: Option<u64>, finished_at: Option<
                 }
             }
         }
+    }
+}
+
+/// From one time to another, in Sydney time: "Sat 21 Nov 2026, 9:00 am – 12:00 pm", or
+/// with both dates when it ends on another day.
+pub fn format_span(start: u64, end: u64) -> String {
+    if day(start) == day(end) {
+        format!("{}, {} – {}", day(start), clock(start), clock(end))
+    } else {
+        format!(
+            "{}, {} – {}, {}",
+            day(start),
+            clock(start),
+            day(end),
+            clock(end)
+        )
+    }
+}
+
+/// When a calendar event is: a [`format_span`], or the date or dates of an all-day one.
+pub fn format_timing(timing: crate::calendar::Timing) -> String {
+    use crate::calendar::Timing;
+    let date = |d: chrono::NaiveDate| d.format("%a %-d %b %Y").to_string();
+    match timing {
+        Timing::Timed { start, end } => format_span(start, end),
+        Timing::AllDay { start, end } if start == end => date(start),
+        Timing::AllDay { start, end } => format!("{} – {}", date(start), date(end)),
     }
 }
 
@@ -297,6 +342,21 @@ fn links(item: &MinutesItem) -> Vec<String> {
         };
         lines.push(format!("On call: {} — {who}", escape_inline(&r.name)));
     }
+    for e in &item.events {
+        lines.push(format!("Event: {} — {}", escape_inline(&e.title), e.when));
+    }
+    for r in &item.reservations {
+        let what = if r.equipment.is_empty() {
+            "deleted equipment".to_string()
+        } else {
+            names(&r.equipment)
+        };
+        let mut line = format!("Reservation: {what} — {}", r.when);
+        if !r.reserved_for.is_empty() {
+            line.push_str(&format!(", for {}", names(&r.reserved_for)));
+        }
+        lines.push(line);
+    }
     for n in &item.notes {
         lines.push(format!("Note: {}", escape_inline(n)));
     }
@@ -361,6 +421,34 @@ pub fn render_minutes(input: &MinutesInput) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn events_and_reservations_say_what_when_and_who() {
+        let mut coming_up = item("Coming up");
+        coming_up.events = vec![MinutesEvent {
+            title: "Boat training".into(),
+            when: format_span(at("2026-11-21 09:00"), at("2026-11-21 12:00")),
+        }];
+        coming_up.reservations = vec![
+            MinutesReservation {
+                equipment: vec!["KMA56".into(), "Trailer".into()],
+                reserved_for: vec!["Bob Brown".into()],
+                when: format_span(at("2026-11-21 18:00"), at("2026-11-22 08:00")),
+            },
+            MinutesReservation {
+                when: "later".into(),
+                ..Default::default()
+            },
+        ];
+        assert_eq!(
+            links(&coming_up),
+            vec![
+                "Event: Boat training — Sat 21 Nov 2026, 9:00 am – 12:00 pm",
+                "Reservation: KMA56, Trailer — Sat 21 Nov 2026, 6:00 pm – Sun 22 Nov 2026, 8:00 am, for Bob Brown",
+                "Reservation: deleted equipment — later",
+            ]
+        );
+    }
 
     fn at(date: &str) -> u64 {
         // A Sydney wall-clock time as Unix seconds.

@@ -1,10 +1,15 @@
-import { Route, Routes } from "react-router";
+import { Suspense } from "react";
+import { Outlet, Route, Routes } from "react-router";
 
 import AuthenticatedSession from "../auth/AuthenticatedSession";
 import SignInCallback from "../auth/SignInCallback";
+import LoadingIndicator from "../components/LoadingIndicator";
+import RelayErrorBoundary from "../components/RelayErrorBoundary";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
 import Home from "./Home";
+import MeetingScreen from "./meetings/MeetingScreen";
+import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
 import RequireUnit from "./RequireUnit";
 
@@ -22,14 +27,28 @@ export default function AppRoute() {
         element={
           <AuthenticatedSession>
             <RequireUnit>
-              <AppShell />
+              <Outlet />
             </RequireUnit>
           </AuthenticatedSession>
         }
       >
-        <Route index element={<Home />} />
-        <Route path="u/:unitId/audit" element={<AuditLogPage />} />
-        <Route path="*" element={<NotFound />} />
+        {/* Outside the shell: it is the whole screen, for a projector. */}
+        <Route
+          path="u/:unitId/meetings/:meetingId"
+          element={
+            <RelayErrorBoundary canRetry>
+              <Suspense fallback={<LoadingIndicator />}>
+                <MeetingScreen />
+              </Suspense>
+            </RelayErrorBoundary>
+          }
+        />
+        <Route element={<AppShell />}>
+          <Route index element={<Home />} />
+          <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
+          <Route path="u/:unitId/audit" element={<AuditLogPage />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Route>
     </Routes>
   );
