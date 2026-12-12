@@ -2,6 +2,8 @@ import { Environment, Network, RecordSource, Store } from "relay-runtime";
 import { describe, expect, it, vi } from "vitest";
 
 import { MutationFieldError } from "../../lib/relayErrors";
+import { LINK_FIELDS } from "./links";
+import { moved } from "./order";
 import { MeetingSession, TextConflictError } from "./session";
 
 /** An API holding one topic, which refuses a change made against an old version. */
@@ -103,5 +105,85 @@ describe("MeetingSession", () => {
     );
     await session.unlink("t1", "taskIds", "a");
     expect(topic.taskIds).toEqual([]);
+  });
+});
+
+/** An API holding a meeting's topics in order, whose agenda others can add to. */
+function setUpMeeting() {
+  const order = ["a", "b"];
+  const topic = (id: string) => ({
+    __typename: "AgendaItem",
+    id,
+    version: 1,
+    text: id,
+    ...Object.fromEntries(LINK_FIELDS.map((f) => [f, []])),
+    presenterParty: null,
+    tasks: [],
+    equipment: [],
+    onCallRoles: [],
+    calendarEvents: [],
+    reservations: [],
+    photos: [],
+    notes: [],
+    documents: [],
+  });
+  const fetch = async (
+    request: { name: string },
+    variables: Record<string, unknown>,
+  ) => {
+    switch (request.name) {
+      case "sessionMeetingQuery":
+        return {
+          data: {
+            meeting: {
+              __typename: "Meeting",
+              id: "m1",
+              title: "",
+              startsAt: 0,
+              startedAt: null,
+              finishedAt: null,
+              status: "PLANNED",
+              version: 1,
+              items: order.map(topic),
+            },
+          },
+        };
+      case "sessionCreateTopicMutation":
+        order.push("new");
+        return { data: { createAgendaItem: topic("new") } };
+      case "sessionReorderMutation": {
+        const ids = variables.itemIds as string[];
+        if ([...ids].sort().join() !== [...order].sort().join())
+          throw new MutationFieldError([
+            { message: "Not its topics" } as never,
+          ]);
+        order.splice(0, order.length, ...ids);
+        return { data: { reorderAgendaItems: order.map(topic) } };
+      }
+    }
+    throw new Error(`Unexpected ${request.name}`);
+  };
+  const environment = new Environment({
+    network: Network.create(fetch as never),
+    store: new Store(new RecordSource()),
+  });
+  return { session: new MeetingSession(environment, "m1", "u1"), order };
+}
+
+describe("the order of topics", () => {
+  it("has one added after another there in the API too", async () => {
+    const { session, order } = setUpMeeting();
+    await session.reload();
+    await session.addTopic("New", {}, { after: "a" });
+    expect(order).toEqual(["a", "new", "b"]);
+    expect(session.topicIds()).toEqual(["a", "new", "b"]);
+  });
+
+  it("is worked out again when someone else has added a topic", async () => {
+    const { session, order } = setUpMeeting();
+    await session.reload();
+    order.push("theirs");
+    await session.arrange((ids) => moved(ids, 0, 1));
+    expect(order).toEqual(["b", "a", "theirs"]);
   });
 });

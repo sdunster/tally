@@ -8,6 +8,7 @@ import RelayErrorBoundary from "../components/RelayErrorBoundary";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
 import Home from "./Home";
+import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingScreen from "./meetings/MeetingScreen";
 import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
@@ -32,9 +33,19 @@ export default function AppRoute() {
           </AuthenticatedSession>
         }
       >
-        {/* Outside the shell: it is the whole screen, for a projector. */}
+        {/* Outside the shell: each is the whole screen, for a projector. */}
         <Route
           path="u/:unitId/meetings/:meetingId"
+          element={
+            <RelayErrorBoundary canRetry>
+              <Suspense fallback={<LoadingIndicator />}>
+                <MeetingDoc />
+              </Suspense>
+            </RelayErrorBoundary>
+          }
+        />
+        <Route
+          path="u/:unitId/meetings/:meetingId/agenda"
           element={
             <RelayErrorBoundary canRetry>
               <Suspense fallback={<LoadingIndicator />}>

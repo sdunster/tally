@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d75375358ddf8b4c141efe0a32c265e4>>
+ * @generated SignedSource<<f722433e0f8fe134018b3fc52e7c0c07>>
  * @lightSyntaxTransform
  */
 
@@ -38,7 +38,7 @@ export type sessionUpdateTopicMutation$variables = {
 };
 export type sessionUpdateTopicMutation$data = {
   readonly updateAgendaItem: {
-    readonly " $fragmentSpreads": FragmentRefs<"AgendaRail_item" | "TopicView_item">;
+    readonly " $fragmentSpreads": FragmentRefs<"AgendaRail_item" | "Bullet_item" | "TopicView_item">;
   };
 };
 export type sessionUpdateTopicMutation = {
@@ -260,6 +260,11 @@ return {
             "args": null,
             "kind": "FragmentSpread",
             "name": "TopicView_item"
+          },
+          {
+            "args": null,
+            "kind": "FragmentSpread",
+            "name": "Bullet_item"
           }
         ],
         "storageKey": null
@@ -650,16 +655,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "2bae92c1e29adb80a744b69d7037d9de",
+    "cacheID": "f09f09488c1f9a9ecd30c8188ec181c6",
     "id": null,
     "metadata": {},
     "name": "sessionUpdateTopicMutation",
     "operationKind": "mutation",
-    "text": "mutation sessionUpdateTopicMutation(\n  $id: ID!\n  $expectedVersion: Int!\n  $text: String\n  $presenterParty: PartyInput\n  $taskIds: [ID!]\n  $equipmentIds: [ID!]\n  $onCallRoleIds: [ID!]\n  $calendarEventIds: [ID!]\n  $reservationIds: [ID!]\n  $photoAssetIds: [ID!]\n  $noteIds: [ID!]\n  $documentIds: [ID!]\n) {\n  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds) {\n    ...AgendaRail_item\n    ...TopicView_item\n    id\n  }\n}\n\nfragment AgendaRail_item on AgendaItem {\n  id\n  text\n  presenterParty {\n    name\n    id\n  }\n  tasks {\n    title\n    id\n  }\n  equipment {\n    name\n    id\n  }\n  onCallRoles {\n    name\n    id\n  }\n}\n\nfragment EquipmentRow_equipment on Equipment {\n  id\n  name\n  status\n}\n\nfragment EventRow_occurrence on CalendarEventOccurrence {\n  startTime\n  endTime\n  startDate\n  endDate\n  event {\n    id\n    title\n    repeat\n  }\n}\n\nfragment ReservationRow_reservation on EquipmentReservation {\n  id\n  startTime\n  endTime\n  reservedFor\n  equipment {\n    name\n    id\n  }\n}\n\nfragment RoleRow_role on OnCallRole {\n  id\n  name\n  version\n  primaryParty {\n    kind\n    id\n    name\n  }\n  secondaryParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TaskRow_task on Task {\n  id\n  title\n  open\n  overdue\n  dueDate\n  version\n  recurrence {\n    __typename\n  }\n  assigneeParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TopicView_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    ...RoleRow_role\n  }\n  calendarEvents {\n    event {\n      id\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n"
+    "text": "mutation sessionUpdateTopicMutation(\n  $id: ID!\n  $expectedVersion: Int!\n  $text: String\n  $presenterParty: PartyInput\n  $taskIds: [ID!]\n  $equipmentIds: [ID!]\n  $onCallRoleIds: [ID!]\n  $calendarEventIds: [ID!]\n  $reservationIds: [ID!]\n  $photoAssetIds: [ID!]\n  $noteIds: [ID!]\n  $documentIds: [ID!]\n) {\n  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds) {\n    ...AgendaRail_item\n    ...TopicView_item\n    ...Bullet_item\n    id\n  }\n}\n\nfragment AgendaRail_item on AgendaItem {\n  id\n  text\n  presenterParty {\n    name\n    id\n  }\n  tasks {\n    title\n    id\n  }\n  equipment {\n    name\n    id\n  }\n  onCallRoles {\n    name\n    id\n  }\n}\n\nfragment Bullet_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    title\n    open\n    overdue\n    dueDate\n    assigneeParties {\n      kind\n      id\n      name\n    }\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    name\n    status\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    name\n    primaryParty {\n      name\n      id\n    }\n    ...RoleRow_role\n  }\n  calendarEvents {\n    startTime\n    endTime\n    startDate\n    endDate\n    event {\n      id\n      title\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    startTime\n    endTime\n    reservedFor\n    equipment {\n      name\n      id\n    }\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n\nfragment EquipmentRow_equipment on Equipment {\n  id\n  name\n  status\n}\n\nfragment EventRow_occurrence on CalendarEventOccurrence {\n  startTime\n  endTime\n  startDate\n  endDate\n  event {\n    id\n    title\n    repeat\n  }\n}\n\nfragment ReservationRow_reservation on EquipmentReservation {\n  id\n  startTime\n  endTime\n  reservedFor\n  equipment {\n    name\n    id\n  }\n}\n\nfragment RoleRow_role on OnCallRole {\n  id\n  name\n  version\n  primaryParty {\n    kind\n    id\n    name\n  }\n  secondaryParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TaskRow_task on Task {\n  id\n  title\n  open\n  overdue\n  dueDate\n  version\n  recurrence {\n    __typename\n  }\n  assigneeParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TopicView_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    ...RoleRow_role\n  }\n  calendarEvents {\n    event {\n      id\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "77ca2e3dbd946f2e73ad5b56f437e4a6";
+(node as any).hash = "11169c44809723437065cebb37deec8d";
 
 export default node;

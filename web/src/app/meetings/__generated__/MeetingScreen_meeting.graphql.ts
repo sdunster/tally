@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<491c1b67683173c085d25c9219aaa845>>
+ * @generated SignedSource<<cec1746b4c10da7221e087ef3e3affca>>
  * @lightSyntaxTransform
  */
 
@@ -11,17 +11,13 @@ import { ReaderFragment } from 'relay-runtime';
 export type MeetingStatus = "FINISHED" | "IN_PROGRESS" | "PLANNED" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type MeetingScreen_meeting$data = {
-  readonly finishedAt: number | null | undefined;
   readonly items: ReadonlyArray<{
     readonly id: string;
     readonly text: string;
     readonly " $fragmentSpreads": FragmentRefs<"AddPanel_item" | "AgendaRail_item" | "TopicView_item">;
   }>;
-  readonly startedAt: number | null | undefined;
-  readonly startsAt: number;
   readonly status: MeetingStatus;
-  readonly title: string;
-  readonly version: number;
+  readonly " $fragmentSpreads": FragmentRefs<"MeetingHeader_meeting">;
   readonly " $fragmentType": "MeetingScreen_meeting";
 };
 export type MeetingScreen_meeting$key = {
@@ -39,43 +35,13 @@ const node: ReaderFragment = {
       "alias": null,
       "args": null,
       "kind": "ScalarField",
-      "name": "title",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "startsAt",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "startedAt",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "finishedAt",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
       "name": "status",
       "storageKey": null
     },
     {
-      "alias": null,
       "args": null,
-      "kind": "ScalarField",
-      "name": "version",
-      "storageKey": null
+      "kind": "FragmentSpread",
+      "name": "MeetingHeader_meeting"
     },
     {
       "alias": null,
@@ -122,6 +88,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "c73890effe7d60328eef4d3fde0526e6";
+(node as any).hash = "c8d64176d19568daba93eee5d3c4e3b4";
 
 export default node;

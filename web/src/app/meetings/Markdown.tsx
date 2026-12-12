@@ -42,12 +42,14 @@ function inline(nodes: readonly InlineNode[]): ReactNode[] {
   });
 }
 
-function block(b: Block, key: number): ReactNode {
+/** `end` goes after the last of its text, on the same line where it has lines. */
+function block(b: Block, key: number, end: ReactNode = null): ReactNode {
   switch (b.type) {
     case "paragraph":
       return (
         <p key={key} className="m-0 whitespace-pre-wrap">
           {inline(b.children)}
+          {end}
         </p>
       );
     case "heading":
@@ -57,6 +59,7 @@ function block(b: Block, key: number): ReactNode {
           className={`m-0 font-semibold ${b.level === 1 ? "text-[1.25em]" : "text-[1.1em]"}`}
         >
           {inline(b.children)}
+          {end}
         </h3>
       );
     case "list":
@@ -70,7 +73,10 @@ function block(b: Block, key: number): ReactNode {
               <span className="shrink-0 text-ink-muted">
                 {item.number ? `${item.number}.` : "•"}
               </span>
-              <span className="min-w-0">{inline(item.children)}</span>
+              <span className="min-w-0">
+                {inline(item.children)}
+                {i === b.items.length - 1 && end}
+              </span>
             </li>
           ))}
         </ul>
@@ -116,11 +122,23 @@ function block(b: Block, key: number): ReactNode {
   }
 }
 
-/** Tally's Markdown, sized by the text around it. */
-export default function Markdown({ text }: { text: string }) {
+/** Tally's Markdown, sized by the text around it, with `end` after the last word. */
+export default function Markdown({
+  text,
+  end,
+}: {
+  text: string;
+  end?: ReactNode;
+}) {
+  const blocks = parseMarkdown(text);
+  const last = blocks.at(-1)?.type;
+  const inLine = last === "paragraph" || last === "heading" || last === "list";
   return (
     <div className="flex flex-col gap-[0.6em] wrap-break-word">
-      {parseMarkdown(text).map(block)}
+      {blocks.map((b, i) =>
+        block(b, i, inLine && i === blocks.length - 1 ? end : null),
+      )}
+      {!inLine && end && <p className="m-0">{end}</p>}
     </div>
   );
 }

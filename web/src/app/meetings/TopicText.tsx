@@ -1,19 +1,12 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { continueList } from "../../lib/markdown";
 import { cn } from "../../lib/tw";
 import Markdown, { InlineMarkdown } from "./Markdown";
-import { errorText, TextConflictError, type MeetingSession } from "./session";
-import { outlineButton } from "./styles";
-import {
-  canSave,
-  initialText,
-  isDirty,
-  MAX_TEXT,
-  SAVE_DELAY_MS,
-  splitTopic,
-  textReducer,
-} from "./textState";
+import type { MeetingSession } from "./session";
+import TextConflict from "./TextConflict";
+import { splitTopic } from "./textState";
+import { useTopicText } from "./useTopicText";
 
 /**
  * A topic's text: large to read, and a click (or `e`) to write in. It saves as you type,
@@ -35,62 +28,13 @@ export default function TopicText({
   onEdit: (editing: boolean) => void;
   onSay: (message: string) => void;
 }) {
-  const [state, dispatch] = useReducer(textReducer, null, () =>
-    initialText(remote, session.drafts.get(topicId)),
+  const { state, dispatch, save, status } = useTopicText(
+    session,
+    topicId,
+    remote,
+    onSay,
   );
-  const latest = useRef(state);
-  useEffect(() => {
-    latest.current = state;
-    if (isDirty(state)) session.drafts.set(topicId, state.text);
-    else session.drafts.delete(topicId);
-  }, [state, session, topicId]);
-
-  useEffect(() => dispatch({ type: "remote", text: remote }), [remote]);
-
-  const [save] = useState(() => async () => {
-    const s = latest.current;
-    if (!canSave(s)) return;
-    // At once, so leaving the field and the timer can't both send it.
-    latest.current = { ...s, sending: s.text };
-    dispatch({ type: "sending" });
-    try {
-      await session.saveText(topicId, s.saved, s.text);
-      dispatch({ type: "saved" });
-      if (session.drafts.get(topicId) === s.text)
-        session.drafts.delete(topicId);
-    } catch (error) {
-      if (error instanceof TextConflictError) {
-        dispatch({ type: "conflicted", text: error.latest });
-      } else {
-        dispatch({ type: "failed" });
-        onSay(`The notes haven't saved: ${errorText(error)}`);
-      }
-    }
-  });
-
-  useEffect(() => {
-    if (!canSave(state)) return;
-    // After a failure, wait longer: it is probably the network.
-    const timer = setTimeout(
-      () => void save(),
-      state.failed ? 8 * SAVE_DELAY_MS : SAVE_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [state, save]);
-
-  // Leaving the topic saves what is left.
-  useEffect(() => () => void save(), [save]);
-
   const { title, body } = splitTopic(state.text);
-  const status = state.conflict
-    ? null
-    : state.text.length > MAX_TEXT
-      ? "Too long to save"
-      : state.failed
-        ? "Not saved yet"
-        : isDirty(state)
-          ? "Saving…"
-          : "Saved";
 
   return (
     <div>
@@ -140,30 +84,7 @@ export default function TopicText({
           </div>
         </div>
       )}
-      {state.conflict && (
-        <div
-          role="alert"
-          className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-brand/10 px-4 py-2"
-        >
-          <span className="flex-1">
-            Someone else changed this topic while you were writing.
-          </span>
-          <button
-            type="button"
-            className={outlineButton}
-            onClick={() => dispatch({ type: "keepMine" })}
-          >
-            Keep mine
-          </button>
-          <button
-            type="button"
-            className={outlineButton}
-            onClick={() => dispatch({ type: "useTheirs" })}
-          >
-            Use theirs
-          </button>
-        </div>
-      )}
+      {state.conflict && <TextConflict dispatch={dispatch} />}
       {(editing || state.failed) && status && (
         <p className="mt-1 mb-0 text-sm text-ink-muted" aria-live="polite">
           {status}

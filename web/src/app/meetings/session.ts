@@ -27,6 +27,8 @@ import type {
   sessionUpdateTopicMutation$variables,
 } from "./__generated__/sessionUpdateTopicMutation.graphql";
 import { LINK_FIELDS, MAX_LINKS, type LinkField, type LinkIds } from "./links";
+import { placed } from "./order";
+import type { PartyInput } from "./parties";
 
 // Spread for the components that show what is read: the session only fetches it.
 /* eslint-disable relay/must-colocate-fragment-spreads */
@@ -34,6 +36,7 @@ export const meetingQuery = graphql`
   query sessionMeetingQuery($id: ID!) {
     meeting(id: $id) {
       ...MeetingScreen_meeting
+      ...MeetingDoc_meeting
     }
   }
 `;
@@ -45,6 +48,7 @@ const topicQuery = graphql`
   query sessionTopicQuery($id: ID!) {
     agendaItem(id: $id) {
       ...TopicView_item
+      ...Bullet_item
     }
   }
 `;
@@ -54,6 +58,7 @@ const createTopic = graphql`
   mutation sessionCreateTopicMutation(
     $meetingId: ID!
     $text: String
+    $presenterParty: PartyInput
     $taskIds: [ID!]
     $equipmentIds: [ID!]
     $onCallRoleIds: [ID!]
@@ -66,6 +71,7 @@ const createTopic = graphql`
     createAgendaItem(
       meetingId: $meetingId
       text: $text
+      presenterParty: $presenterParty
       taskIds: $taskIds
       equipmentIds: $equipmentIds
       onCallRoleIds: $onCallRoleIds
@@ -78,6 +84,7 @@ const createTopic = graphql`
       id
       ...AgendaRail_item
       ...TopicView_item
+      ...Bullet_item
     }
   }
 `;
@@ -113,6 +120,7 @@ const updateTopic = graphql`
     ) {
       ...AgendaRail_item
       ...TopicView_item
+      ...Bullet_item
     }
   }
 `;
@@ -174,6 +182,8 @@ export class MeetingSession {
   /** Text typed and not yet saved, by topic. Outlives the topic being on screen. */
   readonly drafts = new Map<string, string>();
   private readonly queues = new Map<string, Promise<unknown>>();
+  /** Topics deleted here: changes to them still waiting are dropped. */
+  private readonly deleted = new Set<string>();
   private writing = 0;
   private lastWrite = 0;
   private reading: Subscription | null = null;
@@ -249,6 +259,12 @@ export class MeetingSession {
     return { version: record.version, text: String(record.text ?? ""), ...ids };
   }
 
+  /** Whether anything is linked from the topic. */
+  hasLinks(id: string): boolean {
+    const topic = this.readTopic(id);
+    return topic !== null && LINK_FIELDS.some((f) => topic[f].length > 0);
+  }
+
   /** Change a topic; `build` may be called again, with the topic as it has become. */
   updateTopic(
     id: string,
@@ -256,6 +272,7 @@ export class MeetingSession {
   ): Promise<void> {
     const run = async () => {
       for (let attempt = 1; ; attempt++) {
+        if (this.deleted.has(id)) return;
         const topic = this.readTopic(id);
         if (!topic) throw new Error("This topic has been deleted.");
         const patch = build(topic);
@@ -311,41 +328,100 @@ export class MeetingSession {
     );
   }
 
-  /** Add a topic at the end of the agenda. Returns its ID. */
-  async addTopic(text: string, links: Partial<LinkIds> = {}): Promise<string> {
+  /** The agenda's topics in order, as the store has them now. */
+  topicIds(): string[] {
+    const items = this.environment.getStore().getSource().get(this.meetingId)
+      ?.items as { __refs: string[] } | undefined;
+    return items?.__refs ?? [];
+  }
+
+  /**
+   * Add a topic at the end of the agenda, or `after` another. Presented by whoever is
+   * signed in unless `presenterParty` says otherwise. Returns its ID.
+   */
+  async addTopic(
+    text: string,
+    links: Partial<LinkIds> = {},
+    {
+      after = null,
+      presenterParty,
+    }: { after?: string | null; presenterParty?: PartyInput } = {},
+  ): Promise<string> {
     const { createAgendaItem } = await this.mutate<sessionCreateTopicMutation>(
       createTopic,
-      { meetingId: this.meetingId, text, ...links },
+      { meetingId: this.meetingId, text, presenterParty, ...links },
       {
         updater: (store) => {
           const meeting = store.get(this.meetingId);
           const item = store.getRootField("createAgendaItem");
           const items = meeting?.getLinkedRecords("items");
-          if (meeting && item && items)
-            meeting.setLinkedRecords([...items, item], "items");
+          if (!meeting || !item || !items) return;
+          const at = items.findIndex((i) => i?.getDataID() === after);
+          meeting.setLinkedRecords(
+            at < 0 ? [...items, item] : items.toSpliced(at + 1, 0, item),
+            "items",
+          );
         },
       },
     );
-    return createAgendaItem.id;
+    const { id } = createAgendaItem;
+    // The API added it at the end. It is added whatever comes of this; at worst it
+    // stays there.
+    if (after !== null)
+      await this.arrange((ids) => placed(ids, id, after, 1), true).catch(() =>
+        this.reload().catch(() => {}),
+      );
+    return id;
   }
 
   async deleteTopic(id: string): Promise<void> {
-    await this.mutate<sessionDeleteTopicMutation>(
-      deleteTopic,
-      { id },
-      {
-        updater: (store) => {
-          const meeting = store.get(this.meetingId);
-          const items = meeting?.getLinkedRecords("items");
-          if (meeting && items)
-            meeting.setLinkedRecords(
-              items.filter((i) => i?.getDataID() !== id),
-              "items",
-            );
-        },
-      },
-    );
+    const remove: MutationConfig<sessionDeleteTopicMutation>["updater"] = (
+      store,
+    ) => {
+      const meeting = store.get(this.meetingId);
+      const items = meeting?.getLinkedRecords("items");
+      if (meeting && items)
+        meeting.setLinkedRecords(
+          items.filter((i) => i?.getDataID() !== id),
+          "items",
+        );
+    };
+    this.deleted.add(id);
+    try {
+      await this.mutate<sessionDeleteTopicMutation>(
+        deleteTopic,
+        { id },
+        { updater: remove, optimisticUpdater: remove },
+      );
+    } catch (error) {
+      this.deleted.delete(id);
+      throw error;
+    }
     this.drafts.delete(id);
+  }
+
+  /**
+   * Put the topics in the order `change` makes of it. The API refuses an order that
+   * misses a topic added meanwhile, so that is worked out again from a fresh read.
+   * `always` sends it though the store has that order already.
+   */
+  async arrange(
+    change: (ids: string[]) => string[],
+    always = false,
+  ): Promise<void> {
+    const attempt = async () => {
+      const ids = this.topicIds();
+      const next = change(ids);
+      if (always || next.some((id, i) => id !== ids[i]))
+        await this.reorder(next);
+    };
+    try {
+      await attempt();
+    } catch (error) {
+      if (!(error instanceof MutationFieldError)) throw error;
+      await this.reload();
+      await attempt();
+    }
   }
 
   async reorder(itemIds: string[]): Promise<void> {

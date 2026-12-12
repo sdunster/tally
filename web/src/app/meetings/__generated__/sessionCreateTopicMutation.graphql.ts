@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c58871b91919cf17ba1ead6470d8391a>>
+ * @generated SignedSource<<8497333435d5aa6f7c145ab02749434c>>
  * @lightSyntaxTransform
  */
 
@@ -9,6 +9,19 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
+export type PartyInput = {
+  contactId?: never;
+  personId: string;
+  text?: never;
+} | {
+  contactId: string;
+  personId?: never;
+  text?: never;
+} | {
+  contactId?: never;
+  personId?: never;
+  text: string;
+};
 export type sessionCreateTopicMutation$variables = {
   calendarEventIds?: ReadonlyArray<string> | null | undefined;
   documentIds?: ReadonlyArray<string> | null | undefined;
@@ -17,6 +30,7 @@ export type sessionCreateTopicMutation$variables = {
   noteIds?: ReadonlyArray<string> | null | undefined;
   onCallRoleIds?: ReadonlyArray<string> | null | undefined;
   photoAssetIds?: ReadonlyArray<string> | null | undefined;
+  presenterParty?: PartyInput | null | undefined;
   reservationIds?: ReadonlyArray<string> | null | undefined;
   taskIds?: ReadonlyArray<string> | null | undefined;
   text?: string | null | undefined;
@@ -24,7 +38,7 @@ export type sessionCreateTopicMutation$variables = {
 export type sessionCreateTopicMutation$data = {
   readonly createAgendaItem: {
     readonly id: string;
-    readonly " $fragmentSpreads": FragmentRefs<"AgendaRail_item" | "TopicView_item">;
+    readonly " $fragmentSpreads": FragmentRefs<"AgendaRail_item" | "Bullet_item" | "TopicView_item">;
   };
 };
 export type sessionCreateTopicMutation = {
@@ -71,19 +85,24 @@ v6 = {
 v7 = {
   "defaultValue": null,
   "kind": "LocalArgument",
-  "name": "reservationIds"
+  "name": "presenterParty"
 },
 v8 = {
   "defaultValue": null,
   "kind": "LocalArgument",
-  "name": "taskIds"
+  "name": "reservationIds"
 },
 v9 = {
   "defaultValue": null,
   "kind": "LocalArgument",
+  "name": "taskIds"
+},
+v10 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
   "name": "text"
 },
-v10 = [
+v11 = [
   {
     "kind": "Variable",
     "name": "calendarEventIds",
@@ -121,6 +140,11 @@ v10 = [
   },
   {
     "kind": "Variable",
+    "name": "presenterParty",
+    "variableName": "presenterParty"
+  },
+  {
+    "kind": "Variable",
     "name": "reservationIds",
     "variableName": "reservationIds"
   },
@@ -135,54 +159,54 @@ v10 = [
     "variableName": "text"
   }
 ],
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "kind",
   "storageKey": null
 },
-v14 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "title",
   "storageKey": null
 },
-v15 = {
+v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "version",
   "storageKey": null
 },
-v16 = [
-  (v13/*:: as any*/),
-  (v11/*:: as any*/),
-  (v12/*:: as any*/)
+v17 = [
+  (v14/*:: as any*/),
+  (v12/*:: as any*/),
+  (v13/*:: as any*/)
 ],
-v17 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "startTime",
   "storageKey": null
 },
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -201,7 +225,8 @@ return {
       (v6/*:: as any*/),
       (v7/*:: as any*/),
       (v8/*:: as any*/),
-      (v9/*:: as any*/)
+      (v9/*:: as any*/),
+      (v10/*:: as any*/)
     ],
     "kind": "Fragment",
     "metadata": null,
@@ -209,13 +234,13 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": (v10/*:: as any*/),
+        "args": (v11/*:: as any*/),
         "concreteType": "AgendaItem",
         "kind": "LinkedField",
         "name": "createAgendaItem",
         "plural": false,
         "selections": [
-          (v11/*:: as any*/),
+          (v12/*:: as any*/),
           {
             "args": null,
             "kind": "FragmentSpread",
@@ -225,6 +250,11 @@ return {
             "args": null,
             "kind": "FragmentSpread",
             "name": "TopicView_item"
+          },
+          {
+            "args": null,
+            "kind": "FragmentSpread",
+            "name": "Bullet_item"
           }
         ],
         "storageKey": null
@@ -237,12 +267,13 @@ return {
   "operation": {
     "argumentDefinitions": [
       (v3/*:: as any*/),
+      (v10/*:: as any*/),
+      (v7/*:: as any*/),
       (v9/*:: as any*/),
-      (v8/*:: as any*/),
       (v2/*:: as any*/),
       (v5/*:: as any*/),
       (v0/*:: as any*/),
-      (v7/*:: as any*/),
+      (v8/*:: as any*/),
       (v6/*:: as any*/),
       (v4/*:: as any*/),
       (v1/*:: as any*/)
@@ -252,13 +283,13 @@ return {
     "selections": [
       {
         "alias": null,
-        "args": (v10/*:: as any*/),
+        "args": (v11/*:: as any*/),
         "concreteType": "AgendaItem",
         "kind": "LinkedField",
         "name": "createAgendaItem",
         "plural": false,
         "selections": [
-          (v11/*:: as any*/),
+          (v12/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -274,9 +305,9 @@ return {
             "name": "presenterParty",
             "plural": false,
             "selections": [
+              (v13/*:: as any*/),
               (v12/*:: as any*/),
-              (v11/*:: as any*/),
-              (v13/*:: as any*/)
+              (v14/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -288,8 +319,8 @@ return {
             "name": "tasks",
             "plural": true,
             "selections": [
-              (v14/*:: as any*/),
-              (v11/*:: as any*/),
+              (v15/*:: as any*/),
+              (v12/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -311,7 +342,7 @@ return {
                 "name": "dueDate",
                 "storageKey": null
               },
-              (v15/*:: as any*/),
+              (v16/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -337,7 +368,7 @@ return {
                 "kind": "LinkedField",
                 "name": "assigneeParties",
                 "plural": true,
-                "selections": (v16/*:: as any*/),
+                "selections": (v17/*:: as any*/),
                 "storageKey": null
               }
             ],
@@ -351,8 +382,8 @@ return {
             "name": "equipment",
             "plural": true,
             "selections": [
+              (v13/*:: as any*/),
               (v12/*:: as any*/),
-              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -371,9 +402,9 @@ return {
             "name": "onCallRoles",
             "plural": true,
             "selections": [
+              (v13/*:: as any*/),
               (v12/*:: as any*/),
-              (v11/*:: as any*/),
-              (v15/*:: as any*/),
+              (v16/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -381,7 +412,7 @@ return {
                 "kind": "LinkedField",
                 "name": "primaryParty",
                 "plural": false,
-                "selections": (v16/*:: as any*/),
+                "selections": (v17/*:: as any*/),
                 "storageKey": null
               },
               {
@@ -391,13 +422,13 @@ return {
                 "kind": "LinkedField",
                 "name": "secondaryParties",
                 "plural": true,
-                "selections": (v16/*:: as any*/),
+                "selections": (v17/*:: as any*/),
                 "storageKey": null
               }
             ],
             "storageKey": null
           },
-          (v15/*:: as any*/),
+          (v16/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -470,8 +501,8 @@ return {
                 "name": "event",
                 "plural": false,
                 "selections": [
-                  (v11/*:: as any*/),
-                  (v14/*:: as any*/),
+                  (v12/*:: as any*/),
+                  (v15/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -482,8 +513,8 @@ return {
                 ],
                 "storageKey": null
               },
-              (v17/*:: as any*/),
               (v18/*:: as any*/),
+              (v19/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -509,9 +540,9 @@ return {
             "name": "reservations",
             "plural": true,
             "selections": [
-              (v11/*:: as any*/),
-              (v17/*:: as any*/),
+              (v12/*:: as any*/),
               (v18/*:: as any*/),
+              (v19/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -527,8 +558,8 @@ return {
                 "name": "equipment",
                 "plural": true,
                 "selections": [
-                  (v12/*:: as any*/),
-                  (v11/*:: as any*/)
+                  (v13/*:: as any*/),
+                  (v12/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -543,7 +574,7 @@ return {
             "name": "photos",
             "plural": true,
             "selections": [
-              (v11/*:: as any*/),
+              (v12/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -588,8 +619,8 @@ return {
             "name": "notes",
             "plural": true,
             "selections": [
-              (v11/*:: as any*/),
-              (v14/*:: as any*/)
+              (v12/*:: as any*/),
+              (v15/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -601,9 +632,9 @@ return {
             "name": "documents",
             "plural": true,
             "selections": [
-              (v11/*:: as any*/),
-              (v14/*:: as any*/),
-              (v13/*:: as any*/)
+              (v12/*:: as any*/),
+              (v15/*:: as any*/),
+              (v14/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -613,16 +644,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "89a919e64b06f2b18f13b9181d36a470",
+    "cacheID": "4fb886de26e33c730e2ad3437eb2e585",
     "id": null,
     "metadata": {},
     "name": "sessionCreateTopicMutation",
     "operationKind": "mutation",
-    "text": "mutation sessionCreateTopicMutation(\n  $meetingId: ID!\n  $text: String\n  $taskIds: [ID!]\n  $equipmentIds: [ID!]\n  $onCallRoleIds: [ID!]\n  $calendarEventIds: [ID!]\n  $reservationIds: [ID!]\n  $photoAssetIds: [ID!]\n  $noteIds: [ID!]\n  $documentIds: [ID!]\n) {\n  createAgendaItem(meetingId: $meetingId, text: $text, taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds) {\n    id\n    ...AgendaRail_item\n    ...TopicView_item\n  }\n}\n\nfragment AgendaRail_item on AgendaItem {\n  id\n  text\n  presenterParty {\n    name\n    id\n  }\n  tasks {\n    title\n    id\n  }\n  equipment {\n    name\n    id\n  }\n  onCallRoles {\n    name\n    id\n  }\n}\n\nfragment EquipmentRow_equipment on Equipment {\n  id\n  name\n  status\n}\n\nfragment EventRow_occurrence on CalendarEventOccurrence {\n  startTime\n  endTime\n  startDate\n  endDate\n  event {\n    id\n    title\n    repeat\n  }\n}\n\nfragment ReservationRow_reservation on EquipmentReservation {\n  id\n  startTime\n  endTime\n  reservedFor\n  equipment {\n    name\n    id\n  }\n}\n\nfragment RoleRow_role on OnCallRole {\n  id\n  name\n  version\n  primaryParty {\n    kind\n    id\n    name\n  }\n  secondaryParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TaskRow_task on Task {\n  id\n  title\n  open\n  overdue\n  dueDate\n  version\n  recurrence {\n    __typename\n  }\n  assigneeParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TopicView_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    ...RoleRow_role\n  }\n  calendarEvents {\n    event {\n      id\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n"
+    "text": "mutation sessionCreateTopicMutation(\n  $meetingId: ID!\n  $text: String\n  $presenterParty: PartyInput\n  $taskIds: [ID!]\n  $equipmentIds: [ID!]\n  $onCallRoleIds: [ID!]\n  $calendarEventIds: [ID!]\n  $reservationIds: [ID!]\n  $photoAssetIds: [ID!]\n  $noteIds: [ID!]\n  $documentIds: [ID!]\n) {\n  createAgendaItem(meetingId: $meetingId, text: $text, presenterParty: $presenterParty, taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds) {\n    id\n    ...AgendaRail_item\n    ...TopicView_item\n    ...Bullet_item\n  }\n}\n\nfragment AgendaRail_item on AgendaItem {\n  id\n  text\n  presenterParty {\n    name\n    id\n  }\n  tasks {\n    title\n    id\n  }\n  equipment {\n    name\n    id\n  }\n  onCallRoles {\n    name\n    id\n  }\n}\n\nfragment Bullet_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    title\n    open\n    overdue\n    dueDate\n    assigneeParties {\n      kind\n      id\n      name\n    }\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    name\n    status\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    name\n    primaryParty {\n      name\n      id\n    }\n    ...RoleRow_role\n  }\n  calendarEvents {\n    startTime\n    endTime\n    startDate\n    endDate\n    event {\n      id\n      title\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    startTime\n    endTime\n    reservedFor\n    equipment {\n      name\n      id\n    }\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n\nfragment EquipmentRow_equipment on Equipment {\n  id\n  name\n  status\n}\n\nfragment EventRow_occurrence on CalendarEventOccurrence {\n  startTime\n  endTime\n  startDate\n  endDate\n  event {\n    id\n    title\n    repeat\n  }\n}\n\nfragment ReservationRow_reservation on EquipmentReservation {\n  id\n  startTime\n  endTime\n  reservedFor\n  equipment {\n    name\n    id\n  }\n}\n\nfragment RoleRow_role on OnCallRole {\n  id\n  name\n  version\n  primaryParty {\n    kind\n    id\n    name\n  }\n  secondaryParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TaskRow_task on Task {\n  id\n  title\n  open\n  overdue\n  dueDate\n  version\n  recurrence {\n    __typename\n  }\n  assigneeParties {\n    kind\n    id\n    name\n  }\n}\n\nfragment TopicView_item on AgendaItem {\n  id\n  version\n  text\n  taskIds\n  equipmentIds\n  onCallRoleIds\n  calendarEventIds\n  reservationIds\n  photoAssetIds\n  noteIds\n  documentIds\n  presenterParty {\n    kind\n    id\n    name\n  }\n  tasks {\n    id\n    ...TaskRow_task\n  }\n  equipment {\n    id\n    ...EquipmentRow_equipment\n  }\n  onCallRoles {\n    id\n    ...RoleRow_role\n  }\n  calendarEvents {\n    event {\n      id\n    }\n    ...EventRow_occurrence\n  }\n  reservations {\n    id\n    ...ReservationRow_reservation\n  }\n  photos {\n    id\n    takenAt\n    thumbUrl: url(variant: THUMB)\n    fullUrl: url(variant: FULL)\n  }\n  notes {\n    id\n    title\n  }\n  documents {\n    id\n    title\n    kind\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "ee201f8b8bc0cb1ad1ccedc2102c95ac";
+(node as any).hash = "8c83030a74f2188df4ac9e060f01ca8f";
 
 export default node;

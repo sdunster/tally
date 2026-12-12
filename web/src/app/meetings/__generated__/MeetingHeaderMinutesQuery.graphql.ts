@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<33c4fac2dec9404c7ffb2a6fb9ecfe34>>
+ * @generated SignedSource<<e0674445900befa8cea1c07d1341b558>>
  * @lightSyntaxTransform
  */
 
@@ -8,17 +8,17 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type MeetingScreenMinutesQuery$variables = {
+export type MeetingHeaderMinutesQuery$variables = {
   id: string;
 };
-export type MeetingScreenMinutesQuery$data = {
+export type MeetingHeaderMinutesQuery$data = {
   readonly meeting: {
     readonly minutes: string;
   } | null | undefined;
 };
-export type MeetingScreenMinutesQuery = {
-  response: MeetingScreenMinutesQuery$data;
-  variables: MeetingScreenMinutesQuery$variables;
+export type MeetingHeaderMinutesQuery = {
+  response: MeetingHeaderMinutesQuery$data;
+  variables: MeetingHeaderMinutesQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -48,7 +48,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "MeetingScreenMinutesQuery",
+    "name": "MeetingHeaderMinutesQuery",
     "selections": [
       {
         "alias": null,
@@ -70,7 +70,7 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "MeetingScreenMinutesQuery",
+    "name": "MeetingHeaderMinutesQuery",
     "selections": [
       {
         "alias": null,
@@ -94,16 +94,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "6bc67b3770aa9b0429d8cc560d961501",
+    "cacheID": "b5bcf7be9ac58288f4da76f7e523f892",
     "id": null,
     "metadata": {},
-    "name": "MeetingScreenMinutesQuery",
+    "name": "MeetingHeaderMinutesQuery",
     "operationKind": "query",
-    "text": "query MeetingScreenMinutesQuery(\n  $id: ID!\n) {\n  meeting(id: $id) {\n    minutes\n    id\n  }\n}\n"
+    "text": "query MeetingHeaderMinutesQuery(\n  $id: ID!\n) {\n  meeting(id: $id) {\n    minutes\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "58fbf78bb6bfbd874a13f2e8618cea5e";
+(node as any).hash = "70c2c350971bf0a455e37cbabd45a5ac";
 
 export default node;
