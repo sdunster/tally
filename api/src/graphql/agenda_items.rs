@@ -514,6 +514,11 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
     Ok(AgendaItem::new(rec))
 }
 
+/// Off for now: an item's presenter is also used as whose item it is, so setting it while
+/// writing up a meeting would tell people they are presenting. Set it to bring back the
+/// "You're presenting" notification.
+const NOTIFY_PRESENTER: bool = false;
+
 /// Tell the item's presenter, who is not the caller, that they are presenting. The
 /// caller's name is read here and left out of the body if it can't be.
 async fn notify_presenter(
@@ -523,6 +528,9 @@ async fn notify_presenter(
     item: &db::AgendaItem,
     verb: &str,
 ) {
+    if !NOTIFY_PRESENTER {
+        return;
+    }
     let by_name = match caller_id(ctx, &meeting.location_id) {
         Some(id) => match app.db().get_persons(&[id]).await {
             Ok(people) => people
