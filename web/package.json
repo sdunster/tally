@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@marsidev/react-turnstile": "^1.5.2",
-    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "@tailwindcss/vite": "^4.3.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
