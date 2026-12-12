@@ -19,7 +19,7 @@
 //!
 //! A static client may also list redirect paths on this environment's own web app
 //! ([`StaticClient::web_redirect_paths`]), resolved against
-//! [`crate::base_url::web_base_url`] when the client is resolved. That is how the web
+//! [`crate::base_url::web_app_origin`] when the client is resolved. That is how the web
 //! app signs in as a member on each environment (prod, preprod, `localhost:5173`)
 //! without any of them accepting another's redirect.
 //!
@@ -31,7 +31,7 @@
 //! (`<payload>.<sig>`), so the two can't collide and registration can't mint a
 //! static id. [`resolve_client`] is the one lookup every caller uses.
 
-use crate::base_url::{GRAPHQL_RESOURCE_PATH, MCP_RESOURCE_PATH, web_base_url};
+use crate::base_url::{GRAPHQL_RESOURCE_PATH, MCP_RESOURCE_PATH, web_app_origin};
 use crate::oauth;
 
 /// A first-party OAuth client, defined in code. See the module docs.
@@ -42,7 +42,7 @@ pub struct StaticClient {
     pub client_name: &'static str,
     /// Matched exactly. May use a custom scheme.
     pub redirect_uris: &'static [&'static str],
-    /// Paths on this environment's web app ([`web_base_url`]) that are also redirect
+    /// Paths on this environment's web app ([`web_app_origin`]) that are also redirect
     /// URIs, matched exactly once resolved. See the module docs.
     pub web_redirect_paths: &'static [&'static str],
     /// Paths of the `exp://<private IP>:<port><path>` redirects Expo Go uses while
@@ -200,11 +200,11 @@ pub fn static_client(client_id: &str) -> Option<&'static StaticClient> {
 /// unknown or tampered id.
 pub fn resolve_client(key: &[u8], client_id: &str) -> Option<Client> {
     if let Some(c) = static_client(client_id) {
-        let web_base = web_base_url();
+        let web_origin = web_app_origin();
         let web_redirects = c
             .web_redirect_paths
             .iter()
-            .map(|path| format!("{web_base}{path}"));
+            .map(|path| format!("{web_origin}{path}"));
         return Some(Client {
             kind: ClientKind::Static,
             client_name: c.client_name.to_string(),
@@ -298,8 +298,8 @@ mod tests {
         assert_eq!(client.kind, ClientKind::Static);
         assert!(client.member_sign_in);
         assert_eq!(client.resources, &["/graphql"]);
-        // Read back rather than rebuilt from `web_base_url()`: base_url's tests set
-        // WEB_BASE_URL while others run, so a second read could differ.
+        // Read back rather than rebuilt from `web_app_origin()`: base_url's tests set
+        // WEBAUTHN_RP_ORIGIN while others run, so a second read could differ.
         assert_eq!(client.redirect_uris.len(), 1);
         let own = client.redirect_uris[0].clone();
         assert!(own.ends_with(WEB_CALLBACK_PATH), "{own}");

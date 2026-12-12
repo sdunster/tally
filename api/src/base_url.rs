@@ -17,13 +17,29 @@ pub fn web_base_url() -> String {
     std::env::var(WEB_BASE_URL_VAR)
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| {
-            std::env::var("WEBAUTHN_RP_ORIGIN")
-                .ok()
-                .and_then(|origins| origins.split(',').next().map(str::to_string))
+        .unwrap_or_else(web_app_origin)
+        .trim()
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// The origin this environment's own web app is served from: the first
+/// `WEBAUTHN_RP_ORIGIN`, or the web dev server's.
+///
+/// Not [`web_base_url`], which is where links sent to people should open: preprod
+/// points that at prod. Use this for what must come back to the same environment,
+/// such as the web app's OAuth redirect.
+pub fn web_app_origin() -> String {
+    std::env::var("WEBAUTHN_RP_ORIGIN")
+        .ok()
+        .and_then(|origins| {
+            origins
+                .split(',')
+                .map(str::trim)
+                .find(|s| !s.is_empty())
+                .map(str::to_string)
         })
         .unwrap_or_else(|| "http://localhost:5173".to_string())
-        .trim()
         .trim_end_matches('/')
         .to_string()
 }
@@ -133,6 +149,26 @@ mod tests {
                 ),
             ],
             || assert_eq!(web_base_url(), "https://seslogin.com"),
+        );
+    }
+
+    /// Preprod's setup: links open prod, but its web app signs in to itself.
+    #[test]
+    fn tally_web_signs_in_on_its_own_origin_when_links_point_elsewhere() {
+        with_env(
+            &[
+                ("WEB_BASE_URL", Some("https://tally.example")),
+                ("WEBAUTHN_RP_ORIGIN", Some("https://preprod.tally.example")),
+            ],
+            || {
+                assert_eq!(web_base_url(), "https://tally.example");
+                let client = crate::oauth_clients::resolve_client(&[7u8; 32], "tally-web")
+                    .expect("tally-web is listed");
+                assert_eq!(
+                    client.redirect_uris,
+                    vec!["https://preprod.tally.example/app/callback"]
+                );
+            },
         );
     }
 
