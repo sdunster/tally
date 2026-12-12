@@ -35,7 +35,6 @@ import type { PartyInput } from "./parties";
 export const meetingQuery = graphql`
   query sessionMeetingQuery($id: ID!) {
     meeting(id: $id) {
-      ...MeetingScreen_meeting
       ...MeetingDoc_meeting
     }
   }
@@ -47,7 +46,6 @@ export const meetingQuery = graphql`
 const topicQuery = graphql`
   query sessionTopicQuery($id: ID!) {
     agendaItem(id: $id) {
-      ...TopicView_item
       ...Bullet_item
     }
   }
@@ -82,8 +80,6 @@ const createTopic = graphql`
       documentIds: $documentIds
     ) {
       id
-      ...AgendaRail_item
-      ...TopicView_item
       ...Bullet_item
     }
   }
@@ -118,8 +114,6 @@ const updateTopic = graphql`
       noteIds: $noteIds
       documentIds: $documentIds
     ) {
-      ...AgendaRail_item
-      ...TopicView_item
       ...Bullet_item
     }
   }
@@ -134,7 +128,7 @@ const deleteTopic = graphql`
 const reorder = graphql`
   mutation sessionReorderMutation($meetingId: ID!, $itemIds: [ID!]!) {
     reorderAgendaItems(meetingId: $meetingId, itemIds: $itemIds) {
-      ...AgendaRail_item
+      id
     }
   }
 `;

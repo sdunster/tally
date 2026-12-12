@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { byDay, linksOf, type UpcomingItem } from "./comingUp";
+import { byDay, type UpcomingItem } from "./comingUp";
 
 const now = new Date(2026, 10, 18, 19, 30); // Wed 18 Nov 2026
 const at = (day: number, hour: number) =>
@@ -49,18 +49,5 @@ describe("byDay", () => {
 
   it("leaves out an all-day event that was yesterday", () => {
     expect(byDay([allDay("old", "2026-11-17")], "2026-11-25", now)).toEqual([]);
-  });
-});
-
-describe("linksOf", () => {
-  it("links a repeating event once and stops at the limit", () => {
-    const events = Array.from({ length: 12 }, (_, i) =>
-      timed(`e${i}`, at(19, 8), at(19, 9)),
-    );
-    const { links, left } = linksOf(
-      byDay([...events, timed("e0", at(20, 8), at(20, 9))], "2026-11-25", now),
-    );
-    expect(links.calendarEventIds).toHaveLength(10);
-    expect(left).toBe(2);
   });
 });

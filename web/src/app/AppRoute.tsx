@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes } from "react-router";
 
 import AuthenticatedSession from "../auth/AuthenticatedSession";
 import SignInCallback from "../auth/SignInCallback";
@@ -9,7 +9,6 @@ import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
 import Home from "./Home";
 import MeetingDoc from "./meetings/doc/MeetingDoc";
-import MeetingScreen from "./meetings/MeetingScreen";
 import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
 import RequireUnit from "./RequireUnit";
@@ -33,7 +32,7 @@ export default function AppRoute() {
           </AuthenticatedSession>
         }
       >
-        {/* Outside the shell: each takes up the whole window. */}
+        {/* Outside the shell: it takes up the whole window. */}
         <Route
           path="u/:unitId/meetings/:meetingId"
           element={
@@ -44,15 +43,10 @@ export default function AppRoute() {
             </RelayErrorBoundary>
           }
         />
+        {/* Where a meeting's other view was, for links to it. */}
         <Route
           path="u/:unitId/meetings/:meetingId/agenda"
-          element={
-            <RelayErrorBoundary canRetry>
-              <Suspense fallback={<LoadingIndicator />}>
-                <MeetingScreen />
-              </Suspense>
-            </RelayErrorBoundary>
-          }
+          element={<Navigate to=".." relative="path" replace />}
         />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />

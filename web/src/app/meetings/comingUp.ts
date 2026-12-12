@@ -1,6 +1,4 @@
-/** Events and reservations together, by day, for the Add panel. */
-import type { LinkField, LinkIds } from "./links";
-import { MAX_LINKS } from "./links";
+/** Events and reservations by day, to choose from. */
 import {
   dateToDay,
   dayTitle,
@@ -21,9 +19,6 @@ export interface UpcomingDay {
   title: string;
   items: (UpcomingItem & { when: string })[];
 }
-
-export const fieldOf = (item: UpcomingItem): LinkField =>
-  item.kind === "event" ? "calendarEventIds" : "reservationIds";
 
 /**
  * The items on from today to `last`, under the day each starts (today, for one already
@@ -59,31 +54,4 @@ export function byDay(
 function whenOnDay(item: UpcomingItem, day: string): string {
   if (item.startTime == null) return "All day";
   return firstDay(item) < day ? "Under way" : timeText(item.startTime);
-}
-
-/**
- * The links for one topic of everything coming up. An event that repeats is linked
- * once, and a topic holds only so many of each: `left` is how many didn't fit.
- */
-export function linksOf(days: readonly UpcomingDay[]): {
-  links: Pick<LinkIds, "calendarEventIds" | "reservationIds">;
-  left: number;
-} {
-  const ids = (kind: UpcomingItem["kind"]) => [
-    ...new Set(
-      days.flatMap((d) =>
-        d.items.filter((i) => i.kind === kind).map((i) => i.id),
-      ),
-    ),
-  ];
-  const events = ids("event");
-  const reservations = ids("reservation");
-  const over = (list: string[]) => Math.max(0, list.length - MAX_LINKS);
-  return {
-    links: {
-      calendarEventIds: events.slice(0, MAX_LINKS),
-      reservationIds: reservations.slice(0, MAX_LINKS),
-    },
-    left: over(events) + over(reservations),
-  };
 }

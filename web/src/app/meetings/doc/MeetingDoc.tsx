@@ -52,8 +52,8 @@ import { usePeople } from "./people";
 
 /**
  * A meeting as a document: its items are a list of bullets to write in, each with whose
- * it is after it and what is attached under it. The same meeting as MeetingScreen
- * shows, so either can be used, and people can add to it from their phones.
+ * it is after it and what is attached under it. People can
+ * add to it from their phones too.
  */
 export default function MeetingDoc() {
   const { unitId = "", meetingId = "" } = useParams();
@@ -413,13 +413,7 @@ function Doc({
       <DocContext value={tools}>
         <div className="relative flex h-dvh flex-col bg-surface text-ink">
           <BackBubble />
-          <MeetingControls
-            meeting={meeting}
-            otherView={{
-              label: "Show as an agenda",
-              to: `/app/u/${session.unitId}/meetings/${session.meetingId}/agenda`,
-            }}
-          />
+          <MeetingControls meeting={meeting} />
           <main
             className="min-h-0 flex-1 overflow-y-auto"
             // A file dropped beside the bullets makes one, rather than opening here.

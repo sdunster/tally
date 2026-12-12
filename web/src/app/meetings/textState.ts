@@ -3,7 +3,7 @@
  * tested: nothing typed is dropped, and what someone else saved is never replaced
  * without the person choosing to. The app's is app/src/agendas/topicText.ts.
  */
-import { parseInline, toPlainText } from "../../lib/markdown";
+import { parseInline } from "../../lib/markdown";
 
 /** The API's limit on a topic's text. */
 export const MAX_TEXT = 20_000;
@@ -75,34 +75,6 @@ export function textReducer(s: TextState, e: TextEvent): TextState {
     case "useTheirs":
       return { ...s, text: s.saved, conflict: false, failed: false };
   }
-}
-
-/**
- * A topic's text as it is shown: its first line as the title, and the rest. A
- * heading's hashes or a bullet in front of the first line don't show.
- */
-export function splitTopic(text: string): { title: string; body: string } {
-  const lines = text.split(/\r\n|\r|\n/);
-  const first = lines.findIndex((l) => l.trim() !== "");
-  if (first < 0) return { title: "", body: "" };
-  return {
-    title: toPlainText(lines[first]).trim(),
-    body: lines
-      .slice(first + 1)
-      .join("\n")
-      .replace(/^\n+/, ""),
-  };
-}
-
-/** A name for a topic where only one fits. */
-export function topicTitle(
-  text: string,
-  linked: readonly (string | undefined)[],
-  number: number,
-): string {
-  return (
-    splitTopic(text).title || linked.find((n) => n?.trim()) || `Topic ${number}`
-  );
 }
 
 /** Plain text as Markdown that shows as typed, for a name put into a topic. */

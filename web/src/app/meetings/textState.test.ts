@@ -6,9 +6,7 @@ import {
   initialText,
   isDirty,
   MAX_TEXT,
-  splitTopic,
   textReducer,
-  topicTitle,
   type TextEvent,
   type TextState,
 } from "./textState";
@@ -73,22 +71,6 @@ describe("textReducer", () => {
     expect(isDirty(initialText("a", "a draft"))).toBe(true);
     expect(canSave(initialText("a", "x".repeat(MAX_TEXT + 1)))).toBe(false);
   });
-});
-
-describe("splitTopic", () => {
-  it("takes the first line as the title, without its markup", () => {
-    expect(splitTopic("\n# **Vehicles**\n\n- Book it in\n")).toEqual({
-      title: "Vehicles",
-      body: "- Book it in\n",
-    });
-    expect(splitTopic("  \n")).toEqual({ title: "", body: "" });
-  });
-});
-
-it("names a topic by its text, else what it links, else its number", () => {
-  expect(topicTitle("Roster\nmore", ["Task"], 2)).toBe("Roster");
-  expect(topicTitle("", [undefined, "Book service"], 2)).toBe("Book service");
-  expect(topicTitle("", [], 2)).toBe("Topic 2");
 });
 
 it("escapes a name so it shows as typed", () => {

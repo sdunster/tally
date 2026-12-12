@@ -40,11 +40,8 @@ export function BackBubble() {
  */
 export function MeetingControls({
   meeting: meetingKey,
-  otherView,
 }: {
   meeting: MeetingHeader_meeting$key;
-  /** The meeting's other screen, for the menu. */
-  otherView: { label: string; to: string };
 }) {
   const meeting = useFragment(
     graphql`
@@ -175,12 +172,6 @@ export function MeetingControls({
         <MenuItem shortcut="P" onClick={openPhotos}>
           Photos
         </MenuItem>
-        <Link
-          to={otherView.to}
-          className="rounded-lg px-2 py-2 text-ink no-underline hover:bg-surface-raised"
-        >
-          {otherView.label}
-        </Link>
         <MenuItem
           shortcut="F"
           onClick={toggleFullScreen}

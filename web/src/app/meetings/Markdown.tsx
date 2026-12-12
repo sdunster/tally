@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import {
   classifyImage,
-  parseInline,
   parseMarkdown,
   type Block,
   type InlineNode,
@@ -141,9 +140,4 @@ export default function Markdown({
       {!inLine && end && <p className="m-0">{end}</p>}
     </div>
   );
-}
-
-/** One line of it: emphasis and links, no blocks. */
-export function InlineMarkdown({ text }: { text: string }) {
-  return <>{inline(parseInline(text))}</>;
 }

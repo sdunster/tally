@@ -6,7 +6,7 @@ import { escapeMarkdown } from "./textState";
 
 export interface MeetingTools {
   session: MeetingSession;
-  /** The topic on show, which things are added to; null with an empty agenda. */
+  /** The topic being written in, which things are added to, if one is. */
   topicId: string | null;
   showTopic: (id: string) => void;
   /** Show the unit's photo stream over the whole screen. */
@@ -21,22 +21,16 @@ export const MeetingContext = createContext<MeetingTools | null>(null);
 
 export function useMeeting(): MeetingTools {
   const tools = useContext(MeetingContext);
-  if (!tools) throw new Error("useMeeting must be used within MeetingScreen");
+  if (!tools) throw new Error("useMeeting must be used within a meeting");
   return tools;
 }
 
-/** Puts something on the agenda: linked from the topic on show, or as its own topic. */
-export type Add = (
-  field: LinkField,
-  id: string,
-  name: string,
-) => Promise<boolean>;
-
-export function useAdd(asNewTopic = false): Add {
+/** Puts something on the agenda: linked from the topic being written in, or as its own. */
+export function useAdd() {
   const { session, topicId, showTopic, run } = useMeeting();
-  return (field, id, name) =>
+  return (field: LinkField, id: string, name: string) =>
     run(async () => {
-      if (topicId && !asNewTopic) {
+      if (topicId) {
         await session.link(topicId, field, [id]);
       } else {
         showTopic(

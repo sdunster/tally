@@ -12,7 +12,7 @@ import type {
   MeetingsPageQuery,
   MeetingsPageQuery$data,
 } from "./__generated__/MeetingsPageQuery.graphql";
-import { field, label, outlineButton, primaryButton } from "./styles";
+import { field, label, primaryButton } from "./styles";
 import {
   dateToDay,
   dayToDate,
@@ -119,13 +119,10 @@ function List({
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {meetings.map((m) => (
-        <li
-          key={m.id}
-          className="flex items-center gap-2 border-b border-line-faint last:border-b-0"
-        >
+        <li key={m.id} className="border-b border-line-faint last:border-b-0">
           <Link
             to={`/app/u/${unitId}/meetings/${m.id}`}
-            className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 rounded-lg px-3 py-3 text-ink no-underline hover:bg-surface-raised"
+            className="flex flex-wrap items-baseline gap-x-4 rounded-lg px-3 py-3 text-ink no-underline hover:bg-surface-raised"
           >
             <span className="text-lg font-semibold">{m.title}</span>
             {m.status === "IN_PROGRESS" && (
@@ -137,13 +134,6 @@ function List({
               {whenText(m.startsAt)}, {m.items.length}{" "}
               {m.items.length === 1 ? "topic" : "topics"}
             </span>
-          </Link>
-          <Link
-            to={`/app/u/${unitId}/meetings/${m.id}/agenda`}
-            aria-label={`Open ${m.title} as an agenda`}
-            className={`${outlineButton} shrink-0 no-underline`}
-          >
-            Agenda
           </Link>
         </li>
       ))}
