@@ -187,6 +187,7 @@ mod tests {
     use super::*;
     use p256::ecdsa::VerifyingKey;
     use p256::ecdsa::signature::Verifier as _;
+    use p256::elliptic_curve::Generate as _;
     use p256::pkcs8::{EncodePrivateKey as _, LineEnding};
     use serde_json::Map;
 
@@ -233,7 +234,7 @@ mod tests {
 
     #[test]
     fn provider_token_is_a_verifiable_es256_jwt() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let token = provider_token(&key, "KEY123", "TEAM456", 1_700_000_000);
         let parts: Vec<&str> = token.split('.').collect();
         assert_eq!(parts.len(), 3);
@@ -253,7 +254,7 @@ mod tests {
 
     #[test]
     fn reads_a_p8_key_with_escaped_newlines() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let pem = key.to_pkcs8_pem(LineEnding::LF).unwrap();
         let one_line = pem.replace('\n', "\\n");
         let apns = Apns::new(&one_line, "K", "T", DEFAULT_TOPIC).unwrap();
@@ -263,7 +264,7 @@ mod tests {
 
     #[test]
     fn provider_token_is_reused_until_it_ages() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let pem = key.to_pkcs8_pem(LineEnding::LF).unwrap();
         let apns = Apns::new(&pem, "K", "T", DEFAULT_TOPIC).unwrap();
         let first = apns.provider_token(1_000);

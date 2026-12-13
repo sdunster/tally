@@ -47,7 +47,7 @@ use std::io::Cursor;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageFormat, Limits};
 use sha2::Sha256;

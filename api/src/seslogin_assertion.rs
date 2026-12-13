@@ -117,8 +117,7 @@ impl AssertionSigner for KmsSigner {
 /// in the low half of the range (a verifier may insist on it; both forms are valid).
 pub fn der_to_raw(der: &[u8]) -> Result<[u8; 64]> {
     let sig = Signature::from_der(der).context("signature isn't DER ECDSA")?;
-    let sig = sig.normalize_s().unwrap_or(sig);
-    Ok(sig.to_bytes().into())
+    Ok(sig.normalize_s().to_bytes().into())
 }
 
 /// An issued assertion, and what the app needs to use it.
@@ -267,6 +266,7 @@ mod tests {
     use p256::ecdsa::signature::Signer as _;
     use p256::ecdsa::signature::Verifier as _;
     use p256::ecdsa::{SigningKey, VerifyingKey};
+    use p256::elliptic_curve::Generate as _;
 
     /// A local P-256 key standing in for KMS: signs the same bytes, answers in DER.
     struct LocalSigner {
@@ -289,7 +289,7 @@ mod tests {
     }
 
     fn assertions() -> (SesLoginAssertions, VerifyingKey) {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let verifying = *key.verifying_key();
         (
             SesLoginAssertions::new(Arc::new(LocalSigner { key }), "https://seslogin.com/"),
@@ -362,7 +362,7 @@ mod tests {
         let raw = BASE64_URL_SAFE_NO_PAD.decode(sig).unwrap();
         assert_eq!(raw.len(), 64);
         let sig = Signature::from_slice(&raw).unwrap();
-        assert!(sig.normalize_s().is_none(), "low-S");
+        assert_eq!(sig.normalize_s(), sig, "low-S");
         verifying.verify(signing_input.as_bytes(), &sig).unwrap();
         // A different message must not verify.
         assert!(verifying.verify(b"other", &sig).is_err());
@@ -370,12 +370,11 @@ mod tests {
 
     #[test]
     fn der_converts_to_raw_r_then_s() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let sig: Signature = key.sign(b"hello");
         let der = sig.to_der();
         let raw = der_to_raw(der.as_bytes()).unwrap();
-        let sig = sig.normalize_s().unwrap_or(sig);
-        assert_eq!(&raw[..], &sig.to_bytes()[..]);
+        assert_eq!(&raw[..], &sig.normalize_s().to_bytes()[..]);
         key.verifying_key()
             .verify(b"hello", &Signature::from_slice(&raw).unwrap())
             .unwrap();
@@ -383,13 +382,13 @@ mod tests {
 
     #[test]
     fn a_high_s_signature_is_made_low() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::generate();
         let sig: Signature = key.sign(b"hello");
-        let low = sig.normalize_s().unwrap_or(sig);
+        let low = sig.normalize_s();
         // Flip to the high-S twin: (r, n - s) is equally valid.
         let (r, s) = low.split_scalars();
         let high = Signature::from_scalars(r, -*s).unwrap();
-        assert!(high.normalize_s().is_some());
+        assert_ne!(high.normalize_s(), high);
         let raw = der_to_raw(high.to_der().as_bytes()).unwrap();
         assert_eq!(&raw[..], &low.to_bytes()[..]);
     }
