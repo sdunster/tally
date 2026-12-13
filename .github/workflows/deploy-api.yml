@@ -38,7 +38,7 @@ jobs:
     if: github.ref_name == 'prod' || github.ref_name == 'preprod'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-rust
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
@@ -49,7 +49,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-rust
 
       - name: Install cargo-lambda
@@ -59,7 +59,7 @@ jobs:
         run: cargo lambda build --release --locked --bin lambda --bin media-lambda --bin push-lambda
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
