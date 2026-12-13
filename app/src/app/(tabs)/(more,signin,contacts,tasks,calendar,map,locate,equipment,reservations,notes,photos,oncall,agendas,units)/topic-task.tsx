@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useAgendas } from '@/agendas/AgendasContext';
-import { MAX_LINKS } from '@/agendas/links';
+import { MeetingSession } from '@/agendas/doc/session';
+import { MAX_LINKS, taskRow } from '@/agendas/links';
 import { itemTitle } from '@/agendas/logic';
-import type { AgendaItem } from '@/agendas/types';
 import { useTasksApi } from '@/agendas/useTasksApi';
 import { useAuth } from '@/auth/AuthContext';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
@@ -32,16 +32,24 @@ function Section({ title, children, c }: { title?: string; children: React.React
   );
 }
 
-// A task made from a topic of a running meeting (`?itemId=`): created at the meeting's unit,
-// whichever unit Tasks is showing, then linked to the topic. Titled after the topic to start.
+// What the task goes on: an agenda item, or (null) a new one it will be.
+type Target = { locationId: string; item: { id: string; title: string; full: boolean } | null };
+
+// A task made from a meeting: created at the meeting's unit, whichever unit Tasks is showing,
+// then put on an agenda item (`?itemId=`), whose title it starts with, or on a new one
+// (`?meetingId=`, after the item `after`, or last).
 export default function TopicTask() {
   const c = usePalette();
-  const { itemId } = useLocalSearchParams<{ itemId: string }>();
+  const { itemId, meetingId, after } = useLocalSearchParams<{
+    itemId?: string;
+    meetingId?: string;
+    after?: string;
+  }>();
   const { api, changed } = useAgendas();
   const tasks = useTasksApi();
   const { changed: tasksChanged } = useTasksContext();
   const { user } = useAuth();
-  const [item, setItem] = useState<AgendaItem | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -51,30 +59,39 @@ export default function TopicTask() {
   const [dueDate, setDueDate] = useState(addDays(todaySydney(), 7));
 
   useEffect(() => {
-    api
-      .getItem(itemId)
-      .then((found) => {
-        if (!found) throw new Error('This topic has been deleted.');
-        setItem(found);
-        setTitle(itemTitle(found, found.position));
-      })
-      .catch((e) => {
-        showError('Couldn’t open the topic', e);
-        router.back();
-      });
-  }, [api, itemId]);
+    const find = async () => {
+      if (itemId) {
+        const item = await api.getItem(itemId);
+        if (!item) throw new Error('This item has been deleted.');
+        const name = itemTitle(item, item.position);
+        setTarget({
+          locationId: item.locationId,
+          item: { id: item.id, title: name, full: item.taskIds.length >= MAX_LINKS },
+        });
+        setTitle(name);
+        return;
+      }
+      const meeting = meetingId ? await api.get(meetingId) : null;
+      if (!meeting) throw new Error('This meeting has been deleted.');
+      setTarget({ locationId: meeting.locationId, item: null });
+    };
+    find().catch((e) => {
+      showError('Couldn’t start the task', e);
+      router.back();
+    });
+  }, [api, itemId, meetingId]);
 
   const me = user?.id ? memberParty(user.id, user.name) : null;
   const addAssignee = (p: Party) => setAssignees((prev) => addParty(prev, p));
-  const full = !!item && item.taskIds.length >= MAX_LINKS;
-  const canSave = !!item && title.trim().length > 0 && !saving && !full;
+  const full = !!target?.item?.full;
+  const canSave = !!target && title.trim().length > 0 && !saving && !full;
 
   const save = async () => {
-    if (!item || !canSave) return;
+    if (!target || !canSave) return;
     setSaving(true);
     let task;
     try {
-      task = await tasks.createTask(item.locationId, {
+      task = await tasks.createTask(target.locationId, {
         title: title.trim(),
         description: description.trim() || null,
         listId: null,
@@ -89,14 +106,17 @@ export default function TopicTask() {
     }
     tasksChanged();
     try {
-      // The topic may have changed while the form was open: link against what it is now.
-      const latest = await api.getItem(item.id);
-      if (!latest) throw new Error('The topic has been deleted.');
-      await api.patchItem(latest.id, latest.version, { taskIds: [...latest.taskIds, task.id] });
+      // The agenda may have changed while the form was open: it goes on what is there now.
+      const item = target.item ? await api.getItem(target.item.id) : null;
+      if (target.item && !item) throw new Error('The item has been deleted.');
+      const session = new MeetingSession(api, item?.meetingId ?? meetingId!, () => {});
+      await session.load();
+      if (item) await session.attach(item.id, [taskRow(task)]);
+      else await session.add({ text: '', owner: null, rows: [taskRow(task)] }, after ?? null);
     } catch (e) {
       showError(
-        'The task was created, but not linked',
-        new Error(`${e instanceof Error ? e.message : 'Something went wrong.'} Link it from the topic’s Link… button.`),
+        'The task was created, but isn’t on the agenda',
+        new Error(`${e instanceof Error ? e.message : 'Something went wrong.'} Attach it from the meeting.`),
       );
     }
     changed();
@@ -125,7 +145,7 @@ export default function TopicTask() {
     />
   );
 
-  if (!item) {
+  if (!target) {
     return (
       <View style={[styles.center, { backgroundColor: c.background }]}>
         {screen}
@@ -160,8 +180,8 @@ export default function TopicTask() {
       </Section>
       <Text style={[styles.hint, { color: c.textMuted }]}>
         {full
-          ? `This topic already links ${MAX_LINKS} tasks, the most it can.`
-          : `The task is added to the unit’s tasks and linked to “${itemTitle(item, item.position)}”.`}
+          ? `This item already has ${MAX_LINKS} tasks, the most it can.`
+          : `The task is added to the unit’s tasks and to ${target.item ? `“${target.item.title}”` : 'the agenda'}.`}
       </Text>
 
       <Section title="ASSIGNED TO" c={c}>
@@ -195,7 +215,7 @@ export default function TopicTask() {
       <PartyPicker
         visible={picking}
         title="Assign to"
-        locationId={item?.locationId ?? null}
+        locationId={target.locationId}
         exclude={assignees}
         onPick={addAssignee}
         onClose={() => setPicking(false)}

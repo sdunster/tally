@@ -4,14 +4,17 @@ import type {
   AgendaItemInput,
   AgendaItemPatch,
   AgendaItemSummary,
+  LinkedEvent,
   LinkIds,
   Meeting,
+  MeetingDetail,
   MeetingInput,
   MeetingsApi,
 } from '@/agendas/types';
-import { MAX_LINKS } from '@/agendas/links';
+import { eventWhen, MAX_LINKS, reservationRow } from '@/agendas/links';
 import type { OnCallPerson } from '@/oncall/types';
 
+import { mockCalendarApi } from './calendar';
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { mockCheckParties, mockMember, mockResolve } from './parties';
 import { mockEquipmentApi, mockEquipmentIdByName } from './equipment';
@@ -19,6 +22,7 @@ import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
 import { mockNoteIdByTitle } from './notes';
 import { mockOnCallApi, mockRoleIdByName } from './oncall';
+import { mockReservationsApi } from './reservations';
 import { mockTaskIdByTitle, mockTasksApi } from './tasks';
 import { mockUnits } from './units';
 
@@ -37,7 +41,10 @@ const newId = () => `mock-meeting-${nextId++}`;
 type Row = Omit<Meeting, 'items'>;
 const rows: Row[] = [];
 // A topic as stored: its linked items are looked up when it is read.
-type ItemRow = Omit<AgendaItem, 'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes' | 'documents'>;
+type ItemRow = Omit<
+  AgendaItem,
+  'tasks' | 'equipment' | 'onCallRoles' | 'photos' | 'notes' | 'documents' | 'calendarEvents' | 'reservations'
+>;
 const itemRows: ItemRow[] = [];
 const delay = () => new Promise((r) => setTimeout(r, 150));
 const now = () => Math.floor(Date.now() / 1000);
@@ -122,6 +129,19 @@ function seed() {
   topic('Storeroom clean-up', 'm2', 'm1', { photoAssetIds: ['mock-asset-seed-mock-photo-3'] });
 }
 
+// Puts a calendar item and a reservation on the last of those topics, once: their IDs come
+// from APIs that answer later.
+let linked: Promise<void> | null = null;
+async function linkComingUp() {
+  const item = itemRows[2];
+  const [events, reservations] = await Promise.all([
+    mockCalendarApi.occurrences('kiama', now(), now() + 60 * 86400),
+    mockReservationsApi.list('kiama', now()),
+  ]);
+  item.calendarEventIds = events.slice(0, 1).map((o) => o.event.id);
+  item.reservationIds = reservations.slice(0, 1).map((r) => r.id);
+}
+
 function live(id: string): Row {
   seed();
   const row = rows.find((m) => m.id === id);
@@ -160,6 +180,8 @@ const NO_LINKS: LinkIds = {
   photoAssetIds: [],
   noteIds: [],
   documentIds: [],
+  calendarEventIds: [],
+  reservationIds: [],
 };
 
 const summary = (i: ItemRow): AgendaItemSummary => ({
@@ -179,6 +201,8 @@ const summary = (i: ItemRow): AgendaItemSummary => ({
   photoAssetIds: i.photoAssetIds,
   noteIds: i.noteIds,
   documentIds: i.documentIds,
+  calendarEventIds: i.calendarEventIds,
+  reservationIds: i.reservationIds,
 });
 
 // The meeting's live topics, in order.
@@ -190,9 +214,13 @@ function view(row: Row): Meeting {
   return { ...row, items: itemsOf(row.id).map(summary) };
 }
 
-function change(row: Row, fields: Partial<Row>): Meeting {
+// With every topic whole, as the meeting's own screen reads it.
+async function detail(row: Row): Promise<MeetingDetail> {
+  return { ...row, items: await Promise.all(itemsOf(row.id).map(present)) };
+}
+
+function change(row: Row, fields: Partial<Row>) {
   Object.assign(row, fields, { version: row.version + 1, updatedBy: ME });
-  return view(row);
 }
 
 function liveItem(id: string): ItemRow {
@@ -213,13 +241,27 @@ function checkItem(input: AgendaItemInput, links: LinkIds) {
   return { text, presenter };
 }
 
+// An event as a topic lists it: the first time it's on that ends after the meeting starts.
+async function eventFor(id: string, locationId: string, meetingId: string): Promise<LinkedEvent | null> {
+  const from = rows.find((m) => m.id === meetingId)?.startsAt ?? now();
+  const event = await mockCalendarApi.get(id);
+  if (!event) return null;
+  const [next] = (await mockCalendarApi.occurrences(locationId, from, from + 60 * 86400)).filter(
+    (o) => o.event.id === id,
+  );
+  const { startTime, endTime, startDate, endDate } = next ?? event;
+  return { startTime, endTime, startDate, endDate, event: { id, title: event.title } };
+}
+
 // A topic with its linked items looked up from the other mock apps, the way the API lists
 // them: in the stored order, those deleted since left out.
 async function present(row: ItemRow): Promise<AgendaItem> {
-  const [tasks, equipment, roles] = await Promise.all([
+  const [tasks, equipment, roles, events, reservations] = await Promise.all([
     Promise.all(row.taskIds.map((id) => mockTasksApi.task(id))),
     Promise.all(row.equipmentIds.map((id) => mockEquipmentApi.get(id))),
     Promise.all(row.onCallRoleIds.map((id) => mockOnCallApi.role(id))),
+    Promise.all(row.calendarEventIds.map((id) => eventFor(id, row.locationId, row.meetingId))),
+    Promise.all(row.reservationIds.map((id) => mockReservationsApi.get(id))),
   ]);
   return {
     ...row,
@@ -231,6 +273,20 @@ async function present(row: ItemRow): Promise<AgendaItem> {
     photos: mockAttachedPhotos(row.photoAssetIds),
     notes: mockLinkedNotes(row.noteIds),
     documents: mockLinkedDocuments(row.documentIds),
+    calendarEvents: events.flatMap((e) => (e ? [e] : [])),
+    reservations: reservations.flatMap((r) =>
+      r
+        ? [
+            {
+              id: r.id,
+              startTime: r.startTime,
+              endTime: r.endTime,
+              reservedFor: r.reservedFor,
+              equipment: r.equipment.map(({ name }) => ({ name })),
+            },
+          ]
+        : [],
+    ),
   };
 }
 
@@ -277,6 +333,14 @@ async function checkLinks(input: Partial<LinkIds>, current: LinkIds, locationId:
     documentIds:
       checkDocumentIds(input.documentIds, current.documentIds, locationId, (input.noteIds ?? current.noteIds).length) ??
       current.documentIds,
+    calendarEventIds: await live(input.calendarEventIds, current.calendarEventIds, 'calendar events', async (id) => {
+      const e = await mockCalendarApi.get(id);
+      return !!e && e.locationId === locationId;
+    }),
+    reservationIds: await live(input.reservationIds, current.reservationIds, 'reservations', async (id) => {
+      const r = await mockReservationsApi.get(id);
+      return !!r && r.locationId === locationId;
+    }),
   };
 }
 
@@ -322,6 +386,11 @@ async function minutesOf(row: Row): Promise<string> {
     }),
     ...t.equipment.map((k) => `- Equipment: ${k.name} — ${k.status}`),
     ...t.onCallRoles.map((k) => `- On call: ${k.name}${k.primary ? ` — ${personName(k.primary)}` : ''}`),
+    ...t.calendarEvents.map((k) => `- Event: ${k.event.title} — ${eventWhen(k)}`),
+    ...t.reservations.map((k) => {
+      const row = reservationRow(k);
+      return `- Reservation: ${row.title} — ${row.detail}`;
+    }),
     ...t.notes.map((k) => `- Note: ${k.title}`),
     ...t.documents.map((k) => `- Document: ${k.title}`),
     ...(t.photos.length ? [`- Photos: ${t.photos.length} attached`] : []),
@@ -354,8 +423,9 @@ export const mockMeetingsApi: MeetingsApi = {
   async get(id) {
     await delay();
     seed();
+    await (linked ??= linkComingUp());
     const row = rows.find((m) => m.id === id);
-    return row ? view(row) : null;
+    return row ? detail(row) : null;
   },
 
   async minutes(id) {
@@ -387,7 +457,9 @@ export const mockMeetingsApi: MeetingsApi = {
 
   async update(id, expectedVersion, input) {
     await delay();
-    return change(current(id, expectedVersion), check(input));
+    const row = current(id, expectedVersion);
+    change(row, check(input));
+    return view(row);
   },
 
   async remove(id) {
@@ -402,14 +474,16 @@ export const mockMeetingsApi: MeetingsApi = {
     await delay();
     const row = current(id, expectedVersion);
     if (row.status === 'IN_PROGRESS') throw new GraphQLRequestError('The meeting is already under way', 'BAD_REQUEST');
-    return change(row, { startedAt: row.startedAt ?? now(), finishedAt: null, status: 'IN_PROGRESS' });
+    change(row, { startedAt: row.startedAt ?? now(), finishedAt: null, status: 'IN_PROGRESS' });
+    return detail(row);
   },
 
   async finish(id, expectedVersion) {
     await delay();
     const row = current(id, expectedVersion);
     if (row.status !== 'IN_PROGRESS') throw new GraphQLRequestError('The meeting isn’t under way', 'BAD_REQUEST');
-    return change(row, { finishedAt: now(), status: 'FINISHED' });
+    change(row, { finishedAt: now(), status: 'FINISHED' });
+    return detail(row);
   },
 
   async getItem(id) {

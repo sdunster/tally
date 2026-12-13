@@ -1,11 +1,7 @@
 import { mockMeetingsApi } from '@/mocks/agendas';
 import { mockTasksApi } from '@/mocks/tasks';
 
-import { topicForRows } from '../addItems';
-import type { LinkKind } from '../links';
-
-const oneItem = (kind: LinkKind, id: string, title: string) =>
-  topicForRows([{ kind, id, title, detail: null, asset: null }]);
+const withTask = (id: string, title: string) => ({ text: title, presenter: null, taskIds: [id] });
 
 // The in-memory Agendas API follows the API's link rules, so the screens can be tried (and
 // these tests can pin what the app relies on) without a server.
@@ -36,10 +32,10 @@ describe('mock agenda item links', () => {
     expect(item.photos).toHaveLength(2);
   });
 
-  it('makes a topic from one item, as Add items does for one item', async () => {
+  it('makes a topic from one item, as attaching it to a blank one does', async () => {
     const meeting = await firstMeeting();
     const task = await aTask('Test generator');
-    const item = await mockMeetingsApi.createItem(meeting.id, oneItem('task', task.id, task.title));
+    const item = await mockMeetingsApi.createItem(meeting.id, withTask(task.id, task.title));
     expect(item.text).toBe('Test generator');
     expect(item.presenterId).toBe('mock-me');
     expect(item.taskIds).toEqual([task.id]);
@@ -50,7 +46,7 @@ describe('mock agenda item links', () => {
   it('keeps links an update leaves out, and replaces or clears the ones it sends', async () => {
     const meeting = await firstMeeting();
     const task = await aTask('Test generator');
-    const made = await mockMeetingsApi.createItem(meeting.id, oneItem('task', task.id, 'x'));
+    const made = await mockMeetingsApi.createItem(meeting.id, withTask(task.id, 'x'));
     const same = await mockMeetingsApi.updateItem(made.id, made.version, {
       text: 'Renamed',
       presenter: null,
@@ -100,7 +96,7 @@ describe('mock agenda item links', () => {
       dueDate: null,
       recurrence: null,
     });
-    const item = await mockMeetingsApi.createItem(meeting.id, oneItem('task', made.id, made.title));
+    const item = await mockMeetingsApi.createItem(meeting.id, withTask(made.id, made.title));
     await mockTasksApi.deleteTask(made.id);
     const read = (await mockMeetingsApi.getItem(item.id))!;
     expect(read.tasks).toEqual([]);
@@ -154,7 +150,7 @@ describe('mock meeting running', () => {
   it('links a created task to the topic with a patch that keeps the existing ones', async () => {
     const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
     const existing = await aTask('Test generator');
-    const topic = await mockMeetingsApi.createItem(meeting.id, { ...oneItem('task', existing.id, 'x') });
+    const topic = await mockMeetingsApi.createItem(meeting.id, { ...withTask(existing.id, 'x') });
     const created = await mockTasksApi.createTask('kiama', {
       title: 'Follow up',
       description: null,

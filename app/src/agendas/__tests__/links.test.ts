@@ -5,7 +5,11 @@ import {
   emptyLinkIds,
   linkCount,
   linkState,
-  linkSummary,
+  nameFor,
+  textForRows,
+  eventRow,
+  reservationRow,
+  shortName,
   MAX_LINKS,
   photoRow,
   remainingFor,
@@ -28,6 +32,8 @@ const base = {
   photos: [],
   notes: [],
   documents: [],
+  calendarEvents: [],
+  reservations: [],
 };
 
 describe('titleFromItem', () => {
@@ -78,7 +84,7 @@ describe('link edits', () => {
 
   it('shows what still exists, grouped by kind, and keeps IDs of what was deleted', () => {
     const state = linkState(item);
-    expect(shownRows(state).map((r) => `${r.kind}:${r.id}`)).toEqual(['task:t1', 'photo:a1', 'note:n1']);
+    expect(shownRows(state).map((r) => `${r.kind}:${r.id}`)).toEqual(['task:t1', 'note:n1', 'photo:a1']);
     expect(state.ids.taskIds).toEqual(['t1', 'gone']);
   });
 
@@ -121,15 +127,76 @@ describe('link edits', () => {
   });
 });
 
-describe('linkSummary', () => {
-  it('lists what a topic links, or nothing', () => {
-    expect(linkSummary(emptyLinkIds())).toBeNull();
+describe('linkCount', () => {
+  it('counts everything on an item', () => {
     expect(linkCount(emptyLinkIds())).toBe(0);
-    const links = { ...emptyLinkIds(), taskIds: ['t'], photoAssetIds: ['a', 'b'], equipmentIds: ['e'] };
-    expect(linkSummary(links)).toBe('1 task · 1 equipment · 2 photos');
-    expect(linkCount(links)).toBe(4);
-    expect(linkSummary({ ...emptyLinkIds(), onCallRoleIds: ['r', 's'], noteIds: ['n'] })).toBe(
-      '2 on-call roles · 1 note',
-    );
+    expect(linkCount({ ...emptyLinkIds(), taskIds: ['t'], photoAssetIds: ['a', 'b'], reservationIds: ['r'] })).toBe(4);
+  });
+});
+
+describe('events and reservations', () => {
+  const at = (day: number, hour: number) => Math.floor(new Date(2026, 11, day, hour).getTime() / 1000);
+  const now = new Date(2026, 11, 14, 9);
+  const event = (id: string, day: number) => ({
+    startTime: at(day, 19),
+    endTime: at(day, 21),
+    startDate: null,
+    endDate: null,
+    event: { id, title: `Training ${id}` },
+  });
+  const reservation = {
+    id: 'r',
+    startTime: at(15, 8),
+    endTime: at(15, 12),
+    reservedFor: 'Bob Brown',
+    equipment: [{ name: 'KMA45' }, { name: 'Trailer' }],
+  };
+
+  it('come first, soonest first', () => {
+    const state = linkState({
+      ...base,
+      calendarEventIds: ['late', 'soon'],
+      calendarEvents: [event('late', 20), event('soon', 14)],
+      reservationIds: ['r'],
+      reservations: [reservation],
+      taskIds: ['t'],
+      tasks: [{ id: 't', title: 'Roster', open: true, dueDate: null, assignees: [] }],
+    });
+    expect(shownRows(state).map((r) => r.id)).toEqual(['soon', 'r', 'late', 't']);
+  });
+
+  it('say when they are', () => {
+    expect(eventRow(event('a', 14), now).short).toMatch(/^Today 7/);
+    const allDay = {
+      ...event('b', 14),
+      startTime: null,
+      endTime: null,
+      startDate: '2026-12-19',
+      endDate: '2026-12-20',
+    };
+    expect(eventRow(allDay, now).detail).toMatch(/19 Dec – .*20 Dec/);
+    expect(reservationRow(reservation, now)).toMatchObject({ title: 'KMA45, Trailer' });
+    expect(reservationRow(reservation, now).detail).toMatch(/for Bob Brown$/);
+  });
+});
+
+describe('names', () => {
+  it('names an item after the one thing on it, or the kinds of thing', () => {
+    expect(nameFor([noteRow({ id: 'n', title: 'SOP' })])).toBe('SOP');
+    expect(nameFor([photoRow(asset('a')), photoRow(asset('b'))])).toBe('Photos');
+    expect(nameFor([photoRow(asset('a')), noteRow({ id: 'n', title: 'SOP' })])).toBe('Notes and photos');
+  });
+
+  it('keeps what looks like Markdown in a name as it is', () => {
+    const named = (title: string) => textForRows([noteRow({ id: 'n', title })]);
+    expect(named('Radio channels')).toBe('Radio channels');
+    expect(named('*Draft* roster')).toBe('\\*Draft\\* roster');
+    expect(named('# 4 pump')).toBe('\\# 4 pump');
+  });
+
+  it('shortens members’ names, and leaves free text', () => {
+    expect(shortName({ kind: 'MEMBER', name: 'Bob van Brown' })).toBe('Bob B.');
+    expect(shortName({ kind: 'MEMBER', name: 'Bob' })).toBe('Bob');
+    expect(shortName({ kind: 'TEXT', name: 'Council engineer' })).toBe('Council engineer');
   });
 });

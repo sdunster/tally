@@ -46,7 +46,8 @@ export type NotificationRoute =
   | { pathname: '/(tabs)/(more)/oncall-item'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/reservation'; params: { id: string } }
   | { pathname: '/(tabs)/(more)/task'; params: { id: string } }
-  | { pathname: '/(tabs)/(more)/topic'; params: { id: string } }
+  // The meeting, shown at that item.
+  | { pathname: '/(tabs)/(more)/meeting'; params: { itemId: string } }
   | { pathname: '/profile/members'; params: { locationId: string } }
   | { pathname: '/profile/unit-sop'; params: { locationId: string } };
 
@@ -65,7 +66,7 @@ export function notificationRoute(n: Pick<AppNotification, 'targetType' | 'targe
     case 'task':
       return { pathname: '/(tabs)/(more)/task', params: { id: n.targetId } };
     case 'agenda_item':
-      return { pathname: '/(tabs)/(more)/topic', params: { id: n.targetId } };
+      return { pathname: '/(tabs)/(more)/meeting', params: { itemId: n.targetId } };
     // Someone asked to join a unit this admin runs: its Members screen.
     case 'location_members':
       return { pathname: '/profile/members', params: { locationId: n.targetId } };

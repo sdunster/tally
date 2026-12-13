@@ -123,6 +123,14 @@ export function useOnCall() {
   return ctx;
 }
 
+// The on-call API, for changing a role from elsewhere: unlike useOnCall, it doesn't start
+// loading the roles.
+export function useOnCallApi() {
+  const ctx = use(OnCallContext);
+  if (!ctx) throw new Error('useOnCallApi must be used inside OnCallProvider');
+  return { api: ctx.api, changed: ctx.changed };
+}
+
 // The unit On Call shows, for use outside its screens: unlike useOnCall, it doesn't start
 // loading the roles.
 export function useOnCallLocation() {

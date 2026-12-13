@@ -11,7 +11,7 @@ export type AgendasLocation = { id: string; name: string };
 export type MeetingStatus = 'PLANNED' | 'IN_PROGRESS' | 'FINISHED';
 
 // What a topic links to, by ID, in the order shown: tasks, equipment, on-call roles, photos
-// (asset IDs), notes and documents of the meeting's unit, at most 10 of each (notes and
+// (asset IDs), notes, documents, calendar events and reservations of the meeting's unit, at most 10 of each (notes and
 // documents together). The API lets an ID stay
 // after what it names is deleted, so these can name more than the topic's objects list.
 export type LinkIds = {
@@ -21,10 +21,12 @@ export type LinkIds = {
   photoAssetIds: string[];
   noteIds: string[];
   documentIds: string[];
+  calendarEventIds: string[];
+  reservationIds: string[];
 };
 
-// A topic on a meeting's agenda, as the meeting lists it (with its whole text, so a row can
-// expand in place). The topic's own screen loads the whole `AgendaItem`.
+// A topic on a meeting's agenda, as the list of meetings has it. The meeting's own screen
+// loads the whole `AgendaItem`.
 export type AgendaItemSummary = LinkIds & {
   id: string;
   meetingId: string;
@@ -57,6 +59,23 @@ export type LinkedTask = {
 };
 export type LinkedEquipment = { id: string; name: string; status: EquipmentStatus };
 export type LinkedRole = { id: string; name: string; primary: OnCallPerson | null };
+// The occurrence that matters to the meeting: for an event that repeats, the first to end
+// after the meeting starts. Timed, or (the dates) all day.
+export type LinkedEvent = {
+  startTime: number | null;
+  endTime: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  event: { id: string; title: string };
+};
+export type LinkedReservation = {
+  id: string;
+  startTime: number;
+  endTime: number;
+  // Everyone it's for, comma-separated.
+  reservedFor: string;
+  equipment: { name: string }[];
+};
 
 export type AgendaItem = AgendaItemSummary & {
   locationId: string;
@@ -68,6 +87,8 @@ export type AgendaItem = AgendaItemSummary & {
   photos: Asset[];
   notes: LinkedNote[];
   documents: LinkedDocument[];
+  calendarEvents: LinkedEvent[];
+  reservations: LinkedReservation[];
 };
 
 // The editable fields of a topic.
@@ -77,8 +98,8 @@ export type AgendaItemInput = Partial<LinkIds> & {
   presenter: OnCallPerson | null;
 };
 
-// Some fields of a topic to change, the rest left as they are: what writing in the running
-// meeting and linking from it send.
+// Some fields of a topic to change, the rest left as they are: what the
+// meeting's screen sends.
 export type AgendaItemPatch = Partial<AgendaItemInput>;
 
 export type Meeting = {
@@ -99,6 +120,9 @@ export type Meeting = {
   createdBy: string | null;
   updatedBy: string | null;
 };
+
+// A meeting as its own screen reads it: every topic whole, with what it links.
+export type MeetingDetail = Omit<Meeting, 'items'> & { items: AgendaItem[] };
 
 // A meeting with its minutes (Markdown), as the minutes screen reads it. `locationId` and `startsAt` are for saving
 // the minutes as a note at the meeting's unit, titled by its date.
@@ -124,7 +148,7 @@ export type MeetingsApi = {
     locationId: string,
     options: { startsAfter?: number; startsBefore?: number; newestFirst?: boolean; limit?: number },
   ): Promise<Meeting[]>;
-  get(id: string): Promise<Meeting | null>;
+  get(id: string): Promise<MeetingDetail | null>;
   // The meeting's minutes as Markdown, or null if it's gone. Fetched only for the minutes screen: the API
   // resolves every link to write them.
   minutes(id: string): Promise<MeetingMinutes | null>;
@@ -132,8 +156,8 @@ export type MeetingsApi = {
   update(id: string, expectedVersion: number, input: MeetingInput): Promise<Meeting>;
   remove(id: string): Promise<void>;
   // Start (or reopen a finished meeting) and finish it.
-  start(id: string, expectedVersion: number): Promise<Meeting>;
-  finish(id: string, expectedVersion: number): Promise<Meeting>;
+  start(id: string, expectedVersion: number): Promise<MeetingDetail>;
+  finish(id: string, expectedVersion: number): Promise<MeetingDetail>;
   getItem(id: string): Promise<AgendaItem | null>;
   // A new topic goes last on the agenda.
   // Link lists left out mean none; on a change they mean unchanged, and a list replaces.

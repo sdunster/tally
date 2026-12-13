@@ -1,24 +1,16 @@
 import type { Photo } from '@/photos/types';
 
-import {
-  emptyLinkIds,
-  linkField,
-  LINK_KINDS,
-  MAX_LINKS,
-  rowKey,
-  titleFromItem,
-  type LinkKind,
-  type LinkRow,
-} from './links';
-import { MAX_TITLE } from './logic';
+import { limitNoun, LINK_KINDS, MAX_LINKS, rowKey, type LinkKind, type LinkRow } from './links';
 import { matchingOptions, type PickOption } from './pickers';
-import type { AgendaItemInput, LinkIds } from './types';
+import type { LinkIds } from './types';
 
-// The "Add items" sheet: every kind of item a topic can link, in one list.
+// The "Attach" sheet: every kind of item a topic can link, in one list.
 
 // The sections of the sheet, in order.
 export const SHEET_KINDS: { kind: LinkKind; title: string; noun: string }[] = [
   { kind: 'task', title: 'Tasks', noun: 'tasks' },
+  { kind: 'event', title: 'Calendar', noun: 'calendar items coming up' },
+  { kind: 'reservation', title: 'Reservations', noun: 'reservations coming up' },
   { kind: 'equipment', title: 'Equipment', noun: 'equipment' },
   { kind: 'role', title: 'On-call roles', noun: 'on-call roles' },
   { kind: 'photo', title: 'Photos', noun: 'photos' },
@@ -60,40 +52,10 @@ export const kindIsFull = (selected: LinkRow[], kind: LinkKind, remaining: (kind
 // The line under a section's title once a limit matters: that no more can be chosen, or how
 // many are. Null while nothing is chosen and room remains.
 export function sectionHint(kind: LinkKind, chosen: number, remaining: number): string | null {
-  const noun = kind === 'note' || kind === 'document' ? 'notes and documents' : kindTitle(kind).toLowerCase();
-  if (remaining <= 0) return `A topic can link at most ${MAX_LINKS} ${noun}.`;
-  if (chosen >= remaining) return `${chosen} chosen. A topic can link at most ${MAX_LINKS} ${noun}.`;
+  const noun = limitNoun(kind);
+  if (remaining <= 0) return `An item can hold at most ${MAX_LINKS} ${noun}.`;
+  if (chosen >= remaining) return `${chosen} chosen. An item can hold at most ${MAX_LINKS} ${noun}.`;
   return chosen > 0 ? `${chosen} chosen` : null;
-}
-
-// The text of the topic made from a selection: the item's name for one; for several the first
-// item's name and how many more ("Generator service + 3 more"), or "3 photos" for photos alone.
-// Never longer than a title may be.
-export function textFromSelection(rows: LinkRow[]): string {
-  if (rows.length === 0) return '';
-  if (rows.length === 1) return titleFromItem(rows[0].kind, rows[0].title);
-  const lead = rows.find((r) => r.kind !== 'photo');
-  if (!lead) return `${rows.length} photos`;
-  const suffix = ` + ${rows.length - 1} more`;
-  const name = titleFromItem(lead.kind, lead.title);
-  if (name.length + suffix.length <= MAX_TITLE) return `${name}${suffix}`;
-  return `${name.slice(0, MAX_TITLE - suffix.length - 1).trim()}…${suffix}`;
-}
-
-// The ID lists of a selection, in the order chosen.
-export function linkIdsOfRows(rows: LinkRow[]): LinkIds {
-  const ids = emptyLinkIds();
-  for (const row of rows) {
-    const field = linkField(row.kind);
-    if (!ids[field].includes(row.id)) ids[field].push(row.id);
-  }
-  return ids;
-}
-
-// The one topic "Add" creates from a selection: its text naming the selection, the member as
-// presenter (left out), and every selected link.
-export function topicForRows(rows: LinkRow[]): AgendaItemInput {
-  return { text: textFromSelection(rows), presenter: null, ...linkIdsOfRows(rows) };
 }
 
 // One kind's part of the sheet as it loads.
@@ -122,7 +84,7 @@ const status = (section: SheetSection, text: string, error = false, loading = fa
   error,
 });
 
-// The sheet's list from its sections. A search narrows tasks, equipment, roles and notes by
+// The sheet's list from its sections. A search narrows every section by
 // title or detail, leaves out a section with no match, and hides Photos (they have no text).
 export function buildRows(sections: SheetSection[], query: string, columns: number): SheetRow[] {
   const searching = query.trim() !== '';

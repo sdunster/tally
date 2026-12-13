@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useCalendarContext } from '@/calendar/CalendarContext';
 import { useEquipmentContext } from '@/equipment/EquipmentContext';
 import { StatusBadge } from '@/equipment/StatusBadge';
 import { useDocumentsContext } from '@/documents/DocumentsContext';
@@ -23,6 +24,7 @@ import { assetThumbSource } from '@/photos/images';
 import { cellSize, columnsFor, GRID_GAP } from '@/photos/layout';
 import { usePhotosContext } from '@/photos/PhotosContext';
 import type { Photo } from '@/photos/types';
+import { useReservationsContext } from '@/reservations/ReservationsContext';
 import { useTasksContext } from '@/tasks/TasksContext';
 import type { Palette } from '@/theme/colors';
 
@@ -32,53 +34,59 @@ import {
   kindIsFull,
   sectionHint,
   selectedCount,
+  SHEET_KINDS,
   toggleRow,
   type SheetRow,
   type SheetSection,
 } from '../addItems';
 import { photoRow, rowKey, type LinkKind, type LinkRow } from '../links';
-import { documentOptions, equipmentOptions, noteOptions, roleOptions, taskOptions, type PickOption } from '../pickers';
+import {
+  documentOptions,
+  equipmentOptions,
+  eventOptions,
+  noteOptions,
+  reservationOptions,
+  roleOptions,
+  taskOptions,
+  type PickOption,
+} from '../pickers';
 
 const PHOTO_PAGE = 30;
+// How far ahead calendar items are listed: far enough for anything a monthly meeting plans.
+const CALENDAR_DAYS = 90;
 
-const EMPTY: SheetSection[] = [
-  { kind: 'task', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'equipment', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'role', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'photo', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'note', status: 'loading', options: [], photos: [], hasMore: false },
-  { kind: 'document', status: 'loading', options: [], photos: [], hasMore: false },
-];
+const EMPTY: SheetSection[] = SHEET_KINDS.map(({ kind }) => ({
+  kind,
+  status: 'loading',
+  options: [],
+  photos: [],
+  hasMore: false,
+}));
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   // The unit whose items are listed: the meeting's.
   locationId: string;
-  // "add": each press of Add makes a new topic from the selection, and the sheet stays open
-  // with the items just added marked. "link": the selection goes to a topic being edited and
-  // the sheet closes.
-  mode: 'add' | 'link';
-  // How many more of a kind the topic may take (10 less what it has).
+  // How many more of a kind the agenda item may take (10 less what it has).
   remaining: (kind: LinkKind) => number;
-  // IDs of a kind that can't be chosen: already linked to the topic being edited ("link").
-  linked?: (kind: LinkKind) => string[];
-  // `rowKey`s of items already on one of the meeting's topics, marked "On agenda" ("add").
-  onAgenda?: Set<string>;
-  // Gets the chosen items; true if they were used (the selection is then cleared), false to
-  // keep them for another try.
-  onSubmit: (rows: LinkRow[]) => Promise<boolean> | boolean;
+  // IDs of a kind that can't be chosen: on the item already.
+  linked: (kind: LinkKind) => string[];
+  // `rowKey`s of what is on any of the meeting's items, marked "On agenda".
+  onAgenda: Set<string>;
+  // Gets what was chosen, once the sheet is closing.
+  onSubmit: (rows: LinkRow[]) => void;
   c: Palette;
 };
 
-// "Add items" / "Link items": the unit's tasks, equipment, on-call roles, photos and notes in
-// one searchable list with circle ticks, to pick any mix of them for a topic. Mounted only
+// "Attach": the unit's tasks, calendar, reservations, equipment, on-call roles, photos and
+// notes in one searchable list with circle ticks, to put any mix of them on an agenda item. Mounted only
 // while open, so each opening starts afresh and the apps it reads from aren't woken before.
 export function AddItemsSheet(props: Props) {
   return props.visible ? <Sheet {...props} /> : null;
 }
 
-function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmit, c }: Props) {
+function Sheet({ onClose, locationId, remaining, linked, onAgenda, onSubmit, c }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tasks = useTasksContext().api;
@@ -87,13 +95,12 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
   const notes = useNotesContext().api;
   const documents = useDocumentsContext().api;
   const photosApi = usePhotosContext().api;
+  const calendar = useCalendarContext().api;
+  const reservations = useReservationsContext().api;
 
   const [sections, setSections] = useState<SheetSection[]>(EMPTY);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<LinkRow[]>([]);
-  // Items added from this sheet, marked "On agenda" before the meeting reloads.
-  const [added, setAdded] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -118,6 +125,19 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
       'tasks',
       () => Promise.all([tasks.tasks(locationId, 'DUE', null), tasks.tasks(locationId, 'SCHEDULED', null)]),
       ([due, scheduled]) => ({ options: taskOptions([...due, ...scheduled]) }),
+    );
+    const now = Math.floor(Date.now() / 1000);
+    run(
+      'event',
+      'calendar',
+      () => calendar.occurrences(locationId, now, now + CALENDAR_DAYS * 86400),
+      (list) => ({ options: eventOptions(list) }),
+    );
+    run(
+      'reservation',
+      'reservations',
+      () => reservations.list(locationId, now),
+      (list) => ({ options: reservationOptions(list) }),
     );
     run(
       'equipment',
@@ -156,7 +176,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
     return () => {
       cancelled = true;
     };
-  }, [tasks, roles, equipment, notes, documents, photosApi, locationId, patch]);
+  }, [tasks, calendar, reservations, roles, equipment, notes, documents, photosApi, locationId, patch]);
 
   const morePhotos = async () => {
     if (loadingMore) return;
@@ -180,30 +200,16 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
   const size = cellSize(width, columns);
   const rows = useMemo(() => buildRows(sections, query, columns), [sections, query, columns]);
 
-  const isLinked = (kind: LinkKind, id: string) => (linked?.(kind) ?? []).includes(id);
-  const isOnAgenda = (kind: LinkKind, id: string) => !!onAgenda?.has(rowKey(kind, id)) || added.has(rowKey(kind, id));
+  const isLinked = (kind: LinkKind, id: string) => linked(kind).includes(id);
+  const isOnAgenda = (kind: LinkKind, id: string) => onAgenda.has(rowKey(kind, id));
 
   const toggle = (row: LinkRow) => setSelected((prev) => toggleRow(prev, row, remaining));
 
-  const submit = async () => {
-    if (selected.length === 0 || busy) return;
-    setBusy(true);
-    try {
-      const used = await onSubmit(selected);
-      if (!used) return;
-      if (mode === 'link') {
-        onClose();
-        return;
-      }
-      setAdded((prev) => new Set([...prev, ...selected.map((r) => rowKey(r.kind, r.id))]));
-      setSelected([]);
-    } finally {
-      setBusy(false);
-    }
+  const submit = () => {
+    if (selected.length === 0) return;
+    onSubmit(selected);
+    onClose();
   };
-
-  const noun = mode === 'add' ? 'Add' : 'Link';
-  const title = mode === 'add' ? 'Add items' : 'Link items';
 
   const renderRow = ({ item }: { item: SheetRow }) => {
     switch (item.type) {
@@ -284,23 +290,19 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
       <View style={[styles.root, { backgroundColor: c.background }]}>
         <View style={[styles.header, { borderColor: c.border, backgroundColor: c.surface }]}>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8}>
-            <Text style={{ color: c.accent, fontSize: 17 }}>{mode === 'add' ? 'Done' : 'Cancel'}</Text>
+            <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>
           </Pressable>
-          <Text style={[styles.title, { color: c.text }]}>{title}</Text>
+          <Text style={[styles.title, { color: c.text }]}>Attach</Text>
           <Pressable
             onPress={submit}
-            disabled={selected.length === 0 || busy}
+            disabled={selected.length === 0}
             accessibilityRole="button"
             hitSlop={8}
             style={styles.action}
           >
-            {busy ? (
-              <ActivityIndicator color={c.accent} />
-            ) : (
-              <Text style={{ color: selected.length > 0 ? c.accent : c.textMuted, fontSize: 17, fontWeight: '600' }}>
-                {selected.length > 0 ? `${noun} (${selected.length})` : noun}
-              </Text>
-            )}
+            <Text style={{ color: selected.length > 0 ? c.accent : c.textMuted, fontSize: 17, fontWeight: '600' }}>
+              {selected.length > 0 ? `Add (${selected.length})` : 'Add'}
+            </Text>
           </Pressable>
         </View>
         <FlatList
@@ -316,7 +318,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search tasks, equipment, roles, notes and documents"
+                placeholder="Search tasks, calendar, equipment and more"
                 placeholderTextColor={c.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -326,9 +328,7 @@ function Sheet({ onClose, locationId, mode, remaining, linked, onAgenda, onSubmi
                 style={[styles.search, { color: c.text, backgroundColor: c.surfaceAlt }]}
               />
               <Text style={[styles.hint, { color: c.textMuted }]}>
-                {mode === 'add'
-                  ? 'Tick any mix of items and tap Add: they become one topic on the agenda, named after them, with you as presenter. Adding doesn’t change the items.'
-                  : 'Linking doesn’t change the items.'}
+                Tick anything the meeting should see with this item. Attaching doesn’t change it.
               </Text>
             </>
           }
@@ -360,7 +360,7 @@ function OptionRow({
   c: Palette;
 }) {
   const blocked = linked || (full && !picked);
-  const parts = [linked ? 'already linked' : null, onAgenda ? 'on the agenda' : null].filter(Boolean);
+  const parts = [linked ? 'already attached' : null, onAgenda ? 'on the agenda' : null].filter(Boolean);
   return (
     <Pressable
       onPress={onPress}
@@ -385,7 +385,7 @@ function OptionRow({
           </Text>
         ) : null}
       </View>
-      {linked ? <Text style={{ color: c.textMuted, fontSize: 13 }}>Linked</Text> : null}
+      {linked ? <Text style={{ color: c.textMuted, fontSize: 13 }}>Attached</Text> : null}
       {onAgenda && !linked ? (
         <View style={[styles.onAgenda, { backgroundColor: c.orange }]}>
           <Text style={[styles.onAgendaText, { color: c.surface }]}>On agenda</Text>
@@ -421,7 +421,7 @@ function PhotoCell({
 }) {
   const source = assetThumbSource(photo.asset);
   const blocked = linked || (full && !picked);
-  const parts = [linked ? 'already linked' : null, onAgenda ? 'on the agenda' : null].filter(Boolean);
+  const parts = [linked ? 'already attached' : null, onAgenda ? 'on the agenda' : null].filter(Boolean);
   return (
     <Pressable
       onPress={onPress}

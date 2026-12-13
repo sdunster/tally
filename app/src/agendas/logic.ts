@@ -3,7 +3,7 @@ import { dayText, timeText } from '@/calendar/time';
 import { personName } from '@/oncall/types';
 import { preview } from '@/sopnotes/logic';
 
-import type { AgendaItemInput, AgendaItemSummary, Meeting, MeetingInput, MeetingStatus } from './types';
+import type { AgendaItemSummary, Meeting, MeetingInput, MeetingStatus } from './types';
 
 export const MAX_TITLE = 200;
 export const MAX_DESCRIPTION = 5000;
@@ -96,15 +96,6 @@ export function orderItems<T extends Pick<AgendaItemSummary, 'id' | 'position' |
   return [...items].sort((a, b) => a.position - b.position || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 }
 
-// `ids` with the one at `index` moved one place up (-1) or down (1); unchanged at either end.
-export function moveItem(ids: string[], index: number, direction: -1 | 1): string[] {
-  const to = index + direction;
-  if (index < 0 || index >= ids.length || to < 0 || to >= ids.length) return ids;
-  const next = [...ids];
-  [next[index], next[to]] = [next[to], next[index]];
-  return next;
-}
-
 export function sameOrder(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
@@ -125,13 +116,6 @@ export function presenterName(item: Pick<AgendaItemSummary, 'presenter'>): strin
   return item.presenter ? personName(item.presenter) || 'A member' : 'A member';
 }
 
-// "Bob Brown · added by Alice Anderson": the presenter, and who added the topic unless they
-// are the same member.
-export function topicByline(item: AgendaItemSummary): string {
-  const added = item.createdBy && item.createdById !== item.presenterId ? `added by ${item.createdBy}` : null;
-  return [presenterName(item), added].filter(Boolean).join(' · ');
-}
-
 // The name of the first item a topic links, for a topic with no text; only a topic loaded in
 // full has them.
 type NamedLinks = {
@@ -140,6 +124,8 @@ type NamedLinks = {
   onCallRoles?: { name: string }[];
   notes?: { title: string }[];
   documents?: { title: string }[];
+  calendarEvents?: { event: { title: string } }[];
+  reservations?: { equipment: { name: string }[] }[];
 };
 
 // What a topic is called where only a name fits (a label, a confirmation): the first line of
@@ -153,16 +139,10 @@ export function itemTitle(item: Pick<AgendaItemSummary, 'text'> & NamedLinks, nu
       item.equipment?.[0]?.name ??
       item.onCallRoles?.[0]?.name ??
       item.notes?.[0]?.title ??
-      item.documents?.[0]?.title;
+      item.documents?.[0]?.title ??
+      item.calendarEvents?.[0]?.event.title ??
+      item.reservations?.[0]?.equipment[0]?.name;
     return linked?.trim() || `Topic ${number}`;
   }
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line;
-}
-
-// What's wrong with a topic, if anything: the API's rules, checked before saving. It needs
-// some text or at least one link.
-export function itemProblem(input: Pick<AgendaItemInput, 'text'>, linked = false): string | null {
-  if (!input.text.trim() && !linked) return 'Write something about the topic, or link an item.';
-  if (input.text.trim().length > MAX_ITEM_TEXT) return `The topic can be at most ${MAX_ITEM_TEXT} characters.`;
-  return null;
 }

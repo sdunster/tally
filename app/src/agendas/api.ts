@@ -3,18 +3,26 @@ import { partyInput } from '@/parties/logic';
 import { PARTY_FIELDS } from '@/parties/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { AgendaItem, AgendaItemInput, AgendaItemPatch, Meeting, MeetingMinutes, MeetingsApi } from './types';
+import type {
+  AgendaItem,
+  AgendaItemInput,
+  AgendaItemPatch,
+  Meeting,
+  MeetingDetail,
+  MeetingMinutes,
+  MeetingsApi,
+} from './types';
 
 const PARTY = PARTY_FIELDS;
 
-// What the meeting lists of each topic; the rest comes with the topic itself.
+// What the list of meetings has of each topic; the rest comes with the meeting itself.
 const ITEM_SUMMARY = `
   id meetingId text presenter: presenterParty { ${PARTY} } presenterId position
   createdBy createdById createdAt version
-  taskIds equipmentIds onCallRoleIds photoAssetIds noteIds documentIds
+  taskIds equipmentIds onCallRoleIds photoAssetIds noteIds documentIds calendarEventIds reservationIds
 `;
 
-// The linked items, by what the topic's Linked section shows of each.
+// The linked items, by what the meeting's screen shows of each.
 const LINKED = `
   tasks { id title open dueDate assignees: assigneeParties { ${PARTY} } }
   equipment { id name status }
@@ -22,14 +30,16 @@ const LINKED = `
   photos { ${ASSET_FIELDS} }
   notes { id title }
   documents { id title kind }
+  calendarEvents { startTime endTime startDate endDate event { id title } }
+  reservations { id startTime endTime reservedFor equipment { name } }
 `;
 
 const ITEM = `${ITEM_SUMMARY} locationId updatedAt updatedBy ${LINKED}`;
 
 const LINK_ARGS =
-  '$taskIds: [ID!], $equipmentIds: [ID!], $onCallRoleIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]';
+  '$taskIds: [ID!], $equipmentIds: [ID!], $onCallRoleIds: [ID!], $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!], $calendarEventIds: [ID!], $reservationIds: [ID!]';
 const LINK_VALUES =
-  'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds';
+  'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds';
 
 const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterParty: PartyInput, ${LINK_ARGS}) {
   updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {
@@ -37,10 +47,13 @@ const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: 
   }
 }`;
 
-const MEETING = `
+const MEETING_FIELDS = `
   id locationId title description startsAt startedAt finishedAt status version
-  createdBy updatedBy items { ${ITEM_SUMMARY} }
+  createdBy updatedBy
 `;
+const MEETING = `${MEETING_FIELDS} items { ${ITEM_SUMMARY} }`;
+// With what every topic links, which the API looks up: only for the meeting's own screen.
+const MEETING_DETAIL = `${MEETING_FIELDS} items { ${ITEM} }`;
 
 // A topic's fields as the mutations' variables: the presenter as a `PartyInput`, left out
 // when null.
@@ -76,8 +89,8 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async get(id) {
-      const data = await request<{ meeting: Meeting | null }>(
-        `query TallyMeeting($id: ID!) { meeting(id: $id) { ${MEETING} } }`,
+      const data = await request<{ meeting: MeetingDetail | null }>(
+        `query TallyMeeting($id: ID!) { meeting(id: $id) { ${MEETING_DETAIL} } }`,
         { id },
       );
       return data.meeting;
@@ -121,9 +134,9 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async start(id, expectedVersion) {
-      const data = await request<{ startMeeting: Meeting }>(
+      const data = await request<{ startMeeting: MeetingDetail }>(
         `mutation TallyStartMeeting($id: ID!, $expectedVersion: Int!) {
-          startMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING} }
+          startMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING_DETAIL} }
         }`,
         { id, expectedVersion },
       );
@@ -131,9 +144,9 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async finish(id, expectedVersion) {
-      const data = await request<{ finishMeeting: Meeting }>(
+      const data = await request<{ finishMeeting: MeetingDetail }>(
         `mutation TallyFinishMeeting($id: ID!, $expectedVersion: Int!) {
-          finishMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING} }
+          finishMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING_DETAIL} }
         }`,
         { id, expectedVersion },
       );

@@ -74,6 +74,8 @@ export function textReducer(s: TextState, e: TextEvent): TextState {
       // The member is typing, or a save is in flight: leave the text, and let the save find
       // out (it will conflict if the text changed).
       if (isDirty(s) || s.sending !== null) return s;
+      // The same but for spaces at the ends, which the API trims: not while they may be typing.
+      if (e.text.trim() === s.text.trim()) return { ...s, version: e.version, conflict: false };
       return { ...s, text: e.text, saved: e.text, version: e.version, conflict: false };
     }
     case 'keepMine':

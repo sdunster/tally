@@ -1,10 +1,8 @@
 import {
   defaultStart,
   fullWhen,
-  itemProblem,
   itemTitle,
   meetingProblem,
-  moveItem,
   orderItems,
   presenterName,
   rowWhen,
@@ -13,7 +11,6 @@ import {
   splitMeetings,
   startOfDay,
   tileParts,
-  topicByline,
   topicCount,
 } from '../logic';
 import type { AgendaItemSummary, Meeting } from '../types';
@@ -145,6 +142,8 @@ function topic(id: string, position: number, extra: Partial<AgendaItemSummary> =
     photoAssetIds: [],
     noteIds: [],
     documentIds: [],
+    calendarEventIds: [],
+    reservationIds: [],
     ...extra,
   };
 }
@@ -154,15 +153,6 @@ describe('topics', () => {
     const items = [topic('c', 2, { createdAt: 5 }), topic('b', 2, { createdAt: 3 }), topic('a', 1)];
     expect(orderItems(items).map((i) => i.id)).toEqual(['a', 'b', 'c']);
     expect(items.map((i) => i.id)).toEqual(['c', 'b', 'a']);
-  });
-
-  it('moves a topic up or down one place, and stops at the ends', () => {
-    const ids = ['a', 'b', 'c'];
-    expect(moveItem(ids, 1, -1)).toEqual(['b', 'a', 'c']);
-    expect(moveItem(ids, 1, 1)).toEqual(['a', 'c', 'b']);
-    expect(moveItem(ids, 0, -1)).toBe(ids);
-    expect(moveItem(ids, 2, 1)).toBe(ids);
-    expect(ids).toEqual(['a', 'b', 'c']);
   });
 
   it('compares orders', () => {
@@ -183,12 +173,8 @@ describe('topics', () => {
     expect(rowWhen({ ...none, items: [topic('a', 1), topic('b', 2)] })).toBe('Tue 7:30 pm · 2 topics');
   });
 
-  it('names the presenter, and who added the topic only if someone else did', () => {
-    expect(topicByline(topic('a', 1))).toBe('Bob Brown');
-    expect(topicByline(topic('a', 1, { createdBy: 'Alice Anderson', createdById: 'alice' }))).toBe(
-      'Bob Brown · added by Alice Anderson',
-    );
-    expect(topicByline(topic('a', 1, { createdBy: null, createdById: null }))).toBe('Bob Brown');
+  it('names the presenter', () => {
+    expect(presenterName(topic('a', 1))).toBe('Bob Brown');
     expect(presenterName({ presenter: null })).toBe('A member');
   });
 
@@ -198,12 +184,5 @@ describe('topics', () => {
     expect(itemTitle({ text: 'x'.repeat(150) }, 2)).toBe(`${'x'.repeat(100)}…`);
     expect(itemTitle({ text: '  \n ' }, 3)).toBe('Topic 3');
     expect(itemTitle({ text: '', equipment: [{ name: 'KMA45' }] }, 3)).toBe('KMA45');
-  });
-
-  it('checks a topic against the API’s limits', () => {
-    expect(itemProblem({ text: 'Roster' })).toBeNull();
-    expect(itemProblem({ text: '  ' })).toMatch(/something/);
-    expect(itemProblem({ text: '  ' }, true)).toBeNull();
-    expect(itemProblem({ text: 'x'.repeat(20001) })).toMatch(/20000/);
   });
 });

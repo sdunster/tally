@@ -79,11 +79,11 @@ function PhotoPlaceholder({ caption, c }: { caption: string; c: Palette }) {
   );
 }
 
-function BlockView({ block, c }: { block: Block; c: Palette }) {
+function BlockView({ block, selectable, c }: { block: Block; selectable: boolean; c: Palette }) {
   switch (block.type) {
     case 'paragraph':
       return (
-        <Text style={[styles.body, { color: c.text }]} selectable>
+        <Text style={[styles.body, { color: c.text }]} selectable={selectable}>
           <Inline nodes={block.children} c={c} />
         </Text>
       );
@@ -92,7 +92,7 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
         <Text
           accessibilityRole="header"
           style={[block.level === 1 ? styles.h1 : styles.h2, { color: c.text }]}
-          selectable
+          selectable={selectable}
         >
           <Inline nodes={block.children} c={c} />
         </Text>
@@ -105,7 +105,7 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
               <Text style={[styles.body, styles.marker, { color: c.textMuted }]}>
                 {item.number !== null ? `${item.number}.` : item.depth === 1 ? '◦' : '•'}
               </Text>
-              <Text style={[styles.body, styles.itemText, { color: c.text }]} selectable>
+              <Text style={[styles.body, styles.itemText, { color: c.text }]} selectable={selectable}>
                 <Inline nodes={item.children} c={c} />
               </Text>
             </View>
@@ -115,7 +115,7 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
     case 'quote':
       return (
         <View style={[styles.quote, { borderLeftColor: c.border }]}>
-          <Text style={[styles.body, { color: c.textMuted }]} selectable>
+          <Text style={[styles.body, { color: c.textMuted }]} selectable={selectable}>
             <Inline nodes={block.children} c={c} />
           </Text>
         </View>
@@ -129,7 +129,7 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
           style={[styles.codeBlock, { backgroundColor: c.surfaceAlt }]}
           contentContainerStyle={styles.codeContent}
         >
-          <Text style={[styles.code, NO_WRAP, { color: c.text }]} selectable>
+          <Text style={[styles.code, NO_WRAP, { color: c.text }]} selectable={selectable}>
             {block.text}
           </Text>
         </ScrollView>
@@ -141,13 +141,13 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
       if (target.kind === 'link') {
         const label = block.alt || target.url;
         return (
-          <Text style={[styles.body, { color: c.text }]} selectable>
+          <Text style={[styles.body, { color: c.text }]} selectable={selectable}>
             <Inline nodes={[{ type: 'link', url: target.url, children: [{ type: 'text', text: label }] }]} c={c} />
           </Text>
         );
       }
       return (
-        <Text style={[styles.body, { color: c.text }]} selectable>
+        <Text style={[styles.body, { color: c.text }]} selectable={selectable}>
           {block.raw}
         </Text>
       );
@@ -156,7 +156,7 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
       // A block type from a newer version of the app: show its source rather than crash.
       const unknown: { raw: string } = block;
       return (
-        <Text style={[styles.body, { color: c.text }]} selectable>
+        <Text style={[styles.body, { color: c.text }]} selectable={selectable}>
           {unknown.raw}
         </Text>
       );
@@ -164,15 +164,16 @@ function BlockView({ block, c }: { block: Block; c: Palette }) {
   }
 }
 
-// A note's Markdown (see notes/markdown) as native text.
-export function NoteContent({ content }: { content: string }) {
+// A note's Markdown (see notes/markdown) as native text. `selectable` is off where holding the
+// text does something else.
+export function NoteContent({ content, selectable = true }: { content: string; selectable?: boolean }) {
   const c = usePalette();
   const blocks = useMemo(() => parseMarkdown(content), [content]);
   if (blocks.length === 0) return <Text style={[styles.body, { color: c.textMuted }]}>No content</Text>;
   return (
     <View style={styles.container}>
       {blocks.map((block, i) => (
-        <BlockView key={i} block={block} c={c} />
+        <BlockView key={i} block={block} selectable={selectable} c={c} />
       ))}
     </View>
   );

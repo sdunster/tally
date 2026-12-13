@@ -1,13 +1,13 @@
 import { timeText } from '@/calendar/time';
 
-import { meetingActions, mergeMeeting, runLine, shouldPoll, withItem } from '../run';
-import type { AgendaItem, AgendaItemSummary, Meeting } from '../types';
+import { meetingActions, mergeMeeting, runLine, shouldPoll, timerText, withItem } from '../run';
+import type { AgendaItem, MeetingDetail } from '../types';
 
 const at = (day: number, hour: number, minute = 0) =>
   Math.floor(new Date(2026, 10, day, hour, minute).getTime() / 1000);
 const NOW = new Date(2026, 10, 7, 21, 0);
 
-function summary(id: string, version: number, text = ''): AgendaItemSummary {
+function summary(id: string, version: number, text = ''): AgendaItem {
   return {
     id,
     meetingId: 'm',
@@ -25,10 +25,23 @@ function summary(id: string, version: number, text = ''): AgendaItemSummary {
     photoAssetIds: [],
     noteIds: [],
     documentIds: [],
+    calendarEventIds: [],
+    reservationIds: [],
+    locationId: 'u',
+    updatedAt: 1,
+    updatedBy: null,
+    tasks: [],
+    equipment: [],
+    onCallRoles: [],
+    photos: [],
+    notes: [],
+    documents: [],
+    calendarEvents: [],
+    reservations: [],
   };
 }
 
-function meeting(version: number, items: AgendaItemSummary[]): Meeting {
+function meeting(version: number, items: AgendaItem[]): MeetingDetail {
   return {
     id: 'm',
     locationId: 'u',
@@ -75,12 +88,22 @@ describe('meetingActions', () => {
 });
 
 describe('shouldPoll', () => {
-  it('polls only a meeting under way, in front, in the foreground', () => {
-    expect(shouldPoll('IN_PROGRESS', true, true)).toBe(true);
-    expect(shouldPoll('IN_PROGRESS', false, true)).toBe(false);
-    expect(shouldPoll('IN_PROGRESS', true, false)).toBe(false);
-    expect(shouldPoll('PLANNED', true, true)).toBe(false);
-    expect(shouldPoll('FINISHED', true, true)).toBe(false);
+  it('reads a meeting again until it is finished', () => {
+    expect(shouldPoll('PLANNED')).toBe(true);
+    expect(shouldPoll('IN_PROGRESS')).toBe(true);
+    expect(shouldPoll('FINISHED')).toBe(false);
+  });
+});
+
+describe('timerText', () => {
+  it('counts minutes and seconds, then hours and minutes', () => {
+    expect(timerText(100, 100)).toBe('0:00');
+    expect(timerText(0, 725)).toBe('12:05');
+    expect(timerText(0, 3599)).toBe('59:59');
+    expect(timerText(0, 3600)).toBe('1:00');
+    expect(timerText(0, 3900)).toBe('1:05');
+    // The phone's clock is a little behind.
+    expect(timerText(100, 98)).toBe('0:00');
   });
 });
 
@@ -130,8 +153,7 @@ describe('mergeMeeting', () => {
 });
 
 describe('withItem', () => {
-  const full = (version: number, text: string) =>
-    ({ ...summary('a', version, text), locationId: 'u' }) as unknown as AgendaItem;
+  const full = (version: number, text: string) => summary('a', version, text);
 
   it('replaces the topic the meeting lists with a newer one', () => {
     const next = withItem(meeting(1, [summary('a', 1), summary('b', 1)]), full(2, 'Done'));

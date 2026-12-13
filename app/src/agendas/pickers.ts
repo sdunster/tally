@@ -1,12 +1,15 @@
+import type { CalendarOccurrence } from '@/calendar/types';
+import { repeatText } from '@/calendar/time';
 import type { Equipment, EquipmentStatus } from '@/equipment/types';
 import { statusLabel } from '@/equipment/types';
 import type { Document } from '@/documents/types';
 import type { Note } from '@/notes/types';
 import type { OnCallRole } from '@/oncall/types';
 import { personName } from '@/oncall/types';
+import type { Reservation } from '@/reservations/types';
 import type { Task } from '@/tasks/types';
 
-import { documentRow, equipmentRow, noteRow, roleRow, taskRow, type LinkRow } from './links';
+import { documentRow, equipmentRow, eventRow, noteRow, reservationRow, roleRow, taskRow, type LinkRow } from './links';
 
 // One choice in the task, equipment and on-call role pickers. Equipment also has its `status`,
 // shown as a badge in place of the `detail`, which still names it for search.
@@ -26,6 +29,27 @@ export function taskOptions(tasks: Task[]): PickOption[] {
         assignees: t.assignees,
       });
       return { id: t.id, title: t.title, detail: row.detail, row };
+    });
+}
+
+// Each event once, at its next time, soonest first (as the API lists them).
+export function eventOptions(occurrences: CalendarOccurrence[], now: Date = new Date()): PickOption[] {
+  const seen = new Set<string>();
+  return occurrences.flatMap((o) => {
+    if (seen.has(o.event.id)) return [];
+    seen.add(o.event.id);
+    const row = eventRow(o, now);
+    const repeats = o.event.repeat ? repeatText(o.event.repeat, o.event.repeatUntil) : null;
+    return [{ id: row.id, title: row.title, detail: [row.detail, repeats].filter(Boolean).join(' · ') || null, row }];
+  });
+}
+
+export function reservationOptions(reservations: Reservation[], now: Date = new Date()): PickOption[] {
+  return [...reservations]
+    .sort((a, b) => a.startTime - b.startTime)
+    .map((r) => {
+      const row = reservationRow(r, now);
+      return { id: r.id, title: row.title, detail: row.detail, row };
     });
 }
 

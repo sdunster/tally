@@ -80,10 +80,10 @@ describe('notificationRoute', () => {
       params: { id: 't1' },
     });
   });
-  it('opens an agenda item’s topic', () => {
+  it('opens the meeting at an agenda item', () => {
     expect(notificationRoute({ targetType: 'agenda_item', targetId: 'i1' })).toEqual({
-      pathname: '/(tabs)/(more)/topic',
-      params: { id: 'i1' },
+      pathname: '/(tabs)/(more)/meeting',
+      params: { itemId: 'i1' },
     });
     expect(notificationRoute({ targetType: 'agenda_item', targetId: null })).toBeNull();
   });

@@ -1,17 +1,7 @@
 import type { Photo } from '@/photos/types';
 
-import {
-  buildRows,
-  linkIdsOfRows,
-  onAgendaKeys,
-  sectionHint,
-  textFromSelection,
-  toggleRow,
-  topicForRows,
-  type SheetSection,
-} from '../addItems';
+import { buildRows, onAgendaKeys, sectionHint, toggleRow, type SheetSection } from '../addItems';
 import { emptyLinkIds, MAX_LINKS, rowKey, type LinkKind, type LinkRow } from '../links';
-import { MAX_TITLE } from '../logic';
 import type { PickOption } from '../pickers';
 
 const row = (kind: LinkKind, id: string, title = id): LinkRow => ({ kind, id, title, detail: null, asset: null });
@@ -61,56 +51,8 @@ describe('sectionHint', () => {
   it('stays quiet until something is chosen or the limit is reached', () => {
     expect(sectionHint('task', 0, 10)).toBeNull();
     expect(sectionHint('task', 3, 10)).toBe('3 chosen');
-    expect(sectionHint('task', 10, 10)).toBe('10 chosen. A topic can link at most 10 tasks.');
-    expect(sectionHint('role', 0, 0)).toBe('A topic can link at most 10 on-call roles.');
-  });
-});
-
-describe('textFromSelection', () => {
-  it('names a single item after it', () => {
-    expect(textFromSelection([row('task', 't', 'Book service')])).toBe('Book service');
-    expect(textFromSelection([row('photo', 'a')])).toBe('Photo');
-    expect(textFromSelection([])).toBe('');
-  });
-
-  it('leads with the first named item and counts the rest', () => {
-    expect(
-      textFromSelection([row('task', 't', 'Book service'), row('equipment', 'e', 'KMA56'), row('photo', 'a')]),
-    ).toBe('Book service + 2 more');
-    expect(textFromSelection([row('photo', 'a'), row('note', 'n', 'SOP')])).toBe('SOP + 1 more');
-  });
-
-  it('says how many for photos alone', () => {
-    expect(textFromSelection([row('photo', 'a'), row('photo', 'b'), row('photo', 'c')])).toBe('3 photos');
-  });
-
-  it('is never longer than a title may be', () => {
-    const title = textFromSelection([row('task', 't', 'x'.repeat(500)), row('task', 'u')]);
-    expect(title.length).toBeLessThanOrEqual(MAX_TITLE);
-    expect(title.endsWith('… + 1 more')).toBe(true);
-  });
-});
-
-describe('topicForRows', () => {
-  it('is one topic with every selected link, me as presenter', () => {
-    expect(topicForRows([row('task', 't1', 'Book service'), row('photo', 'a1'), row('task', 't2')])).toEqual({
-      text: 'Book service + 2 more',
-      presenter: null,
-      taskIds: ['t1', 't2'],
-      equipmentIds: [],
-      onCallRoleIds: [],
-      photoAssetIds: ['a1'],
-      noteIds: [],
-      documentIds: [],
-    });
-  });
-
-  it('has each link once, whatever its kind', () => {
-    expect(linkIdsOfRows([row('note', 'n'), row('note', 'n'), row('role', 'r')])).toMatchObject({
-      noteIds: ['n'],
-      onCallRoleIds: ['r'],
-    });
-    expect(topicForRows([row('role', 'r1', 'Duty Officer')])).toMatchObject({ onCallRoleIds: ['r1'] });
+    expect(sectionHint('task', 10, 10)).toBe('10 chosen. An item can hold at most 10 tasks.');
+    expect(sectionHint('role', 0, 0)).toBe('An item can hold at most 10 on-call roles.');
   });
 });
 
