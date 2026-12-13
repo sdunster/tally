@@ -8,12 +8,24 @@ import { useAuth } from '@/auth/AuthContext';
 import { HIDE_FEED } from '@/flags';
 import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 
-import { clearAllUsage, clearTabBar, clearUsage, readTabBar, writeSlots, writeUsage } from './db';
-import { nextSlots, pin, sameSlots, slotCount, visit, type Slot, type Usage } from './slots';
+import {
+  clearAllUsage,
+  clearRestore,
+  clearTabBar,
+  clearUsage,
+  readTabBar,
+  writeSlots,
+  writeUsage,
+  type StoredTabBar,
+} from './db';
+import { nextSlots, pin, restore, sameSlots, slotCount, visit, type Slot, type Usage } from './slots';
 
 // Automatic slots are only reconsidered at launch and when coming back to the app after
 // this long, never while it's in use.
 const RECONSIDER_AFTER_MS = 4 * 60 * 60 * 1000;
+
+// How long the tab bar waits for the instance's features before showing without them.
+export const FEATURES_WAIT_MS = 2000;
 
 type TabBarContextValue = {
   // The apps after Feed and before More, or null until loaded.
@@ -50,13 +62,19 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
   const segments = useSegments() as string[];
   const focused = segments[0] === '(tabs)' ? segments[1]?.replace(/^\((.*)\)$/, '$1') : undefined;
   // Apps the instance doesn't turn on can't have a tab; a change here re-fits the slots.
-  const { has, notesRetired } = useInstanceFeatures();
+  const { has, loaded, notesRetired } = useInstanceFeatures();
   const eligible = useMemo(() => enabledApps(tabApps, has, notesRetired).map((app) => app.id), [has, notesRetired]);
 
   const [slots, setSlotsState] = useState<Slot[] | null>(null);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   // The same slots, for callbacks that run outside render.
   const slotsRef = useRef<Slot[] | null>(null);
+  // What the device had at sign-in or launch, and the same once the tabs are settled from it.
+  const [stored, setStored] = useState<StoredTabBar | null>(null);
+  const settled = useRef<StoredTabBar | null>(null);
+  // Whether the slots shown are only standing in until the features are known. They aren't
+  // saved, as they leave out any app that depends on a feature.
+  const provisional = useRef(false);
   const usage = useRef<Usage>({});
   const lastVisit = useRef<Record<string, number>>({});
   const focusedRef = useRef(focused);
@@ -66,7 +84,8 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
 
   const commit = useCallback(
     (next: Slot[]) => {
-      if (slotsRef.current && sameSlots(slotsRef.current, next)) return;
+      if (slotsRef.current && !provisional.current && sameSlots(slotsRef.current, next)) return;
+      provisional.current = false;
       slotsRef.current = next;
       setSlotsState(next);
       writeSlots(db, next).catch(() => {});
@@ -96,31 +115,65 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
       usage.current = {};
       lastVisit.current = {};
       slotsRef.current = null;
+      provisional.current = false;
       clearTabBar(db)
         .catch(() => {})
-        .then(() => setSlotsState(null));
+        .then(() => {
+          setStored(null);
+          setSlotsState(null);
+        });
       return;
     }
     if (status !== 'signedIn') return;
     let cancelled = false;
     readTabBar(db)
-      .catch(() => ({ slots: [], usage: {} }))
-      .then((stored) => {
+      .catch(() => ({ slots: [], usage: {}, restore: [] }))
+      .then((read) => {
         if (cancelled) return;
-        usage.current = stored.usage;
-        reconsider(stored.slots, true);
+        usage.current = read.usage;
+        setStored(read);
       });
     return () => {
       cancelled = true;
     };
-    // Loaded once per sign-in; later changes in slot count are handled below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, db]);
+
+  // Settles the tabs once the features are known. Before that, Sign in would look like an
+  // app the instance doesn't have, and lose its tab to another for good.
+  useEffect(() => {
+    if (!stored || settled.current === stored) return;
+    if (!loaded) {
+      // Signing in with a poor connection: show what there is meanwhile.
+      const timer = setTimeout(() => {
+        if (slotsRef.current) return;
+        provisional.current = true;
+        slotsRef.current = nextSlots({
+          slots: stored.slots,
+          count,
+          eligible,
+          usage: usage.current,
+          now: Date.now(),
+          swap: false,
+        });
+        setSlotsState(slotsRef.current);
+      }, FEATURES_WAIT_MS);
+      return () => clearTimeout(timer);
+    }
+    // Anything the user changed meanwhile has been saved, so it's kept.
+    let next = slotsRef.current && !provisional.current ? slotsRef.current : stored.slots;
+    for (const app of stored.restore) {
+      if (!eligible.includes(app)) continue;
+      next = restore(next, app, usage.current, Date.now());
+      clearRestore(db, app).catch(() => {});
+    }
+    reconsider(next, true);
+    settled.current = stored;
+  }, [stored, loaded, count, eligible, db, reconsider]);
 
   // A narrower or wider window (iPad split view, a resized browser) changes how many
   // slots there are.
   useEffect(() => {
-    if (slotsRef.current) reconsider(slotsRef.current, false);
+    if (slotsRef.current && !provisional.current) reconsider(slotsRef.current, false);
   }, [count, reconsider]);
 
   useEffect(() => {
@@ -128,7 +181,7 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') backgroundedAt = Date.now();
       if (state !== 'active' || backgroundedAt === null) return;
-      if (Date.now() - backgroundedAt >= RECONSIDER_AFTER_MS && slotsRef.current) {
+      if (Date.now() - backgroundedAt >= RECONSIDER_AFTER_MS && slotsRef.current && !provisional.current) {
         reconsider(slotsRef.current, true);
       }
       backgroundedAt = null;

@@ -15,7 +15,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -141,6 +141,19 @@ export async function migrate(db: SQLiteDatabase) {
       );
     `);
     version = 5;
+  }
+
+  if (version === 5) {
+    // Apps to put back in the tab bar, once: see src/tabs/TabBarContext.tsx. The first tabs
+    // used to be chosen before the instance's features were known, which left out Sign in
+    // for good. A tab bar without it may be one of those.
+    await db.execAsync(`
+      CREATE TABLE tab_restore (app TEXT PRIMARY KEY NOT NULL);
+      INSERT INTO tab_restore (app)
+        SELECT 'signin'
+        WHERE EXISTS (SELECT 1 FROM tab_slots) AND NOT EXISTS (SELECT 1 FROM tab_slots WHERE app = 'signin');
+    `);
+    version = 6;
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);

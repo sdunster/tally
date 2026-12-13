@@ -1,4 +1,15 @@
-import { HALF_LIFE, nextSlots, pin, scoreAt, slotCount, visit, VISIT_WINDOW, type Slot, type Usage } from '../slots';
+import {
+  HALF_LIFE,
+  nextSlots,
+  pin,
+  restore,
+  scoreAt,
+  slotCount,
+  visit,
+  VISIT_WINDOW,
+  type Slot,
+  type Usage,
+} from '../slots';
 
 const NOW = 1_800_000_000_000;
 const ELIGIBLE = ['signin', 'contacts', 'tasks', 'calendar', 'map', 'notes'];
@@ -125,6 +136,23 @@ describe('nextSlots', () => {
     expect(nextSlots({ ...base, slots: auto('gone', 'contacts', 'tasks'), count: 3, usage: {} })).toEqual(
       auto('contacts', 'tasks', 'signin'),
     );
+  });
+});
+
+describe('restore', () => {
+  it('puts an app back in place of the least used automatic tab', () => {
+    const slots = auto('contacts', 'map', 'equipment', 'tasks');
+    expect(restore(slots, 'signin', {}, NOW)).toEqual(auto('contacts', 'map', 'equipment', 'signin'));
+    expect(restore(slots, 'signin', used({ contacts: 3, equipment: 2, tasks: 5 }), NOW)).toEqual(
+      auto('contacts', 'signin', 'equipment', 'tasks'),
+    );
+  });
+
+  it('leaves pinned tabs, and a bar that already has the app', () => {
+    const pinned = ['contacts', 'map'].map((app) => ({ app, pinned: true }));
+    expect(restore(pinned, 'signin', {}, NOW)).toEqual(pinned);
+    expect(restore([...pinned, ...auto('tasks')], 'signin', {}, NOW)).toEqual([...pinned, ...auto('signin')]);
+    expect(restore(auto('signin', 'map'), 'signin', {}, NOW)).toEqual(auto('signin', 'map'));
   });
 });
 

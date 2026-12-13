@@ -99,6 +99,15 @@ export function nextSlots({ slots, count, eligible, usage, now, keep, swap }: Op
   return next;
 }
 
+// Puts an app back in the tab bar, in place of the least used automatic tab, so the other
+// tabs stay where they are. With every slot pinned, nothing changes.
+export function restore(slots: Slot[], app: string, usage: Usage, now: number): Slot[] {
+  const auto = slots.filter((slot) => !slot.pinned);
+  if (!auto.length || slots.some((slot) => slot.app === app)) return slots;
+  const out = weakest(auto, (id) => scoreAt(usage, id, now));
+  return slots.map((slot) => (slot === out ? { app, pinned: false } : slot));
+}
+
 function weakest(slots: Slot[], score: (app: string) => number): Slot {
   // Ties go to the later slot, so the first tabs are the steadiest.
   return slots.reduce((min, slot) => (score(slot.app) <= score(min.app) ? slot : min));

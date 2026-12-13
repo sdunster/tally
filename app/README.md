@@ -485,6 +485,8 @@ Feed is always the first tab (unless hidden; see [Flags](#flags)) and More the l
 
 Visits and slots are kept in the local database (`app_usage` and `tab_slots` in `tally.db`), on this device only, and cleared on sign-out.
 
+The tabs are chosen once the instance's features are known (`src/instance/`), since Sign in and Units depend on them. If that takes more than 2 seconds after signing in, the other apps stand in, without being saved, until they are.
+
 Every tab-able app's screens live in one shared route group, `src/app/(tabs)/(more,signin,contacts,…)/`, so each app gets a stack of its own when it's a tab and opens on top of More when it isn't. The tab bar only declares triggers for the groups in use, which hides the rest. To make another app tab-able, add its id to that folder's name and give it a `screen` and `tab` icons in `src/apps/registry.ts`.
 
 ## Flags
