@@ -1,17 +1,36 @@
+import { isSimulator } from './simulator';
 import { getItem, setItem } from './storage';
 
 // The Tally APIs the app can sign in to. Everyone uses prod; developers (users with
 // `isDev`) can turn on a picker for the sign-in screen from Profile. See "Environments"
 // in README.md.
-export type EnvironmentId = 'prod' | 'preprod';
+export type EnvironmentId = 'prod' | 'preprod' | 'local';
 
-export type Environment = { id: EnvironmentId; label: string; issuer: string };
+export type Environment = {
+  id: EnvironmentId;
+  label: string;
+  issuer: string;
+  // Where the GraphQL API is, if it isn't at the issuer's /graphql.
+  graphqlUrl?: string;
+};
 
 // Preprod runs the `preprod` branch's API on prod's data, to try a release before it
 // reaches everyone.
 export const ENVIRONMENTS: Environment[] = [
   { id: 'prod', label: 'Prod', issuer: 'https://tally.sdunster.com' },
   { id: 'preprod', label: 'Preprod', issuer: 'https://preprod.tally.sdunster.com' },
+  // The API run on this computer with `make dev-local`, which serves GraphQL at its root. Only
+  // a simulator can reach it: on a phone, localhost is the phone.
+  ...(isSimulator
+    ? [
+        {
+          id: 'local' as const,
+          label: 'Local',
+          issuer: 'http://localhost:8000',
+          graphqlUrl: 'http://localhost:8000/',
+        },
+      ]
+    : []),
 ];
 
 const PROD = ENVIRONMENTS[0];
