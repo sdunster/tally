@@ -6,9 +6,7 @@
 use anyhow::{Result, anyhow};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use tracing::info;
-use webauthn_rs::prelude::{
-    DiscoverableAuthentication, DiscoverableKey, Passkey, PublicKeyCredential, Webauthn,
-};
+use webauthn_rs::prelude::{DiscoverableAuthentication, Passkey, PublicKeyCredential, Webauthn};
 
 use crate::db;
 
@@ -61,11 +59,7 @@ pub async fn verify_login<H: db::Handler>(
     let mut passkey: Passkey = serde_json::from_str(&stored.passkey_json)
         .map_err(|e| anyhow!("Failed to deserialize stored passkey: {e}"))?;
     let result = webauthn
-        .finish_discoverable_authentication(
-            &assertion,
-            auth_state,
-            &[DiscoverableKey::from(&passkey)],
-        )
+        .finish_discoverable_authentication_v2(&assertion, auth_state, &passkey)
         .map_err(|e| anyhow!("Passkey authentication failed: {e}"))?;
 
     // Always record last_used_at on a successful login. The counter bump is
@@ -110,6 +104,33 @@ pub struct RegistrationChallenge {
     pub options_json: String,
 }
 
+/// The key types a new passkey may use: ES256 and RS256, by COSE number.
+const KEY_TYPES: [i64; 2] = [-7, -257];
+
+/// webauthn-rs's registration options, adjusted for the browser.
+///
+/// - The credential must be discoverable (a resident key), as our usernameless login
+///   can't use any other. webauthn-rs asks for the opposite, which platform authenticators
+///   ignore but security keys may not. (finish_* doesn't validate residency, so there's no
+///   verification mismatch.)
+/// - Only [`KEY_TYPES`] are offered. webauthn-rs 0.6 prefers ES384, which 0.5 can't verify.
+///   Environments share their passkeys, so one made where 0.6 runs would fail where 0.5
+///   still does, and after a rollback.
+fn browser_options(mut options: serde_json::Value) -> serde_json::Value {
+    if let Some(sel) = options
+        .get_mut("authenticatorSelection")
+        .and_then(|v| v.as_object_mut())
+    {
+        sel.insert("residentKey".to_string(), serde_json::json!("required"));
+        sel.insert("requireResidentKey".to_string(), serde_json::json!(true));
+    }
+    options["pubKeyCredParams"] = KEY_TYPES
+        .iter()
+        .map(|alg| serde_json::json!({ "type": "public-key", "alg": alg }))
+        .collect();
+    options
+}
+
 /// Start registering a passkey for `owner`, shown to them (by their password
 /// manager) as `display_name`. The challenge is stored under `state_kind`, bound
 /// to `bound_to`, which [`finish_registration`] must be given back: the user ID for
@@ -143,22 +164,9 @@ pub async fn start_registration<H: db::Handler>(
         (!exclude.is_empty()).then_some(exclude),
     )?;
 
-    // Force the credential to be discoverable (a resident key). webauthn-rs only
-    // emits the legacy `requireResidentKey: false` and no modern `residentKey`
-    // field, so platform authenticators make it discoverable but security keys may
-    // not — and a non-discoverable credential can't be used by our usernameless
-    // login. Inject `residentKey: "required"` into the options before handing them
-    // to the browser. (finish_* doesn't validate residency, so there's no
-    // verification mismatch.)
-    let mut options = serde_json::to_value(&ccr.public_key)
+    let options = serde_json::to_value(&ccr.public_key)
+        .map(browser_options)
         .map_err(|e| anyhow!("Failed to serialize registration options: {e}"))?;
-    if let Some(sel) = options
-        .get_mut("authenticatorSelection")
-        .and_then(|v| v.as_object_mut())
-    {
-        sel.insert("residentKey".to_string(), serde_json::json!("required"));
-        sel.insert("requireResidentKey".to_string(), serde_json::json!(true));
-    }
     let options_json = serde_json::to_string(&options)
         .map_err(|e| anyhow!("Failed to serialize registration options: {e}"))?;
     let state_json = serde_json::to_string(&reg_state)
@@ -224,7 +232,7 @@ pub async fn finish_registration<H: db::Handler>(
         return Err(anyhow!("Maximum of {MAX_PER_OWNER} passkeys allowed"));
     }
 
-    let cred_id = URL_SAFE_NO_PAD.encode(passkey.cred_id().as_ref());
+    let cred_id = URL_SAFE_NO_PAD.encode(passkey.cred_id());
     let passkey_json =
         serde_json::to_string(&passkey).map_err(|e| anyhow!("Failed to serialize passkey: {e}"))?;
     let credential = db
@@ -232,4 +240,73 @@ pub async fn finish_registration<H: db::Handler>(
         .await?;
     info!("Passkey registered for {owner:?} cred_id={cred_id}");
     Ok(credential)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use webauthn_rs::prelude::{Url, WebauthnBuilder};
+
+    // Made by webauthn-rs 0.5.5 with a throwaway key: a stored passkey, a sign-in challenge's
+    // state, and the browser's answer to it. Passkeys in the database look like this, so a
+    // newer version has to accept it, and write it back the same for an older one to read.
+    const PASSKEY: &str = r#"{"cred":{"cred_id":"OzUH1bFAIYjAtb8x5X02a1Pg0Ag","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"g2XcBBvOj__XJ0fJP00LFYjCyLXkmSdCxh7MTXsy89k","y":"5X8O_Mp-p4ewdEgtFDojGKgFJoHPBEnmt5Jf1LkCln4"}}},"counter":1,"transports":null,"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":"Ignored"},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}}"#;
+    const LOGIN_STATE: &str = r#"{"ast":{"credentials":[],"policy":"required","challenge":"Ugu_aNOaWZdjgJQoLR16KNuMhoPdJGN32KxoOos9Bd4","appid":null,"allow_backup_eligible_upgrade":false}}"#;
+    const ASSERTION: &str = r#"{"extensions":{},"id":"OzUH1bFAIYjAtb8x5X02a1Pg0Ag","rawId":"OzUH1bFAIYjAtb8x5X02a1Pg0Ag","response":{"authenticatorData":"_HUc_rKA807fZfwRlWlLYaNYumNKaybb9wVz7Gt6tHYdAAAAAg","clientDataJSON":"eyJjaGFsbGVuZ2UiOiJVZ3VfYU5PYVdaZGpnSlFvTFIxNktOdU1ob1BkSkdOMzJLeG9Pb3M5QmQ0IiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvcmlnaW4iOiJodHRwczovL3ByZXByb2QudGFsbHkuc2R1bnN0ZXIuY29tIiwidHlwZSI6IndlYmF1dGhuLmdldCJ9","signature":"MEUCIEAoz3aDck5dHosSCQ7M2nS6UjwgZ7SCGhWICOXNcZQzAiEAoWA5oSBAlYAMMWv6Au4s2D2g64PL1HcB1S54ZynRZEs","userHandle":"lWBC8FDvTHSAMW7cftmmTw"},"type":"public-key"}"#;
+
+    fn webauthn() -> Webauthn {
+        let prod = Url::parse("https://tally.sdunster.com").unwrap();
+        let preprod = Url::parse("https://preprod.tally.sdunster.com").unwrap();
+        WebauthnBuilder::new("tally.sdunster.com", &prod)
+            .unwrap()
+            .append_allowed_origin(&preprod)
+            .build()
+            .unwrap()
+    }
+
+    fn sign_in(assertion: &str) -> Result<bool> {
+        let passkey: Passkey = serde_json::from_str(PASSKEY)?;
+        let state: DiscoverableAuthentication = serde_json::from_str(LOGIN_STATE)?;
+        let assertion: PublicKeyCredential = serde_json::from_str(assertion)?;
+        let result =
+            webauthn().finish_discoverable_authentication_v2(&assertion, state, &passkey)?;
+        Ok(result.needs_update())
+    }
+
+    #[test]
+    fn a_stored_passkey_is_written_back_unchanged() {
+        let passkey: Passkey = serde_json::from_str(PASSKEY).unwrap();
+        let before: serde_json::Value = serde_json::from_str(PASSKEY).unwrap();
+        assert_eq!(serde_json::to_value(&passkey).unwrap(), before);
+    }
+
+    #[test]
+    fn a_stored_passkey_still_signs_in() {
+        assert!(sign_in(ASSERTION).unwrap(), "the counter went up");
+        let mut tampered: serde_json::Value = serde_json::from_str(ASSERTION).unwrap();
+        let data = tampered["response"]["authenticatorData"].as_str().unwrap();
+        let mut data = URL_SAFE_NO_PAD.decode(data).unwrap();
+        *data.last_mut().unwrap() += 1;
+        tampered["response"]["authenticatorData"] = URL_SAFE_NO_PAD.encode(data).into();
+        assert!(sign_in(&tampered.to_string()).is_err());
+    }
+
+    #[test]
+    fn browsers_are_asked_for_a_discoverable_key_every_version_can_verify() {
+        let (ccr, _) = webauthn()
+            .start_passkey_registration(uuid::Uuid::nil(), "a", "a", None)
+            .unwrap();
+        let options = browser_options(serde_json::to_value(&ccr.public_key).unwrap());
+        assert_eq!(
+            options["pubKeyCredParams"],
+            serde_json::json!([
+                { "type": "public-key", "alg": -7 },
+                { "type": "public-key", "alg": -257 }
+            ])
+        );
+        let selection = &options["authenticatorSelection"];
+        assert_eq!(selection["residentKey"], "required");
+        assert_eq!(selection["requireResidentKey"], true);
+        assert_eq!(selection["userVerification"], "required");
+    }
 }

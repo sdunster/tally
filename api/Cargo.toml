@@ -37,8 +37,8 @@ subtle = "2"
 tokio = { version = "1.47.1", features = ["full"] }
 webp = { version = "0.3", default-features = false }
 uuid = { version = "1.18.0", features = ["v4", "v5"] }
-webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation", "preview-features", "resident-key-support"] }
-# Vendored OpenSSL: webauthn-rs pulls in openssl-sys; building it from source
+webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation", "preview-features", "resident-key-support"] }
+# Signs the Android push (FCM) access-token requests. Vendored: building it from source
 # (statically linked) avoids relying on a system libssl, which fails in CI.
 openssl = { version = "0.10", features = ["vendored"] }
 url = "2"
