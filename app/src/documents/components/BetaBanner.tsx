@@ -4,16 +4,16 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Palette } from '@/theme/colors';
 
 // The text at the top of Documents while it's in beta: what it is, and what happens to Notes.
-export const BETA_TITLE = 'Documents is a new version of Notes, in beta.';
+export const BETA_TITLE = 'Documents is the new version of Notes.';
 export const BETA_BODY =
   'It holds your unit’s notes and PDFs together, and you can link either to tasks, equipment and more. ' +
-  'We’re still trialling it, so feel free to try it out and tell us what you think. Anything you add here is kept. ' +
-  'When it’s ready, all your unit’s notes will move here automatically, so there’s no need to copy them across.';
+  'Anything you add here is kept, and Notes still works as usual. Later, all your unit’s notes will move here automatically, ' +
+  'so there’s no need to copy them across.';
 
 export function BetaBanner({ c }: { c: Palette }) {
   return (
     <View style={[styles.banner, { backgroundColor: c.surface, borderColor: c.accent }]} accessibilityRole="summary">
-      <Ionicons name="flask" size={20} color={c.accent} />
+      <Ionicons name="folder-open" size={20} color={c.accent} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[styles.title, { color: c.text }]}>{BETA_TITLE}</Text>
         <Text style={[styles.body, { color: c.textMuted }]}>{BETA_BODY}</Text>
