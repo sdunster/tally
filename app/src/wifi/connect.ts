@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import WifiManager from 'react-native-wifi-reborn';
 
+import { withoutElapsed } from './errors';
 import type { WifiNetwork } from './types';
 
 // Undefined on web and in Expo Go, which don't have the native module.
@@ -20,12 +21,16 @@ export async function connectToNetwork(network: WifiNetwork): Promise<ConnectRes
   if (!canConnect) throw new Error('Connecting needs the Tally app on iOS or Android.');
 
   if (Platform.OS === 'ios') {
-    await WifiManager.connectToProtectedSSID(
-      network.ssid,
-      network.security === 'nopass' ? null : network.password,
-      network.security === 'WEP',
-      network.hidden,
-    );
+    try {
+      await WifiManager.connectToProtectedSSID(
+        network.ssid,
+        network.security === 'nopass' ? null : network.password,
+        network.security === 'WEP',
+        network.hidden,
+      );
+    } catch (e) {
+      throw e instanceof Error ? new Error(withoutElapsed(e.message), { cause: e }) : e;
+    }
     return 'connected';
   }
 
