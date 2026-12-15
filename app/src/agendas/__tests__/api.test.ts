@@ -20,7 +20,7 @@ describe('Agendas API requests', () => {
 
   it('creates a topic with its text', async () => {
     const { api, calls } = recorder({ createAgendaItem: { id: 't' } });
-    await api.createItem('m', { text: 'Roster', presenter: null });
+    await api.createItem('m', { text: 'Roster' });
     expect(calls[0].query).toContain('text: $text');
     expect(calls[0].variables).toEqual({ meetingId: 'm', text: 'Roster', presenterParty: undefined });
   });
@@ -30,6 +30,16 @@ describe('Agendas API requests', () => {
     await api.createItem('m', { text: 'Flood plan', presenter: { kind: 'TEXT', id: null, name: 'Council engineer' } });
     expect(calls[0].query).toContain('presenterParty: $presenterParty');
     expect(calls[0].variables).toMatchObject({ presenterParty: { text: 'Council engineer' } });
+  });
+
+  it('says when a topic is nobody’s, and nothing when its presenter is left out', async () => {
+    const { api, calls } = recorder({ createAgendaItem: { id: 't' }, updateAgendaItem: { id: 't' } });
+    await api.createItem('m', { text: 'Roster', presenter: null });
+    await api.patchItem('t', 2, { presenter: null });
+    await api.patchItem('t', 3, { text: 'Agreed.' });
+    expect(calls.every((call) => call.query.includes('noPresenter: $noPresenter'))).toBe(true);
+    expect(calls.map((call) => call.variables.noPresenter)).toEqual([true, true, undefined]);
+    expect(calls.every((call) => call.variables.presenterParty === undefined)).toBe(true);
   });
 
   it('reads each topic’s text with the meeting', async () => {

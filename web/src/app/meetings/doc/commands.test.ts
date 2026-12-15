@@ -73,6 +73,15 @@ describe("matchPeople", () => {
     expect(matchPeople(people, "sam green").map((p) => p.kind)).toEqual([
       "MEMBER",
     ]);
-    expect(matchPeople(people, "")).toHaveLength(3);
+    expect(matchPeople(people, "")).toHaveLength(4);
+  });
+
+  it("offers nobody, after the people", () => {
+    const names = (query: string) =>
+      matchPeople(people, query).map((p) => p.name);
+    expect(names("").at(-1)).toBe("Nobody");
+    expect(names("no")).toEqual(["Nobody", "no"]);
+    expect(names("nobody")).toEqual(["Nobody"]);
+    expect(names("sam")).not.toContain("Nobody");
   });
 });

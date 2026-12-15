@@ -2,7 +2,7 @@
  * The shortcuts typed in a bullet: `/task` and the like attach something, `/by` or
  * `@name` says whose item it is.
  */
-import { matches, type Party } from "../parties";
+import { matches, NOBODY, type Party } from "../parties";
 import { KINDS, type Kind } from "./attachments";
 
 export interface Command {
@@ -97,8 +97,8 @@ export function commandFor(query: string): Command | null {
 const MAX_PEOPLE = 8;
 
 /**
- * The people `query` could mean, those with a name starting with it first, then the
- * query itself as a name, for someone who is on no list.
+ * The people `query` could mean, those with a name starting with it first, then
+ * {@link NOBODY}, then the query itself as a name, for someone who is on no list.
  */
 export function matchPeople(people: readonly Party[], query: string): Party[] {
   const q = query.toLowerCase();
@@ -109,10 +109,13 @@ export function matchPeople(people: readonly Party[], query: string): Party[] {
       .some((word) => word.startsWith(q));
   const found = people.filter((p) => matches(p.name, query));
   const ranked = [
-    ...found.filter(starts),
-    ...found.filter((p) => !starts(p)),
-  ].slice(0, MAX_PEOPLE);
-  return q && !found.some((p) => p.name.toLowerCase() === q)
+    ...[...found.filter(starts), ...found.filter((p) => !starts(p))].slice(
+      0,
+      MAX_PEOPLE,
+    ),
+    ...(starts(NOBODY) ? [NOBODY] : []),
+  ];
+  return q && ![...found, NOBODY].some((p) => p.name.toLowerCase() === q)
     ? [...ranked, { kind: "TEXT", id: null, name: query }]
     : ranked;
 }

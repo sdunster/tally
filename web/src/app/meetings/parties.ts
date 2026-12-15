@@ -17,8 +17,23 @@ export function partyInput(p: Party): PartyInput {
   return { text: p.name };
 }
 
+/** The choice of no one, where that is one. Only for menus: nobody is otherwise null. */
+export const NOBODY: Party = { kind: "NOBODY", id: null, name: "Nobody" };
+
+/**
+ * Whose a topic is, as the API's arguments. Whoever is signed in has no ID here, and is
+ * who the API makes a new topic's presenter when it is told nothing.
+ */
+export function presenterInput(
+  owner: Party | null,
+): { presenterParty?: PartyInput } | { noPresenter: true } {
+  if (owner === null) return { noPresenter: true };
+  if (owner.kind === "MEMBER" && !owner.id) return {};
+  return { presenterParty: partyInput(owner) };
+}
+
 export function partyKey(p: Party): string {
-  return p.id ? `${p.kind}:${p.id}` : `TEXT:${p.name}`;
+  return `${p.kind}:${p.id || p.name}`;
 }
 
 export function hasParty(list: readonly Party[], p: Party): boolean {

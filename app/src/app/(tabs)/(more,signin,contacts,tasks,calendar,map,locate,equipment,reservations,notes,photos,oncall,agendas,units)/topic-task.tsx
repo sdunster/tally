@@ -112,7 +112,7 @@ export default function TopicTask() {
       const session = new MeetingSession(api, item?.meetingId ?? meetingId!, () => {});
       await session.load();
       if (item) await session.attach(item.id, [taskRow(task)]);
-      else await session.add({ text: '', owner: null, rows: [taskRow(task)] }, after ?? null);
+      else await session.add({ text: '', rows: [taskRow(task)] }, after ?? null);
     } catch (e) {
       showError(
         'The task was created, but isn’t on the agenda',

@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent, useRef, type Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoteContent } from '@/notes/NoteContent';
-import type { Party } from '@/parties/types';
 import type { Palette } from '@/theme/colors';
 
 import { linkCount, linkState, nameFor, shownRows, type LinkRow } from '../links';
@@ -201,7 +200,10 @@ export function ItemBullet({
   }, [unsaved]);
 
   const name = rows.length > 0 ? nameFor(rows) : 'Nothing here yet';
-  const owner = <Owner name={presenterName(item)} onPress={editable ? onOwner : null} c={c} />;
+  const presenter = presenterName(item);
+  // Nobody is only said while writing in it, to be changed.
+  const owner =
+    presenter || active ? <Owner name={presenter ?? 'Nobody'} onPress={editable ? onOwner : null} c={c} /> : null;
   return (
     <DocRow
       id={item.id}
@@ -257,7 +259,7 @@ export function ItemBullet({
 // An item being written for the first time, on its way to the API, or that didn't get there.
 export function DraftBullet({
   draft,
-  me,
+  owner,
   active,
   writing,
   drag,
@@ -271,7 +273,8 @@ export function DraftBullet({
   c,
 }: {
   draft: Draft;
-  me: Party | null;
+  // The name of whose it will be, or null for nobody.
+  owner: string | null;
   active: boolean;
   writing: Writing;
   drag: RowDrag;
@@ -300,9 +303,9 @@ export function DraftBullet({
               <ActivityIndicator size="small" color={c.textMuted} />
               <Text style={[styles.ownerName, { color: c.textMuted }]}>Adding…</Text>
             </View>
-          ) : (
-            <Owner name={(draft.owner ?? me)?.name || 'You'} onPress={onOwner} c={c} />
-          )}
+          ) : owner || active ? (
+            <Owner name={owner ?? 'Nobody'} onPress={onOwner} c={c} />
+          ) : null}
           {status === 'failed' ? (
             <Notice
               text={`This item isn’t added yet. ${error ?? ''}`.trim()}

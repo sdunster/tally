@@ -5,18 +5,21 @@ import { useRetryableLazyLoadQuery } from "../../components/useRetryableLazyLoad
 import { cn } from "../../lib/tw";
 import type { PartyPickerQuery } from "./__generated__/PartyPickerQuery.graphql";
 import { useMeeting } from "./MeetingContext";
-import { hasParty, matches, partyKey, type Party } from "./parties";
+import { hasParty, matches, NOBODY, partyKey, type Party } from "./parties";
 import { field } from "./styles";
 
 /**
  * The unit's members and contacts to pick from, narrowed by typing; what was typed can
- * be used as it is, for someone in neither. Enter picks the first match.
+ * be used as it is, for someone in neither. Enter picks the first match. `nobody` offers
+ * {@link NOBODY} too.
  */
 export default function PartyPicker({
   selected,
   onPick,
+  nobody = false,
 }: {
   selected: readonly Party[];
+  nobody?: boolean;
   onPick: (party: Party) => void;
 }) {
   const { session } = useMeeting();
@@ -52,9 +55,14 @@ export default function PartyPicker({
     })),
   ];
   // Someone picked who isn't on either list (free text, or since removed) still shows.
-  const others = selected.filter((p) => !hasParty(known, p));
-  const shown = [...others, ...known].filter((p) => matches(p.name, query));
+  const others = selected.filter((p) => p !== NOBODY && !hasParty(known, p));
   const typed = query.trim().replace(/\s+/g, " ");
+  const none = nobody ? [NOBODY] : [];
+  // First to be seen, but after the people when searching, as Enter picks the first.
+  const all = typed
+    ? [...others, ...known, ...none]
+    : [...none, ...others, ...known];
+  const shown = all.filter((p) => matches(p.name, query));
   const options =
     typed && !shown.some((p) => p.name.toLowerCase() === typed.toLowerCase())
       ? [...shown, { kind: "TEXT", id: null, name: typed }]

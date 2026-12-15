@@ -33,8 +33,8 @@ export type AgendaItemSummary = LinkIds & {
   // What the topic is about, and what was discussed or decided: one Markdown text, as in
   // Notes; empty when there is none.
   text: string;
-  // Who will talk about it: a member, a unit contact or free text; null only if that member
-  // or contact is gone from the API.
+  // Who will talk about it: a member, a unit contact or free text; null for nobody, or if
+  // that member or contact is gone from the API.
   presenter: OnCallPerson | null;
   // The presenter's person ID when they're a member, even if deleted since; else null.
   presenterId: string | null;
@@ -94,8 +94,8 @@ export type AgendaItem = AgendaItemSummary & {
 // The editable fields of a topic.
 export type AgendaItemInput = Partial<LinkIds> & {
   text: string;
-  // Leave null on a new topic for the member adding it; on a change, null keeps the presenter.
-  presenter: OnCallPerson | null;
+  // Null for nobody. Left out, it is the member adding a new topic, and unchanged on a change.
+  presenter?: OnCallPerson | null;
 };
 
 // Some fields of a topic to change, the rest left as they are: what the

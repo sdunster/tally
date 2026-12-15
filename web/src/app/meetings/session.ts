@@ -28,7 +28,7 @@ import type {
 } from "./__generated__/sessionUpdateTopicMutation.graphql";
 import { LINK_FIELDS, MAX_LINKS, type LinkField, type LinkIds } from "./links";
 import { placed } from "./order";
-import type { PartyInput } from "./parties";
+import type { presenterInput } from "./parties";
 
 // Spread for the components that show what is read: the session only fetches it.
 /* eslint-disable relay/must-colocate-fragment-spreads */
@@ -57,6 +57,7 @@ const createTopic = graphql`
     $meetingId: ID!
     $text: String
     $presenterParty: PartyInput
+    $noPresenter: Boolean
     $taskIds: [ID!]
     $equipmentIds: [ID!]
     $onCallRoleIds: [ID!]
@@ -70,6 +71,7 @@ const createTopic = graphql`
       meetingId: $meetingId
       text: $text
       presenterParty: $presenterParty
+      noPresenter: $noPresenter
       taskIds: $taskIds
       equipmentIds: $equipmentIds
       onCallRoleIds: $onCallRoleIds
@@ -91,6 +93,7 @@ const updateTopic = graphql`
     $expectedVersion: Int!
     $text: String
     $presenterParty: PartyInput
+    $noPresenter: Boolean
     $taskIds: [ID!]
     $equipmentIds: [ID!]
     $onCallRoleIds: [ID!]
@@ -105,6 +108,7 @@ const updateTopic = graphql`
       expectedVersion: $expectedVersion
       text: $text
       presenterParty: $presenterParty
+      noPresenter: $noPresenter
       taskIds: $taskIds
       equipmentIds: $equipmentIds
       onCallRoleIds: $onCallRoleIds
@@ -331,19 +335,22 @@ export class MeetingSession {
 
   /**
    * Add a topic at the end of the agenda, or `after` another. Presented by whoever is
-   * signed in unless `presenterParty` says otherwise. Returns its ID.
+   * signed in unless `presenter` says otherwise. Returns its ID.
    */
   async addTopic(
     text: string,
     links: Partial<LinkIds> = {},
     {
       after = null,
-      presenterParty,
-    }: { after?: string | null; presenterParty?: PartyInput } = {},
+      presenter = {},
+    }: {
+      after?: string | null;
+      presenter?: ReturnType<typeof presenterInput>;
+    } = {},
   ): Promise<string> {
     const { createAgendaItem } = await this.mutate<sessionCreateTopicMutation>(
       createTopic,
-      { meetingId: this.meetingId, text, presenterParty, ...links },
+      { meetingId: this.meetingId, text, ...presenter, ...links },
       {
         updater: (store) => {
           const meeting = store.get(this.meetingId);

@@ -41,8 +41,8 @@ const LINK_ARGS =
 const LINK_VALUES =
   'taskIds: $taskIds, equipmentIds: $equipmentIds, onCallRoleIds: $onCallRoleIds, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds, calendarEventIds: $calendarEventIds, reservationIds: $reservationIds';
 
-const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterParty: PartyInput, ${LINK_ARGS}) {
-  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {
+const UPDATE_ITEM = `mutation TallyUpdateAgendaItem($id: ID!, $expectedVersion: Int!, $text: String, $presenterParty: PartyInput, $noPresenter: Boolean, ${LINK_ARGS}) {
+  updateAgendaItem(id: $id, expectedVersion: $expectedVersion, text: $text, presenterParty: $presenterParty, noPresenter: $noPresenter, ${LINK_VALUES}) {
     ${ITEM}
   }
 }`;
@@ -55,15 +55,16 @@ const MEETING = `${MEETING_FIELDS} items { ${ITEM_SUMMARY} }`;
 // With what every topic links, which the API looks up: only for the meeting's own screen.
 const MEETING_DETAIL = `${MEETING_FIELDS} items { ${ITEM} }`;
 
-// A topic's fields as the mutations' variables: the presenter as a `PartyInput`, left out
-// when null.
+// A topic's fields as the mutations' variables: the presenter as a `PartyInput`, or
+// `noPresenter` for nobody; neither when it is left out.
 function variables<T extends Partial<AgendaItemInput>>({ presenter, ...rest }: T) {
-  return { ...rest, presenterParty: presenter ? partyInput(presenter) : undefined };
+  if (presenter === null) return { ...rest, noPresenter: true };
+  return { ...rest, presenterParty: presenter && partyInput(presenter) };
 }
 
 // The Agendas API (`TallyLocation.meetings`, `createMeeting`, …). An update leaves out what it doesn't send, so every field is sent.
 export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
-  // A null presenter is left out, which keeps them, as do fields and link lists left out.
+  // Fields and link lists left out are kept.
   const patch = async (id: string, expectedVersion: number, fields: AgendaItemPatch) => {
     const data = await request<{ updateAgendaItem: AgendaItem }>(UPDATE_ITEM, {
       id,
@@ -162,10 +163,10 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async createItem(meetingId, input) {
-      // No presenter means the caller; link lists left out mean none.
+      // A presenter left out means the caller; link lists left out mean none.
       const data = await request<{ createAgendaItem: AgendaItem }>(
-        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterParty: PartyInput, ${LINK_ARGS}) {
-          createAgendaItem(meetingId: $meetingId, text: $text, presenterParty: $presenterParty, ${LINK_VALUES}) {
+        `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterParty: PartyInput, $noPresenter: Boolean, ${LINK_ARGS}) {
+          createAgendaItem(meetingId: $meetingId, text: $text, presenterParty: $presenterParty, noPresenter: $noPresenter, ${LINK_VALUES}) {
             ${ITEM}
           }
         }`,

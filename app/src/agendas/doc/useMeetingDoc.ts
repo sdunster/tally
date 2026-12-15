@@ -69,10 +69,7 @@ export function useMeetingDoc(api: MeetingsApi, id: string, version: number, upl
   const newDraft = useCallback(
     (after: string | null): string => {
       const key = draftKey(++count.current);
-      update((all) => [
-        ...all,
-        { key, after, text: '', owner: null, rows: [], status: 'writing', error: null, retry: false },
-      ]);
+      update((all) => [...all, { key, after, text: '', rows: [], status: 'writing', error: null, retry: false }]);
       return key;
     },
     [update],
@@ -122,7 +119,7 @@ export function useMeetingDoc(api: MeetingsApi, id: string, version: number, upl
   );
 
   const setOwner = useCallback(
-    async (place: string, owner: Party) => {
+    async (place: string, owner: Party | null) => {
       const id = session.itemFor(place) ?? place;
       if (isDraftKey(id)) {
         editDraft(id, { owner });

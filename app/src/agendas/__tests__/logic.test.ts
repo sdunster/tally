@@ -175,7 +175,8 @@ describe('topics', () => {
 
   it('names the presenter', () => {
     expect(presenterName(topic('a', 1))).toBe('Bob Brown');
-    expect(presenterName({ presenter: null })).toBe('A member');
+    expect(presenterName({ presenter: null, presenterId: 'gone' })).toBe('A member');
+    expect(presenterName({ presenter: null, presenterId: null })).toBeNull();
   });
 
   it('names a topic by the first line of its text', () => {

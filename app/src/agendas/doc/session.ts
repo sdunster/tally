@@ -18,7 +18,7 @@ import {
   type LinkState,
 } from '../links';
 import { orderItems, sameOrder } from '../logic';
-import { mergeMeeting, withItem } from '../run';
+import { mergeMeeting, nobodysByDefault, withItem } from '../run';
 import type { AgendaItem, AgendaItemPatch, MeetingDetail, MeetingsApi } from '../types';
 import { placed } from './rows';
 
@@ -135,7 +135,8 @@ export class MeetingSession {
     );
   }
 
-  setOwner(id: string, owner: Party): Promise<AgendaItem> {
+  // Null for nobody.
+  setOwner(id: string, owner: Party | null): Promise<AgendaItem> {
     return this.enqueue(() => this.patch(id, () => ({ presenter: owner })));
   }
 
@@ -176,7 +177,7 @@ export class MeetingSession {
       const id = this.became.get(place) ?? place;
       return this.meeting?.items.some((i) => i.id === id)
         ? this.link(id, rows)
-        : this.create({ text: '', owner: null, rows }, after);
+        : this.create({ text: '', rows }, after);
     });
   }
 
@@ -195,16 +196,17 @@ export class MeetingSession {
   // it is taken off, so a failure never loses it.
   moveLink(row: LinkRow, from: string, to: string | null): Promise<void> {
     return this.enqueue(async () => {
-      if (to === null) await this.create({ text: '', owner: null, rows: [row] }, from);
+      if (to === null) await this.create({ text: '', rows: [row] }, from);
       else await this.link(to, [row]);
       await this.unlink(from, row);
     });
   }
 
   // Adds an item after `after` (an item or a draft; null for the end). With no text it is
-  // named after what is put on it. `key` is the draft it was.
+  // named after what is put on it. `owner` is null for nobody, and left out for whoever it is
+  // by default (see `nobodysByDefault`). `key` is the draft it was.
   add(
-    input: { text: string; owner: Party | null; rows?: LinkRow[] },
+    input: { text: string; owner?: Party | null; rows?: LinkRow[] },
     after: string | null,
     key?: string,
   ): Promise<AgendaItem> {
@@ -212,14 +214,16 @@ export class MeetingSession {
   }
 
   private async create(
-    { text, owner, rows }: { text: string; owner: Party | null; rows: LinkRow[] },
+    { text, owner, rows }: { text: string; owner?: Party | null; rows: LinkRow[] },
     after: string | null,
     key?: string,
   ): Promise<AgendaItem> {
     const empty = linkState(NOTHING);
     this.checkRoom(empty, rows);
     const named = !text.trim();
-    const input = { text: named ? textForRows(rows) : text, presenter: owner, ...withRows(empty, rows).ids };
+    const nobodys = this.meeting !== null && nobodysByDefault(this.meeting.status);
+    const presenter = owner === undefined && nobodys ? null : owner;
+    const input = { text: named ? textForRows(rows) : text, presenter, ...withRows(empty, rows).ids };
     const item = await this.api.createItem(this.id, input);
     if (named) this.autoNames.set(item.id, item.text);
     if (key) this.became.set(key, item.id);

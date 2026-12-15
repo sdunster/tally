@@ -12,7 +12,6 @@ import { ActionSheet, type SheetAction, type SheetContent } from '@/components/A
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { HistoryLink } from '@/history';
 import { TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
-import { memberParty } from '@/parties/logic';
 import { PartyPicker } from '@/parties/PartyPicker';
 import type { Party } from '@/parties/types';
 import { confirm, showError } from '@/tasks/confirm';
@@ -25,11 +24,11 @@ import { AddItemsSheet } from '../components/AddItemsSheet';
 import { StatusChip } from '../components/StatusChip';
 import { kindLabel, linkedIds, linkState, remainingFor, type LinkRow } from '../links';
 import { fullWhen, itemTitle } from '../logic';
-import { meetingActions, runLine } from '../run';
+import { meetingActions, nobodysByDefault, runLine } from '../run';
 import type { AgendaItem, MeetingDetail } from '../types';
 import { DraftBullet, ItemBullet, type Writing } from './Bullets';
 import { MeetingHeader, type MenuAction } from './MeetingHeader';
-import { docRows, isDraftKey } from './rows';
+import { docRows, isDraftKey, type Draft } from './rows';
 import { NOTHING } from './session';
 import { StayAwake } from './Timer';
 import { useMeetingDoc } from './useMeetingDoc';
@@ -63,7 +62,6 @@ export function MeetingDocument({ id, focusItem, c }: { id: string; focusItem?: 
   // unless the keyboard is up.
   const insets = useSafeAreaInsets();
   const clear = Platform.OS === 'ios' ? insets.bottom + IOS_TAB_BAR_HEIGHT : 0;
-  const me = user?.id ? memberParty(user.id, user.name) : null;
   const doc = useMeetingDoc(api, id, version, useUploadsApi());
   const { meeting, session, load, drafts, photos } = doc;
 
@@ -370,6 +368,12 @@ export function MeetingDocument({ id, focusItem, c }: { id: string; focusItem?: 
     setSheet({ title: row.title, detail: [kindLabel(row.kind), row.detail].filter(Boolean).join(' · '), actions });
   };
 
+  // The name of whose a draft will be, or null for nobody.
+  const draftOwner = ({ owner }: Draft): string | null => {
+    if (owner !== undefined) return owner && owner.name;
+    return meeting && nobodysByDefault(meeting.status) ? null : user?.name || 'You';
+  };
+
   const onPick = (party: Party) => {
     if (!picking) return;
     if (picking.what === 'owner') void doc.setOwner(picking.place, party);
@@ -576,7 +580,7 @@ export function MeetingDocument({ id, focusItem, c }: { id: string; focusItem?: 
               <DraftBullet
                 key={row.key}
                 draft={row.draft}
-                me={me}
+                owner={draftOwner(row.draft)}
                 active={active === row.key}
                 writing={writing(row.key)}
                 drag={drag}
@@ -677,6 +681,7 @@ export function MeetingDocument({ id, focusItem, c }: { id: string; focusItem?: 
         locationId={meeting.locationId}
         exclude={pickExclude()}
         onPick={onPick}
+        onNobody={picking?.what === 'owner' ? () => void doc.setOwner(picking.place, null) : undefined}
         onClose={() => {
           setPicking(null);
           resume();

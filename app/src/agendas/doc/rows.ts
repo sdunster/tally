@@ -11,8 +11,8 @@ export type Draft = {
   // The item (or draft) it goes after; null for the end.
   after: string | null;
   text: string;
-  // Whose it is; null for the member writing it.
-  owner: Party | null;
+  // Whose it is, if that was chosen; null for nobody.
+  owner?: Party | null;
   // What was put on it before it was added.
   rows: LinkRow[];
   // Being written, on its way to the API, or refused by it (and kept, to try again).

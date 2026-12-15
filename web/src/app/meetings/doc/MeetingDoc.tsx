@@ -11,7 +11,7 @@ import { MeetingContext, type MeetingTools } from "../MeetingContext";
 import { BackBubble, MeetingControls } from "../MeetingHeader";
 import Message from "../Message";
 import { moved, placed } from "../order";
-import { partyInput } from "../parties";
+import { presenterInput, type Party } from "../parties";
 import { PhotoStream } from "../PhotoViewer";
 import {
   toggleFullScreen,
@@ -112,6 +112,11 @@ function Doc({
   );
   const { items, status } = meeting;
   const ids = items.map((i) => i.id);
+  const { name } = useViewer();
+  // What is added beforehand is usually to be raised by whoever adds it; during the
+  // meeting it is one person writing down what everyone says.
+  const defaultOwner: Party | null =
+    status === "PLANNED" ? { kind: "MEMBER", name } : null;
 
   const [active, setActive] = useState<Place | null>(null);
   const [gap, setGap] = useState<{ run: Run; after: string } | null>(null);
@@ -153,7 +158,7 @@ function Doc({
       const auto = text ? null : textFor(attachments);
       const id = await session.addTopic(auto ?? text, linkIds(attachments), {
         after: run.after,
-        presenterParty: owner ? partyInput(owner) : undefined,
+        presenter: presenterInput(owner),
       });
       if (auto !== null) autoNames.current.set(id, auto);
       const { after } = run;
@@ -292,7 +297,7 @@ function Doc({
     await run(async () => {
       if (to === NEW || to === GAP)
         await create(
-          { text: "", owner: null, attachments: [item] },
+          { text: "", owner: defaultOwner, attachments: [item] },
           runFor(to),
         );
       else await attachTo(to, all, [item]);
@@ -394,6 +399,7 @@ function Doc({
     <NewBullet
       key={place}
       place={place}
+      defaultOwner={defaultOwner}
       onAdd={(draft, goOn) => void onAdd(place, draft, goOn)}
       onBack={onBack}
     />
@@ -427,7 +433,7 @@ function Doc({
               const attachments = await uploadAll([...e.dataTransfer.files]);
               if (attachments.length > 0)
                 await add(
-                  { text: "", owner: null, attachments },
+                  { text: "", owner: defaultOwner, attachments },
                   { after: null },
                 );
             }}

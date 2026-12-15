@@ -6,7 +6,7 @@ import DocumentViewer from "../DocumentViewer";
 import EquipmentRow from "../EquipmentRow";
 import EventRow from "../EventRow";
 import { useMeeting } from "../MeetingContext";
-import { partyInput, partyNames } from "../parties";
+import { partyNames, presenterInput } from "../parties";
 import { PhotoViewer } from "../PhotoViewer";
 import ReservationRow from "../ReservationRow";
 import RoleRow from "../RoleRow";
@@ -201,11 +201,7 @@ export default function Bullet({ item: itemKey }: { item: Bullet_item$key }) {
           untitled={all.length > 0 ? nameFor(all) : "Nothing here yet"}
           owner={item.presenterParty ?? null}
           onOwner={(p) =>
-            run(() =>
-              session.updateTopic(id, () => ({
-                presenterParty: partyInput(p),
-              })),
-            )
+            run(() => session.updateTopic(id, () => presenterInput(p)))
           }
           attachments={all}
           onAttach={(added) => void attach(id, all, added)}

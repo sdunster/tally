@@ -14,7 +14,7 @@ import { continueList } from "../../../lib/markdown";
 import { cn } from "../../../lib/tw";
 import Markdown from "../Markdown";
 import type { Party } from "../parties";
-import { partyKey } from "../parties";
+import { NOBODY, partyKey } from "../parties";
 import PartyPicker from "../PartyPicker";
 import AttachDialog from "./AttachDialog";
 import { attachmentKey, type Attachment, type Kind } from "./attachments";
@@ -32,7 +32,8 @@ import KindIcon from "./KindIcon";
 /**
  * A bullet's text with whose it is after it (under it, when it has more than one line),
  * then its pills. While it is being written
- * in (`active`) there is a + under it, and the text takes the shortcuts in commands.ts.
+ * in (`active`) there is a + under it, the text takes the shortcuts in commands.ts, and
+ * one that is nobody's says so, to be changed.
  */
 export default function BulletBody({
   place,
@@ -58,8 +59,9 @@ export default function BulletBody({
   alwaysOpen?: boolean;
   /** Shown for a bullet with no text. */
   untitled: string;
+  /** Null for nobody. */
   owner: Party | null;
-  onOwner: (owner: Party) => Promise<boolean>;
+  onOwner: (owner: Party | null) => Promise<boolean>;
   attachments: readonly Attachment[];
   onAttach: (added: Attachment[]) => void;
   onFiles: (files: File[]) => void;
@@ -98,7 +100,8 @@ export default function BulletBody({
 
   // Lines as written: one long enough to wrap is still one.
   const multiline = text.trim().includes("\n");
-  const ownerButton = (
+  const pickOwner = (p: Party) => onOwner(p === NOBODY ? null : p);
+  const ownerButton = (active || owner) && (
     <span
       className={cn(
         "whitespace-nowrap text-ink-muted",
@@ -116,7 +119,7 @@ export default function BulletBody({
         }}
         className="-mx-1 cursor-pointer rounded px-1 hover:bg-surface-sunken hover:text-ink"
       >
-        {owner?.name ?? "No one"}
+        {owner?.name ?? "nobody"}
       </button>
     </span>
   );
@@ -146,7 +149,7 @@ export default function BulletBody({
                   : { type: "attach", kind: action.kind },
               )
             }
-            onPerson={(p) => void onOwner(p)}
+            onPerson={(p) => void pickOwner(p)}
             place={place}
             onEnter={onEnter}
             onEmptyBackspace={onEmptyBackspace}
@@ -174,7 +177,9 @@ export default function BulletBody({
           {text.trim() ? (
             <>
               <Markdown text={text} end={multiline ? null : ownerButton} />
-              {multiline && <p className="m-0 mt-1">{ownerButton}</p>}
+              {multiline && ownerButton && (
+                <p className="m-0 mt-1">{ownerButton}</p>
+              )}
             </>
           ) : (
             <p className="m-0 text-ink-muted">
@@ -224,10 +229,15 @@ export default function BulletBody({
           <PartyPicker
             // Whoever is signed in, until the item is added, has no ID here.
             selected={
-              owner && (owner.id || owner.kind === "TEXT") ? [owner] : []
+              !owner
+                ? [NOBODY]
+                : owner.id || owner.kind === "TEXT"
+                  ? [owner]
+                  : []
             }
+            nobody
             onPick={async (p) => {
-              if (await onOwner(p)) close();
+              if (await pickOwner(p)) close();
             }}
           />
         </Dialog>

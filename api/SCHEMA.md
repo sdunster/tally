@@ -9,7 +9,7 @@ Since then, tasks, equipment reservations, on-call roles and agenda items can al
 - `task`: `assignee_contact_ids` (SS) and `assignee_texts` (L of S), beside `assignee_ids`.
 - `equipment_reservation`: `reserved_for_contact_ids` (SS) and `reserved_for_texts` (L of S), beside `reserved_for_person_ids`. Older rows keep their one text in `reserved_for_text`, read as a one-item `reserved_for_texts` and removed by the next save.
 - `on_call_role`: the primary is one of `primary_person_id`, `primary_contact_id` or `primary_text`; `secondary_contact_ids` (SS) and `secondary_texts` (L of S) sit beside `secondary_person_ids`.
-- `agenda_item`: the presenter is one of `presenter_id` (a person), `presenter_contact_id` or `presenter_text`.
+- `agenda_item`: the presenter is one of `presenter_id` (a person), `presenter_contact_id` or `presenter_text`. One with no presenter has an empty `presenter_text`, since versions from before presenters were optional can't read an item with none of them.
 
 An `agenda_item` also links calendar events and equipment reservations: `calendar_event_ids` and `reservation_ids` (lists in the order shown, at most 10 of each), kept as `task_ids`, `equipment_ids` and `on_call_role_ids` are: with no reverse index, so one may name something deleted since. An event is linked as a whole; which occurrence of a repeating one to show is worked out from when the meeting starts.
 

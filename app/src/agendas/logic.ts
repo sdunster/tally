@@ -111,9 +111,10 @@ export function rowWhen(meeting: Meeting): string {
   return [shortWhen(meeting.startsAt), topicCount(meeting.items.length)].filter(Boolean).join(' · ');
 }
 
-// The name shown for a topic's presenter.
-export function presenterName(item: Pick<AgendaItemSummary, 'presenter'>): string {
-  return item.presenter ? personName(item.presenter) || 'A member' : 'A member';
+// The name shown for a topic's presenter, or null when it has none.
+export function presenterName(item: Pick<AgendaItemSummary, 'presenter' | 'presenterId'>): string | null {
+  if (!item.presenter && !item.presenterId) return null;
+  return (item.presenter && personName(item.presenter)) || 'A member';
 }
 
 // The name of the first item a topic links, for a topic with no text; only a topic loaded in

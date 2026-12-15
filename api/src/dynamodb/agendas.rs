@@ -66,6 +66,14 @@ impl TryInto<db::Meeting> for Item {
     }
 }
 
+/// How an item with no presenter is stored: versions before presenters were optional can't
+/// read one with none of the attributes, but can read this.
+const NOBODY: db::Party = db::Party::Text(String::new());
+
+fn presenter_values(presenter: Option<&db::Party>) -> [(&'static str, Option<AttributeValue>); 3] {
+    party_values(PRESENTER_ATTRS, Some(presenter.unwrap_or(&NOBODY)))
+}
+
 impl TryInto<db::AgendaItem> for Item {
     type Error = HydrationError;
     fn try_into(self) -> Result<db::AgendaItem, Self::Error> {
@@ -78,9 +86,7 @@ impl TryInto<db::AgendaItem> for Item {
                 .string_field("location_id")?
                 .ok_or_else(|| anyhow!("AgendaItem missing location_id"))?,
             text: self.string_field("text")?.unwrap_or_default(),
-            presenter: self
-                .party_field(PRESENTER_ATTRS)?
-                .ok_or_else(|| anyhow!("AgendaItem missing a presenter"))?,
+            presenter: self.party_field(PRESENTER_ATTRS)?.filter(|p| *p != NOBODY),
             position: self
                 .i64_field("position")?
                 .ok_or_else(|| anyhow!("AgendaItem missing position"))?
@@ -333,7 +339,7 @@ impl db::AgendaStore for Handler {
         if !i.text.is_empty() {
             item.insert("text".to_string(), AttributeValue::S(i.text.to_string()));
         }
-        for (attr, value) in party_values(PRESENTER_ATTRS, Some(i.presenter)) {
+        for (attr, value) in presenter_values(i.presenter) {
             if let Some(value) = value {
                 item.insert(attr.to_string(), value);
             }
@@ -392,7 +398,7 @@ impl db::AgendaStore for Handler {
                 by,
                 expected_version,
             } => {
-                for (attr, value) in party_values(PRESENTER_ATTRS, Some(presenter)) {
+                for (attr, value) in presenter_values(presenter) {
                     update.set_or_remove(attr, value);
                 }
                 update.set_or_remove(
@@ -436,5 +442,112 @@ impl db::AgendaStore for Handler {
             )
             .await?;
         Ok(hydrate_item(after.0)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stored(presenter: Option<&db::Party>) -> HashMap<String, AttributeValue> {
+        let s = |v: &str| AttributeValue::S(v.to_string());
+        let n = || AttributeValue::N("1".to_string());
+        let mut item: HashMap<String, AttributeValue> = [
+            ("id", s("i")),
+            ("meeting_id", s("m")),
+            ("location_id", s("l")),
+            ("position", n()),
+            ("created_at", n()),
+            ("updated_at", n()),
+        ]
+        .map(|(k, v)| (k.to_string(), v))
+        .into();
+        for (attr, value) in presenter_values(presenter) {
+            if let Some(value) = value {
+                item.insert(attr.to_string(), value);
+            }
+        }
+        item
+    }
+
+    fn read(item: HashMap<String, AttributeValue>) -> Option<db::Party> {
+        let item: db::AgendaItem = hydrate_item(item).unwrap();
+        item.presenter
+    }
+
+    #[test]
+    fn a_presenter_or_nobody_reads_back() {
+        let bob = db::Party::Person("bob".into());
+        assert_eq!(read(stored(Some(&bob))), Some(bob));
+        assert_eq!(read(stored(None)), None);
+    }
+
+    #[test]
+    fn nobody_is_stored_as_empty_text_which_older_versions_can_read() {
+        let mut item = stored(None);
+        assert_eq!(
+            item.remove("presenter_text"),
+            Some(AttributeValue::S(String::new()))
+        );
+        assert!(!item.contains_key("presenter_id"));
+        // With no attribute at all it is nobody too.
+        assert_eq!(read(item), None);
+    }
+
+    /// Against DynamoDB itself: see `local_handler`.
+    #[tokio::test]
+    async fn local_a_presenter_can_be_nobody_and_changed() {
+        use db::AgendaStore;
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let id = db::new_id();
+        let made = db
+            .create_agenda_item(db::NewAgendaItem {
+                id: &id,
+                meeting_id: "m-nobody",
+                location_id: "l-nobody",
+                text: "Roster",
+                presenter: None,
+                position: 1,
+                task_ids: &[],
+                equipment_ids: &[],
+                on_call_role_ids: &[],
+                calendar_event_ids: &[],
+                reservation_ids: &[],
+                photo_asset_ids: &[],
+                note_ids: &[],
+                document_ids: &[],
+                created_by: None,
+            })
+            .await
+            .unwrap();
+        assert_eq!(made.presenter, None);
+        let bob = db::Party::Person("bob".into());
+        for (version, presenter) in [(1, Some(&bob)), (2, None)] {
+            let item = db
+                .update_agenda_item(
+                    &id,
+                    db::AgendaItemUpdateShape::Fields {
+                        text: "Roster",
+                        presenter,
+                        task_ids: &[],
+                        equipment_ids: &[],
+                        on_call_role_ids: &[],
+                        calendar_event_ids: &[],
+                        reservation_ids: &[],
+                        photo_asset_ids: &[],
+                        note_ids: &[],
+                        document_ids: &[],
+                        by: None,
+                        expected_version: version,
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(item.presenter.as_ref(), presenter);
+        }
+        let stored = db.get_agenda_items(&[&id]).await.unwrap();
+        assert_eq!(stored[0].as_ref().unwrap().presenter, None);
     }
 }

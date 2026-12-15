@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { useViewer } from "../../../auth/useViewer";
 import { useMeeting } from "../MeetingContext";
 import type { Party } from "../parties";
 import type { Attachment } from "./attachments";
@@ -10,7 +9,7 @@ import BulletRow from "./BulletRow";
 import { GAP, NEW, useDoc } from "./DocContext";
 import { PendingPill } from "./Pill";
 
-/** What a new bullet is made from. `owner` is null for whoever is signed in. */
+/** What a new bullet is made from. `owner` is null for nobody. */
 export interface Draft {
   text: string;
   owner: Party | null;
@@ -23,34 +22,37 @@ export interface Draft {
  */
 export default function NewBullet({
   place,
+  defaultOwner,
   onAdd,
   onBack,
 }: {
   place: typeof NEW | typeof GAP;
+  /** Whose it is unless someone else, or nobody, is picked. */
+  defaultOwner: Party | null;
   /** `goOn` to carry on writing in the bullet this makes. */
   onAdd: (draft: Draft, goOn: boolean) => void;
   /** Backspace with nothing typed. */
   onBack: () => void;
 }) {
-  const { name } = useViewer();
   const { session } = useMeeting();
   const { active, moving, uploadAll } = useDoc();
   const [text, setText] = useState("");
-  const [owner, setOwner] = useState<Party | null>(null);
+  const [picked, setPicked] = useState<Party | null | undefined>(undefined);
+  const owner = picked === undefined ? defaultOwner : picked;
   const isActive = active === place;
 
   const add = (attachments: readonly Attachment[], goOn: boolean) => {
     if (!text.trim() && attachments.length === 0) return;
     onAdd({ text: text.trim(), owner, attachments }, goOn);
     setText("");
-    setOwner(null);
+    setPicked(undefined);
   };
 
   const onFiles = async (files: File[]) => {
     // Taken now, as more may be typed here by the time they have uploaded.
     const draft = { text: text.trim(), owner };
     setText("");
-    setOwner(null);
+    setPicked(undefined);
     const attachments = await uploadAll(files);
     if (draft.text || attachments.length > 0)
       onAdd({ ...draft, attachments }, false);
@@ -78,9 +80,9 @@ export default function NewBullet({
         onText={setText}
         alwaysOpen
         untitled=""
-        owner={owner ?? { kind: "MEMBER", name }}
+        owner={owner}
         onOwner={async (p) => {
-          setOwner(p);
+          setPicked(p);
           return true;
         }}
         attachments={[]}

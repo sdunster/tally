@@ -1497,8 +1497,10 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     /// (Markdown as in Notes) is what it is about; a topic needs text or at least one
     /// link. The presenter (`presenterParty`: one of the unit's members, its own shared
     /// contacts or free text, such as a guest speaker) defaults to the caller;
-    /// `presenterId` is the older, member-only form (give one or the other). It may link up to ten each of the unit's tasks, equipment, on-call roles,
-    /// calendar events, equipment reservations, photos (ready image assets) and notes
+    /// `noPresenter` is for a topic that is nobody's, and `presenterId` is the older,
+    /// member-only form (give one of them). It may link up to ten each of the unit's tasks,
+    /// equipment, on-call roles, calendar events, equipment reservations, photos (ready
+    /// image assets) and notes
     /// (`taskIds`, `equipmentIds`, `onCallRoleIds`, `calendarEventIds`,
     /// `reservationIds`, `photoAssetIds`, `noteIds`), in the order given. Fails with
     /// `NOT_FOUND` if the meeting is missing or deleted and `BAD_REQUEST` for a link
@@ -1511,6 +1513,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         text: Option<String>,
         presenter_id: Option<ID>,
         presenter_party: Option<PartyInput>,
+        no_presenter: Option<bool>,
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
@@ -1528,6 +1531,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 text,
                 presenter_id,
                 presenter_party,
+                no_presenter,
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,
@@ -1541,9 +1545,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         .await
     }
 
-    /// Change a topic. Omitted arguments are left as they are; the presenter cannot be
-    /// cleared. A list of links replaces the topic's (`[]` clears it); ones already
-    /// linked may stay whatever has become of them. A topic must keep text or at least
+    /// Change a topic. Omitted arguments are left as they are; `noPresenter`
+    /// clears the presenter. A list of links replaces the topic's (`[]` clears it); ones
+    /// already linked may stay whatever has become of them. A topic must keep text or at least
     /// one link (else `BAD_REQUEST`). Fails with `CONFLICT` if it is no longer at
     /// `expectedVersion`.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
@@ -1555,6 +1559,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         text: Option<String>,
         presenter_id: Option<ID>,
         presenter_party: Option<PartyInput>,
+        no_presenter: Option<bool>,
         task_ids: Option<Vec<ID>>,
         equipment_ids: Option<Vec<ID>>,
         on_call_role_ids: Option<Vec<ID>>,
@@ -1573,6 +1578,7 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 text,
                 presenter_id,
                 presenter_party,
+                no_presenter,
                 task_ids,
                 equipment_ids,
                 on_call_role_ids,

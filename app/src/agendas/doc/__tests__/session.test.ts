@@ -12,7 +12,7 @@ const PHOTO = photoRow({ id: 'mock-asset-seed-mock-photo-1', ready: true } as ne
 // A meeting of its own with these items, and a session reading it.
 async function open(texts: string[], over: Partial<MeetingsApi> = {}) {
   const made = await mockMeetingsApi.create('kiama', { title: 'Test', description: '', startsAt: 1_900_000_000 });
-  for (const text of texts) await mockMeetingsApi.createItem(made.id, { text, presenter: null });
+  for (const text of texts) await mockMeetingsApi.createItem(made.id, { text });
   const seen: (MeetingDetail | null)[] = [];
   const session = new MeetingSession({ ...mockMeetingsApi, ...over }, made.id, (m) => seen.push(m));
   await session.load();
@@ -26,9 +26,9 @@ describe('adding items', () => {
   it('keeps items written quickly one after another in that order, in place', async () => {
     const { session, shown, stored, idOf } = await open(['One', 'Last']);
     await Promise.all([
-      session.add({ text: 'Two', owner: null }, idOf('One'), 'draft:1'),
-      session.add({ text: 'Three', owner: null }, 'draft:1', 'draft:2'),
-      session.add({ text: 'Four', owner: null }, 'draft:2', 'draft:3'),
+      session.add({ text: 'Two' }, idOf('One'), 'draft:1'),
+      session.add({ text: 'Three' }, 'draft:1', 'draft:2'),
+      session.add({ text: 'Four' }, 'draft:2', 'draft:3'),
     ]);
     expect(shown()).toEqual(['One', 'Two', 'Three', 'Four', 'Last']);
     expect(await stored()).toEqual(shown());
@@ -44,8 +44,8 @@ describe('adding items', () => {
         return Promise.reject(new TypeError('Network request failed'));
       },
     });
-    const first = session.add({ text: 'One', owner: null }, null, 'draft:1');
-    const second = session.add({ text: 'Two', owner: null }, 'draft:1', 'draft:2');
+    const first = session.add({ text: 'One' }, null, 'draft:1');
+    const second = session.add({ text: 'Two' }, 'draft:1', 'draft:2');
     await expect(first).rejects.toThrow('Network');
     await second;
     expect(shown()).toEqual(['Two']);
@@ -53,13 +53,44 @@ describe('adding items', () => {
 
   it('names an item after what is on it until someone writes over the name', async () => {
     const { session, shown, idOf } = await open([]);
-    const item = await session.add({ text: '', owner: null, rows: [PHOTO] }, null);
+    const item = await session.add({ text: '', rows: [PHOTO] }, null);
     expect(item.text).toBe('Photo');
     await session.attach(item.id, [photoRow({ id: 'mock-asset-seed-mock-photo-2', ready: true } as never)]);
     expect(shown()).toEqual(['Photos']);
     await session.saveText(idOf('Photos'), 'Storm damage', 'Photos');
     await session.detach(item.id, PHOTO);
     expect(shown()).toEqual(['Storm damage']);
+  });
+});
+
+describe('whose an item is', () => {
+  const owners = (session: MeetingSession) => session.meeting!.items.map((i) => i.presenter?.name ?? null);
+
+  it('is whoever adds it before the meeting, and nobody once it has started', async () => {
+    const { session } = await open([]);
+    const before = await session.add({ text: 'Before' }, null);
+    expect(before.presenterId).toBe('mock-me');
+    await session.setStatus('start');
+    await session.add({ text: 'During' }, null);
+    await session.attach('draft:gone', [PHOTO]);
+    await session.setStatus('finish');
+    await session.add({ text: 'After' }, null);
+    expect(owners(session)).toEqual([before.presenter!.name, null, null, null]);
+  });
+
+  it('is who was chosen, or nobody, whatever the default', async () => {
+    const { session } = await open([]);
+    const council = { kind: 'TEXT' as const, id: null, name: 'Council' };
+    const item = await session.add({ text: 'One', owner: null }, null);
+    expect(owners(session)).toEqual([null]);
+    await session.setOwner(item.id, council);
+    expect(owners(session)).toEqual(['Council']);
+    await session.saveText(item.id, 'One, done', 'One');
+    expect(owners(session)).toEqual(['Council']);
+    await session.setOwner(item.id, null);
+    await session.setStatus('start');
+    await session.add({ text: 'Two', owner: council }, null);
+    expect(owners(session)).toEqual([null, 'Council']);
   });
 });
 
@@ -114,7 +145,7 @@ describe('moving', () => {
 
   it('moves it among items someone else has added meanwhile', async () => {
     const { session, id, stored, idOf } = await open(['One', 'Two']);
-    await mockMeetingsApi.createItem(id, { text: 'Theirs', presenter: null });
+    await mockMeetingsApi.createItem(id, { text: 'Theirs' });
     await session.move(idOf('Two'), null);
     expect(await stored()).toEqual(['Two', 'One', 'Theirs']);
   });
@@ -165,7 +196,7 @@ describe('reading', () => {
     });
     slow = true;
     const read = session.load();
-    await session.add({ text: 'Two', owner: null }, null);
+    await session.add({ text: 'Two' }, null);
     release();
     await read;
     expect(shown()).toEqual(['One', 'Two']);

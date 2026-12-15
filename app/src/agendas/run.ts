@@ -75,3 +75,10 @@ export function withItem(meeting: MeetingDetail, item: AgendaItem): MeetingDetai
     items: meeting.items.map((i) => (i.id === item.id && item.version >= i.version ? item : i)),
   };
 }
+
+// Whether a new item is nobody's until someone says whose it is. Beforehand it is usually to
+// be raised by whoever adds it; once the meeting has started, one person is writing down what
+// everyone says.
+export function nobodysByDefault(status: MeetingStatus): boolean {
+  return status !== 'PLANNED';
+}

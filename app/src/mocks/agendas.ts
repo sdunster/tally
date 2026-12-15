@@ -31,7 +31,7 @@ import { mockUnits } from './units';
 // be tried without one. State lasts until the app reloads.
 
 const ME = 'alex.morgan@example.com';
-// The signed-in mock member, who is the presenter of a topic that names nobody.
+// The signed-in mock member, who is the presenter of a topic added without saying whose it is.
 const ME_ID = 'mock-me';
 
 let nextId = 1;
@@ -237,7 +237,8 @@ function checkItem(input: AgendaItemInput, links: LinkIds) {
   if (!text && !linked) throw new GraphQLRequestError('A topic needs some text or a link', 'BAD_REQUEST');
   if (text.length > 20000) throw new GraphQLRequestError('The text is too long', 'BAD_REQUEST');
   if (input.presenter) mockCheckParties([input.presenter], [], 1, '');
-  const presenter = input.presenter ? mockResolve(input.presenter) : null;
+  // Undefined when left out, null for nobody.
+  const presenter = input.presenter ? mockResolve(input.presenter) : input.presenter;
   return { text, presenter };
 }
 
@@ -353,11 +354,11 @@ async function patchItem(id: string, expectedVersion: number, input: AgendaItemP
     throw new GraphQLRequestError('This topic was changed by someone else. Reload it and try again.', 'CONFLICT');
   }
   const links = await checkLinks(input, row, row.locationId);
-  const { text, presenter } = checkItem({ text: input.text ?? row.text, presenter: input.presenter ?? null }, links);
+  const { text, presenter } = checkItem({ text: input.text ?? row.text, presenter: input.presenter }, links);
   Object.assign(row, {
     text,
     ...links,
-    ...(presenter ? { presenter, presenterId: presenter.kind === 'MEMBER' ? presenter.id : null } : {}),
+    ...(presenter !== undefined ? { presenter, presenterId: presenter?.kind === 'MEMBER' ? presenter.id : null } : {}),
     version: row.version + 1,
     updatedAt: now(),
     updatedBy: personName(person(ME_ID)!),
@@ -498,7 +499,7 @@ export const mockMeetingsApi: MeetingsApi = {
     const meeting = live(meetingId);
     const links = await checkLinks(input, NO_LINKS, meeting.locationId);
     const { text, presenter } = checkItem(input, links);
-    const who = presenter ?? person(ME_ID)!;
+    const who = presenter === undefined ? person(ME_ID)! : presenter;
     const last = Math.max(0, ...itemsOf(meetingId).map((i) => i.position));
     const row: ItemRow = {
       id: newItemId(),
@@ -506,7 +507,7 @@ export const mockMeetingsApi: MeetingsApi = {
       locationId: meeting.locationId,
       text,
       presenter: who,
-      presenterId: who.kind === 'MEMBER' ? who.id : null,
+      presenterId: who?.kind === 'MEMBER' ? who.id : null,
       position: last + 1,
       ...links,
       version: 1,

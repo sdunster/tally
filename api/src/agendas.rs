@@ -204,7 +204,8 @@ pub async fn notify_presenter(
     verb: &str,
     by_name: &str,
 ) {
-    let Some(person_id) = item.presenter.person_id().map(str::to_string) else {
+    let person_id = item.presenter.as_ref().and_then(|p| p.person_id());
+    let Some(person_id) = person_id.map(str::to_string) else {
         return;
     };
     let person_id = Some(person_id);

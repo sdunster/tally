@@ -9,8 +9,7 @@
 //! topic names it and removed after it stops (or the topic is deleted).
 //!
 //! Access is [`require_meeting_access`] on the item's location throughout, as for
-//! meetings. A topic's presenter is a member of the unit and defaults to whoever adds
-//! it; who added it is recorded by person ID.
+//! meetings. A topic's presenter, if it has one, defaults to whoever adds it; who added it is recorded by person ID.
 
 use anyhow::{Result, anyhow};
 use async_graphql::dataloader::DataLoader;
@@ -93,9 +92,9 @@ impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
     }
 
     /// The member presenting it; null if they have since been deleted, or the presenter
-    /// is a contact or text (see `presenterParty`).
+    /// is nobody, a contact or text (see `presenterParty`).
     async fn presenter(&self, ctx: &Context<'_>) -> Result<Option<super::query::Person<A>>> {
-        let Some(id) = self.rec.presenter.person_id() else {
+        let Some(id) = self.rec.presenter.as_ref().and_then(|p| p.person_id()) else {
             return Ok(None);
         };
         Ok(load_people(ctx, &[id.to_string()])
@@ -105,15 +104,19 @@ impl<A: App + HasDb + Send + Sync + 'static> AgendaItem<A> {
     }
 
     /// The presenter's person ID, even if they have since been deleted; null when the
-    /// presenter is a contact or text.
+    /// presenter is nobody, a contact or text.
     async fn presenter_id(&self) -> Option<ID> {
-        self.rec.presenter.person_id().map(|id| ID(id.to_string()))
+        let presenter = self.rec.presenter.as_ref()?;
+        presenter.person_id().map(|id| ID(id.to_string()))
     }
 
     /// Who is presenting it: a member, one of the unit's shared contacts or free text
-    /// (see `Party`). Null if they have since been deleted.
+    /// (see `Party`). Null if it is nobody, or they have since been deleted.
     async fn presenter_party(&self, ctx: &Context<'_>) -> Result<Option<Party>> {
-        parties::load_one::<A>(ctx, &self.rec.presenter).await
+        match &self.rec.presenter {
+            Some(p) => parties::load_one::<A>(ctx, p).await,
+            None => Ok(None),
+        }
     }
 
     /// 1-based place on the agenda.
@@ -353,6 +356,7 @@ pub(super) struct CreateAgendaItemArgs {
     pub text: Option<String>,
     pub presenter_id: Option<ID>,
     pub presenter_party: Option<PartyInput>,
+    pub no_presenter: Option<bool>,
     pub task_ids: Option<Vec<ID>>,
     pub equipment_ids: Option<Vec<ID>>,
     pub on_call_role_ids: Option<Vec<ID>>,
@@ -363,14 +367,22 @@ pub(super) struct CreateAgendaItemArgs {
     pub document_ids: Option<Vec<ID>>,
 }
 
-/// The presenter given by `presenterId` (the older, member-only form) or
-/// `presenterParty`, at most one of them; `None` when neither is.
-fn presenter_arg(person_id: Option<&ID>, party: Option<&PartyInput>) -> Result<Option<db::Party>> {
+/// The presenter given by `presenterId` (the older, member-only form),
+/// `presenterParty` or `noPresenter`, at most one of them: `Some(None)` is nobody, and
+/// `None` when none is given.
+fn presenter_arg(
+    person_id: Option<&ID>,
+    party: Option<&PartyInput>,
+    nobody: Option<bool>,
+) -> Result<Option<Option<db::Party>>> {
+    let nobody = nobody.unwrap_or(false);
     match (person_id, party) {
         (Some(_), Some(_)) => Err(parties::both_given("presenterId", "presenterParty")),
-        (Some(id), None) => Ok(Some(db::Party::Person(id.0.clone()))),
-        (None, Some(p)) => Ok(parties::from_inputs(std::slice::from_ref(p))?.pop()),
-        (None, None) => Ok(None),
+        (Some(_), None) if nobody => Err(parties::both_given("presenterId", "noPresenter")),
+        (None, Some(_)) if nobody => Err(parties::both_given("presenterParty", "noPresenter")),
+        (Some(id), None) => Ok(Some(Some(db::Party::Person(id.0.clone())))),
+        (None, Some(p)) => Ok(Some(parties::from_inputs(std::slice::from_ref(p))?.pop())),
+        (None, None) => Ok(nobody.then_some(None)),
     }
 }
 
@@ -381,22 +393,19 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
 ) -> Result<AgendaItem<A>> {
     let meeting = load_meeting(ctx, app.db(), &args.meeting_id).await?;
     let text = validate_text(args.text.as_deref().unwrap_or("")).map_err(bad_request)?;
-    let presenter = match presenter_arg(args.presenter_id.as_ref(), args.presenter_party.as_ref())?
-    {
+    let presenter = match presenter_arg(
+        args.presenter_id.as_ref(),
+        args.presenter_party.as_ref(),
+        args.no_presenter,
+    )? {
         Some(p) => p,
-        None => db::Party::Person(
+        None => Some(db::Party::Person(
             caller_id(ctx, &meeting.location_id)
                 .ok_or_else(|| bad_request("A presenter is needed".to_string()))?
                 .to_string(),
-        ),
+        )),
     };
-    parties::check(
-        app.db(),
-        &meeting.location_id,
-        std::slice::from_ref(&presenter),
-        &[],
-    )
-    .await?;
+    parties::check(app.db(), &meeting.location_id, presenter.as_slice(), &[]).await?;
     let loc = meeting.location_id.as_str();
     let task_ids =
         linked_items::validate_tasks(app, loc, args.task_ids.as_deref().unwrap_or(&[]), &[])
@@ -495,7 +504,7 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             meeting_id: &meeting.id,
             location_id: &meeting.location_id,
             text: &text,
-            presenter: &presenter,
+            presenter: presenter.as_ref(),
             position,
             task_ids: &task_ids,
             equipment_ids: &equipment_ids,
@@ -508,7 +517,7 @@ pub(super) async fn create_agenda_item<A: App + HasDb + Send + Sync + 'static>(
             created_by: caller_id(ctx, &meeting.location_id),
         })
         .await?;
-    if caller_id(ctx, &rec.location_id) != rec.presenter.person_id() {
+    if caller_id(ctx, &rec.location_id) != rec.presenter.as_ref().and_then(|p| p.person_id()) {
         notify_presenter(ctx, app, &meeting, &rec, "added by").await;
     }
     Ok(AgendaItem::new(rec))
@@ -597,6 +606,7 @@ pub(super) struct UpdateAgendaItemArgs {
     pub text: Option<String>,
     pub presenter_id: Option<ID>,
     pub presenter_party: Option<PartyInput>,
+    pub no_presenter: Option<bool>,
     pub task_ids: Option<Vec<ID>>,
     pub equipment_ids: Option<Vec<ID>>,
     pub on_call_role_ids: Option<Vec<ID>>,
@@ -621,15 +631,18 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         Some(t) => validate_text(t).map_err(bad_request)?,
         None => rec.text.clone(),
     };
-    let presenter = match presenter_arg(args.presenter_id.as_ref(), args.presenter_party.as_ref())?
-    {
+    let presenter = match presenter_arg(
+        args.presenter_id.as_ref(),
+        args.presenter_party.as_ref(),
+        args.no_presenter,
+    )? {
         Some(p) => {
             // The current presenter may stay even if they have since been deleted.
             parties::check(
                 app.db(),
                 &rec.location_id,
-                std::slice::from_ref(&p),
-                std::slice::from_ref(&rec.presenter),
+                p.as_slice(),
+                rec.presenter.as_slice(),
             )
             .await?;
             p
@@ -721,7 +734,7 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
         &rec.id,
         db::AgendaItemUpdateShape::Fields {
             text: &text,
-            presenter: &presenter,
+            presenter: presenter.as_ref(),
             task_ids: &task_ids,
             equipment_ids: &equipment_ids,
             on_call_role_ids: &on_call_role_ids,
@@ -757,7 +770,7 @@ pub(super) async fn update_agenda_item<A: App + HasDb + Send + Sync + 'static>(
     )
     .await;
     if rec.presenter != previous_presenter
-        && caller_id(ctx, &rec.location_id) != rec.presenter.person_id()
+        && caller_id(ctx, &rec.location_id) != rec.presenter.as_ref().and_then(|p| p.person_id())
         && let Ok(Some(meeting)) = app
             .db()
             .get_meetings(&[rec.meeting_id.as_str()])
@@ -863,6 +876,22 @@ mod tests {
         assert_eq!(validate_text(" \n ").unwrap(), "");
         assert!(validate_text(&"x".repeat(MAX_TEXT_CHARS)).is_ok());
         assert!(validate_text(&"x".repeat(MAX_TEXT_CHARS + 1)).is_err());
+    }
+
+    #[test]
+    fn a_presenter_is_someone_nobody_or_not_given() {
+        let id = ID("bob".into());
+        let text = PartyInput::Text("Council".into());
+        let given = |id, party, nobody| presenter_arg(id, party, nobody).unwrap();
+        assert_eq!(given(None, None, None), None);
+        assert_eq!(given(None, None, Some(false)), None);
+        assert_eq!(given(None, None, Some(true)), Some(None));
+        let bob = db::Party::Person("bob".into());
+        assert_eq!(given(Some(&id), None, None), Some(Some(bob)));
+        let council = db::Party::Text("Council".into());
+        assert_eq!(given(None, Some(&text), Some(false)), Some(Some(council)));
+        assert!(presenter_arg(Some(&id), None, Some(true)).is_err());
+        assert!(presenter_arg(None, Some(&text), Some(true)).is_err());
     }
 
     #[test]

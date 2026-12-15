@@ -1135,7 +1135,7 @@ impl<S: storage::Handler> Seed<S> {
                         meeting_id: &meeting.id,
                         location_id: &lid,
                         text: &item.text,
-                        presenter: &db::Party::Person(self.person_id(&item.presenter)?),
+                        presenter: Some(&db::Party::Person(self.person_id(&item.presenter)?)),
                         position: position as u64 + 1,
                         task_ids: &tasks,
                         equipment_ids: &equipment,
@@ -1274,7 +1274,10 @@ impl<S: storage::Handler> Seed<S> {
                     let to_id = self.person_id(&n.to)?;
                     let (meeting, item) = lookup(&made.agenda_items, "meeting", key)?
                         .iter()
-                        .find(|(_, item)| item.presenter.person_id() == Some(to_id.as_str()))
+                        .find(|(_, item)| {
+                            item.presenter.as_ref().and_then(|p| p.person_id())
+                                == Some(to_id.as_str())
+                        })
                         .ok_or_else(|| anyhow!("{} presents nothing at {key}", n.to))?;
                     let topic = tally_api::agenda_text::preview(&item.text).unwrap_or_default();
                     NewNotification::new(

@@ -114,8 +114,8 @@ pub struct AgendaItem {
     /// The item's single text box, Markdown as in Notes; empty when absent. An item
     /// with no text names at least one link (the API enforces this, not the database).
     pub text: String,
-    /// Who is presenting it: a member, a shared contact or free text.
-    pub presenter: Party,
+    /// Who is presenting it: a member, a shared contact or free text; `None` for nobody.
+    pub presenter: Option<Party>,
     /// 1-based order on the agenda.
     pub position: u64,
     pub task_ids: Vec<String>,
@@ -150,7 +150,7 @@ pub struct NewAgendaItem<'a> {
     pub meeting_id: &'a str,
     pub location_id: &'a str,
     pub text: &'a str,
-    pub presenter: &'a Party,
+    pub presenter: Option<&'a Party>,
     pub position: u64,
     pub task_ids: &'a [String],
     pub equipment_ids: &'a [String],
@@ -171,7 +171,7 @@ pub enum AgendaItemUpdateShape<'a> {
     /// Replace the editable fields. An empty text and an empty list are removed.
     Fields {
         text: &'a str,
-        presenter: &'a Party,
+        presenter: Option<&'a Party>,
         task_ids: &'a [String],
         equipment_ids: &'a [String],
         on_call_role_ids: &'a [String],

@@ -16,10 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { usePickable } from '@/members/hooks';
+import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
 
 import { contactParty, memberParty, partyKey, searchParties, textParty } from './logic';
 import { MAX_PARTY_TEXT, type Party } from './types';
+
+// Shown and searched for as a name, but picked through `onNobody`.
+const NOBODY: Party = { kind: 'TEXT', id: null, name: 'Nobody' };
 
 type Section = { title: string; data: Party[] };
 
@@ -28,12 +32,14 @@ type Section = { title: string; data: Party[] };
 // The members and contacts come from the server each time the picker opens, rather than
 // the local contacts: saving the choice needs the server anyway, and the server knows who
 // is in the unit now. `locationId` is the unit the thing being edited belongs to.
+// `onNobody`, where no one is a choice too, offers that.
 export function PartyPicker({
   visible,
   title,
   locationId,
   exclude,
   onPick,
+  onNobody,
   onClose,
 }: {
   visible: boolean;
@@ -41,6 +47,7 @@ export function PartyPicker({
   locationId: string | null;
   exclude: Party[];
   onPick: (party: Party) => void;
+  onNobody?: () => void;
   onClose: () => void;
 }) {
   const c = usePalette();
@@ -62,7 +69,9 @@ export function PartyPicker({
     ...(contacts.length ? [{ title: 'Unit contacts', data: contacts }] : []),
   ];
   const typed = textParty(query.slice(0, MAX_PARTY_TEXT));
-  const offerText = !!typed && !excluded.includes(partyKey(typed));
+  const offerNobody = !!onNobody && searchParties([NOBODY], query).length > 0;
+  const typedNobody = !!onNobody && typed?.name.toLowerCase() === NOBODY.name.toLowerCase();
+  const offerText = !!typed && !typedNobody && !excluded.includes(partyKey(typed));
 
   const close = () => {
     setQuery('');
@@ -70,6 +79,11 @@ export function PartyPicker({
   };
   const pick = (party: Party) => {
     onPick(party);
+    close();
+  };
+
+  const pickNobody = () => {
+    onNobody?.();
     close();
   };
 
@@ -88,7 +102,7 @@ export function PartyPicker({
       );
     }
     if (!data || loading) return <ActivityIndicator color={c.textMuted} style={styles.spinner} />;
-    if (offerText) return undefined;
+    if (offerText || (offerNobody && query.trim())) return undefined;
     return (
       <Text style={[styles.empty, { color: c.textMuted }]}>
         {query.trim() ? `No one matches “${query.trim()}”.` : 'There’s no one else in this unit to add.'}
@@ -119,8 +133,9 @@ export function PartyPicker({
             returnKeyType="done"
             onSubmitEditing={() => {
               // Return picks the only match, else uses the text as typed.
-              const only = members.length + contacts.length === 1 ? (members[0] ?? contacts[0]) : null;
-              if (only) pick(only);
+              const found = [...members, ...contacts];
+              if (found.length === 1 && !offerNobody) pick(found[0]);
+              else if (found.length === 0 && offerNobody && typed) pickNobody();
               else if (offerText && typed) pick(typed);
             }}
             maxLength={MAX_PARTY_TEXT}
@@ -136,28 +151,27 @@ export function PartyPicker({
           keyboardDismissMode="on-drag"
           stickySectionHeadersEnabled={false}
           ListHeaderComponent={
-            offerText && typed ? (
-              <Pressable
-                onPress={() => pick(typed)}
-                accessibilityRole="button"
-                accessibilityLabel={`Use “${typed.name}” as text`}
-                style={({ pressed }) => [
-                  styles.row,
-                  styles.textRow,
-                  { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <View style={[styles.textIcon, { backgroundColor: c.surfaceAlt }]}>
-                  <Ionicons name="text" size={18} color={c.textMuted} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                    Use “{typed.name}”
-                  </Text>
-                  <Text style={[styles.sub, { color: c.textMuted }]}>As text, for someone not listed</Text>
-                </View>
-              </Pressable>
-            ) : undefined
+            <>
+              {offerText && typed ? (
+                <ChoiceRow
+                  icon="text"
+                  name={`Use “${typed.name}”`}
+                  detail="As text, for someone not listed"
+                  label={`Use “${typed.name}” as text`}
+                  onPress={() => pick(typed)}
+                  c={c}
+                />
+              ) : null}
+              {offerNobody ? (
+                <ChoiceRow
+                  icon="remove-circle-outline"
+                  name={NOBODY.name}
+                  label="Choose nobody"
+                  onPress={pickNobody}
+                  c={c}
+                />
+              ) : null}
+            </>
           }
           ListEmptyComponent={empty()}
           renderSectionHeader={({ section }: { section: SectionListData<Party, Section> }) => (
@@ -180,6 +194,42 @@ export function PartyPicker({
         />
       </SafeAreaView>
     </Modal>
+  );
+}
+
+// A choice that isn't one of the people listed.
+function ChoiceRow({
+  icon,
+  name,
+  detail,
+  label,
+  onPress,
+  c,
+}: {
+  icon: 'text' | 'remove-circle-outline';
+  name: string;
+  detail?: string;
+  label: string;
+  onPress: () => void;
+  c: Palette;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.row, styles.textRow, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <View style={[styles.textIcon, { backgroundColor: c.surfaceAlt }]}>
+        <Ionicons name={icon} size={18} color={c.textMuted} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+          {name}
+        </Text>
+        {detail ? <Text style={[styles.sub, { color: c.textMuted }]}>{detail}</Text> : null}
+      </View>
+    </Pressable>
   );
 }
 
