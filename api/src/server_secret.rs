@@ -14,6 +14,8 @@ use hmac::{Hmac, KeyInit, Mac};
 const OAUTH_CLIENT_ID_LABEL: &[u8] = b"seslogin-oauth-client-id-v1";
 /// Domain-separation label for the offline sync cursor HMAC.
 const SYNC_CURSOR_LABEL: &[u8] = b"seslogin-offline-sync-cursor-v1";
+/// Domain-separation label for the change feed's cursor HMAC (`crate::record_sync`).
+const RECORD_SYNC_CURSOR_LABEL: &[u8] = b"tally-record-sync-cursor-v1";
 /// Domain-separation label for the media URL HMAC (`crate::media`). Part of every
 /// signed media URL a client may have cached: do not change it.
 const MEDIA_URL_LABEL: &[u8] = b"seslogin-media-url-v1";
@@ -45,6 +47,12 @@ impl ServerSecret {
     /// same way under its own label.
     pub fn sync_cursor_key(&self) -> [u8; 32] {
         self.derived_key(SYNC_CURSOR_LABEL)
+    }
+
+    /// A key for HMAC-signing the change feed's cursors (`crate::record_sync`), derived
+    /// the same way under its own label.
+    pub fn record_sync_cursor_key(&self) -> [u8; 32] {
+        self.derived_key(RECORD_SYNC_CURSOR_LABEL)
     }
 
     /// A key for HMAC-signing media URLs (`crate::media`), derived the same way under

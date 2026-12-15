@@ -36,6 +36,7 @@ pub mod parties;
 pub mod passkey;
 pub mod photos;
 pub mod push;
+pub mod record_sync;
 pub mod request_context;
 pub mod request_metrics;
 pub mod reservations;

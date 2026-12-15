@@ -349,6 +349,24 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
         on_call::on_call_role(ctx, &id).await
     }
 
+    /// What changed in one scope since `cursor`, for the app's offline copy: a unit's ID,
+    /// or `instance#<id>` for the statewide shared contacts. Without a cursor, a snapshot of
+    /// every live record of `types`, paged. Each page is at most `limit` records (500 by
+    /// default, at most 1,000). Fails with `CURSOR_EXPIRED` when the cursor can't be used
+    /// (take a new snapshot), and `FORBIDDEN` when the caller isn't in the unit (drop its
+    /// records). An instance scope has only `SHARED_CONTACT`; other types are ignored there.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn sync_records(
+        &self,
+        ctx: &Context<'_>,
+        scope: ID,
+        types: Vec<super::record_sync::SyncType>,
+        cursor: Option<String>,
+        limit: Option<i32>,
+    ) -> Result<super::record_sync::RecordSyncPage<A>> {
+        super::record_sync::sync_records(ctx, &scope, types, cursor, limit).await
+    }
+
     /// The statewide contacts added by hand (the SOC, the EAP, peer support, …), by name.
     /// Every member signed in to Tally may read them; only super users change them. A
     /// unit's own are `TallyLocation.sharedContacts`.

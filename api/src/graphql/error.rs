@@ -29,6 +29,8 @@ pub enum ErrorCode {
     RateLimited,
     /// The unit's storage is full (Documents' PDFs); deleting files frees space.
     QuotaExceeded,
+    /// An offline sync cursor can't be used (`Query.syncRecords`): take a new snapshot.
+    CursorExpired,
     /// Anything else — an unclassified failure. Deliberately the default, so a
     /// resolver that doesn't opt in still gets a code rather than none.
     Internal,
@@ -44,6 +46,7 @@ impl ErrorCode {
             ErrorCode::BadRequest => "BAD_REQUEST",
             ErrorCode::RateLimited => "RATE_LIMITED",
             ErrorCode::QuotaExceeded => "QUOTA_EXCEEDED",
+            ErrorCode::CursorExpired => "CURSOR_EXPIRED",
             ErrorCode::Internal => "INTERNAL",
         }
     }

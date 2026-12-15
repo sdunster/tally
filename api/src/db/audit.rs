@@ -100,6 +100,17 @@ pub trait AuditStore: Sync {
         limit: usize,
     ) -> impl Future<Output = Result<AuditPage>> + Send;
 
+    /// Up to `limit` events of a scope's feed (a location's ID, or `instance#<id>`) with
+    /// a sort key after `after`, oldest first: the offline change feed
+    /// (`crate::record_sync`). `next` is set when more may follow. Reads a GSI, so a change
+    /// may take a moment to show up.
+    fn audit_feed(
+        &self,
+        scope: &str,
+        after: &str,
+        limit: usize,
+    ) -> impl Future<Output = Result<AuditPage>> + Send;
+
     /// Every event of one record, oldest first.
     fn entity_history(
         &self,

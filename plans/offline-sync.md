@@ -1,6 +1,6 @@
 # Offline sync
 
-Status: phase 1 built, not yet deployed (15 December 2026). The other phases are planned.
+Status: phases 1 and 2 built, not yet deployed (15 December 2026). The other phases are planned.
 
 ## Goal
 
@@ -89,36 +89,41 @@ Membership events show in the unit's audit log, which members can read. The web'
 
 ## Phase 2: change feed in the API
 
+Built: `api/src/record_sync.rs` (the feed), `api/src/graphql/record_sync.rs` (the query) and `AuditStore::audit_feed`, which reads `audit_event`'s `scope-sk-index` in order.
+
 A GraphQL query that returns what changed in one scope since a cursor. The scope is a location ID, or `instance#<id>` for statewide shared contacts and, later, instance-wide documents.
 
 ```graphql
-syncRecords(scope: ID!, types: [SyncType!]!, cursor: String, limit: Int): RecordSyncPage
-# RecordSyncPage { members, sharedContacts, checklists, mapLayers, mapPins, equipment,
-#                  onCallRoles, documents, documentFolders: [...]   current state
+syncRecords(scope: ID!, types: [SyncType!]!, cursor: String, limit: Int): RecordSyncPage!
+# RecordSyncPage { members: [SyncMember], sharedContacts, checklists, mapLayers, mapPins,
+#                  equipment, onCallRoles, documents, documentFolders   current state
 #                  removed: [{ type, id }]
-#                  nextCursor, hasMore }
+#                  nextCursor, hasMore, snapshotComplete }
 ```
 
-- **`member`:** `{ personId, firstName, lastName, mobile, role, joinedAt }` for one person in this unit. Its record ID is `{location_id}#{person_id}`, so someone in two of your units is two records. It's live while the `location_member` row exists and the person isn't deleted, and in `removed` otherwise.
-- **Snapshot (no cursor):** read the newest `sk` in the scope's feed first, then return every live record of the requested types. Members come from `list_location_members` plus `get_persons`; the other types use the existing list queries. Start the cursor from that `sk`, so anything that changes during the snapshot is fetched again next time. No history needs filling in, as a snapshot reads current state.
-- **Incremental:** query the feed after the cursor's `sk` and keep the requested types. For each distinct `(type, id)`, fetch the record as it is now: live means it's returned, and deleted, soft-deleted or gone means it goes in `removed`. A record changed many times is sent once.
-- **Overlap:** start each incremental read about 60 seconds before the cursor's `sk`. GSIs are eventually consistent, and Lambdas' clocks differ slightly, so an event can show up late with an earlier `sk`. Without the overlap it would be skipped for good. Applying a record twice is harmless.
-- **Paging:** a page holds up to `limit` records. `hasMore` with a new cursor continues from there. A snapshot pages through each type in turn.
-- **Cursor:** HMAC-signed as in `offline_sync.rs`, holding the epoch, environment, scope, types and `sk`. If any of those don't match, the reply is a `CURSOR_EXPIRED` error, and the app takes a new snapshot of that scope.
-- **Auth:** the caller must be a member of the scope's location, or of the instance for an instance scope. Otherwise the reply is `FORBIDDEN`, which the app reads as "you're no longer in this unit". Documents also need the instance's Documents beta to be on, as the existing queries do.
+- **Types reuse the API's own objects:** a synced pin is the `MapPin` the app already reads. `SyncMember` is new: `{ id, personId, locationId, name, firstName, lastName, mobile, role, joinedAt }`.
+- **`member`:** one person in this unit. Its record ID is `{location_id}#{person_id}`, so someone in two of your units is two records. It's live while the `location_member` row exists and the person isn't deleted, and in `removed` otherwise.
+- **Snapshot (no cursor):** every live record of the requested types, a type at a time and by ID within it, using the existing list queries (members from `list_location_members` plus `get_persons`). Its feed position is the time it started, so anything that changes during the snapshot is fetched again by the next read, and the overlap covers a list that lagged. The last snapshot page has `snapshotComplete` (the app then drops the scope's records of those types that the snapshot didn't send) and `hasMore`, so the app goes straight on to read what changed while it ran.
+- **Incremental:** the feed after the cursor, keeping the requested types. Each distinct `(type, id)` is read as it is now: live means it's returned, and deleted, soft-deleted, gone or in another scope means it goes in `removed`. A record changed many times is sent once.
+- **Overlap:** a fresh incremental read starts 60 seconds before the cursor. GSIs are eventually consistent, and Lambdas' clocks differ slightly, so an event can show up late with an earlier `sk`. Applying a record twice is harmless. A read that continues a page (`hasMore`) starts exactly where the last stopped, so a burst of changes can't keep it re-reading the same window.
+- **Paging:** a page holds up to `limit` records (500 by default, at most 1,000). One read goes through at most 5,000 events, so a long history of other types' changes is read over several requests.
+- **Cursor:** HMAC-signed with its own key (`record_sync_cursor_key`), holding the epoch, environment, scope, types and position. If any of those don't match, the reply is a `CURSOR_EXPIRED` error, and the app takes a new snapshot of that scope. Raising `EPOCH` sends every app back for one.
+- **Auth:** the caller must be a member of the scope's location, or have a person in the instance for an instance scope. Otherwise the reply is `FORBIDDEN`, which the app reads as "you're no longer in this unit". An instance scope has only shared contacts; other types are ignored there.
 - **Links:** the existing types already carry photo links, which are good for a day or more. PDF links aren't included, as they last only an hour.
 - **Checklist runs** aren't recorded, and aren't synced. Read-only offline use needs only the checklists.
 
-It only reads, so preprod sharing prod's data is no risk.
+It only reads, so preprod sharing prod's data is no risk. Membership changes made through the version on prod (before phase 1 reaches it) aren't recorded, so raise `EPOCH` once phase 1 is on prod if any app synced before then.
 
 ### Checks
-- Snapshot then incremental, for each type.
-- Edit, delete, restore and hard delete.
-- Members joining, leaving and changing role, a name or mobile change, and account deletion.
-- An event that appears late inside the overlap.
-- Paging.
-- Cursors with the wrong scope, types, epoch or environment, and forged cursors.
-- A caller who isn't a member.
+
+Done, against DynamoDB Local (`make test-local-db`):
+- A snapshot paging one record at a time across types, then edits, a delete, a member leaving and a new mobile number, each sent once, with nothing removed also sent as live.
+- Another unit's records left out.
+- Continued pages of one record.
+- An event that appears late inside the overlap, and one outside it that isn't.
+- Cursors with the wrong scope, types or environment, and forged cursors.
+
+Not yet: restore and hard delete, account deletion through the feed, an instance scope, and the GraphQL layer's auth (a caller who isn't a member) beyond the shared `require_member_location`.
 
 ## Phase 3: offline store and sync loop in the app
 

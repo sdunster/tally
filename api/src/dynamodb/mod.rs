@@ -791,3 +791,6 @@ where
 {
     Ok(hydrate_items(Some(scan_all_items(op, build).await?))?)
 }
+
+#[cfg(test)]
+mod record_sync_tests;

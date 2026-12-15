@@ -1055,6 +1055,38 @@ impl db::AuditStore for Handler {
         Ok(db::AuditPage { events, next })
     }
 
+    async fn audit_feed(
+        &self,
+        scope: &str,
+        after: &str,
+        limit: usize,
+    ) -> db::Result<db::AuditPage> {
+        let resp = self
+            .client
+            .query()
+            .table_name(self.table_name("audit_event"))
+            .index_name("scope-sk-index")
+            .key_condition_expression("#scope = :scope AND sk > :after")
+            .expression_attribute_names("#scope", "scope")
+            .expression_attribute_values(":scope", AttributeValue::S(scope.to_string()))
+            .expression_attribute_values(":after", AttributeValue::S(after.to_string()))
+            .scan_index_forward(true)
+            .limit(limit.clamp(1, 1000) as i32)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await
+            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+        record_capacity("audit_feed", resp.consumed_capacity(), CapKind::Read);
+        let more = resp.last_evaluated_key.is_some();
+        let events: Vec<db::AuditEvent> = hydrate_items(resp.items)?;
+        let next = if more {
+            events.last().map(db::AuditEvent::sort_key)
+        } else {
+            None
+        };
+        Ok(db::AuditPage { events, next })
+    }
+
     async fn entity_history(&self, entity_id: &str) -> db::Result<Vec<db::AuditEvent>> {
         query_all("entity_history", || {
             self.client
