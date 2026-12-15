@@ -48,8 +48,8 @@ export type Contact = {
   units: UnitAssignment[];
 };
 
-// One item in a page from the sync endpoint. An upsert is always the whole record: a
-// missing optional field or list means it's empty. Deletions arrive as tombstones.
+// A contact to store. It's always the whole record: a missing optional field or list means
+// it's empty.
 export type RemoteContact =
   | {
       id: string;
@@ -69,7 +69,7 @@ export type RemoteContact =
     }
   | { id: string; deleted: true };
 
-// A contact added by hand, as the sync sends it: a unit's (`locationId`) or statewide
+// A contact added by hand, as stored for Contacts: a unit's (`locationId`) or statewide
 // (no `locationId`). Optional fields are left out when empty.
 export type RemoteSharedContact = {
   id: string;
@@ -82,18 +82,15 @@ export type RemoteSharedContact = {
   updatedAt: number;
 };
 
+// One page of the mock contacts: see src/mocks/contacts.ts.
 export type SyncPage = {
   contacts: RemoteContact[];
-  // Present only when the unit list changed since the cursor: then it's every enabled
-  // unit, by name, and replaces what's stored. Always on a full sync's first page.
+  // Each present only when there's a new list, which replaces what's stored.
   units?: DirectoryUnit[];
-  // Present only when the member's shared contacts changed since the cursor: then it's
-  // all of them (statewide, and their units'), by name, and replaces what's stored.
-  // Always on a full sync's first page.
   sharedContacts?: RemoteSharedContact[];
   nextCursor: string;
   hasMore: boolean;
-  // Live contacts, on a full sync's first page only, for progress display.
+  // Live contacts, on the first page only, for progress display.
   total?: number;
 };
 

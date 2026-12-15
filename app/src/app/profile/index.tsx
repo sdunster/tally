@@ -20,13 +20,6 @@ function formatSyncedAt(at: number): string {
   return new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-function lastSyncText({ lastSync }: ContactsSyncStatus): string {
-  if (!lastSync) return '—';
-  if (lastSync.full) return `Full download · ${lastSync.received.toLocaleString()}`;
-  if (!lastSync.received) return 'No changes';
-  return lastSync.received === 1 ? '1 change' : `${lastSync.received.toLocaleString()} changes`;
-}
-
 function syncButtonText({ syncing, progress }: ContactsSyncStatus): string {
   if (!syncing) return 'Update Now';
   const { received = 0, total } = progress ?? {};
@@ -36,20 +29,17 @@ function syncButtonText({ syncing, progress }: ContactsSyncStatus): string {
 
 function syncFootnote(s: ContactsSyncStatus): string {
   if (s.error) return `Couldn’t update: ${s.error}`;
-  return 'Members and units are kept on this device so Contacts and Units work offline. They update automatically once a day when you open the app.';
+  return 'Your units’ members and contacts are kept on this device so they work offline. They update automatically while you use the app.';
 }
 
-// What the contacts and units sync has stored on the device.
+// What's stored on the device for Contacts (and Units, where there's a unit directory).
 function OfflineData() {
   const c = usePalette();
   const { status, syncNow, enabled } = useContactsSync();
-  // Nothing is synced for an instance without the member directory.
-  if (!enabled) return null;
   const rows: [string, string][] = [
     ['Members', status.count.toLocaleString()],
-    ['Units', status.unitCount.toLocaleString()],
+    ...(enabled ? [['Units', status.unitCount.toLocaleString()] as [string, string]] : []),
     ['Last updated', status.lastSyncedAt ? formatSyncedAt(status.lastSyncedAt) : 'Never'],
-    ['Last update', lastSyncText(status)],
   ];
 
   return (
@@ -97,8 +87,6 @@ export default function Profile() {
   const { units, memberships, filterUnits } = useUnits();
   const shownUnits = filterUnits(units);
   const unread = badgeLabel(useNotifications().unreadCount);
-  // My Details is the user's directory card, so it goes with the member directory.
-  const { enabled: directoryEnabled } = useContactsSync();
 
   const showSesLoginTarget = devOptions;
   const sesLoginTargets = SESLOGIN_TARGETS.filter((t) => isSimulator || t.value !== 'LOCAL');
@@ -156,18 +144,16 @@ export default function Profile() {
         {user?.email ? <Text style={[styles.email, { color: c.textMuted }]}>{user.email}</Text> : null}
       </View>
 
-      {directoryEnabled ? (
-        <View style={[styles.group, { backgroundColor: c.surface }]}>
-          <Pressable
-            onPress={() => router.push('/profile/details')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={[styles.rowLabel, { color: c.text }]}>My Details</Text>
-            <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
-          </Pressable>
-        </View>
-      ) : null}
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <Pressable
+          onPress={() => router.push('/profile/details')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.rowLabel, { color: c.text }]}>My Details</Text>
+          <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+        </Pressable>
+      </View>
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable

@@ -276,7 +276,7 @@ function toContact(item: Exclude<RemoteContact, { deleted: true }>): Contact {
   };
 }
 
-// Applies one page of contacts from the sync endpoint. Must run inside a transaction.
+// Stores contacts and links them to their units. Must run inside a transaction.
 export async function applyPage(txn: SQLiteDatabase, items: RemoteContact[], generation: number) {
   const upsert = await txn.prepareAsync(UPSERT_SQL);
   const remove = await txn.prepareAsync('DELETE FROM contacts WHERE id = ?');
@@ -318,7 +318,7 @@ export async function applyPage(txn: SQLiteDatabase, items: RemoteContact[], gen
   }
 }
 
-// After a full sync, anything not delivered in it no longer exists on the server.
+// After storing every contact at `generation`, the ones left at an older one are gone.
 export async function deleteOlderGenerations(txn: SQLiteDatabase, generation: number) {
   await txn.runAsync(
     'DELETE FROM contact_locations WHERE contact_id IN (SELECT id FROM contacts WHERE generation < ?)',
@@ -363,12 +363,11 @@ export async function readSharedContacts(db: SQLiteDatabase): Promise<RemoteShar
 }
 
 // Everything synced: contacts, units, shared contacts and the cursor.
-export async function clearContacts(db: SQLiteDatabase) {
-  await writeTransaction(db, async (txn) => {
-    await txn.execAsync(
-      'DELETE FROM contacts; DELETE FROM contact_locations; DELETE FROM units; DELETE FROM shared_contacts; DELETE FROM sync_state;',
-    );
-  });
+// Must run inside a transaction.
+export async function clearContacts(txn: SQLiteDatabase) {
+  await txn.execAsync(
+    'DELETE FROM contacts; DELETE FROM contact_locations; DELETE FROM units; DELETE FROM shared_contacts; DELETE FROM sync_state;',
+  );
 }
 
 export async function countContacts(db: SQLiteDatabase): Promise<number> {

@@ -146,13 +146,18 @@ Built: `app/src/offline/`, mounted as `OfflineProvider` in the root layout. Noth
 
 Done (`src/offline/__tests__/sync.test.ts`, with a fake feed and an in-memory store): a snapshot then changes and removals, resuming an interrupted snapshot, a new snapshot after `CURSOR_EXPIRED` dropping what it didn't send (and only once complete), a second expired cursor, `FORBIDDEN`, a change of types, an abort during a page, a feed that makes no progress, `syncAll` dropping a unit you left and carrying on past a failure, and the query and response mapping.
 
-Not yet: the SQLite store itself on a device or simulator (there's no SQLite in the Jest setup), and a sync against a real API, which needs phase 2 deployed or the local API.
+The SQLite store has tests too, since phase 4 (`store.test.ts`). Not yet: a sync against a real API, which needs phase 2 deployed or the local API.
 
 ## Phase 4: move the apps over
 
 One commit per app, each adding its registry entry and switching its screens to the store:
 
-1. **Contacts.** `member` and `sharedContact` records fill `contacts`, `contact_locations` and `shared_contacts`. A person in several of your units becomes one contact, linked to each unit, with their role in each. Search, member pickers and cards keep working as they do. Contacts stop calling `/api/v1/sync`. The endpoint stays for app versions that still use it, and is removed once they're gone.
+1. **Contacts. Built.** `src/offline/contacts.ts` refills `contacts`, `contact_locations` and `shared_contacts` from the `MEMBER` and `SHARED_CONTACT` records, in the transaction that changed them. A person in several of your units becomes one contact, linked to each unit, with Admin or Member shown for each. Search, member pickers and cards are unchanged.
+   - Nothing is deleted from those tables until every unit has synced once, so contacts saved by an older version stay until they're replaced.
+   - The app no longer calls `/api/v1/sync`. The endpoint stays for app versions that still use it. **This means the API with `syncRecords` has to be on prod before this app version is released**, or contacts won't update.
+   - My Details, with the mobile number, now shows in Profile for everyone. It was hidden where `CONTACT_SYNC` is off.
+   - Mock mode fills the tables itself (`src/mocks/MockContactsProvider.tsx`).
+   - `src/testing/sqlite.ts` runs the app's SQL on Node's own SQLite, so the store and the migrations are now tested.
 2. **Equipment.** It's simple, and it has linked photos to try phase 5 on.
 3. **Map:** pins and layers.
 4. **Checklists.**

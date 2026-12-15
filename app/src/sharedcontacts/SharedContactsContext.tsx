@@ -8,11 +8,13 @@ import { useContactsSync } from '@/contacts/ContactsContext';
 import { readSharedContacts } from '@/contacts/db';
 import type { RemoteSharedContact } from '@/contacts/types';
 import { mockSharedContactsApi } from '@/mocks/sharedcontacts';
+import { useOffline } from '@/offline/OfflineContext';
+import { isInstanceScope } from '@/offline/types';
 import { useOnCallLocation } from '@/oncall/OnCallContext';
 import { useUnits } from '@/units/UnitsContext';
 
 import { createSharedContactsApi } from './api';
-import { fromSynced, type SharedContactSummary, type SharedContactsApi } from './types';
+import { fromSynced, type SharedContact, type SharedContactSummary, type SharedContactsApi } from './types';
 
 type SharedContactsContextValue = {
   api: SharedContactsApi;
@@ -25,23 +27,40 @@ type SharedContactsContextValue = {
   canAddState: boolean;
   // Sync now, and re-read the units, which say whether this member may change statewide contacts.
   refresh: () => Promise<void>;
-  // Call after any change, so the change syncs down straight away.
+  // Call after any change, to pick up anything else that changed.
   changed: () => void;
 };
 
 const SharedContactsContext = createContext<SharedContactsContextValue | null>(null);
 
 // The contacts added by hand to the selected unit and statewide, shown on the Contacts tab.
-// They come from the offline sync (the same one as members), so they show without a
-// connection; adding and editing go through the GraphQL API and then sync again.
+// They come from the offline copy (the same as members), so they show without a
+// connection; adding and editing go through the GraphQL API, then update the copy.
 export function SharedContactsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const { getAccessToken } = useAuth();
   const { version, syncNow } = useContactsSync();
-  const api = useMemo(
-    () => (mockAuth ? mockSharedContactsApi : createSharedContactsApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
-  );
+  const { status, putRecord, removeRecord } = useOffline();
+  const instance = status.scopes.find((s) => isInstanceScope(s.scope))?.scope;
+  const api = useMemo((): SharedContactsApi => {
+    if (mockAuth) return mockSharedContactsApi;
+    const remote = createSharedContactsApi(createGraphQLRequest(getAccessToken));
+    // The change is saved by now: if the offline copy can't take it, the next sync will.
+    const store = async (contact: SharedContact) => {
+      const scope = contact.locationId ?? instance;
+      if (scope) await putRecord('SHARED_CONTACT', scope, contact).catch(() => {});
+      return contact;
+    };
+    return {
+      ...remote,
+      createContact: async (locationId, input) => store(await remote.createContact(locationId, input)),
+      updateContact: async (id, version, input) => store(await remote.updateContact(id, version, input)),
+      deleteContact: async (id) => {
+        await remote.deleteContact(id);
+        await removeRecord('SHARED_CONTACT', id).catch(() => {});
+      },
+    };
+  }, [getAccessToken, instance, putRecord, removeRecord]);
   const location = useOnCallLocation();
   // A super user may change statewide contacts.
   const { isSuper: canAddState, reload: reloadUnits } = useUnits();

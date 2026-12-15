@@ -39,6 +39,9 @@ function memoryStore() {
     async putRecord(scope, r) {
       records.set(key(r.type, r.id), { ...r, scope, generation: states.get(scope)?.generation ?? 0 });
     },
+    async removeRecord(r) {
+      records.delete(key(r.type, r.id));
+    },
     async dropScope(scope) {
       for (const [k, r] of records) if (r.scope === scope) records.delete(k);
       states.delete(scope);

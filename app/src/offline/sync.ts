@@ -17,6 +17,10 @@ export type ScopeResult =
   | { scope: string; ok: false; error: string }
   | { scope: string; ok: false; dropped: true };
 
+function newState({ scope, name }: ScopeInfo, types: string): ScopeState {
+  return { scope, name, types, cursor: null, generation: 0, snapshotting: false, lastSyncedAt: null };
+}
+
 // Brings one scope's records up to date, a page at a time. Each page is written with its
 // cursor in one transaction, so an interrupted sync resumes where it stopped.
 //
@@ -34,15 +38,7 @@ export async function syncScope(
   const key = typesKey(types);
   const sorted = key ? (key.split(',') as SyncType[]) : [];
   const stored = await store.scope(info.scope);
-  let state: ScopeState = stored ?? {
-    scope: info.scope,
-    name: info.name,
-    types: key,
-    cursor: null,
-    generation: 0,
-    snapshotting: false,
-    lastSyncedAt: null,
-  };
+  let state: ScopeState = stored ?? newState(info, key);
   state = { ...state, name: info.name };
   // A cursor for other types can't be used: the server would refuse it.
   if (state.types !== key) state = { ...state, types: key, cursor: null, snapshotting: false };
@@ -104,8 +100,14 @@ export async function syncAll(
   options: SyncOptions,
 ): Promise<ScopeResult[]> {
   const keep = new Set(scopes.map((s) => s.scope));
-  for (const stored of await store.scopes()) {
-    if (!keep.has(stored.scope)) await store.dropScope(stored.scope);
+  const stored = await store.scopes();
+  // Note the new ones first, so the store knows its copy isn't complete until they're in.
+  const known = new Set(stored.map((s) => s.scope));
+  for (const info of scopes) {
+    if (!known.has(info.scope)) await store.putState(newState(info, typesKey(typesFor(info.scope))));
+  }
+  for (const { scope } of stored) {
+    if (!keep.has(scope)) await store.dropScope(scope);
   }
   const results: ScopeResult[] = [];
   for (const info of scopes) {

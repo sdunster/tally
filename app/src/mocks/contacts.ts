@@ -1,12 +1,11 @@
-import type { FetchPage } from '@/contacts/api';
-import type { CapabilityTag, Contact, RemoteContact, UnitAssignment } from '@/contacts/types';
+import type { CapabilityTag, Contact, RemoteContact, SyncPage, UnitAssignment } from '@/contacts/types';
 
 import { mockDirectoryUnits } from './directory';
 import { mockSyncedSharedContacts } from './sharedcontacts';
 
-// A stand-in for SESLogin's sync endpoint (/api/v1/sync), used with EXPO_PUBLIC_MOCK_AUTH=1.
+// Contacts for mock mode (EXPO_PUBLIC_MOCK_AUTH=1), loaded by ./MockContactsProvider.
 // It serves ~12,000 generated members (about the size of the real list) so offline
-// search and the initial sync can be exercised at realistic scale, and the mock unit
+// search and the first download can be exercised at realistic scale, and the mock unit
 // directory (src/mocks/directory.ts).
 
 const named: [string, string, string, string][] = [
@@ -220,7 +219,7 @@ function allContacts() {
 
 const DONE = `done:${TOTAL}`;
 
-export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
+export async function mockFetchPage(cursor: string | null, limit: number): Promise<SyncPage> {
   await new Promise((r) => setTimeout(r, 150));
   // Once a full pass is done there are no further changes to report.
   // The unit list doesn't change either, so it only comes with a full sync's first page.
@@ -242,7 +241,7 @@ export const mockFetchPage: FetchPage = async ({ cursor, limit }) => {
       ? { units: mockDirectoryUnits, sharedContacts: mockSyncedSharedContacts(), total: all.length }
       : {}),
   };
-};
+}
 
 // One generated member, for the other mocks (e.g. who is in a mock on-call role).
 export function mockContact(id: string): Contact | undefined {

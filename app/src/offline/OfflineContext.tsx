@@ -40,6 +40,8 @@ type OfflineContextValue = {
   syncNow: () => Promise<void>;
   // Stores a record a mutation returned, so it shows before the next sync.
   putRecord: (type: SyncType, scope: Scope, data: { id: string }) => Promise<void>;
+  // Drops a record the user just deleted.
+  removeRecord: (type: SyncType, id: string) => Promise<void>;
 };
 
 const OfflineContext = createContext<OfflineContextValue | null>(null);
@@ -173,17 +175,29 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     syncIfStale();
   }, [online, syncIfStale]);
 
+  // The mock API's records live in memory; storing one here would rebuild Contacts without
+  // the mock members.
   const putRecord = useCallback(
     async (type: SyncType, scope: Scope, data: { id: string }) => {
+      if (mockAuth) return;
       await store.putRecord(scope, { type, id: data.id, data });
       setVersion((v) => v + 1);
     },
     [store],
   );
 
+  const removeRecord = useCallback(
+    async (type: SyncType, id: string) => {
+      if (mockAuth) return;
+      await store.removeRecord({ type, id });
+      setVersion((v) => v + 1);
+    },
+    [store],
+  );
+
   const value = useMemo(
-    () => ({ status, online, version, syncNow, putRecord }),
-    [status, online, version, syncNow, putRecord],
+    () => ({ status, online, version, syncNow, putRecord, removeRecord }),
+    [status, online, version, syncNow, putRecord, removeRecord],
   );
   return <OfflineContext value={value}>{children}</OfflineContext>;
 }

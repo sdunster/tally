@@ -123,8 +123,8 @@ export default function RootLayout() {
           <AuthProvider>
             <InstanceFeaturesProvider>
               <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
-                <ContactsProvider>
-                  <OfflineProvider>
+                <OfflineProvider>
+                  <ContactsProvider>
                     <UnitsProvider>
                       <LocateProvider>
                         <TabBarProvider>
@@ -140,8 +140,8 @@ export default function RootLayout() {
                         </TabBarProvider>
                       </LocateProvider>
                     </UnitsProvider>
-                  </OfflineProvider>
-                </ContactsProvider>
+                  </ContactsProvider>
+                </OfflineProvider>
               </SQLiteProvider>
             </InstanceFeaturesProvider>
           </AuthProvider>

@@ -1,7 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { writeTransaction } from '@/contacts/db';
+import { clearContacts, writeTransaction } from '@/contacts/db';
 
+import { rebuildContacts } from './contacts';
 import type { RemovedRecord, Scope, ScopeState, StoredRecord, SyncType } from './types';
 
 // One page's changes, written together with the scope's new state.
@@ -26,6 +27,8 @@ export interface OfflineStore {
   writePage(write: PageWrite): Promise<void>;
   // A single record, as a mutation returned it, so a write shows before the next sync.
   putRecord(scope: Scope, record: StoredRecord): Promise<void>;
+  // A single record the user just deleted.
+  removeRecord(record: RemovedRecord): Promise<void>;
   // Drops a scope's records and state: a unit the user left.
   dropScope(scope: Scope): Promise<void>;
   // Everything: on signing out.
@@ -72,6 +75,13 @@ async function upsert(db: SQLiteDatabase, scope: Scope, r: StoredRecord, generat
   );
 }
 
+// The types Contacts keeps tables of its own for: see ./contacts.
+const CONTACT_TYPES: SyncType[] = ['MEMBER', 'SHARED_CONTACT'];
+
+function hasContacts(records: { type: SyncType }[]): boolean {
+  return records.some((r) => CONTACT_TYPES.includes(r.type));
+}
+
 export function sqliteStore(db: SQLiteDatabase): OfflineStore {
   return {
     async scopes() {
@@ -86,6 +96,7 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
     },
     async writePage(w) {
       await writeTransaction(db, async (txn) => {
+        const before = await txn.getFirstAsync<StateRow>('SELECT * FROM offline_scopes WHERE scope = ?', [w.scope]);
         for (const r of w.upserts) await upsert(txn, w.scope, r, w.generation);
         for (const r of w.removed) {
           await txn.runAsync('DELETE FROM offline_records WHERE type = ? AND id = ? AND scope = ?', [
@@ -101,25 +112,48 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
           ]);
         }
         await writeState(txn, w.state);
+        // A finished snapshot or first sync can drop contacts, and contacts show the unit's name.
+        const firstSync = before?.last_synced_at == null && w.state.lastSyncedAt != null;
+        if (
+          hasContacts(w.upserts) ||
+          hasContacts(w.removed) ||
+          w.dropOlderThan != null ||
+          firstSync ||
+          (before != null && before.name !== w.state.name)
+        ) {
+          await rebuildContacts(txn);
+        }
       });
     },
     async putRecord(scope, record) {
-      const row = await db.getFirstAsync<{ generation: number }>(
-        'SELECT generation FROM offline_scopes WHERE scope = ?',
-        [scope],
-      );
-      await upsert(db, scope, record, row?.generation ?? 0);
+      await writeTransaction(db, async (txn) => {
+        const row = await txn.getFirstAsync<{ generation: number; snapshotting: number }>(
+          'SELECT generation, snapshotting FROM offline_scopes WHERE scope = ?',
+          [scope],
+        );
+        // During a snapshot, as one of its records: it may have passed this one's place already.
+        await upsert(txn, scope, record, (row?.generation ?? 0) + (row?.snapshotting ? 1 : 0));
+        if (hasContacts([record])) await rebuildContacts(txn);
+      });
+    },
+    async removeRecord(record) {
+      await writeTransaction(db, async (txn) => {
+        await txn.runAsync('DELETE FROM offline_records WHERE type = ? AND id = ?', [record.type, record.id]);
+        if (hasContacts([record])) await rebuildContacts(txn);
+      });
     },
     async dropScope(scope) {
       await writeTransaction(db, async (txn) => {
         await txn.runAsync('DELETE FROM offline_records WHERE scope = ?', [scope]);
         await txn.runAsync('DELETE FROM offline_scopes WHERE scope = ?', [scope]);
+        await rebuildContacts(txn);
       });
     },
     async clear() {
       await writeTransaction(db, async (txn) => {
         await txn.runAsync('DELETE FROM offline_records');
         await txn.runAsync('DELETE FROM offline_scopes');
+        await clearContacts(txn);
       });
     },
   };
