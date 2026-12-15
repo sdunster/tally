@@ -5,10 +5,12 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockMapApi } from '@/mocks/map';
+import { useOffline } from '@/offline/OfflineContext';
 import { useActivateWhenFocused } from '@/tabs/focus';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createMapApi } from './api';
+import { offlineMap } from './offline';
 import type { MapApi, MapLayer, MapLocation } from './types';
 
 const SELECTION_KEY = 'tally.map.selection';
@@ -40,16 +42,19 @@ const MapContext = createContext<MapContextValue | null>(null);
 // Which unit and layer the Map is showing, remembered between launches, plus the API.
 export function MapProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
+  const { reads, restored } = useOffline();
   const api = useMemo(
-    () => (mockAuth ? mockMapApi : createMapApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
+    () => (mockAuth ? mockMapApi : offlineMap(createMapApi(createGraphQLRequest(getAccessToken)), reads)),
+    [getAccessToken, reads],
   );
   const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
   const locations = useFilteredUnits(units);
   const [loadedLayers, setLoadedLayers] = useState<{ locationId: string; layers: MapLayer[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [version, setVersion] = useState(0);
+  const [changes, setVersion] = useState(0);
+  // Read again too when the connection comes back.
+  const version = changes + restored;
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   // Nothing loads until one of the app's screens is shown: see useActivateWhenFocused.

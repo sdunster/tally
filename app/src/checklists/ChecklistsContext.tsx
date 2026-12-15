@@ -5,10 +5,12 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockChecklistsApi } from '@/mocks/checklists';
+import { useOffline } from '@/offline/OfflineContext';
 import { useActivateWhenFocused } from '@/tabs/focus';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createChecklistsApi } from './api';
+import { offlineChecklists } from './offline';
 import type { Checklist, ChecklistLocation, ChecklistsApi } from './types';
 
 const SELECTION_KEY = 'tally.checklists.location';
@@ -41,9 +43,13 @@ const ChecklistsContext = createContext<ChecklistsContextValue | null>(null);
 // unit's checklists.
 export function ChecklistsProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
+  const { reads, restored } = useOffline();
   const api = useMemo(
-    () => (mockAuth ? mockChecklistsApi : createChecklistsApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
+    () =>
+      mockAuth
+        ? mockChecklistsApi
+        : offlineChecklists(createChecklistsApi(createGraphQLRequest(getAccessToken)), reads),
+    [getAccessToken, reads],
   );
   const { units, primaryUnitId, error: locationsError, reload: reloadLocations } = useUnits();
   // Only the units chosen in Profile.
@@ -51,7 +57,9 @@ export function ChecklistsProvider({ children }: { children: ReactNode }) {
   // undefined until the remembered choice has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [version, setVersion] = useState(0);
+  const [changes, setVersion] = useState(0);
+  // Read again too when the connection comes back.
+  const version = changes + restored;
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
 

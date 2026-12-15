@@ -20,6 +20,8 @@ import { formatWhen } from '@/equipment/time';
 import { matches, useEquipment } from '@/equipment/useEquipment';
 import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 function EquipmentRow({ item, c }: { item: Equipment; c: Palette }) {
@@ -52,6 +54,7 @@ export default function EquipmentList() {
   const c = usePalette();
   const { location, locations, error: contextError, reload } = useEquipmentContext();
   const { items, error, refreshing, refresh } = useEquipment();
+  const { online } = useOffline();
   const [search, setSearch] = useState('');
   const shown = items?.filter((e) => matches(e, search)) ?? [];
 
@@ -60,7 +63,7 @@ export default function EquipmentList() {
       options={{
         title: 'Equipment',
         headerRight: () =>
-          location ? (
+          location && online ? (
             <Pressable
               onPress={() => router.push('/equipment-edit')}
               accessibilityRole="button"
@@ -108,6 +111,7 @@ export default function EquipmentList() {
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
+          <OfflineNotice />
           <Pressable
             onPress={() => router.push('/equipment-select')}
             accessibilityRole="button"

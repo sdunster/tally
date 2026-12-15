@@ -5,10 +5,12 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockDocumentsApi } from '@/mocks/documents';
+import { useOffline } from '@/offline/OfflineContext';
 import { useActivateWhenFocused } from '@/tabs/focus';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createDocumentsApi } from './api';
+import { offlineDocuments } from './offline';
 import type { DocumentFolder, DocumentLocation, DocumentsApi } from './types';
 
 const SELECTION_KEY = 'tally.documents.selection';
@@ -40,16 +42,20 @@ const DocumentsContext = createContext<DocumentsContextValue | null>(null);
 // Which unit and folder Documents is showing, remembered between launches, plus the API.
 export function DocumentsProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
+  const { reads, restored } = useOffline();
   const api = useMemo(
-    () => (mockAuth ? mockDocumentsApi : createDocumentsApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
+    () =>
+      mockAuth ? mockDocumentsApi : offlineDocuments(createDocumentsApi(createGraphQLRequest(getAccessToken)), reads),
+    [getAccessToken, reads],
   );
   const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
   const locations = useFilteredUnits(units);
   const [loadedFolders, setLoadedFolders] = useState<{ locationId: string; folders: DocumentFolder[] } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [version, setVersion] = useState(0);
+  const [changes, setVersion] = useState(0);
+  // Read again too when the connection comes back.
+  const version = changes + restored;
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   // Nothing loads until one of the app's screens is shown: see useActivateWhenFocused.

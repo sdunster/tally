@@ -13,6 +13,8 @@ import { partyKey, removeParty } from '@/parties/logic';
 import { PartyPicker } from '@/parties/PartyPicker';
 import { memberContact, useRoleContacts } from '@/oncall/useRoleContacts';
 import { confirm, showError } from '@/tasks/confirm';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 import { HistoryLink } from '@/history';
 
@@ -22,6 +24,7 @@ export default function OnCallItem() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, version, changed } = useOnCall();
+  const { online } = useOffline();
   const [role, setRole] = useState<OnCallRole | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,7 +121,7 @@ export default function OnCallItem() {
       options={{
         title: role?.name ?? 'Role',
         headerRight: () =>
-          role ? (
+          role && online ? (
             <Pressable
               onPress={() => router.push({ pathname: '/oncall-role', params: { id: role.id } })}
               accessibilityRole="button"
@@ -162,6 +165,7 @@ export default function OnCallItem() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       {screen}
+      <OfflineNotice />
       {role.description || role.phone ? (
         <View style={[styles.card, { backgroundColor: c.surface }]}>
           {role.description ? (
@@ -200,38 +204,44 @@ export default function OnCallItem() {
           {people.map(({ person, label }) => (
             <View key={partyKey(person)} style={[styles.row, { borderColor: c.border }]}>
               <PersonRow person={person} label={label} contact={memberContact(contacts, person)} c={c}>
-                <Pressable
-                  onPress={() => setPicking({ replace: person })}
-                  disabled={saving}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Swap ${personName(person)} for someone else`}
-                  hitSlop={6}
-                >
-                  <Text style={[styles.swap, { color: saving ? c.textMuted : c.accent }]}>Swap</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => remove(person)}
-                  disabled={saving}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Take ${personName(person)} off the role`}
-                  hitSlop={6}
-                >
-                  <Ionicons name="close-circle" size={22} color={c.textMuted} />
-                </Pressable>
+                {online ? (
+                  <>
+                    <Pressable
+                      onPress={() => setPicking({ replace: person })}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Swap ${personName(person)} for someone else`}
+                      hitSlop={6}
+                    >
+                      <Text style={[styles.swap, { color: saving ? c.textMuted : c.accent }]}>Swap</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => remove(person)}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Take ${personName(person)} off the role`}
+                      hitSlop={6}
+                    >
+                      <Ionicons name="close-circle" size={22} color={c.textMuted} />
+                    </Pressable>
+                  </>
+                ) : null}
               </PersonRow>
             </View>
           ))}
-          <Pressable
-            onPress={() => setPicking({ replace: null })}
-            disabled={saving}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.add, { opacity: pressed || saving ? 0.6 : 1 }]}
-          >
-            <Ionicons name="person-add" size={18} color={c.accent} />
-            <Text style={{ color: c.accent, fontSize: 16, fontWeight: '500' }}>
-              {role.primary ? 'Add someone else' : 'Choose who is on call'}
-            </Text>
-          </Pressable>
+          {online ? (
+            <Pressable
+              onPress={() => setPicking({ replace: null })}
+              disabled={saving}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.add, { opacity: pressed || saving ? 0.6 : 1 }]}
+            >
+              <Ionicons name="person-add" size={18} color={c.accent} />
+              <Text style={{ color: c.accent, fontSize: 16, fontWeight: '500' }}>
+                {role.primary ? 'Add someone else' : 'Choose who is on call'}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 

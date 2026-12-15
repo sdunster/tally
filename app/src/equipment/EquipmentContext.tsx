@@ -5,9 +5,11 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockEquipmentApi } from '@/mocks/equipment';
+import { useOffline } from '@/offline/OfflineContext';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createEquipmentApi } from './api';
+import { offlineEquipment } from './offline';
 import type { EquipmentApi, EquipmentLocation } from './types';
 
 const SELECTION_KEY = 'tally.equipment.location';
@@ -30,16 +32,20 @@ const EquipmentContext = createContext<EquipmentContextValue | null>(null);
 // Which unit's equipment is showing, remembered between launches, plus the API.
 export function EquipmentProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
+  const { reads, restored } = useOffline();
   const api = useMemo(
-    () => (mockAuth ? mockEquipmentApi : createEquipmentApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
+    () =>
+      mockAuth ? mockEquipmentApi : offlineEquipment(createEquipmentApi(createGraphQLRequest(getAccessToken)), reads),
+    [getAccessToken, reads],
   );
   const { units, error, reload } = useUnits();
   // Only the units chosen in Profile.
   const locations = useFilteredUnits(units);
   // undefined until the remembered unit has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
-  const [version, setVersion] = useState(0);
+  const [changes, setVersion] = useState(0);
+  // Read again too when the connection comes back.
+  const version = changes + restored;
 
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 

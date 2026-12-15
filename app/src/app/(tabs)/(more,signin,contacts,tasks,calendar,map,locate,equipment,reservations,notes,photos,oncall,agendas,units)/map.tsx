@@ -33,6 +33,8 @@ import { userPosition, useUserLocation } from '@/map/userLocation';
 import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { SopNoteBanner } from '@/sopnotes';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 // On iOS the map runs under the translucent tab bar (49 points above the home
@@ -46,6 +48,7 @@ const HEADER_OVER_MAP = Platform.OS === 'ios' && parseInt(String(Platform.Versio
 // The tapped pin: what it is, its photos, and ways to get there or change it. It's deleted
 // from Edit.
 function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => void }) {
+  const { online } = useOffline();
   const type = pinTypeInfo(pin.type);
   const meta = [type?.label, pin.layer?.name].filter(Boolean).join('  ·  ');
 
@@ -76,14 +79,16 @@ function PinCard({ pin, c, onClose }: { pin: MapPin; c: Palette; onClose: () => 
       ) : null}
       {pin.photos.length > 0 ? <PhotoGallery assets={pin.photos} c={c} size={64} inset={false} /> : null}
       <View style={styles.cardActions}>
-        <Pressable
-          onPress={() => router.push({ pathname: '/map-pin', params: { id: pin.id } })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Ionicons name="create-outline" size={18} color={c.accentText} />
-          <Text style={[styles.actionText, { color: c.accentText }]}>Edit</Text>
-        </Pressable>
+        {online ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/map-pin', params: { id: pin.id } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="create-outline" size={18} color={c.accentText} />
+            <Text style={[styles.actionText, { color: c.accentText }]}>Edit</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => Linking.openURL(directionsUrl(pin)).catch((e) => showError('Couldn’t open directions', e))}
           accessibilityRole="button"
@@ -220,6 +225,7 @@ export default function MapScreen() {
   const headerHeight = useHeaderHeight();
   const { location, layer, layers, locations, error: contextError, reload } = useMapContext();
   const { pins, key, error, refresh } = useMapPins();
+  const { online } = useOffline();
   const { shares, error: sharesError } = useLocationShares(location?.id);
   const { units } = useDirectory();
   const hqs = useMemo(() => (units ?? []).filter(hasPosition), [units]);
@@ -336,7 +342,7 @@ export default function MapScreen() {
       options={{
         title: 'Map',
         headerRight: () =>
-          location ? (
+          location && online ? (
             <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Add a pin" hitSlop={8}>
               <Ionicons name="add" size={28} color={c.accent} />
             </Pressable>
@@ -414,6 +420,7 @@ export default function MapScreen() {
           </View>
           <Ionicons name="chevron-down" size={18} color={c.textMuted} />
         </Pressable>
+        <OfflineNotice style={styles.banner} />
         <SopNoteBanner locationId={location.id} place="MAP" style={styles.banner} />
       </View>
       <View

@@ -12,6 +12,8 @@ import { statusLabel, typeInfo, type EquipmentLogEntry, type EquipmentWithLog } 
 import { formatLogTime, formatWhen } from '@/equipment/time';
 import { SopNoteBanner } from '@/sopnotes';
 import type { Palette } from '@/theme/colors';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 import { HistoryLink } from '@/history';
 
@@ -43,6 +45,7 @@ export default function EquipmentItem() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, version } = useEquipmentContext();
+  const { online } = useOffline();
   const [item, setItem] = useState<EquipmentWithLog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,7 +81,7 @@ export default function EquipmentItem() {
       options={{
         title: item?.name ?? 'Equipment',
         headerRight: () =>
-          item ? (
+          item && online ? (
             <Pressable
               onPress={() => router.push({ pathname: '/equipment-edit', params: { id: item.id } })}
               accessibilityRole="button"
@@ -111,7 +114,8 @@ export default function EquipmentItem() {
 
   const type = typeInfo(item.type);
   const details = [
-    `${item.log.some((e) => e.previousStatus) ? 'Since' : 'Added'} ${formatWhen(item.statusChangedAt)}`,
+    // Without its log (see below), whether the status ever changed isn't known.
+    `${!item.log.length || item.log.some((e) => e.previousStatus) ? 'Since' : 'Added'} ${formatWhen(item.statusChangedAt)}`,
     item.lastCheckedAt ? `last checked ${formatWhen(item.lastCheckedAt)}` : 'not checked yet',
   ];
 
@@ -123,6 +127,7 @@ export default function EquipmentItem() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       {screen}
+      <OfflineNotice />
       <View style={[styles.card, styles.summary, { backgroundColor: c.surface }]}>
         <View style={styles.typeRow}>
           <Ionicons name={type.icon} size={18} color={c.textMuted} />
@@ -136,24 +141,26 @@ export default function EquipmentItem() {
 
       {item.status === 'BORROWED' ? <SopNoteBanner locationId={item.locationId} place="EQUIPMENT_BORROWING" /> : null}
 
-      <View style={styles.actions}>
-        <Pressable
-          onPress={() => router.push({ pathname: '/equipment-log', params: { id: item.id, mode: 'status' } })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Ionicons name="swap-vertical" size={18} color={c.accentText} />
-          <Text style={[styles.actionText, { color: c.accentText }]}>Change status</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push({ pathname: '/equipment-log', params: { id: item.id, mode: 'check' } })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.action, { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Ionicons name="checkmark-done" size={18} color={c.accent} />
-          <Text style={[styles.actionText, { color: c.accent }]}>I’ve checked it</Text>
-        </Pressable>
-      </View>
+      {online ? (
+        <View style={styles.actions}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/equipment-log', params: { id: item.id, mode: 'status' } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.action, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Ionicons name="swap-vertical" size={18} color={c.accentText} />
+            <Text style={[styles.actionText, { color: c.accentText }]}>Change status</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: '/equipment-log', params: { id: item.id, mode: 'check' } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.action, { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Ionicons name="checkmark-done" size={18} color={c.accent} />
+            <Text style={[styles.actionText, { color: c.accent }]}>I’ve checked it</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {item.photos.length > 0 ? (
         <View style={styles.section}>
@@ -175,6 +182,10 @@ export default function EquipmentItem() {
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: c.textMuted }]}>LOG</Text>
         <View style={[styles.card, { backgroundColor: c.surface }]}>
+          {/* Only equipment from the offline copy has no log: adding it is the first entry. */}
+          {item.log.length === 0 ? (
+            <Text style={[styles.noLog, { color: c.textMuted }]}>The log needs a connection.</Text>
+          ) : null}
           {item.log.map((entry, i) => (
             <LogRow key={entry.id} entry={entry} last={i === item.log.length - 1} c={c} />
           ))}
@@ -209,6 +220,7 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 15, fontWeight: '600' },
   section: { gap: 6 },
   sectionTitle: { fontSize: 13, fontWeight: '500', marginLeft: 12 },
+  noLog: { fontSize: 15, paddingHorizontal: 14, paddingVertical: 12 },
   logRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   logIcon: { marginTop: 1 },
   logBody: { flex: 1, gap: 3 },

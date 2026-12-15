@@ -12,6 +12,8 @@ import { HistoryLink } from '@/history';
 import { NoteContent } from '@/notes/NoteContent';
 import { formatNoteTime } from '@/notes/useNotes';
 import { showError } from '@/tasks/confirm';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 // One document. A note shows its text; a PDF shows its file, which Open shows full screen,
@@ -20,6 +22,7 @@ export default function DocumentItem() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, locations, version } = useDocumentsContext();
+  const { online } = useOffline();
   const [document, setDocument] = useState<Document | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,7 +71,7 @@ export default function DocumentItem() {
       options={{
         title: document?.kind === 'PDF' ? 'PDF' : 'Note',
         headerRight: () =>
-          document ? (
+          document && online ? (
             <Pressable
               onPress={() => router.push({ pathname: '/document', params: { id: document.id } })}
               accessibilityRole="button"
@@ -125,6 +128,7 @@ export default function DocumentItem() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       {screen}
+      <OfflineNotice />
       <View style={[styles.card, { backgroundColor: c.surface }]}>
         <Text style={[styles.title, { color: c.text }]} selectable>
           {document.title}

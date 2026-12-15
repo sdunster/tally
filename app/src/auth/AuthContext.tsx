@@ -248,7 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(u);
   }, []);
 
-  // Restore a previous session, refreshing the access token if it has expired.
+  // Restore a previous session. An expired access token is refreshed by the first request
+  // that needs it (see getAccessToken), so starting without a connection keeps the person
+  // signed in, with what's saved on the device.
   useEffect(() => {
     (async () => {
       const restoredEnvironment = await loadEnvironment();
@@ -264,16 +266,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('signedOut');
           return;
         }
-        let restored = new TokenResponse(JSON.parse(rawTokens));
-        const storedUser = JSON.parse(rawUser) as User;
-        if (!mockAuth && restored.shouldRefresh()) {
-          restored = await refreshTokens(restored);
-          await persist(restored, storedUser);
-        }
+        const restored = new TokenResponse(JSON.parse(rawTokens));
         setTokens(restored);
-        setUser(storedUser);
+        setUser(JSON.parse(rawUser) as User);
         setStatus('signedIn');
-        loadOnboarding(restored).then(setOnboarding);
       } catch {
         await clear();
         setStatus('signedOut');
@@ -413,7 +409,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [setTokens, setUser],
   );
 
+  const signedIn = status === 'signedIn';
+  useEffect(() => {
+    if (!signedIn || mockAuth) return;
+    let cancelled = false;
+    getAccessToken()
+      .then(() => (tokensRef.current ? loadOnboarding(tokensRef.current) : []))
+      .then((next) => !cancelled && setOnboarding(next))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, getAccessToken]);
+
   const refreshProfile = useCallback(async () => {
+    // Refreshes an expired token first; without a connection the requests below just fail.
+    await getAccessToken().catch(() => {});
     const current = tokensRef.current;
     if (!current) return;
     if (mockAuth) {
@@ -428,7 +439,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(merged);
       await persist(current, merged).catch(() => {});
     }
-  }, [setUser]);
+  }, [getAccessToken, setUser]);
 
   const value = useMemo(
     () => ({

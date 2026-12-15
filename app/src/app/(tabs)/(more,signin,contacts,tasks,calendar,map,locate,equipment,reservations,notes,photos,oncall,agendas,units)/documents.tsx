@@ -26,6 +26,8 @@ import { toPlainText } from '@/notes/markdown';
 import { formatEdited, titleMatches } from '@/notes/useNotes';
 import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 // The first non-blank line of the text without its Markdown, under the title.
@@ -74,6 +76,7 @@ export default function Documents() {
   const c = usePalette();
   const { api, location, folder, locations, error: contextError, reload, changed, version } = useDocumentsContext();
   const { documents, error, refreshing, refresh } = useDocuments();
+  const { online } = useOffline();
   const [search, setSearch] = useState('');
   const [usage, setUsage] = useState<DocumentUsage | null>(null);
   const addPdf = useAddPdf();
@@ -158,6 +161,7 @@ export default function Documents() {
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
+          <OfflineNotice />
           <BetaBanner c={c} />
           <Pressable
             onPress={() => router.push('/document-select')}
@@ -176,29 +180,31 @@ export default function Documents() {
             </View>
             <Ionicons name="chevron-down" size={18} color={c.textMuted} />
           </Pressable>
-          <View style={styles.actions}>
-            {actions.map((a) => {
-              const busy = a.key === 'pdf' && addPdf.busy;
-              return (
-                <Pressable
-                  key={a.key}
-                  onPress={a.onPress}
-                  disabled={addPdf.busy}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.action, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-                >
-                  {busy ? (
-                    <ActivityIndicator color={c.accent} />
-                  ) : (
-                    <Ionicons name={a.icon} size={22} color={c.accent} />
-                  )}
-                  <Text style={[styles.actionText, { color: c.accent }]}>
-                    {busy && addPdf.progress !== null ? `${Math.round(addPdf.progress * 100)}%` : a.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {online ? (
+            <View style={styles.actions}>
+              {actions.map((a) => {
+                const busy = a.key === 'pdf' && addPdf.busy;
+                return (
+                  <Pressable
+                    key={a.key}
+                    onPress={a.onPress}
+                    disabled={addPdf.busy}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.action, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color={c.accent} />
+                    ) : (
+                      <Ionicons name={a.icon} size={22} color={c.accent} />
+                    )}
+                    <Text style={[styles.actionText, { color: c.accent }]}>
+                      {busy && addPdf.progress !== null ? `${Math.round(addPdf.progress * 100)}%` : a.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           <View style={[styles.search, { backgroundColor: c.surface }]}>
             <Ionicons name="search" size={18} color={c.textMuted} />
             <TextInput
@@ -231,15 +237,17 @@ export default function Documents() {
       }
       ListFooterComponent={
         <View style={styles.footer}>
-          <Pressable
-            onPress={() => router.push('/documents-deleted')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Ionicons name="trash-outline" size={18} color={c.textMuted} />
-            <Text style={[styles.pickerTitle, { color: c.text, flex: 1, fontWeight: '400' }]}>Recently deleted</Text>
-            <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
-          </Pressable>
+          {online ? (
+            <Pressable
+              onPress={() => router.push('/documents-deleted')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.picker, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Ionicons name="trash-outline" size={18} color={c.textMuted} />
+              <Text style={[styles.pickerTitle, { color: c.text, flex: 1, fontWeight: '400' }]}>Recently deleted</Text>
+              <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
+            </Pressable>
+          ) : null}
           {usage ? (
             <Text style={[styles.usage, { color: c.textMuted }]}>
               {`PDFs use ${formatBytes(usage.bytes)} of ${formatBytes(usage.quotaBytes)} for ${location.name}.`}

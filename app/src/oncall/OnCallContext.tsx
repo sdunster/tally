@@ -5,10 +5,12 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
 import { mockOnCallApi } from '@/mocks/oncall';
+import { useOffline } from '@/offline/OfflineContext';
 import { useActivateWhenFocused } from '@/tabs/focus';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
 
 import { createOnCallApi } from './api';
+import { offlineOnCall } from './offline';
 import type { OnCallApi, OnCallLocation, OnCallRole } from './types';
 
 const SELECTION_KEY = 'tally.oncall.location';
@@ -42,9 +44,10 @@ const OnCallContext = createContext<OnCallContextValue | null>(null);
 // made in one shows in the other.
 export function OnCallProvider({ children }: { children: ReactNode }) {
   const { getAccessToken } = useAuth();
+  const { reads, restored } = useOffline();
   const api = useMemo(
-    () => (mockAuth ? mockOnCallApi : createOnCallApi(createGraphQLRequest(getAccessToken))),
-    [getAccessToken],
+    () => (mockAuth ? mockOnCallApi : offlineOnCall(createOnCallApi(createGraphQLRequest(getAccessToken)), reads)),
+    [getAccessToken, reads],
   );
   const { units, primaryUnitId: primaryLocationId, error: locationsError, reload: reloadLocations } = useUnits();
   // Only the units chosen in Profile.
@@ -52,7 +55,9 @@ export function OnCallProvider({ children }: { children: ReactNode }) {
   // undefined until the remembered choice has been read.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [version, setVersion] = useState(0);
+  const [changes, setVersion] = useState(0);
+  // Read again too when the connection comes back.
+  const version = changes + restored;
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
 

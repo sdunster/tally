@@ -100,6 +100,10 @@ Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`): every
 - **Details:** tapping a member opens their phone numbers (with call and text buttons), email, units with membership type, ranks, roles and zone, capabilities (tap one for its description) and member number.
 - **Sign-out** deletes the local copy.
 
+## Working offline
+
+Equipment, the Map's pins and layers, Checklists, On Call and Documents show what was last synced when there's no connection, read only. They ask the API first and use the same offline copy as Contacts when it can't be reached or takes over 5 seconds (`src/offline/reads.ts`, and `offline.ts` in each app's folder). A notice says when the copy is from, and editing is hidden until the connection is back. An equipment log, checklist runs, photos and PDFs' files still need a connection. [`plans/offline-sync.md`](../plans/offline-sync.md) has the design and what's planned.
+
 ## Shared contacts
 
 Shared contacts are contacts added by hand to Contacts, for numbers everyone should have that aren't a member: a unit's Duty Officer phone or shed landline, or statewide ones such as the SOC, the EAP or peer support. They are stored by Tally's API (`api/`) and read through its GraphQL API.

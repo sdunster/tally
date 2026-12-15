@@ -1,6 +1,16 @@
 import { useNetworkState } from 'expo-network';
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AppState } from 'react-native';
 
 import { createGraphQLRequest } from '@/api/graphql';
@@ -9,9 +19,10 @@ import { mockAuth } from '@/auth/config';
 
 import { createFetchRecords, createFetchScopes } from './api';
 import { INSTANCE_TYPES, UNIT_TYPES } from './registry';
-import { readRecord, readRecords, sqliteStore } from './store';
+import { Connection, createOfflineReads, type OfflineReads } from './reads';
+import { sqliteStore } from './store';
 import { syncAll, type ScopeResult } from './sync';
-import { isInstanceScope, type Scope, type ScopeState, type SyncType } from './types';
+import { isInstanceScope, type ScopeState } from './types';
 
 // Sync again on returning to the app once this long has passed.
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
@@ -34,14 +45,17 @@ type OfflineContextValue = {
   status: OfflineStatus;
   // Whether the device has a connection. Writes need one.
   online: boolean;
+  // Whether what's on screen may be what was stored: there's no connection, or the server
+  // didn't answer the last read.
+  stale: boolean;
+  // Goes up when the connection is back after being without it, so screens read again.
+  restored: number;
+  // What each app's API reads and writes through. Stays the same object.
+  reads: OfflineReads;
   // Bumped whenever the offline copy changes, so readers re-read.
   version: number;
   // Starts a sync now, or joins the one running.
   syncNow: () => Promise<void>;
-  // Stores a record a mutation returned, so it shows before the next sync.
-  putRecord: (type: SyncType, scope: Scope, data: { id: string }) => Promise<void>;
-  // Drops a record the user just deleted.
-  removeRecord: (type: SyncType, id: string) => Promise<void>;
 };
 
 const OfflineContext = createContext<OfflineContextValue | null>(null);
@@ -74,6 +88,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const lastAttempt = useRef(0);
   const lastSuccess = useRef<number | null>(null);
   const notBefore = useRef(0);
+  const [connection] = useState(() => new Connection());
+  const [unanswered, setUnanswered] = useState(false);
+  const [restored, setRestored] = useState(0);
 
   const api = useMemo(() => {
     const request = createGraphQLRequest(getAccessToken);
@@ -98,7 +115,13 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
           { pageSize: PAGE_SIZE, signal: controller.signal, onPage: () => setVersion((v) => v + 1) },
         );
         const next = summarise(await store.scopes(), results);
-        if (!next.error) lastSuccess.current = Date.now();
+        if (!next.error) {
+          lastSuccess.current = Date.now();
+          if (connection.takeFellBack()) {
+            setUnanswered(false);
+            setRestored((n) => n + 1);
+          }
+        }
         setStatus(next);
         setVersion((v) => v + 1);
       } catch (e) {
@@ -111,7 +134,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       }
     })();
     return running.current;
-  }, [api, store]);
+  }, [api, store, connection]);
 
   const syncIfStale = useCallback(() => {
     const now = Date.now();
@@ -175,29 +198,38 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     syncIfStale();
   }, [online, syncIfStale]);
 
-  // The mock API's records live in memory; storing one here would rebuild Contacts without
-  // the mock members.
-  const putRecord = useCallback(
-    async (type: SyncType, scope: Scope, data: { id: string }) => {
-      if (mockAuth) return;
-      await store.putRecord(scope, { type, id: data.id, data });
-      setVersion((v) => v + 1);
-    },
-    [store],
-  );
+  const [wasOnline, setWasOnline] = useState(online);
+  if (wasOnline !== online) {
+    setWasOnline(online);
+    if (online) setRestored((n) => n + 1);
+  }
+  useLayoutEffect(() => {
+    connection.setOnline(online);
+  }, [connection, online]);
 
-  const removeRecord = useCallback(
-    async (type: SyncType, id: string) => {
-      if (mockAuth) return;
-      await store.removeRecord({ type, id });
-      setVersion((v) => v + 1);
-    },
-    [store],
+  const reads = useMemo(
+    () =>
+      createOfflineReads({
+        db,
+        store,
+        connection,
+        onAnswer: (from) => setUnanswered(from === 'stored'),
+        onChange: () => setVersion((v) => v + 1),
+      }),
+    [db, store, connection],
   );
 
   const value = useMemo(
-    () => ({ status, online, version, syncNow, putRecord, removeRecord }),
-    [status, online, version, syncNow, putRecord, removeRecord],
+    () => ({
+      status,
+      online,
+      stale: !online || unanswered,
+      restored,
+      reads,
+      version,
+      syncNow,
+    }),
+    [status, online, unanswered, restored, reads, version, syncNow],
   );
   return <OfflineContext value={value}>{children}</OfflineContext>;
 }
@@ -206,49 +238,4 @@ export function useOffline() {
   const ctx = use(OfflineContext);
   if (!ctx) throw new Error('useOffline must be used inside <OfflineProvider>');
   return ctx;
-}
-
-// A scope's records of one type from the offline copy (every scope's when `scope` is
-// null), re-read whenever a sync writes. Null until first read.
-export function useOfflineRecords<T>(type: SyncType, scope: Scope | null): T[] | null {
-  const db = useSQLiteContext();
-  const { version } = useOffline();
-  const [records, setRecords] = useState<T[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    readRecords<T>(db, type, scope).then(
-      (r) => {
-        if (!cancelled) setRecords(r);
-      },
-      () => {
-        if (!cancelled) setRecords([]);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [db, type, scope, version]);
-  return records;
-}
-
-// One record from the offline copy; undefined until read, null when it isn't there.
-export function useOfflineRecord<T>(type: SyncType, id: string | null): T | null | undefined {
-  const db = useSQLiteContext();
-  const { version } = useOffline();
-  const [record, setRecord] = useState<T | null | undefined>(undefined);
-  useEffect(() => {
-    let cancelled = false;
-    (id == null ? Promise.resolve(null) : readRecord<T>(db, type, id)).then(
-      (r) => {
-        if (!cancelled) setRecord(r);
-      },
-      () => {
-        if (!cancelled) setRecord(null);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [db, type, id, version]);
-  return record;
 }

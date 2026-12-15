@@ -6,6 +6,8 @@ export class GraphQLRequestError extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    // The HTTP status, when the request itself failed.
+    readonly status?: number,
   ) {
     super(message);
   }
@@ -45,7 +47,7 @@ export function createGraphQLRequest(
     let res = await send(false);
     // The access token may have been revoked or expired early; refresh once and retry.
     if (res.status === 401) res = await send(true);
-    if (!res.ok) throw new GraphQLRequestError(`Request failed (HTTP ${res.status})`);
+    if (!res.ok) throw new GraphQLRequestError(`Request failed (HTTP ${res.status})`, undefined, res.status);
 
     const body = (await res.json()) as GraphQLResponse<T>;
     const error = body.errors?.[0];

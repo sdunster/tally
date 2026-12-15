@@ -131,8 +131,11 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
           'SELECT generation, snapshotting FROM offline_scopes WHERE scope = ?',
           [scope],
         );
+        // Not one of the user's units (a super user can change others): nothing would keep it
+        // up to date.
+        if (!row) return;
         // During a snapshot, as one of its records: it may have passed this one's place already.
-        await upsert(txn, scope, record, (row?.generation ?? 0) + (row?.snapshotting ? 1 : 0));
+        await upsert(txn, scope, record, row.generation + (row.snapshotting ? 1 : 0));
         if (hasContacts([record])) await rebuildContacts(txn);
       });
     },

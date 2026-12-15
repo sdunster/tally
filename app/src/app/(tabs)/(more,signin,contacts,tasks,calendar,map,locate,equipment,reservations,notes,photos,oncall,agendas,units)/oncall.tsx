@@ -6,11 +6,14 @@ import { RoleCard } from '@/oncall/components/RoleCard';
 import { useOnCall } from '@/oncall/OnCallContext';
 import { useRoleContacts } from '@/oncall/useRoleContacts';
 import { SopNoteBanner } from '@/sopnotes';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 export default function OnCall() {
   const c = usePalette();
   const { location, locations, roles, error, refreshing, refresh } = useOnCall();
+  const { online } = useOffline();
   const contacts = useRoleContacts(roles);
 
   const header = (
@@ -18,7 +21,7 @@ export default function OnCall() {
       options={{
         title: 'On Call',
         headerRight: () =>
-          location ? (
+          location && online ? (
             <Pressable
               onPress={() => router.push('/oncall-role')}
               accessibilityRole="button"
@@ -65,6 +68,7 @@ export default function OnCall() {
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
+          <OfflineNotice />
           <Pressable
             onPress={() => router.push('/oncall-select')}
             disabled={!several}

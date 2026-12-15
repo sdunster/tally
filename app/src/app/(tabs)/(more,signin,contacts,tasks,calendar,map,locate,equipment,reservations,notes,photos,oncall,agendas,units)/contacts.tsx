@@ -25,6 +25,7 @@ import { SharedContactRow } from '@/sharedcontacts/components/SharedContactRow';
 import { useSharedContacts } from '@/sharedcontacts/SharedContactsContext';
 import { contactsMatching, type SharedContactSummary } from '@/sharedcontacts/types';
 import type { Palette } from '@/theme/colors';
+import { useOffline } from '@/offline/OfflineContext';
 import { usePalette } from '@/theme/useTheme';
 
 // "On call: Duty Officer, Duty Incident Commander (secondary)" for every member in a role,
@@ -96,6 +97,7 @@ function SharedContactsSection({
   onAdd?: () => void;
   c: Palette;
 }) {
+  const { online } = useOffline();
   return (
     <View style={styles.shared}>
       <Text style={[styles.section, styles.sharedTitle, { color: c.textMuted }]}>{title}</Text>
@@ -105,7 +107,7 @@ function SharedContactsSection({
             {i > 0 ? <View style={[styles.cardSep, { backgroundColor: c.border }]} /> : null}
             <SharedContactRow
               contact={contact}
-              onPress={contact.viewerCanEdit ? () => openContact(contact) : undefined}
+              onPress={contact.viewerCanEdit && online ? () => openContact(contact) : undefined}
               c={c}
             />
           </View>
@@ -132,6 +134,7 @@ export default function Contacts() {
   const c = usePalette();
   const [query, setQuery] = useState('');
   const { status, syncNow, enabled: directory } = useContactsSync();
+  const { online } = useOffline();
   const { rows, loading, loadMore } = useContactSearch(query);
   const { location, roles, refresh: refreshOnCall } = useOnCall();
   const roleContacts = useRoleContacts(roles);
@@ -235,7 +238,9 @@ export default function Contacts() {
               title={location.name}
               contacts={shownUnitContacts}
               onAdd={
-                searching ? undefined : () => router.push({ pathname: '/shared-contact', params: { scope: 'unit' } })
+                searching || !online
+                  ? undefined
+                  : () => router.push({ pathname: '/shared-contact', params: { scope: 'unit' } })
               }
               c={c}
             />
@@ -245,7 +250,7 @@ export default function Contacts() {
               title="Statewide"
               contacts={shownStateContacts}
               onAdd={
-                searching || !canAddState
+                searching || !canAddState || !online
                   ? undefined
                   : () => router.push({ pathname: '/shared-contact', params: { scope: 'state' } })
               }

@@ -8,6 +8,8 @@ import { itemCount } from '@/checklists/items';
 import type { Checklist } from '@/checklists/types';
 import { useRuns } from '@/checklists/useRuns';
 import { showError } from '@/tasks/confirm';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 import { HistoryLink } from '@/history';
 
@@ -17,6 +19,7 @@ export default function ChecklistDetail() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, version, changed } = useChecklists();
+  const { online } = useOffline();
   const [starting, setStarting] = useState(false);
   const [checklist, setChecklist] = useState<Checklist | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export default function ChecklistDetail() {
       options={{
         title: checklist?.name ?? 'Checklist',
         headerRight: () =>
-          checklist ? (
+          checklist && online ? (
             <Pressable
               onPress={() => router.push({ pathname: '/checklist-edit', params: { id: checklist.id } })}
               accessibilityRole="button"
@@ -112,6 +115,7 @@ export default function ChecklistDetail() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
       {screen}
+      <OfflineNotice />
       {checklist.description ? (
         <View style={[styles.card, { backgroundColor: c.surface }]}>
           <Text style={[styles.description, { color: c.text }]} selectable>
@@ -121,18 +125,20 @@ export default function ChecklistDetail() {
       ) : null}
       {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
 
-      <Pressable
-        onPress={start}
-        disabled={starting}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.start, { backgroundColor: c.accent, opacity: pressed || starting ? 0.6 : 1 }]}
-      >
-        {starting ? (
-          <ActivityIndicator color={c.accentText} />
-        ) : (
-          <Text style={[styles.startText, { color: c.accentText }]}>Start</Text>
-        )}
-      </Pressable>
+      {online ? (
+        <Pressable
+          onPress={start}
+          disabled={starting}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.start, { backgroundColor: c.accent, opacity: pressed || starting ? 0.6 : 1 }]}
+        >
+          {starting ? (
+            <ActivityIndicator color={c.accentText} />
+          ) : (
+            <Text style={[styles.startText, { color: c.accentText }]}>Start</Text>
+          )}
+        </Pressable>
+      ) : null}
 
       {open.runs && open.runs.length > 0 ? (
         <View style={styles.runs}>

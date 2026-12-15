@@ -8,6 +8,8 @@ import { itemCount } from '@/checklists/items';
 import type { Checklist } from '@/checklists/types';
 import { useRuns } from '@/checklists/useRuns';
 import type { Palette } from '@/theme/colors';
+import { useOffline } from '@/offline/OfflineContext';
+import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 
 function ChecklistRow({ checklist, c }: { checklist: Checklist; c: Palette }) {
@@ -38,6 +40,7 @@ function ChecklistRow({ checklist, c }: { checklist: Checklist; c: Palette }) {
 export default function Checklists() {
   const c = usePalette();
   const { location, locations, checklists, error, refreshing, refresh: refreshChecklists } = useChecklists();
+  const { online } = useOffline();
   const open = useRuns(location?.id ?? null, 'IN_PROGRESS');
   const results = useRuns(location?.id ?? null, 'FINISHED');
   const { reload: reloadOpen } = open;
@@ -51,7 +54,7 @@ export default function Checklists() {
       options={{
         title: 'Checklists',
         headerRight: () =>
-          location ? (
+          location && online ? (
             <Pressable
               onPress={() => router.push('/checklist-edit')}
               accessibilityRole="button"
@@ -98,6 +101,7 @@ export default function Checklists() {
       ListHeaderComponent={
         <View style={styles.header}>
           {header}
+          <OfflineNotice />
           <Pressable
             onPress={() => router.push('/checklists-select')}
             disabled={!several}

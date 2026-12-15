@@ -1,6 +1,6 @@
 # Offline sync
 
-Status: phases 1 to 3 built, not yet deployed (15 December 2026). Phases 4 and 5 are planned.
+Status: phases 1 to 4 built, not yet deployed or tried on a phone (16 December 2026). Phase 5 is planned.
 
 ## Goal
 
@@ -158,13 +158,29 @@ One commit per app, each adding its registry entry and switching its screens to 
    - My Details, with the mobile number, now shows in Profile for everyone. It was hidden where `CONTACT_SYNC` is off.
    - Mock mode fills the tables itself (`src/mocks/MockContactsProvider.tsx`).
    - `src/testing/sqlite.ts` runs the app's SQL on Node's own SQLite, so the store and the migrations are now tested.
-2. **Equipment.** It's simple, and it has linked photos to try phase 5 on.
-3. **Map:** pins and layers.
-4. **Checklists.**
-5. **On call:** roles. Members and shared contacts come from contacts, so a role's members show offline, with their numbers.
-6. **Documents:** folders and notes, with their Markdown in `data`. Linked documents on other records resolve from the store.
+2. **Equipment, map, checklists, on call and documents. Built,** together, as they share one layer: `src/offline/reads.ts`. Each app's `offline.ts` wraps its API with it, so the screens and their hooks didn't change how they load.
+   - **Reading:** the server first. Without a connection, or when it can't be reached, answers with a 5xx or takes over 5 seconds, what's stored is shown instead. A real refusal (`FORBIDDEN`, say) is still shown. A unit that hasn't finished its first sync isn't shown in part.
+   - **Writing:** straight to the server, then the record it returns is stored. Without a connection it fails at once with a message.
+   - **Names that live on other records** are filled in from those when reading the copy, as renaming one doesn't change the records that point to it: a pin's layer, a document's folder, linked documents' titles and the people in an on-call role. Linked old Notes keep the title they had.
+   - **On screen:** `OfflineNotice` says you're offline and when the copy is from. Add, Edit, status, Start and History are hidden while offline. Screens load again when the connection comes back.
+   - **Not kept offline:** equipment's log, checklist runs, recently deleted documents and PDFs' files.
 
-Each app needs a test on a phone in flight mode: open the app and look through its records.
+Two things had to change for the app to start without signal:
+
+- **Signing in** (`AuthContext`): an expired access token used to be refreshed at launch, and any failure signed you out, which also deleted the offline copy. Now the first request that needs the token refreshes it, and only the server ending the session signs you out.
+- **Units** (`UnitsContext`): the last ones loaded are remembered in `tally.db`, so the apps know which unit to show.
+
+### Checks
+
+Done: `src/offline/__tests__/reads.test.ts` and `store.test.ts` on Node's SQLite, and `src/auth/__tests__/restore.test.tsx`.
+
+Not yet, and needing a phone with a new build and the API deployed:
+
+- Sync, then turn on flight mode, close Tally and open it again: each app shows its records, and nothing can be edited.
+- The same more than an hour later, once the access token has expired: still signed in.
+- Turn flight mode off: the notice goes, and the screens load again.
+- Upgrade from the current release: contacts stay until the first sync replaces them.
+- Sign out: nothing is left.
 
 ## Phase 5: downloading files
 

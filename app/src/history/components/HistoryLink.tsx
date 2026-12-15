@@ -2,13 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useOffline } from '@/offline/OfflineContext';
 import type { Palette } from '@/theme/colors';
 
 import type { HistoryEntityType } from '../types';
 
 // A row at the foot of a record's screen that opens its history: who changed what, and
 // when. `title`, the record's name, heads the history screen. `inSheet` is for a record
-// edited in a modal, which the history opens over as another one.
+// edited in a modal, which the history opens over as another one. Hidden without a
+// connection.
 export function HistoryLink({
   entityType,
   id,
@@ -22,6 +24,8 @@ export function HistoryLink({
   inSheet?: boolean;
   c: Palette;
 }) {
+  // History isn't kept offline.
+  if (!useOffline().online) return null;
   return (
     <View style={[styles.card, { backgroundColor: c.surface }]}>
       <Pressable
