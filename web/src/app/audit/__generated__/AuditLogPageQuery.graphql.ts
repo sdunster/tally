@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c21b7d798f96fce60e63a8693e0a91aa>>
+ * @generated SignedSource<<b1be4d8635e9ff06ff281a5320f845e0>>
  * @lightSyntaxTransform
  */
 
@@ -256,6 +256,13 @@ return {
                         "alias": null,
                         "args": null,
                         "kind": "ScalarField",
+                        "name": "actorId",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
                         "name": "actorName",
                         "storageKey": null
                       },
@@ -392,12 +399,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "257a00cd3a379f80aa1f9be564030c0d",
+    "cacheID": "590c6e617460126d98c3efc29a6c06af",
     "id": null,
     "metadata": {},
     "name": "AuditLogPageQuery",
     "operationKind": "query",
-    "text": "query AuditLogPageQuery(\n  $unitId: ID!\n  $entityTypes: [String!]\n  $personId: ID\n  $entityId: ID\n) {\n  tallyLocation(id: $unitId) {\n    name\n    members {\n      personId\n      name\n    }\n    id\n  }\n  ...AuditLogList_query_1KUkis\n}\n\nfragment AuditEventRow_event on ChangeEvent {\n  at\n  entityType\n  entityId\n  action\n  label\n  comment\n  actorName\n  isSystem\n  via\n  changes {\n    field\n    before\n    after\n  }\n  people {\n    id\n    name\n  }\n  references {\n    id\n    name\n  }\n}\n\nfragment AuditLogList_query_1KUkis on QueryRoot {\n  tallyLocation(id: $unitId) {\n    activity(first: 50, entityTypes: $entityTypes, personId: $personId, entityId: $entityId) {\n      edges {\n        node {\n          id\n          at\n          ...AuditEventRow_event\n          __typename\n        }\n        cursor\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query AuditLogPageQuery(\n  $unitId: ID!\n  $entityTypes: [String!]\n  $personId: ID\n  $entityId: ID\n) {\n  tallyLocation(id: $unitId) {\n    name\n    members {\n      personId\n      name\n    }\n    id\n  }\n  ...AuditLogList_query_1KUkis\n}\n\nfragment AuditEventRow_event on ChangeEvent {\n  at\n  entityType\n  entityId\n  action\n  label\n  comment\n  actorId\n  actorName\n  isSystem\n  via\n  changes {\n    field\n    before\n    after\n  }\n  people {\n    id\n    name\n  }\n  references {\n    id\n    name\n  }\n}\n\nfragment AuditLogList_query_1KUkis on QueryRoot {\n  tallyLocation(id: $unitId) {\n    activity(first: 50, entityTypes: $entityTypes, personId: $personId, entityId: $entityId) {\n      edges {\n        node {\n          id\n          at\n          ...AuditEventRow_event\n          __typename\n        }\n        cursor\n      }\n      pageInfo {\n        endCursor\n        hasNextPage\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

@@ -3,7 +3,8 @@
 //! receives no data from NSW SES, so it has no member or unit directory: `units` is left
 //! out, and `contacts` holds only the people who share a unit with the caller, by name
 //! and that unit, so the app's member search (assigning a task, filling an on-call role,
-//! reserving equipment) can find them. No phone or email is sent.
+//! reserving equipment) can find them, with the mobile number they chose to share with
+//! their units, if any. No email is sent.
 //!
 //! The cursor holds a hash of each list as last delivered, HMAC-signed so a client can't
 //! forge one. `sharedContacts` is the whole list, by name, whenever it differs. `contacts`
@@ -70,6 +71,8 @@ struct MemberContact {
     last_name: String,
     location_id: String,
     unit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mobile: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -239,6 +242,7 @@ fn member_contacts(
                     last_name: last.to_string(),
                     location_id: location.id.clone(),
                     unit: location.name.clone(),
+                    mobile: person.mobile.clone(),
                 }
             });
         }
@@ -379,6 +383,7 @@ mod tests {
             user_id: format!("user-{id}"),
             instance_id: "nsw".to_string(),
             name: name.to_string(),
+            mobile: None,
             created_at: 0,
             updated_at: 0,
             deleted: None,
@@ -399,11 +404,9 @@ mod tests {
             (location("l-w", "Wollongong"), ids(&["p1", "p2"])),
             (location("l-k", "Kiama"), ids(&["p2", "p3"])),
         ];
-        let people = people(vec![
-            person("p1", "Alex Smith"),
-            person("p2", "Sam  van Dyke"),
-            person("p3", "Jo"),
-        ]);
+        let mut sam = person("p2", "Sam  van Dyke");
+        sam.mobile = Some("0400 000 000".into());
+        let people = people(vec![person("p1", "Alex Smith"), sam, person("p3", "Jo")]);
         let contacts = member_contacts(&units, &people);
         assert_eq!(
             contacts,
@@ -414,6 +417,7 @@ mod tests {
                     last_name: "Smith".into(),
                     location_id: "l-w".into(),
                     unit: "Wollongong".into(),
+                    mobile: None,
                 },
                 MemberContact {
                     id: "p2".into(),
@@ -421,6 +425,7 @@ mod tests {
                     last_name: "van Dyke".into(),
                     location_id: "l-k".into(),
                     unit: "Kiama".into(),
+                    mobile: Some("0400 000 000".into()),
                 },
                 MemberContact {
                     id: "p3".into(),
@@ -428,6 +433,7 @@ mod tests {
                     last_name: "".into(),
                     location_id: "l-k".into(),
                     unit: "Kiama".into(),
+                    mobile: None,
                 },
             ]
         );
@@ -470,13 +476,24 @@ mod tests {
     }
 
     #[test]
-    fn contacts_serialize_as_the_app_expects_without_contact_details() {
-        let contact = MemberContact {
+    fn a_new_mobile_number_changes_the_member_list() {
+        let units = [(location("l-k", "Kiama"), ids(&["p1"]))];
+        let before = member_contacts(&units, &people(vec![person("p1", "Alex Smith")]));
+        let mut alex = person("p1", "Alex Smith");
+        alex.mobile = Some("0400 000 000".into());
+        let after = member_contacts(&units, &people(vec![alex]));
+        assert_ne!(list_version(&before), list_version(&after));
+    }
+
+    #[test]
+    fn contacts_serialize_as_the_app_expects_with_only_a_shared_mobile() {
+        let mut contact = MemberContact {
             id: "p1".into(),
             first_name: "Alex".into(),
             last_name: "Smith".into(),
             location_id: "l-k".into(),
             unit: "Kiama".into(),
+            mobile: None,
         };
         assert_eq!(
             serde_json::to_value(&contact).unwrap(),
@@ -487,6 +504,11 @@ mod tests {
                 "locationId": "l-k",
                 "unit": "Kiama",
             })
+        );
+        contact.mobile = Some("0400 000 000".into());
+        assert_eq!(
+            serde_json::to_value(&contact).unwrap()["mobile"],
+            "0400 000 000"
         );
     }
 

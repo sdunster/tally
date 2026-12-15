@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<afa44a6514b06b03c61a6e03c475ba89>>
+ * @generated SignedSource<<8b1e5b009c02384a5d397235a8930726>>
  * @lightSyntaxTransform
  */
 
@@ -11,6 +11,7 @@ import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type AuditEventRow_event$data = {
   readonly action: string;
+  readonly actorId: string | null | undefined;
   readonly actorName: string | null | undefined;
   readonly at: number;
   readonly changes: ReadonlyArray<{
@@ -108,6 +109,13 @@ return {
       "alias": null,
       "args": null,
       "kind": "ScalarField",
+      "name": "actorId",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
       "name": "actorName",
       "storageKey": null
     },
@@ -183,6 +191,6 @@ return {
 };
 })();
 
-(node as any).hash = "32cbe9d77a65716636cc90b7ae7c30aa";
+(node as any).hash = "d48cf124e34eaf6bd2b172b4c711db23";
 
 export default node;

@@ -22,6 +22,7 @@ const TYPE_NOUNS: Record<string, string> = {
   on_call_role: "on-call role",
   shared_contact: "contact",
   photo: "photo",
+  member: "member",
 };
 
 export function typeNoun(entityType: string): string {
@@ -45,9 +46,11 @@ export const TYPE_FILTERS: { key: string; label: string; types: string[] }[] = [
   { key: "oncall", label: "On call", types: ["on_call_role"] },
   { key: "contacts", label: "Contacts", types: ["shared_contact"] },
   { key: "photos", label: "Photos", types: ["photo"] },
+  { key: "members", label: "Members", types: ["member"] },
 ];
 
 const FIELD_LABELS: Record<string, string> = {
+  mobile: "mobile number",
   title: "title",
   name: "name",
   text: "text",
@@ -232,6 +235,7 @@ export function formatValue(
   }
   if (field === "status" && typeof value === "string")
     return statusLabel(value);
+  if (field === "role" && typeof value === "string") return roleLabel(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (
     typeof value === "number" &&
@@ -333,4 +337,59 @@ export function verbPhrase(e: EventSummary): string {
 export function joinAnd(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/** A unit role as stored (`ADMIN`, `MEMBER`), as it reads. */
+export function roleLabel(role: string): string {
+  if (role === "ADMIN") return "Admin";
+  if (role === "MEMBER") return "Member";
+  return role;
+}
+
+/**
+ * How a `member` event reads, around the member's name: "Alex added Sam", "Sam joined
+ * the unit", "Alex made Sam an Admin", "Sam updated their details". `self` is whether
+ * the member made the change themselves, when they aren't named again. `name` is empty
+ * once the member has deleted their account.
+ */
+export function memberSentence(
+  e: EventSummary,
+  self: boolean,
+  name: string,
+): { verb: string; subject: string; after: string } {
+  const subject = self ? "" : name || "a former member";
+  const role = e.changes.find((c) => c.field === "role");
+  const to = role?.after ? roleLabel(parseString(role.after)) : "";
+  const article = to === "Admin" ? "an" : "a";
+  switch (e.action) {
+    case "joined":
+      return self
+        ? { verb: "joined the unit", subject, after: "" }
+        : { verb: "added", subject, after: "" };
+    case "removed":
+      return self
+        ? { verb: "left the unit", subject, after: "" }
+        : { verb: "removed", subject, after: "" };
+    case "role_changed":
+      return {
+        verb: self ? "made themselves" : "made",
+        subject,
+        after: to ? ` ${article} ${to}` : "",
+      };
+    case "updated":
+      return self
+        ? { verb: "updated their details", subject, after: "" }
+        : { verb: "updated the details of", subject, after: "" };
+    default:
+      return { verb: verbPhrase(e), subject, after: "" };
+  }
+}
+
+/** A JSON string value, or the text itself when it isn't one. */
+function parseString(json: string): string {
+  try {
+    return String(JSON.parse(json));
+  } catch {
+    return json;
+  }
 }

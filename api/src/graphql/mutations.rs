@@ -257,6 +257,25 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         .await
     }
 
+    /// Set the mobile number the caller shares with the members of their units in an
+    /// instance; blank or null removes it. `instanceId` may be left out by someone with
+    /// only one. Only digits, spaces, `()-` and a leading `+`, with 3 to 15 digits.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn update_my_mobile(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: Option<ID>,
+        mobile: Option<String>,
+    ) -> Result<ID> {
+        membership::update_my_mobile(
+            ctx,
+            self.app.as_ref(),
+            instance_id.as_ref().map(|id| id.as_str()),
+            mobile.as_deref(),
+        )
+        .await
+    }
+
     /// Create an instance. Super users only.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
     async fn create_instance(&self, name: String) -> Result<TallyInstance> {

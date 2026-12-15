@@ -195,15 +195,18 @@ pub async fn accept<H: db::Handler>(
         .is_none()
     {
         let now = crate::clock::now_sec();
-        db.put_location_member(&db::LocationMember {
-            location_id: location.id.clone(),
-            person_id: person.id.clone(),
-            user_id: user.id.clone(),
-            instance_id: invite.instance_id.clone(),
-            role: invite.role,
-            created_at: now,
-            updated_at: now,
-        })
+        db.add_location_member(
+            &db::LocationMember {
+                location_id: location.id.clone(),
+                person_id: person.id.clone(),
+                user_id: user.id.clone(),
+                instance_id: invite.instance_id.clone(),
+                role: invite.role,
+                created_at: now,
+                updated_at: now,
+            },
+            Some(&person.id),
+        )
         .await?;
     }
     db.delete_location_invite(&invite.id).await?;

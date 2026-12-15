@@ -371,17 +371,16 @@ pub(super) async fn set_member_role<A: HasDb>(
     role: LocationRoleInput,
 ) -> Result<ID> {
     require_location_admin(ctx, location_id)?;
-    let mut member = app
-        .db()
+    app.db()
         .get_location_member(location_id, person_id)
         .await?
         .ok_or_else(|| ApiError::not_found("Member", person_id))?;
     if role == LocationRoleInput::Member {
         refuse_last_admin(app, location_id, person_id).await?;
     }
-    member.role = role.into();
-    member.updated_at = crate::clock::now_sec();
-    app.db().put_location_member(&member).await?;
+    app.db()
+        .set_location_member_role(location_id, person_id, role.into())
+        .await?;
     Ok(ID(person_id.to_string()))
 }
 
@@ -429,7 +428,40 @@ pub(super) async fn update_my_name<A: HasDb>(
         .ok_or_else(|| ApiError::bad_request("You don't belong to that instance"))?
         .to_string();
     let name = invites::validate_name(name).map_err(ApiError::bad_request)?;
-    app.db().update_person_name(&person_id, &name).await?;
+    app.db()
+        .update_person(
+            &person_id,
+            db::PersonUpdate {
+                name: Some(&name),
+                ..Default::default()
+            },
+        )
+        .await?;
+    Ok(ID(person_id))
+}
+
+/// Body of `updateMyMobile`: the caller's mobile number in one instance, or in the only
+/// one they have when `instanceId` is left out. Blank removes it. Returns the person's ID.
+pub(super) async fn update_my_mobile<A: HasDb>(
+    ctx: &Context<'_>,
+    app: &A,
+    instance_id: Option<&str>,
+    mobile: Option<&str>,
+) -> Result<ID> {
+    let person_id = super::tally::viewer_person(ctx, instance_id)
+        .ok_or_else(|| ApiError::bad_request("You don't belong to that instance"))?
+        .to_string();
+    let mobile = crate::on_call::validate_phone(mobile.unwrap_or_default())
+        .map_err(ApiError::bad_request)?;
+    app.db()
+        .update_person(
+            &person_id,
+            db::PersonUpdate {
+                mobile: Some(mobile.as_deref()),
+                ..Default::default()
+            },
+        )
+        .await?;
     Ok(ID(person_id))
 }
 

@@ -207,15 +207,18 @@ async fn main() -> Result<()> {
                 }
             };
             let now = tally_api::clock::now_sec();
-            db.put_location_member(&db::LocationMember {
-                location_id: location.id,
-                person_id: person.id.clone(),
-                user_id,
-                instance_id: location.instance_id,
-                role: db::LocationRole::Admin,
-                created_at: now,
-                updated_at: now,
-            })
+            db.add_location_member(
+                &db::LocationMember {
+                    location_id: location.id,
+                    person_id: person.id.clone(),
+                    user_id,
+                    instance_id: location.instance_id,
+                    role: db::LocationRole::Admin,
+                    created_at: now,
+                    updated_at: now,
+                },
+                None,
+            )
             .await?;
             println!("added person {}", person.id);
         }

@@ -451,6 +451,7 @@ mod tests {
             user_id: "u".into(),
             instance_id: NSW_SES_INSTANCE_ID.into(),
             name: "Sam".into(),
+            mobile: None,
             created_at: 0,
             updated_at: 0,
             deleted: None,

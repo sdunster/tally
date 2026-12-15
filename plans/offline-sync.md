@@ -1,6 +1,6 @@
 # Offline sync
 
-Status: planned (15 December 2026). Nothing here is built yet.
+Status: phase 1 built, not yet deployed (15 December 2026). The other phases are planned.
 
 ## Goal
 
@@ -41,7 +41,7 @@ An event of type `member` in a unit means "member P of unit L has changed; read 
   - `removed`: an Admin removing them, leaving, or deleting their account
   - `role_changed`: Admin and Member
   - `updated`: a change to their name or mobile number
-- `changes` holds the role before and after. Name and mobile are listed as changed but their values are left out, and no `label` is set. `audit_event` is kept forever and nothing edits it, so storing names and numbers there would keep them after an account is deleted. Readers show the person's current name from their ID, as they do for `actor_id`. Do this with an omit list next to `redact` in the type's spec, not with `"[redacted]"`.
+- `changes` holds the role before and after. Name and mobile are listed as changed with both values as `"[redacted]"` (absent when the attribute was), as secrets already are, and no `label` is set. `audit_event` is kept forever and nothing edits it, so storing names and numbers there would keep them after an account is deleted. The API's `ChangeEvent.label` gives a `member` event the person's current name, or nothing once they've deleted their account.
 
 ### Schema changes
 
@@ -69,11 +69,12 @@ A change to a person's details writes the person and one event for each of their
 - Every member of a unit sees the mobile numbers of the unit's other members, if they've entered one.
 - A mutation next to `updateMyName`, validated as on-call phone numbers are (3 to 15 digits, `api/src/on_call.rs`).
 - Update the privacy text (`app/src/legal.ts` and the web's).
-- App: a field on Profile > Details. This can ship with phase 1 for entering a number. Contact cards show it once contacts move to the feed (phase 4).
+- App: a field on Profile > My Details (`app/src/account/MyMobile.tsx`).
+- Today's contact sync (`/api/v1/sync`) sends each member's `mobile` too, so cards show numbers before phase 4. A new number changes the member list's hash, so the app does a full sync to pick it up.
 
 ### Who sees the new events
 
-Membership events show in the unit's audit log, which members can read. Check that the app's and the web's history screens show `member` events properly ("Sam joined", "Alex made Sam an Admin", "Sam updated their details"), or at least ignore them cleanly.
+Membership events show in the unit's audit log, which members can read. The web's audit log words them ("Sam joined the unit", "Alex made Sam an Admin", "Sam updated their details") and has a Members filter. The app only shows one record's history, which never includes them.
 
 ### Rollout
 

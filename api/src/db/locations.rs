@@ -100,11 +100,23 @@ pub trait LocationStore: Sync {
         change: LocationUpdateShape<'_>,
     ) -> impl Future<Output = Result<()>> + Send;
 
-    /// Adds the membership, or replaces it (changing a role).
-    fn put_location_member(
+    /// Adds the membership, recording that they joined. `by` is the person acting when
+    /// the request context can't say: someone joining a unit they aren't in yet. Returns
+    /// false, changing nothing, when they're already a member.
+    fn add_location_member(
         &self,
         member: &LocationMember,
-    ) -> impl Future<Output = Result<()>> + Send;
+        by: Option<&str>,
+    ) -> impl Future<Output = Result<bool>> + Send;
+
+    /// Changes a member's role, recording it. [`Error::NotFound`] when they aren't a
+    /// member. Returns the membership after.
+    fn set_location_member_role(
+        &self,
+        location_id: &str,
+        person_id: &str,
+        role: LocationRole,
+    ) -> impl Future<Output = Result<LocationMember>> + Send;
 
     fn get_location_member(
         &self,
@@ -112,6 +124,7 @@ pub trait LocationStore: Sync {
         person_id: &str,
     ) -> impl Future<Output = Result<Option<LocationMember>>> + Send;
 
+    /// Removes the membership, recording it. Does nothing when they aren't a member.
     fn delete_location_member(
         &self,
         location_id: &str,

@@ -44,9 +44,11 @@ Rows with an `id` of `email#<email_key>` have no other attributes. They exist on
 
 A user within an instance: the name they entered, and later any other contact details they add. Everything recorded as done by someone (`created_by`, assignees, notification inboxes) is a person ID.
 
-`id` (PK), `user_id` (GSI `user_id-index`), `instance_id`, `name`, `created_at`, `updated_at`, `deleted`.
+`id` (PK), `user_id` (GSI `user_id-index`), `instance_id`, `name`, `mobile` (the number they share with the members of their units; absent when none), `v`, `created_at`, `updated_at`, `deleted`.
 
-When a user deletes their account (`deleteMyAccount`, `src/graphql/account.rs`), each of their persons is kept with `deleted` set and `name` removed, and its guard row below is deleted, so records naming the person ID show a deleted member. The `user` row and its `email#` row are deleted.
+A change to `name` or `mobile` (`update_person`) writes a `member` event in each unit the person belongs to, in the same transaction and conditional on `v`, with the values hidden (see `audit_event`). Rows from before `v` are read as version 1.
+
+When a user deletes their account (`deleteMyAccount`, `src/graphql/account.rs`), each of their persons is kept with `deleted` set and `name` and `mobile` removed, and its guard row below is deleted, so records naming the person ID show a deleted member. The `user` row and its `email#` row are deleted.
 
 Rows with an `id` of `user_instance#<user_id>#<instance_id>` reserve the user's one person in that instance, as the `email#` rows do. They also hold that person's `person_id` (older ones don't), and are read consistently by `get_person_for_user_in_instance`: a person with no unit isn't in anyone's memberships, and the `user_id-index` can lag a person made a moment ago.
 
@@ -60,7 +62,9 @@ A unit: a name typed in by a person, and its settings.
 
 Who belongs to a location. `user_id` and `instance_id` are copied from the person, so one query finds everything a user can use; this is read on every request.
 
-`location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `role` (`ADMIN` or `MEMBER`), `created_at`, `updated_at`.
+`location_id` (PK), `person_id` (SK), `user_id` (GSI `user_id-index`, SK `location_id`), `instance_id`, `role` (`ADMIN` or `MEMBER`), `v`, `created_at`, `updated_at`.
+
+Every change is recorded in `audit_event` as a `member` event: `joined`, `role_changed` and `removed` (an Admin removing someone, someone leaving, or an account being deleted). Rows from before `v` are read as version 1.
 
 ### `location_invite`
 
@@ -86,12 +90,13 @@ Someone's request to join a location, until an Admin approves or declines it, or
 
 Every change to a location's data, one row per change of one record, written in the same transaction as the change itself (`src/dynamodb/audit.rs`). It backs the unit's audit log, each record's history and equipment's status log. Kept forever; nothing edits or deletes a row.
 
-A write that is recorded reads the row first, checks its preconditions against it, and makes the change conditional on the version it read (`v`, which every recorded write bumps, adding it to rows that predate it), so the diff is exact and nothing changes without an event. A write that records nothing must be listed, with a reason, in `NOT_RECORDED` in that file; a test fails otherwise. Sign-in, passkeys, push devices, notifications, live position sharing, checklist runs (their own record), joining and operator configuration are not recorded.
+A write that is recorded reads the row first, checks its preconditions against it, and makes the change conditional on the version it read (`v`, which every recorded write bumps, adding it to rows that predate it), so the diff is exact and nothing changes without an event. A write that records nothing must be listed, with a reason, in `NOT_RECORDED` in that file; a test fails otherwise. Sign-in, passkeys, push devices, notifications, live position sharing, checklist runs (their own record), invitations, join codes and join requests (the membership they lead to is recorded), a unit's own name and SOP links, and operator configuration are not recorded.
 
-`id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `scope` (whose list the record is on: its location's ID, or `instance#<id>` for an instance-wide record such as a statewide shared contact; the row's own `scope` where it has one, else its `location_id`; GSI `scope-sk-index`, the feed for instance-wide records; `cli backfill-audit-scope` filled it in for records from before it), `entity_id` (GSI `entity_id-sk-index`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
+`id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `scope` (whose list the record is on: its location's ID, or `instance#<id>` for an instance-wide record such as a statewide shared contact; the row's own `scope` where it has one, else its `location_id`; GSI `scope-sk-index`, the feed for instance-wide records; `cli backfill-audit-scope` filled it in for records from before it), `entity_id` (GSI `entity_id-sk-index`; a person ID for `member`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
 
-- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`, `document` or `document_folder`.
-- `action`: `created`, `updated`, `deleted` (a soft delete sets `deleted`; a hard delete has no row after), `restored`, or one a record type names: a task's `completed` (or one occurrence of a repeating task), a meeting's `started` and `finished`, equipment's `status_changed` and `checked`, a photo's `hidden`.
+- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`, `document`, `document_folder` or `member`.
+- `member` is one person in one unit: their membership (`location_member`) and their own details (`person`), so an event of it means "this member changed; read them again". `entity_id` is the person ID and `location_id` the unit. It has no `label`, as the history is kept forever and a name goes when its account does: readers show the member's current name.
+- `action`: `created`, `updated`, `deleted` (a soft delete sets `deleted`; a hard delete has no row after), `restored`, or one a record type names: a task's `completed` (or one occurrence of a repeating task), a meeting's `started` and `finished`, equipment's `status_changed` and `checked`, a photo's `hidden`, a member's `joined`, `removed` and `role_changed`. A member's `updated` is a change to their `name` or `mobile`, listed with both values as `"[redacted]"` (absent when the attribute was).
 - `changes`: JSON, `[{"f": field, "b": before, "a": after}]`, one per attribute that differs, `b`/`a` absent when the attribute was. A creation lists every attribute it was created with. Bookkeeping (`id`, `v`, `location_id`, timestamps, `created_by`, `updated_by`, `deleted`) and each type's derived attributes are left out; secrets show as `"[redacted]"`. Absent when nothing but the action changed (a check).
 - `comment`: why, in the member's words, where the change asks for one (an equipment status change).
 - `actor_user_id`: the signed-in user; with no `actor_id`, a user acting where they have no person (a super user). Neither means the system: an operator command or a job.

@@ -90,6 +90,47 @@ impl Planned {
     }
 }
 
+/// A row's primary key: `id` for most tables, or a partition and sort key (a membership,
+/// keyed by location and person). The event's `entity_id` is the key's last value, as
+/// the location is on the event already.
+#[derive(Clone, Debug)]
+pub(super) struct RowKey(Vec<(&'static str, String)>);
+
+impl RowKey {
+    pub fn id(id: &str) -> Self {
+        Self(vec![("id", id.to_string())])
+    }
+
+    pub fn pair(pk: &'static str, pk_value: &str, sk: &'static str, sk_value: &str) -> Self {
+        Self(vec![(pk, pk_value.to_string()), (sk, sk_value.to_string())])
+    }
+
+    fn entity_id(&self) -> &str {
+        self.0.last().map(|(_, v)| v.as_str()).unwrap_or_default()
+    }
+
+    /// The partition key's attribute, which exists exactly when the row does.
+    fn exists_attr(&self) -> &'static str {
+        self.0.first().map(|(k, _)| *k).unwrap_or("id")
+    }
+
+    fn attributes(&self) -> HashMap<String, AttributeValue> {
+        self.0
+            .iter()
+            .map(|(k, v)| (k.to_string(), AttributeValue::S(v.clone())))
+            .collect()
+    }
+
+    /// For error messages: the values, joined with `/`.
+    fn describe(&self) -> String {
+        self.0
+            .iter()
+            .map(|(_, v)| v.as_str())
+            .collect::<Vec<_>>()
+            .join("/")
+    }
+}
+
 /// How a transaction failed.
 pub(super) enum TxError {
     /// These items' conditions failed (by position in the transaction).
@@ -249,11 +290,20 @@ impl Handler {
         table: &str,
         id: &str,
     ) -> db::Result<Option<HashMap<String, AttributeValue>>> {
+        self.get_item_at(table, &RowKey::id(id)).await
+    }
+
+    /// A strongly consistent read of one row, by its whole key.
+    pub(super) async fn get_item_at(
+        &self,
+        table: &str,
+        key: &RowKey,
+    ) -> db::Result<Option<HashMap<String, AttributeValue>>> {
         let resp = self
             .client
             .get_item()
             .table_name(self.table_name(table))
-            .key("id", AttributeValue::S(id.to_string()))
+            .set_key(Some(key.attributes()))
             .consistent_read(true)
             .return_consumed_capacity(ReturnConsumedCapacity::Total)
             .send()
@@ -274,6 +324,29 @@ impl Handler {
         &self,
         spec: &Audited,
         op: &str,
+        item: HashMap<String, AttributeValue>,
+        comment: Option<&str>,
+        by: Option<&str>,
+        extra: Vec<TransactWriteItem>,
+    ) -> Result<db::AuditEvent, TxError> {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_s().ok())
+            .cloned()
+            .unwrap_or_default();
+        self.audited_put_at(spec, op, &RowKey::id(&id), item, comment, by, extra)
+            .await
+    }
+
+    /// [`Handler::audited_put`] for a table keyed by `key` rather than `id`. `item` holds
+    /// the key's attributes.
+    // Each argument is a distinct part of the write, as in `audited_put`.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn audited_put_at(
+        &self,
+        spec: &Audited,
+        op: &str,
+        key: &RowKey,
         mut item: HashMap<String, AttributeValue>,
         comment: Option<&str>,
         by: Option<&str>,
@@ -284,8 +357,9 @@ impl Handler {
         }
         item.entry("v".to_string())
             .or_insert_with(|| AttributeValue::N("1".to_string()));
-        let event = build_event(
+        let event = build_event_at(
             spec,
+            key,
             None,
             Some(&item),
             comment.map(str::to_string),
@@ -296,7 +370,8 @@ impl Handler {
         let put = Put::builder()
             .table_name(self.table_name(spec.table))
             .set_item(Some(item))
-            .condition_expression("attribute_not_exists(id)")
+            .condition_expression("attribute_not_exists(#key)")
+            .expression_attribute_names("#key", key.exists_attr())
             .build()
             .map(|p| TransactWriteItem::builder().put(p).build())
             .map_err(|e| TxError::Other(Error::Infrastructure(e.to_string())))?;
@@ -320,11 +395,24 @@ impl Handler {
         missing: impl Fn() -> String,
         plan: impl Fn(&Item) -> db::Result<Planned>,
     ) -> db::Result<(Item, Option<db::AuditEvent>)> {
+        self.audited_update_at(spec, op, &RowKey::id(id), missing, plan)
+            .await
+    }
+
+    /// [`Handler::audited_update`] for a table keyed by `key` rather than `id`.
+    pub(super) async fn audited_update_at(
+        &self,
+        spec: &Audited,
+        op: &str,
+        key: &RowKey,
+        missing: impl Fn() -> String,
+        plan: impl Fn(&Item) -> db::Result<Planned>,
+    ) -> db::Result<(Item, Option<db::AuditEvent>)> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
         for _ in 0..MAX_ATTEMPTS {
-            let Some(before) = self.get_item_consistent(spec.table, id).await? else {
+            let Some(before) = self.get_item_at(spec.table, key).await? else {
                 return Err(db::Error::NotFound(missing()));
             };
             let before = Item(before);
@@ -341,8 +429,9 @@ impl Handler {
                 AttributeValue::N((read_version.unwrap_or(1) + 1).to_string()),
             );
             let after = update.apply(&before.0);
-            let mut event = build_event(
+            let mut event = build_event_at(
                 spec,
+                key,
                 Some(&before.0),
                 Some(&after),
                 comment,
@@ -356,26 +445,8 @@ impl Handler {
                 None => {}
             }
 
-            let mut names = update.names.clone();
-            let mut values = update.values.clone();
-            names.insert("#cur_v".to_string(), "v".to_string());
-            let condition = match read_version {
-                Some(v) => {
-                    values.insert(":read_v".to_string(), AttributeValue::N(v.to_string()));
-                    "attribute_exists(id) AND #cur_v = :read_v"
-                }
-                None => "attribute_exists(id) AND attribute_not_exists(#cur_v)",
-            };
-            let write = Update::builder()
-                .table_name(self.table_name(spec.table))
-                .key("id", AttributeValue::S(id.to_string()))
-                .update_expression(update.expression(""))
-                .set_expression_attribute_names(Some(names))
-                .set_expression_attribute_values(Some(values))
-                .condition_expression(condition)
-                .build()
-                .map_err(|e| Error::Infrastructure(e.to_string()))?;
-            let mut items = vec![TransactWriteItem::builder().update(write).build()];
+            let write = self.versioned_update(spec.table, key, &update, read_version)?;
+            let mut items = vec![write];
             items.extend(extra);
             items.push(self.audit_put_item(&event)?);
             match self.transact(op, items).await {
@@ -393,8 +464,41 @@ impl Handler {
             }
         }
         Err(db::Error::Infrastructure(format!(
-            "{op}: {id} kept changing; gave up after {MAX_ATTEMPTS} attempts"
+            "{op}: {} kept changing; gave up after {MAX_ATTEMPTS} attempts",
+            key.describe()
         )))
+    }
+
+    /// The write of `update` to the row at `key`, conditional on the row existing and
+    /// still being at `read_version` (`None`: a row from before versions).
+    fn versioned_update(
+        &self,
+        table: &str,
+        key: &RowKey,
+        update: &UpdateExpr,
+        read_version: Option<u64>,
+    ) -> db::Result<TransactWriteItem> {
+        let mut names = update.names.clone();
+        let mut values = update.values.clone();
+        names.insert("#cur_v".to_string(), "v".to_string());
+        names.insert("#key".to_string(), key.exists_attr().to_string());
+        let condition = match read_version {
+            Some(v) => {
+                values.insert(":read_v".to_string(), AttributeValue::N(v.to_string()));
+                "attribute_exists(#key) AND #cur_v = :read_v"
+            }
+            None => "attribute_exists(#key) AND attribute_not_exists(#cur_v)",
+        };
+        let write = Update::builder()
+            .table_name(self.table_name(table))
+            .set_key(Some(key.attributes()))
+            .update_expression(update.expression(""))
+            .set_expression_attribute_names(Some(names))
+            .set_expression_attribute_values(Some(values))
+            .condition_expression(condition)
+            .build()
+            .map_err(|e| Error::Infrastructure(e.to_string()))?;
+        Ok(TransactWriteItem::builder().update(write).build())
     }
 
     /// The usual edit, as an [`Handler::audited_update`]: the row must exist and not be
@@ -427,7 +531,7 @@ impl Handler {
         Ok(after)
     }
 
-    #[allow(dead_code)] // No audited table hard-deletes yet.
+    #[allow(dead_code)] // No `id`-keyed audited table hard-deletes yet.
     /// Delete a row outright, recording a `deleted` event with its last values. `check`
     /// may refuse (usually with [`db::Error::NotFound`]). Returns the row as it was.
     pub(super) async fn audited_delete(
@@ -439,18 +543,33 @@ impl Handler {
         by: Option<&str>,
         check: impl Fn(&Item) -> db::Result<()>,
     ) -> db::Result<Item> {
+        self.audited_delete_at(spec, op, &RowKey::id(id), missing, by, check)
+            .await
+    }
+
+    /// [`Handler::audited_delete`] for a table keyed by `key` rather than `id`.
+    pub(super) async fn audited_delete_at(
+        &self,
+        spec: &Audited,
+        op: &str,
+        key: &RowKey,
+        missing: impl Fn() -> String,
+        by: Option<&str>,
+        check: impl Fn(&Item) -> db::Result<()>,
+    ) -> db::Result<Item> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
         for _ in 0..MAX_ATTEMPTS {
-            let Some(before) = self.get_item_consistent(spec.table, id).await? else {
+            let Some(before) = self.get_item_at(spec.table, key).await? else {
                 return Err(db::Error::NotFound(missing()));
             };
             let before = Item(before);
             check(&before)?;
             let read_version = before.0.get("v").map(|_| version_of(&before.0));
-            let event = build_event(
+            let event = build_event_at(
                 spec,
+                key,
                 Some(&before.0),
                 None,
                 None,
@@ -460,14 +579,16 @@ impl Handler {
             );
             let mut delete = Delete::builder()
                 .table_name(self.table_name(spec.table))
-                .key("id", AttributeValue::S(id.to_string()))
-                .expression_attribute_names("#cur_v", "v");
+                .set_key(Some(key.attributes()))
+                .expression_attribute_names("#cur_v", "v")
+                .expression_attribute_names("#key", key.exists_attr());
             delete = match read_version {
                 Some(v) => delete
-                    .condition_expression("attribute_exists(id) AND #cur_v = :read_v")
+                    .condition_expression("attribute_exists(#key) AND #cur_v = :read_v")
                     .expression_attribute_values(":read_v", AttributeValue::N(v.to_string())),
-                None => delete
-                    .condition_expression("attribute_exists(id) AND attribute_not_exists(#cur_v)"),
+                None => delete.condition_expression(
+                    "attribute_exists(#key) AND attribute_not_exists(#cur_v)",
+                ),
             };
             let delete = delete
                 .build()
@@ -483,7 +604,71 @@ impl Handler {
             }
         }
         Err(db::Error::Infrastructure(format!(
-            "{op}: {id} kept changing; gave up after {MAX_ATTEMPTS} attempts"
+            "{op}: {} kept changing; gave up after {MAX_ATTEMPTS} attempts",
+            key.describe()
+        )))
+    }
+
+    /// Change a row that belongs to no location but is shown in several (a person, in
+    /// each unit they belong to). Reads it, lets `plan` say what to change and which
+    /// events record it (worked out from the row before and after), and writes both in
+    /// one transaction conditional on the version read, retrying when the row changed in
+    /// between. A change that alters nothing is not written. Returns the row after, or
+    /// `None` when nothing changed.
+    pub(super) async fn audited_update_with_events(
+        &self,
+        table: &str,
+        op: &str,
+        key: &RowKey,
+        missing: impl Fn() -> String,
+        plan: impl Fn(&Item, &Item) -> db::Result<Vec<db::AuditEvent>>,
+        update: impl Fn(&Item) -> db::Result<UpdateExpr>,
+    ) -> db::Result<Option<Item>> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        for _ in 0..MAX_ATTEMPTS {
+            let Some(before) = self.get_item_at(table, key).await? else {
+                return Err(db::Error::NotFound(missing()));
+            };
+            let before = Item(before);
+            let mut change = update(&before)?;
+            let read_version = before.0.get("v").map(|_| version_of(&before.0));
+            change.set(
+                "v",
+                AttributeValue::N((read_version.unwrap_or(1) + 1).to_string()),
+            );
+            let after = Item(change.apply(&before.0));
+            if unchanged(&before.0, &after.0) {
+                return Ok(None);
+            }
+            let events = plan(&before, &after)?;
+            // DynamoDB allows 100 items in a transaction: the row and 99 events.
+            if events.len() > 99 {
+                return Err(db::Error::Infrastructure(format!(
+                    "{op}: {} would need {} events, more than one transaction holds",
+                    key.describe(),
+                    events.len()
+                )));
+            }
+            let mut items = vec![self.versioned_update(table, key, &change, read_version)?];
+            for event in &events {
+                items.push(self.audit_put_item(event)?);
+            }
+            match self.transact(op, items).await {
+                Ok(()) => return Ok(Some(after)),
+                Err(TxError::ConditionFailed(at)) if at.contains(&0) => continue,
+                Err(TxError::ConditionFailed(at)) => {
+                    return Err(db::Error::Infrastructure(format!(
+                        "{op}: condition failed on item {at:?}"
+                    )));
+                }
+                Err(TxError::Other(e)) => return Err(e),
+            }
+        }
+        Err(db::Error::Infrastructure(format!(
+            "{op}: {} kept changing; gave up after {MAX_ATTEMPTS} attempts",
+            key.describe()
         )))
     }
 }
@@ -501,10 +686,36 @@ fn unchanged(
         .all(|k| before.get(k).map(to_json) == after.get(k).map(to_json))
 }
 
-/// The event for a change from `before` to `after` (either absent: a creation or a hard
-/// delete), acted by whoever is in the request context.
+/// [`build_event_at`] for a row keyed by its `id`.
+#[cfg(test)]
 fn build_event(
     spec: &Audited,
+    before: Option<&HashMap<String, AttributeValue>>,
+    after: Option<&HashMap<String, AttributeValue>>,
+    comment: Option<String>,
+    by: Option<&str>,
+    at_us: u64,
+    id: String,
+) -> db::AuditEvent {
+    let latest = after
+        .or(before)
+        .expect("an event has a row before or after");
+    let key = RowKey::id(
+        latest
+            .get("id")
+            .and_then(|v| v.as_s().ok())
+            .map_or("", |s| s),
+    );
+    build_event_at(spec, &key, before, after, comment, by, at_us, id)
+}
+
+/// The event for a change to the row at `key` from `before` to `after` (either absent: a
+/// creation or a hard delete), acted by whoever is in the request context.
+// Each argument is a distinct part of the event.
+#[allow(clippy::too_many_arguments)]
+fn build_event_at(
+    spec: &Audited,
+    key: &RowKey,
     before: Option<&HashMap<String, AttributeValue>>,
     after: Option<&HashMap<String, AttributeValue>>,
     comment: Option<String>,
@@ -526,11 +737,7 @@ fn build_event(
         .and_then(|v| v.as_s().ok())
         .cloned()
         .or_else(|| location_id.clone());
-    let entity_id = latest
-        .get("id")
-        .and_then(|v| v.as_s().ok())
-        .cloned()
-        .unwrap_or_default();
+    let entity_id = key.entity_id().to_string();
     let label = spec
         .label
         .iter()
@@ -561,6 +768,54 @@ fn build_event(
         changes: diff(spec, before, after),
         comment: comment.filter(|c| !c.trim().is_empty()),
         actor_person_id: person_id.or_else(|| by.map(str::to_string)),
+        actor_user_id: user_id,
+        via,
+        ip,
+    }
+}
+
+/// A `member` event saying that a person's own details changed, in one unit they belong
+/// to. Each of `fields` that differs is listed with its values hidden: the history is
+/// kept forever, and a person's name and number go when their account does.
+pub(super) fn member_details_event(
+    location_id: &str,
+    person_id: &str,
+    before: &Item,
+    after: &Item,
+    fields: &[&str],
+) -> db::AuditEvent {
+    let hidden = |item: &Item, field: &str| {
+        item.has_field(field)
+            .then(|| serde_json::Value::String(REDACTED.to_string()))
+    };
+    let changes = fields
+        .iter()
+        .filter(|f| before.0.get(**f).map(to_json) != after.0.get(**f).map(to_json))
+        .map(|f| db::FieldChange {
+            field: f.to_string(),
+            before: hidden(before, f),
+            after: hidden(after, f),
+        })
+        .collect();
+    let Actor {
+        person_id: actor,
+        user_id,
+        via,
+        ip,
+    } = current_actor(Some(location_id));
+    db::AuditEvent {
+        id: new_id(),
+        location_id: Some(location_id.to_string()),
+        scope: Some(location_id.to_string()),
+        at_us: crate::clock::now_us(),
+        entity_type: "member".to_string(),
+        entity_id: person_id.to_string(),
+        entity_version: version(after),
+        action: "updated".to_string(),
+        label: String::new(),
+        changes,
+        comment: None,
+        actor_person_id: actor,
         actor_user_id: user_id,
         via,
         ip,
@@ -943,7 +1198,6 @@ const NOT_RECORDED: &[(&str, &str, &str)] = &[
         "erase_person",
         "account deletion: erases the person's data",
     ),
-    ("users.rs", "update_person_name", "account settings"),
     (
         "mod.rs",
         "put_with_guard",
@@ -1052,11 +1306,8 @@ const NOT_RECORDED: &[(&str, &str, &str)] = &[
     ("joining.rs", "put_location_join_code", "joining"),
     ("joining.rs", "put_location_join_request", "joining"),
     ("joining.rs", "delete_location_join_request", "joining"),
-    // Membership is keyed by location and person, not `id`, which the helpers don't
-    // handle yet.
+    // A unit's own name and SOP links: not yet recorded.
     ("locations.rs", "update_location", "not yet recorded"),
-    ("locations.rs", "put_location_member", "not yet recorded"),
-    ("locations.rs", "delete_location_member", "not yet recorded"),
 ];
 
 #[cfg(test)]

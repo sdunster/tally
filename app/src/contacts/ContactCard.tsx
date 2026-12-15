@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
@@ -71,10 +71,13 @@ export function ContactCard({
   id,
   onOpenUnit,
   titleFromName = false,
+  footer,
 }: {
   id: string;
   onOpenUnit: (locationId: string) => void;
   titleFromName?: boolean;
+  // Shown below the card, and below the message when the contact isn't stored.
+  footer?: ReactNode;
 }) {
   const c = usePalette();
   const db = useSQLiteContext();
@@ -98,19 +101,32 @@ export function ContactCard({
     };
   }, [db, id, version]);
 
-  if (!contact) {
+  if (contact === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: c.background }]}>
-        {contact === null ? (
-          <Text style={[styles.empty, { color: c.textMuted }]}>
-            {user?.id === id
-              ? 'Your details aren’t in the directory yet.'
-              : 'This member isn’t in the directory any more.'}
-          </Text>
-        ) : (
-          <ActivityIndicator color={c.accent} />
-        )}
+        <ActivityIndicator color={c.accent} />
       </View>
+    );
+  }
+  if (contact === null) {
+    const message =
+      user?.id === id ? 'Your details aren’t in the directory yet.' : 'This member isn’t in the directory any more.';
+    if (!footer) {
+      return (
+        <View style={[styles.center, { backgroundColor: c.background }]}>
+          <Text style={[styles.empty, { color: c.textMuted }]}>{message}</Text>
+        </View>
+      );
+    }
+    return (
+      <ScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={styles.container}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <Text style={[styles.empty, { color: c.textMuted }]}>{message}</Text>
+        {footer}
+      </ScrollView>
     );
   }
 
@@ -235,6 +251,7 @@ export function ContactCard({
           <DetailRow label="Member number" value={contact.memberNumber} last c={c} />
         </DetailSection>
       ) : null}
+      {footer}
     </ScrollView>
   );
 }

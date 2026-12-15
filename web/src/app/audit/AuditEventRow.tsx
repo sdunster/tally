@@ -8,6 +8,7 @@ import {
   formatDateTime,
   formatValue,
   isLongText,
+  memberSentence,
   typeNoun,
   verbPhrase,
   viaPhrase,
@@ -39,6 +40,7 @@ export default function AuditEventRow({
         action
         label
         comment
+        actorId
         actorName
         isSystem
         via
@@ -67,7 +69,16 @@ export default function AuditEventRow({
     ? "Tally"
     : (event.actorName ?? "A former member");
   const via = viaPhrase(event.via);
-  const label = event.label.trim();
+  // A member event reads around the member's name, which is its label.
+  const member =
+    event.entityType === "member"
+      ? memberSentence(
+          event,
+          event.actorId === event.entityId,
+          event.label.trim(),
+        )
+      : null;
+  const label = member ? member.subject : event.label.trim();
   // A creation's "changes" are what it was made with; worth a look, but not "before".
   const isCreation = event.action === "created";
   const fields = event.changes.filter(
@@ -87,7 +98,8 @@ export default function AuditEventRow({
         </time>
         <div className="min-w-0 flex-1">
           <p className="m-0 leading-snug">
-            <span className="font-semibold">{actor}</span> {verbPhrase(event)}
+            <span className="font-semibold">{actor}</span>{" "}
+            {member ? member.verb : verbPhrase(event)}
             {label && (
               <>
                 {" "}
@@ -107,6 +119,7 @@ export default function AuditEventRow({
                 )}
               </>
             )}
+            {member?.after}
             {via && <span className="text-ink-muted"> · {via}</span>}
           </p>
           {event.comment && (

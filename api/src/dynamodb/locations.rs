@@ -1,6 +1,33 @@
 //! [`db::LocationStore`] on DynamoDB.
 
+use super::audit::{Audited, Planned, RowKey, TxError};
 use super::*;
+
+/// Memberships in the change history, as `member` events: joining, being removed or
+/// leaving, and role changes. A member's own details (name, mobile) are recorded under the
+/// same type by `users.rs`, so one type says "this member changed; read them again".
+const MEMBER: Audited = Audited {
+    entity_type: "member",
+    table: "location_member",
+    label: &[],
+    skip: &["person_id", "user_id", "instance_id"],
+    redact: &[],
+    action: Some(member_action),
+};
+
+fn member_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
+    let role = |i: &Item| i.0.get("role").and_then(|v| v.as_s().ok()).cloned();
+    match (before, after) {
+        (None, Some(_)) => Some("joined"),
+        (Some(_), None) => Some("removed"),
+        (Some(b), Some(a)) if role(b) != role(a) => Some("role_changed"),
+        _ => None,
+    }
+}
+
+fn member_key(location_id: &str, person_id: &str) -> RowKey {
+    RowKey::pair("location_id", location_id, "person_id", person_id)
+}
 
 fn location_member_item(member: &db::LocationMember) -> HashMap<String, AttributeValue> {
     HashMap::from([
@@ -206,25 +233,60 @@ impl db::LocationStore for Handler {
         Ok(())
     }
 
-    async fn put_location_member(&self, member: &db::LocationMember) -> db::Result<()> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let resp = self
-            .client
-            .put_item()
-            .table_name(self.table_name("location_member"))
-            .set_item(Some(location_member_item(member)))
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
+    async fn add_location_member(
+        &self,
+        member: &db::LocationMember,
+        by: Option<&str>,
+    ) -> db::Result<bool> {
+        let key = member_key(&member.location_id, &member.person_id);
+        match self
+            .audited_put_at(
+                &MEMBER,
+                "add_location_member",
+                &key,
+                location_member_item(member),
+                None,
+                by,
+                Vec::new(),
+            )
             .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
-            "put_location_member",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(())
+        {
+            Ok(_) => Ok(true),
+            // Already a member: nothing to add.
+            Err(TxError::ConditionFailed(at)) if at.contains(&0) => Ok(false),
+            Err(e) => Err(e.into_db(|at| {
+                db::Error::Infrastructure(format!(
+                    "add_location_member: condition failed on item {at:?}"
+                ))
+            })),
+        }
+    }
+
+    async fn set_location_member_role(
+        &self,
+        location_id: &str,
+        person_id: &str,
+        role: db::LocationRole,
+    ) -> db::Result<db::LocationMember> {
+        let missing = || format!("Member {person_id} not found");
+        let (after, _) = self
+            .audited_update_at(
+                &MEMBER,
+                "set_location_member_role",
+                &member_key(location_id, person_id),
+                missing,
+                |_| {
+                    let mut update = UpdateExpr::default();
+                    update.set("role", AttributeValue::S(role.as_str().to_string()));
+                    update.set(
+                        "updated_at",
+                        AttributeValue::N(crate::clock::now_sec().to_string()),
+                    );
+                    Ok(Planned::new(update))
+                },
+            )
+            .await?;
+        Ok(after.try_into()?)
     }
 
     async fn get_location_member(
@@ -252,25 +314,22 @@ impl db::LocationStore for Handler {
     }
 
     async fn delete_location_member(&self, location_id: &str, person_id: &str) -> db::Result<()> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let resp = self
-            .client
-            .delete_item()
-            .table_name(self.table_name("location_member"))
-            .key("location_id", AttributeValue::S(location_id.to_string()))
-            .key("person_id", AttributeValue::S(person_id.to_string()))
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
+        let missing = || format!("Member {person_id} not found");
+        match self
+            .audited_delete_at(
+                &MEMBER,
+                "delete_location_member",
+                &member_key(location_id, person_id),
+                missing,
+                None,
+                |_| Ok(()),
+            )
             .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity(
-            "delete_location_member",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(())
+        {
+            // Not a member (any more): nothing to remove.
+            Ok(_) | Err(db::Error::NotFound(_)) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn list_location_members(
@@ -303,5 +362,88 @@ impl db::LocationStore for Handler {
                 .expression_attribute_values(":user_id", AttributeValue::S(user_id.to_string()))
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use db::{AuditStore, LocationStore};
+
+    fn member(location_id: &str, person_id: &str, role: db::LocationRole) -> db::LocationMember {
+        db::LocationMember {
+            location_id: location_id.to_string(),
+            person_id: person_id.to_string(),
+            user_id: format!("user-{person_id}"),
+            instance_id: "test".to_string(),
+            role,
+            created_at: 1,
+            updated_at: 1,
+        }
+    }
+
+    /// Against DynamoDB Local: joining, a role change and removal each land with a
+    /// `member` event, and doing one twice changes nothing.
+    #[tokio::test]
+    async fn membership_changes_are_recorded_in_dynamodb_local() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let location = format!("test-{}", new_id());
+        let person = format!("p-{}", new_id());
+        let joining = member(&location, &person, db::LocationRole::Member);
+
+        assert!(
+            db.add_location_member(&joining, Some(&person))
+                .await
+                .unwrap()
+        );
+        assert!(
+            !db.add_location_member(&joining, Some(&person))
+                .await
+                .unwrap()
+        );
+        let admin = db
+            .set_location_member_role(&location, &person, db::LocationRole::Admin)
+            .await
+            .unwrap();
+        assert_eq!(admin.role, db::LocationRole::Admin);
+        // The same role again records nothing.
+        db.set_location_member_role(&location, &person, db::LocationRole::Admin)
+            .await
+            .unwrap();
+        db.delete_location_member(&location, &person).await.unwrap();
+        db.delete_location_member(&location, &person).await.unwrap();
+        assert!(matches!(
+            db.set_location_member_role(&location, &person, db::LocationRole::Member)
+                .await,
+            Err(db::Error::NotFound(_))
+        ));
+        assert!(
+            db.get_location_member(&location, &person)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        let history = db.entity_history(&person).await.unwrap();
+        let actions: Vec<_> = history.iter().map(|e| e.action.as_str()).collect();
+        assert_eq!(actions, ["joined", "role_changed", "removed"]);
+        for e in &history {
+            assert_eq!(e.entity_type, "member");
+            assert_eq!(e.location_id.as_deref(), Some(location.as_str()));
+            assert_eq!(e.scope.as_deref(), Some(location.as_str()));
+            assert_eq!(e.label, "");
+        }
+        // Joining names who joined, as the request context can't.
+        assert_eq!(history[0].actor_person_id.as_deref(), Some(person.as_str()));
+        let fields = |e: &db::AuditEvent| -> Vec<String> {
+            e.changes.iter().map(|c| c.field.clone()).collect()
+        };
+        assert_eq!(fields(&history[0]), ["role"]);
+        let role = history[1].change("role").unwrap();
+        assert_eq!(role.before, Some(serde_json::json!("MEMBER")));
+        assert_eq!(role.after, Some(serde_json::json!("ADMIN")));
+        assert_eq!(history[1].entity_version, 2);
     }
 }

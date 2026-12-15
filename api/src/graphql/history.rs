@@ -92,7 +92,9 @@ impl<A: App + HasDb + Send + Sync + 'static> ChangeEvent<A> {
 
     /// What kind of record: `task`, `task_list`, `note`, `note_folder`, `map_pin`,
     /// `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`,
-    /// `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact` or `photo`.
+    /// `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`,
+    /// `document`, `document_folder` or `member` (someone's membership of the unit, and
+    /// their own details; `entityId` is their person ID).
     async fn entity_type(&self) -> &str {
         &self.rec.entity_type
     }
@@ -108,14 +110,23 @@ impl<A: App + HasDb + Send + Sync + 'static> ChangeEvent<A> {
 
     /// `created`, `updated`, `deleted`, `restored`, or one the record type names: a
     /// task's `completed`, a meeting's `started` and `finished`, equipment's
-    /// `status_changed` and `checked`, a photo's `hidden`.
+    /// `status_changed` and `checked`, a photo's `hidden`, a member's `joined`,
+    /// `removed` (removed by an Admin, or left) and `role_changed`. A member's `updated`
+    /// is a change to their name or mobile, listed with the values as `"[redacted]"`.
     async fn action(&self) -> &str {
         &self.rec.action
     }
 
-    /// The record's name or title as of the change; empty for a record with none.
-    async fn label(&self) -> &str {
-        &self.rec.label
+    /// The record's name or title as of the change; empty for a record with none. A
+    /// `member` event stores no name, as the history outlives an account: its label is
+    /// the member's name now, or empty once they've deleted their account.
+    async fn label(&self, ctx: &Context<'_>) -> Result<String> {
+        if self.rec.entity_type == "member" && self.rec.label.is_empty() {
+            return Ok(member_name::<A>(ctx, Some(&self.rec.entity_id))
+                .await?
+                .unwrap_or_default());
+        }
+        Ok(self.rec.label.clone())
     }
 
     /// The fields that changed, by name. A creation lists what it was created with.

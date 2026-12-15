@@ -31,6 +31,14 @@ pub struct UserUpdate {
     pub is_dev: Option<bool>,
 }
 
+/// What can change in a person's own details. `None` leaves a field alone; a mobile of
+/// `Some(None)` removes it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PersonUpdate<'a> {
+    pub name: Option<&'a str>,
+    pub mobile: Option<Option<&'a str>>,
+}
+
 /// A user within one instance, with the name they entered there. A user has at most one
 /// per instance (enforced by [`Handler::create_person`]). Everything a member does
 /// records this ID.
@@ -40,6 +48,8 @@ pub struct Person {
     pub user_id: String,
     pub instance_id: String,
     pub name: String,
+    /// Their mobile number, as they entered it, shared with the members of their units.
+    pub mobile: Option<String>,
     pub created_at: u64,
     pub updated_at: u64,
     pub deleted: Option<u64>,
@@ -97,7 +107,14 @@ pub trait UserStore: Sync {
         user_id: &str,
     ) -> impl Future<Output = Result<Vec<Person>>> + Send;
 
-    fn update_person_name(&self, id: &str, name: &str) -> impl Future<Output = Result<()>> + Send;
+    /// Change a person's own details, recording a `member` event in each unit they
+    /// belong to, with the values left out (the history is kept forever, and these go
+    /// when the account does). Returns false when nothing changed.
+    fn update_person(
+        &self,
+        id: &str,
+        change: PersonUpdate<'_>,
+    ) -> impl Future<Output = Result<bool>> + Send;
 
     /// Mark the person deleted and forget their name, for a user deleting their account.
     /// The row stays, so what they did still names a person ID (shown as a deleted

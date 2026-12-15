@@ -522,7 +522,15 @@ impl<S: storage::Handler> Seed<S> {
             {
                 Some(person) => {
                     if person.name != p.name {
-                        self.db.update_person_name(&person.id, &p.name).await?;
+                        self.db
+                            .update_person(
+                                &person.id,
+                                db::PersonUpdate {
+                                    name: Some(&p.name),
+                                    ..Default::default()
+                                },
+                            )
+                            .await?;
                     }
                     db::Person {
                         name: p.name.clone(),
@@ -578,15 +586,18 @@ impl<S: storage::Handler> Seed<S> {
                 let p = self.person(key)?;
                 let now = clock::now_sec();
                 self.db
-                    .put_location_member(&db::LocationMember {
-                        location_id: lid.clone(),
-                        person_id: p.id.clone(),
-                        user_id: p.user_id.clone(),
-                        instance_id: self.instance_id.clone(),
-                        role,
-                        created_at: now,
-                        updated_at: now,
-                    })
+                    .add_location_member(
+                        &db::LocationMember {
+                            location_id: lid.clone(),
+                            person_id: p.id.clone(),
+                            user_id: p.user_id.clone(),
+                            instance_id: self.instance_id.clone(),
+                            role,
+                            created_at: now,
+                            updated_at: now,
+                        },
+                        None,
+                    )
                     .await?;
             }
         }

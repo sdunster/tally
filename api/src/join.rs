@@ -139,15 +139,18 @@ pub async fn create_my_location<H: db::Handler>(
         .create_location(instance_id, &name, Some(&person.id))
         .await?;
     let now = crate::clock::now_sec();
-    db.put_location_member(&db::LocationMember {
-        location_id: location.id.clone(),
-        person_id: person.id.clone(),
-        user_id: user_id.to_string(),
-        instance_id: instance_id.to_string(),
-        role: db::LocationRole::Admin,
-        created_at: now,
-        updated_at: now,
-    })
+    db.add_location_member(
+        &db::LocationMember {
+            location_id: location.id.clone(),
+            person_id: person.id.clone(),
+            user_id: user_id.to_string(),
+            instance_id: instance_id.to_string(),
+            role: db::LocationRole::Admin,
+            created_at: now,
+            updated_at: now,
+        },
+        Some(&person.id),
+    )
     .await?;
     info!(location_id = %location.id, person_id = %person.id, "join: unit created by its first admin");
     Ok(location)
@@ -315,15 +318,18 @@ pub async fn approve<A: HasDb + Sync>(app: &A, location_id: &str, person_id: &st
         .is_none()
     {
         let now = crate::clock::now_sec();
-        db.put_location_member(&db::LocationMember {
-            location_id: location_id.to_string(),
-            person_id: person.id.clone(),
-            user_id: person.user_id.clone(),
-            instance_id: person.instance_id.clone(),
-            role: db::LocationRole::Member,
-            created_at: now,
-            updated_at: now,
-        })
+        db.add_location_member(
+            &db::LocationMember {
+                location_id: location_id.to_string(),
+                person_id: person.id.clone(),
+                user_id: person.user_id.clone(),
+                instance_id: person.instance_id.clone(),
+                role: db::LocationRole::Member,
+                created_at: now,
+                updated_at: now,
+            },
+            None,
+        )
         .await?;
     }
     db.delete_location_join_request(location_id, &request.person_id)
@@ -417,15 +423,18 @@ pub async fn join_with_code<H: db::Handler>(
         return Ok(location);
     }
     let now = crate::clock::now_sec();
-    db.put_location_member(&db::LocationMember {
-        location_id: location.id.clone(),
-        person_id: person.id.clone(),
-        user_id: user_id.to_string(),
-        instance_id: location.instance_id.clone(),
-        role: db::LocationRole::Member,
-        created_at: now,
-        updated_at: now,
-    })
+    db.add_location_member(
+        &db::LocationMember {
+            location_id: location.id.clone(),
+            person_id: person.id.clone(),
+            user_id: user_id.to_string(),
+            instance_id: location.instance_id.clone(),
+            role: db::LocationRole::Member,
+            created_at: now,
+            updated_at: now,
+        },
+        Some(&person.id),
+    )
     .await?;
     db.delete_location_join_request(&location.id, &person.id)
         .await?;

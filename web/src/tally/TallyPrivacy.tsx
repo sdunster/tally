@@ -2,7 +2,7 @@ import { Document, Email, Heading, List, Para } from "./Document";
 
 export default function TallyPrivacy() {
   return (
-    <Document title="Privacy policy" updated="26 November 2026">
+    <Document title="Privacy policy" updated="15 December 2026">
       <Para>
         Tally is an app for emergency service volunteers to run their unit:
         tasks, notes, equipment, reservations, a calendar, meetings, a shared
@@ -27,9 +27,17 @@ export default function TallyPrivacy() {
         <li>Your email address, which you sign in with.</li>
         <li>The name you enter when you join.</li>
         <li>
+          Your mobile number, if you add one. Everyone in your units can see it.
+        </li>
+        <li>
           The units you belong to and your role in each (Admin or Member), who
           invited you, and any requests you have made to join a unit while they
           wait for an administrator.
+        </li>
+        <li>
+          In each unit's history, which its members can read: when you joined or
+          left, changes to your role, and when you changed your name or mobile
+          number (but not what you changed them to).
         </li>
         <li>
           Your passkeys, if you save any. Tally stores only the passkey's public
@@ -123,9 +131,10 @@ export default function TallyPrivacy() {
       <Heading>On your device</Heading>
       <Para>
         Tally stores your sign-in in your device's secure keychain, and keeps a
-        copy of some unit data (such as shared contacts) on the device so it
-        works without a connection. Your settings, such as which units to show,
-        are kept on the device too. Logging out deletes them.
+        copy of some unit data (such as its members, with any mobile numbers
+        they share, and shared contacts) on the device so it works without a
+        connection. Your settings, such as which units to show, are kept on the
+        device too. Logging out deletes them.
       </Para>
 
       <Heading>Technical information</Heading>
@@ -168,10 +177,10 @@ export default function TallyPrivacy() {
         apart from the shorter limits above (photos, locations, codes and
         invitations). Backups are kept for 35 days, and email delivery records
         for 90 days. When your account is deleted, your sign-in details, name,
-        unit memberships, passkeys, devices and any shared location are removed
-        straight away (and from backups within 35 days); what you added to a
-        unit stays with the unit, shown as by a deleted member, unless you ask
-        for it to be removed.
+        mobile number, unit memberships, passkeys, devices and any shared
+        location are removed straight away (and from backups within 35 days);
+        what you added to a unit, and its history, stay with the unit, shown as
+        by a former member, unless you ask for it to be removed.
       </Para>
 
       <Heading>Your choices</Heading>

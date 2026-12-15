@@ -119,6 +119,12 @@ impl<A: App + HasDb + Send + Sync + 'static> TallyViewer<A> {
         self.person.as_ref().map_or("", |p| p.name.as_str())
     }
 
+    /// The mobile number the person shares with the members of their units, as they
+    /// entered it; null if none.
+    async fn mobile(&self) -> Option<&str> {
+        self.person.as_ref().and_then(|p| p.mobile.as_deref())
+    }
+
     /// The first of the person's units, in a stable order, as a default to open with.
     async fn primary_location_id(&self) -> Option<ID> {
         self.person_location_ids.first().cloned().map(ID)

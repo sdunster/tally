@@ -1,5 +1,6 @@
 //! [`db::UserStore`] on DynamoDB.
 
+use super::audit::{RowKey, member_details_event};
 use super::*;
 
 /// The `id` of the row that reserves an email for one user. See [`Handler::put_with_guard`].
@@ -47,6 +48,7 @@ impl TryInto<Person> for Item {
                 .string_field("instance_id")?
                 .ok_or_else(|| anyhow!("Person missing instance_id"))?,
             name: self.string_field("name")?.unwrap_or_default(),
+            mobile: self.string_field("mobile")?,
             created_at: self
                 .i64_field("created_at")?
                 .ok_or_else(|| anyhow!("Person missing created_at"))?
@@ -184,6 +186,7 @@ impl db::UserStore for Handler {
             user_id: user_id.to_string(),
             instance_id: instance_id.to_string(),
             name: name.to_string(),
+            mobile: None,
             created_at: now,
             updated_at: now,
             deleted: None,
@@ -278,34 +281,73 @@ impl db::UserStore for Handler {
             .collect())
     }
 
-    async fn update_person_name(&self, id: &str, name: &str) -> db::Result<()> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        let resp = self
-            .client
-            .update_item()
-            .table_name(self.table_name("person"))
-            .key("id", AttributeValue::S(id.to_string()))
-            .update_expression("SET #name = :name, updated_at = :updated_at")
-            .expression_attribute_names("#name", "name")
-            .expression_attribute_values(":name", AttributeValue::S(name.to_string()))
-            .expression_attribute_values(
-                ":updated_at",
-                AttributeValue::N(crate::clock::now_sec().to_string()),
+    async fn update_person(&self, id: &str, change: db::PersonUpdate<'_>) -> db::Result<bool> {
+        use db::LocationStore;
+        let missing = || format!("Person {id} not found");
+        let person = self
+            .get_persons(&[id])
+            .await?
+            .into_iter()
+            .next()
+            .flatten()
+            .ok_or_else(|| db::Error::NotFound(missing()))?;
+        // The units to record the change in. The index can lag a membership made a moment
+        // ago; that join's own event has the person as they are now.
+        let mut locations: Vec<String> = self
+            .list_memberships_for_user(&person.user_id)
+            .await?
+            .into_iter()
+            .filter(|m| m.person_id == id)
+            .map(|m| m.location_id)
+            .collect();
+        locations.sort();
+        locations.dedup();
+        let changed = self
+            .audited_update_with_events(
+                "person",
+                "update_person",
+                &RowKey::id(id),
+                missing,
+                |before, after| {
+                    Ok(locations
+                        .iter()
+                        .map(|location_id| {
+                            member_details_event(
+                                location_id,
+                                id,
+                                before,
+                                after,
+                                &["name", "mobile"],
+                            )
+                        })
+                        .collect())
+                },
+                |before| {
+                    if before.has_field("deleted") {
+                        return Err(db::Error::NotFound(missing()));
+                    }
+                    let mut update = UpdateExpr::default();
+                    if let Some(name) = change.name {
+                        update.set("name", AttributeValue::S(name.to_string()));
+                    }
+                    match change.mobile {
+                        Some(Some(mobile)) => {
+                            update.set("mobile", AttributeValue::S(mobile.to_string()))
+                        }
+                        Some(None) => update.remove("mobile"),
+                        None => {}
+                    }
+                    update.set(
+                        "updated_at",
+                        AttributeValue::N(crate::clock::now_sec().to_string()),
+                    );
+                    Ok(update)
+                },
             )
-            .condition_expression("attribute_exists(id)")
-            .return_consumed_capacity(ReturnConsumedCapacity::Total)
-            .send()
-            .await
-            .map_err(|e| map_update_err(e, format!("Person {id} not found")))?;
-        record_capacity(
-            "update_person_name",
-            resp.consumed_capacity(),
-            CapKind::Write,
-        );
-        Ok(())
+            .await?;
+        Ok(changed.is_some())
     }
+
     async fn erase_person(&self, person: &Person) -> db::Result<()> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
@@ -317,6 +359,7 @@ impl db::UserStore for Handler {
         update.set("deleted", AttributeValue::N(now.clone()));
         update.set("updated_at", AttributeValue::N(now));
         update.remove("name");
+        update.remove("mobile");
         let update = aws_sdk_dynamodb::types::Update::builder()
             .table_name(self.table_name("person"))
             .key("id", AttributeValue::S(person.id.clone()))
@@ -379,5 +422,114 @@ impl db::UserStore for Handler {
             record_capacity("delete_user", Some(capacity), CapKind::Write);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use db::{AuditStore, LocationStore, UserStore};
+
+    /// Against DynamoDB Local: a change to a person's name or mobile is recorded in each
+    /// unit they belong to, without the values, and erasing them removes the number.
+    #[tokio::test]
+    async fn person_details_are_recorded_in_each_unit_in_dynamodb_local() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let user = db
+            .create_user(&format!("{}@example.com", new_id()), false)
+            .await
+            .unwrap();
+        let instance = format!("test-{}", new_id());
+        let person = db
+            .create_person(&user.id, &instance, "Sam Lee")
+            .await
+            .unwrap();
+        let units = [format!("test-{}", new_id()), format!("test-{}", new_id())];
+        for unit in &units {
+            db.add_location_member(
+                &db::LocationMember {
+                    location_id: unit.clone(),
+                    person_id: person.id.clone(),
+                    user_id: user.id.clone(),
+                    instance_id: instance.clone(),
+                    role: db::LocationRole::Member,
+                    created_at: 1,
+                    updated_at: 1,
+                },
+                None,
+            )
+            .await
+            .unwrap();
+        }
+
+        let change = db::PersonUpdate {
+            name: Some("Sam Li"),
+            mobile: Some(Some("0400 000 000")),
+        };
+        assert!(db.update_person(&person.id, change).await.unwrap());
+        assert!(!db.update_person(&person.id, change).await.unwrap());
+        let stored = db.get_persons(&[&person.id]).await.unwrap()[0]
+            .clone()
+            .unwrap();
+        assert_eq!(stored.name, "Sam Li");
+        assert_eq!(stored.mobile.as_deref(), Some("0400 000 000"));
+
+        // After leaving one unit, only the other hears of the next change.
+        db.delete_location_member(&units[0], &person.id)
+            .await
+            .unwrap();
+        let removed = db::PersonUpdate {
+            mobile: Some(None),
+            ..Default::default()
+        };
+        assert!(db.update_person(&person.id, removed).await.unwrap());
+
+        let history = db.entity_history(&person.id).await.unwrap();
+        let updates: Vec<&db::AuditEvent> =
+            history.iter().filter(|e| e.action == "updated").collect();
+        let mut first: Vec<&str> = updates[..2]
+            .iter()
+            .map(|e| e.location_id.as_deref().unwrap())
+            .collect();
+        first.sort();
+        let mut expected: Vec<&str> = units.iter().map(String::as_str).collect();
+        expected.sort();
+        assert_eq!(first, expected);
+        assert_eq!(updates.len(), 3);
+        assert_eq!(updates[2].location_id.as_deref(), Some(units[1].as_str()));
+
+        let redacted = Some(serde_json::json!("[redacted]"));
+        for e in &updates[..2] {
+            assert_eq!(e.entity_type, "member");
+            assert_eq!(e.label, "");
+            let name = e.change("name").unwrap();
+            assert_eq!((&name.before, &name.after), (&redacted, &redacted));
+            let mobile = e.change("mobile").unwrap();
+            assert_eq!((&mobile.before, &mobile.after), (&None, &redacted));
+        }
+        let gone = updates[2].change("mobile").unwrap();
+        assert_eq!((&gone.before, &gone.after), (&redacted, &None));
+        assert!(updates[2].change("name").is_none());
+        // Nothing in the history holds the name or number.
+        let text = format!("{history:?}");
+        assert!(!text.contains("Sam") && !text.contains("0400"), "{text}");
+
+        db.update_person(
+            &person.id,
+            db::PersonUpdate {
+                mobile: Some(Some("0411 111 111")),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        db.erase_person(&stored).await.unwrap();
+        let erased = db.get_persons(&[&person.id]).await.unwrap()[0]
+            .clone()
+            .unwrap();
+        assert_eq!(erased.mobile, None);
+        assert!(erased.deleted.is_some());
     }
 }

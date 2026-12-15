@@ -4,6 +4,7 @@ import {
   changedFieldLabels,
   formatValue,
   isLongText,
+  memberSentence,
   verbPhrase,
   viaPhrase,
 } from "./format";
@@ -109,5 +110,48 @@ describe("references", () => {
     const names = new Map<string, string | null>([["L1", "Vehicles"]]);
     expect(formatValue("list_id", '"L1"', names)).toBe("Vehicles");
     expect(formatValue("folder_id", '"F9"', names)).toBe("one since deleted");
+  });
+});
+
+describe("memberSentence", () => {
+  const read = (
+    action: string,
+    self: boolean,
+    name = "Sam Lee",
+    changes: { field: string; before?: string; after?: string }[] = [],
+  ) => {
+    const { verb, subject, after } = memberSentence(
+      { action, entityType: "member", changes },
+      self,
+      name,
+    );
+    return [verb, subject].filter(Boolean).join(" ") + after;
+  };
+
+  it("tells joining from being added, and leaving from being removed", () => {
+    expect(read("joined", true)).toBe("joined the unit");
+    expect(read("joined", false)).toBe("added Sam Lee");
+    expect(read("removed", true)).toBe("left the unit");
+    expect(read("removed", false)).toBe("removed Sam Lee");
+  });
+
+  it("names the new role", () => {
+    const toAdmin = [{ field: "role", before: '"MEMBER"', after: '"ADMIN"' }];
+    const toMember = [{ field: "role", before: '"ADMIN"', after: '"MEMBER"' }];
+    expect(read("role_changed", false, "Sam Lee", toAdmin)).toBe(
+      "made Sam Lee an Admin",
+    );
+    expect(read("role_changed", true, "Sam Lee", toMember)).toBe(
+      "made themselves a Member",
+    );
+  });
+
+  it("says whose details changed, without them", () => {
+    expect(read("updated", true)).toBe("updated their details");
+    expect(read("updated", false)).toBe("updated the details of Sam Lee");
+  });
+
+  it("names someone who has deleted their account as a former member", () => {
+    expect(read("removed", false, "")).toBe("removed a former member");
   });
 });
