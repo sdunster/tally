@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import { cn } from "../../lib/tw";
 import type { RoleRow_role$key } from "./__generated__/RoleRow_role.graphql";
 import type { RoleRowSwapMutation } from "./__generated__/RoleRowSwapMutation.graphql";
@@ -162,7 +162,7 @@ function SwapDialog({
   );
 
   return (
-    <Dialog title={name} onClose={onClose}>
+    <Popover keeps title={name} onClose={onClose}>
       <div className="mb-4 flex gap-3">
         {tab("primary", "On call", primary?.name ?? "Nobody")}
         {tab("secondary", "Also on call", partyNames(secondaries) || "Nobody")}
@@ -185,6 +185,6 @@ function SwapDialog({
           Save
         </button>
       </div>
-    </Dialog>
+    </Popover>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { graphql } from "react-relay";
 
-import Dialog from "../../../components/ui/Dialog";
+import { Popover } from "../../../components/ui/Dialog";
 import { useRetryableLazyLoadQuery } from "../../../components/useRetryableLazyLoadQuery";
 import { resolveApiUrl } from "../../../lib/api";
 import { cn } from "../../../lib/tw";
@@ -42,12 +42,14 @@ interface Props {
 /** Choose what kind of thing to attach, then one or more of them. */
 export default function AttachDialog({
   kind: initial,
+  anchor,
   onClose,
   ...props
-}: Props & { kind: Kind | null; onClose: () => void }) {
+}: Props & { kind: Kind | null; anchor: string; onClose: () => void }) {
   const [kind, setKind] = useState(initial);
   return (
-    <Dialog
+    <Popover
+      anchor={anchor}
       title={kind ? `Add ${kindInfo(kind).plural.toLowerCase()}` : "Add"}
       onClose={onClose}
     >
@@ -65,7 +67,7 @@ export default function AttachDialog({
           <Things key={kind} kind={kind} {...props} />
         </>
       )}
-    </Dialog>
+    </Popover>
   );
 }
 
@@ -98,7 +100,7 @@ function Kinds({ onChoose }: { onChoose: (kind: Kind) => void }) {
           key={k.kind}
           type="button"
           onClick={() => onChoose(k.kind)}
-          className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 text-left text-lg hover:border-navy hover:bg-surface-raised"
+          className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2 text-left hover:border-navy hover:bg-surface-raised"
         >
           <KindIcon kind={k.kind} />
           {k.plural}
@@ -264,7 +266,7 @@ function Picklist({
       <ul
         ref={list}
         className={cn(
-          "m-0 max-h-[45dvh] list-none overflow-y-auto p-0",
+          "m-0 max-h-[min(20rem,30dvh)] list-none overflow-y-auto p-0",
           grid && "grid grid-cols-4 gap-2",
         )}
       >

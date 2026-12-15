@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { resolveApiUrl } from "../../../lib/api";
 import { cn } from "../../../lib/tw";
-import { kindInfo, type Attachment } from "./attachments";
+import { kindInfo, pillAnchor, type Attachment } from "./attachments";
 import { useDoc } from "./DocContext";
 import KindIcon from "./KindIcon";
 
@@ -38,6 +38,7 @@ export default function Pill({
   const kind = kindInfo(item.kind).label;
   return (
     <span
+      style={{ anchorName: pillAnchor(from, item) }}
       draggable
       onDragStart={(e) => {
         e.stopPropagation();

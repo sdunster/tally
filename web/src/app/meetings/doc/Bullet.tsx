@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import Dialog from "../../../components/ui/Dialog";
+import { Popover } from "../../../components/ui/Dialog";
 import DocumentViewer from "../DocumentViewer";
 import EquipmentRow from "../EquipmentRow";
 import EventRow from "../EventRow";
@@ -24,6 +24,7 @@ import {
   attachmentKey,
   kindInfo,
   nameFor,
+  pillAnchor,
   type Attachment,
 } from "./attachments";
 import BulletBody from "./BulletBody";
@@ -254,12 +255,13 @@ export default function Bullet({ item: itemKey }: { item: Bullet_item$key }) {
         )}
       </div>
       {open?.row && (
-        <Dialog
+        <Popover
           title={kindInfo(open.item.kind).label}
+          anchor={pillAnchor(id, open.item)}
           onClose={() => setOpened(null)}
         >
           <ul className="m-0 list-none p-0">{open.row()}</ul>
-        </Dialog>
+        </Popover>
       )}
       {open?.item.kind === "photo" && (
         <PhotoViewer

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import { cn } from "../../lib/tw";
 import type { TaskRow_task$key } from "./__generated__/TaskRow_task.graphql";
 import type { TaskRowAssignMutation } from "./__generated__/TaskRowAssignMutation.graphql";
@@ -183,7 +183,7 @@ function AssignDialog({
   const [parties, setParties] = useState(initial);
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog title={`Assign: ${title}`} onClose={onClose}>
+    <Popover keeps title={`Assign: ${title}`} onClose={onClose}>
       <PartyPicker
         selected={parties}
         onPick={(p) => setParties((list) => toggleParty(list, p))}
@@ -205,6 +205,6 @@ function AssignDialog({
           Save
         </button>
       </div>
-    </Dialog>
+    </Popover>
   );
 }

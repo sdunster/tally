@@ -401,3 +401,31 @@
     color: var(--color-ink);
   }
 }
+
+/* A dialog beside what it was opened from (Popover in components/ui/Dialog.tsx), on
+ * whichever side of it has more room, and never taller than that. Browsers without anchor
+ * positioning show it in the middle of the screen instead. */
+@layer components {
+  .popover-anchored {
+    margin: auto;
+    max-height: 85dvh;
+  }
+
+  @supports (position-area: bottom) {
+    .popover-anchored {
+      position-area: bottom span-right;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline,
+        bottom span-all,
+        top span-all;
+      position-try-order: most-height;
+      position-visibility: always;
+      margin: 0.5rem 0;
+      max-height: calc(100% - 1rem);
+      /* The browser's own limit would squash it at the edge, where it should flip. */
+      max-width: none;
+    }
+  }
+}

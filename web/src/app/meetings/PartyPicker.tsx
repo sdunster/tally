@@ -89,7 +89,7 @@ export default function PartyPicker({
           pick(options[0]);
         }}
       />
-      <ul className="m-0 flex max-h-80 list-none flex-col overflow-y-auto p-0">
+      <ul className="m-0 flex max-h-[min(20rem,30dvh)] list-none flex-col overflow-y-auto p-0">
         {options.map((p) => {
           const on = hasParty(selected, p);
           return (

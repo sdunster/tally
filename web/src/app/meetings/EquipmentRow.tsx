@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { graphql, useFragment } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import type { EquipmentRow_equipment$key } from "./__generated__/EquipmentRow_equipment.graphql";
 import type { EquipmentRowStatusMutation } from "./__generated__/EquipmentRowStatusMutation.graphql";
 import { STATUSES, type Status } from "./equipmentStatus";
@@ -99,7 +99,7 @@ function StatusDialog({
   };
 
   return (
-    <Dialog title={name} onClose={onClose}>
+    <Popover keeps title={name} onClose={onClose}>
       <form onSubmit={save} className="flex flex-col gap-4">
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="sr-only">Status</legend>
@@ -138,6 +138,6 @@ function StatusDialog({
           Save
         </button>
       </form>
-    </Dialog>
+    </Popover>
   );
 }

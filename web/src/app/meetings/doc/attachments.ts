@@ -70,6 +70,12 @@ export interface Attachment {
 export const attachmentKey = (a: Pick<Attachment, "field" | "id">): string =>
   `${a.field}:${a.id}`;
 
+/** The CSS `anchor-name` of its pill on a bullet, for what that opens to go beside. */
+export const pillAnchor = (
+  bulletId: string,
+  { field, id }: Pick<Attachment, "field" | "id">,
+): string => `--pill-${bulletId}-${field}-${id}`;
+
 /**
  * A name for a bullet holding only these: the one thing's own name, or else what kinds
  * of thing they are ("On calls", "Calendar items and tasks").

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -9,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
-import Dialog from "../../../components/ui/Dialog";
+import { Popover } from "../../../components/ui/Dialog";
 import { continueList } from "../../../lib/markdown";
 import { cn } from "../../../lib/tw";
 import Markdown from "../Markdown";
@@ -77,6 +78,9 @@ export default function BulletBody({
   const [open, setOpen] = useState<
     { type: "attach"; kind: Kind | null } | { type: "owner" } | null
   >(null);
+  const id = useId();
+  const ownerAnchor = `--owner-${id}`;
+  const attachAnchor = `--attach-${id}`;
   const area = useRef<HTMLTextAreaElement>(null);
   /** Where in the text a click to write in it landed. */
   const clicked = useRef<number | null>(null);
@@ -103,6 +107,7 @@ export default function BulletBody({
   const pickOwner = (p: Party) => onOwner(p === NOBODY ? null : p);
   const ownerButton = (active || owner) && (
     <span
+      style={{ anchorName: ownerAnchor }}
       className={cn(
         "whitespace-nowrap text-ink-muted",
         alwaysOpen && !active && "hidden",
@@ -196,6 +201,7 @@ export default function BulletBody({
           <>
             <button
               type="button"
+              style={{ anchorName: attachAnchor }}
               aria-label="Attach something"
               title="Attach something (/)"
               onMouseDown={(e) => e.preventDefault()}
@@ -211,6 +217,7 @@ export default function BulletBody({
 
       {open?.type === "attach" && (
         <AttachDialog
+          anchor={attachAnchor}
           kind={open.kind}
           attached={new Set(attachments.map(attachmentKey))}
           onPick={(picked) => {
@@ -225,7 +232,11 @@ export default function BulletBody({
         />
       )}
       {open?.type === "owner" && (
-        <Dialog title="Whose item is this?" onClose={close}>
+        <Popover
+          title="Whose item is this?"
+          anchor={ownerAnchor}
+          onClose={close}
+        >
           <PartyPicker
             // Whoever is signed in, until the item is added, has no ID here.
             selected={
@@ -240,7 +251,7 @@ export default function BulletBody({
               if (await pickOwner(p)) close();
             }}
           />
-        </Dialog>
+        </Popover>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { graphql } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import { useRetryableLazyLoadQuery } from "../../components/useRetryableLazyLoadQuery";
 import type { EventFormCreateMutation } from "./__generated__/EventFormCreateMutation.graphql";
 import type {
@@ -24,9 +24,13 @@ export default function EventForm({
   onClose: () => void;
 }) {
   return (
-    <Dialog title={eventId ? "Edit event" : "New event"} onClose={onClose}>
+    <Popover
+      keeps
+      title={eventId ? "Edit event" : "New event"}
+      onClose={onClose}
+    >
       <Loader eventId={eventId} onSaved={onSaved} onClose={onClose} />
-    </Dialog>
+    </Popover>
   );
 }
 

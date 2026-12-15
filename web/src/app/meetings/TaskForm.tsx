@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { graphql } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import type { TaskFormCreateMutation } from "./__generated__/TaskFormCreateMutation.graphql";
 import { useMeeting } from "./MeetingContext";
 import { partyInput, partyNames, toggleParty, type Party } from "./parties";
@@ -60,7 +60,7 @@ export default function TaskForm({
   };
 
   return (
-    <Dialog title="New task" onClose={onClose}>
+    <Popover keeps title="New task" onClose={onClose}>
       <form onSubmit={save} className="flex flex-col gap-4">
         <label className={label}>
           Task
@@ -106,6 +106,6 @@ export default function TaskForm({
           Add task
         </button>
       </form>
-    </Dialog>
+    </Popover>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { fetchQuery, graphql } from "react-relay";
 
-import Dialog from "../../components/ui/Dialog";
+import { Popover } from "../../components/ui/Dialog";
 import { useRetryableLazyLoadQuery } from "../../components/useRetryableLazyLoadQuery";
 import type {
   ReservationFormConflictsQuery,
@@ -39,7 +39,8 @@ export default function ReservationForm({
   onClose,
 }: Omit<Props, "reservationId"> & { reservationId?: string | null }) {
   return (
-    <Dialog
+    <Popover
+      keeps
       title={reservationId ? "Edit reservation" : "New reservation"}
       onClose={onClose}
     >
@@ -48,7 +49,7 @@ export default function ReservationForm({
         onSaved={onSaved}
         onClose={onClose}
       />
-    </Dialog>
+    </Popover>
   );
 }
 
