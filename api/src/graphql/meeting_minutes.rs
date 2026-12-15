@@ -21,6 +21,7 @@ use crate::db::{
     self, AgendaStore, CalendarStore, DocumentStore, EquipmentStore, LocationStore, NoteStore,
     OnCallStore, ReservationStore, SharedContactStore, TaskStore, UserStore,
 };
+use crate::equipment::EquipmentStatus;
 
 /// The live linked rows of one kind, in the order of `ids`.
 fn live<T>(rows: Vec<Option<T>>, deleted: impl Fn(&T) -> bool) -> Vec<T> {
@@ -112,9 +113,9 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
         .map(|d| (d.id.clone(), d))
         .collect();
 
-    // Everyone named anywhere (presenters, assignees, people on call), members and
-    // contacts each looked up once.
-    let mut named: Vec<db::Party> = items.iter().map(|i| i.presenter.clone()).collect();
+    // Everyone named anywhere (assignees, people on call, who a reservation is for),
+    // members and contacts each looked up once.
+    let mut named: Vec<db::Party> = Vec::new();
     for t in task_rows.values() {
         named.extend(crate::parties::join(&t.assignee_ids, &t.assignee_others));
     }
@@ -177,7 +178,6 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
             .await?
             .len();
         out_items.push(MinutesItem {
-            presenter: name_of(&item.presenter),
             text: item.text.clone(),
             tasks: item
                 .task_ids
@@ -196,7 +196,8 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                 .filter_map(|id| equipment_rows.get(id))
                 .map(|e| MinutesEquipment {
                     name: e.name.clone(),
-                    status: equipment_status_label(&e.status),
+                    status: (EquipmentStatus::parse(&e.status) != Some(EquipmentStatus::InService))
+                        .then(|| equipment_status_label(&e.status)),
                 })
                 .collect(),
             on_call: item
@@ -213,13 +214,17 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                 .calendar_event_ids
                 .iter()
                 .filter_map(|id| event_rows.get(id))
-                .map(|e| MinutesEvent {
-                    title: e.title.clone(),
-                    when: format_timing(crate::calendar::occurrence_from(
+                .map(|e| {
+                    let timing = crate::calendar::occurrence_from(
                         e.timing,
                         e.recurrence,
                         meeting.started_at.unwrap_or(meeting.starts_at),
-                    )),
+                    );
+                    MinutesEvent {
+                        title: e.title.clone(),
+                        when: format_timing(timing),
+                        at: crate::calendar::sort_time(timing),
+                    }
                 })
                 .collect(),
             reservations: item
@@ -237,10 +242,11 @@ pub(super) async fn minutes<A: App + HasDb + Send + Sync + 'static>(
                         equipment,
                         reserved_for: names_of(&r.reserved_for_person_ids, &r.reserved_for_others),
                         when: format_span(r.start_time, r.end_time),
+                        at: r.start_time,
                     }
                 })
                 .collect(),
-            notes: item
+            documents: item
                 .note_ids
                 .iter()
                 .filter_map(|id| note_rows.get(id))

@@ -373,35 +373,35 @@ const DAY_FORMAT = new Intl.DateTimeFormat('en-AU', {
 });
 
 // The minutes as the API writes them (api/src/agendas.rs): title, unit and date, then each
-// topic in order as a numbered heading with its presenter, its text and its links.
+// topic in order as a bullet: its text, and its links nested under it.
 async function minutesOf(row: Row): Promise<string> {
   const unit = mockUnits.find((u) => u.id === row.locationId)?.name ?? row.locationId;
   const topics = await Promise.all(itemsOf(row.id).map(present));
   const lines: string[] = [`# ${row.title}`, '', `${unit} · ${DAY_FORMAT.format(new Date(row.startsAt * 1000))}`];
   if (row.description) lines.push('', row.description);
   const links = (t: AgendaItem) => [
-    ...t.tasks.map((k) => {
-      const who = k.assignees.map((a) => a.name).join(', ');
-      return `- Task: ${[k.title, who, k.dueDate ? `due ${k.dueDate}` : ''].filter(Boolean).join(' — ')}${k.open ? '' : ' (done)'}`;
-    }),
-    ...t.equipment.map((k) => `- Equipment: ${k.name} — ${k.status}`),
-    ...t.onCallRoles.map((k) => `- On call: ${k.name}${k.primary ? ` — ${personName(k.primary)}` : ''}`),
     ...t.calendarEvents.map((k) => `- Event: ${k.event.title} — ${eventWhen(k)}`),
     ...t.reservations.map((k) => {
       const row = reservationRow(k);
       return `- Reservation: ${row.title} — ${row.detail}`;
     }),
-    ...t.notes.map((k) => `- Note: ${k.title}`),
-    ...t.documents.map((k) => `- Document: ${k.title}`),
-    ...(t.photos.length ? [`- Photos: ${t.photos.length} attached`] : []),
+    ...t.tasks.map((k) => {
+      const who = k.assignees.map((a) => a.name).join(', ');
+      return `- Task: ${[k.title, who, k.dueDate ? `due ${k.dueDate}` : ''].filter(Boolean).join(' — ')}${k.open ? '' : ' (done)'}`;
+    }),
+    ...t.onCallRoles.map((k) => `- On call: ${k.name}${k.primary ? ` — ${personName(k.primary)}` : ''}`),
+    ...t.equipment.map((k) => `- Equipment: ${k.name}${k.status === 'IN_SERVICE' ? '' : ` — ${k.status}`}`),
+    ...[...t.notes, ...t.documents].map((k) => `- Document: ${k.title}`),
+    ...(t.photos.length === 1 ? ['- 1 photo – view it in the Tally photos app'] : []),
+    ...(t.photos.length > 1 ? [`- ${t.photos.length} photos – view them in the Tally photos app`] : []),
   ];
-  topics.forEach((t, i) => {
-    lines.push('', `## ${i + 1}.`);
-    if (t.presenter) lines.push('', `Presented by ${personName(t.presenter)}`);
-    if (t.text.trim()) lines.push('', t.text.trim());
-    const l = links(t);
-    if (l.length) lines.push('', ...l);
-  });
+  if (topics.length) lines.push('');
+  for (const t of topics) {
+    const text = t.text.trim().replace(/^#{1,6} +(.+)$/gm, '**$1**') || 'Untitled';
+    // Everything after the first line is inside the bullet.
+    const [first, ...rest] = [...text.split('\n'), ...links(t)];
+    lines.push(`- ${first}`, ...rest.map((l) => l && `  ${l}`));
+  }
   return `${lines.join('\n')}\n`;
 }
 

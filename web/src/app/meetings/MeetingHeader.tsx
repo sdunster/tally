@@ -99,9 +99,9 @@ export function MeetingControls({
         `,
         variables,
       );
-      say("Meeting finished. Copy the minutes from the menu.");
+      say("Meeting finished. Copy the notes from the menu.");
     });
-  const copyMinutes = () =>
+  const copyNotes = () =>
     act(async () => {
       const reading = fetchQuery<MeetingHeaderMinutesQuery>(
         session.environment,
@@ -117,18 +117,18 @@ export function MeetingControls({
       )
         .toPromise()
         .then((data) => {
-          if (!data?.meeting) throw new Error("The minutes couldn't be read.");
+          if (!data?.meeting) throw new Error("The notes couldn't be read.");
           return new Blob([data.meeting.minutes], { type: "text/plain" });
         });
       // Safari only lets a click write to the clipboard straight away, so it is given
-      // the minutes to wait for rather than written to once they are read.
+      // the notes to wait for rather than written to once they are read.
       await Promise.all([
         reading,
         navigator.clipboard.write([
           new ClipboardItem({ "text/plain": reading }),
         ]),
       ]);
-      say("Minutes copied.");
+      say("Notes copied.");
     });
 
   const when =
@@ -165,8 +165,8 @@ export function MeetingControls({
             Reopen meeting
           </MenuItem>
         )}
-        <MenuItem disabled={busy} onClick={() => void copyMinutes()}>
-          Copy minutes
+        <MenuItem disabled={busy} onClick={() => void copyNotes()}>
+          Copy notes
         </MenuItem>
         <hr className="my-1 w-full border-0 border-t border-line-faint" />
         <MenuItem shortcut="P" onClick={openPhotos}>

@@ -3,34 +3,30 @@
 //! gathered and `Meeting.minutes` in `graphql::meetings` for the field.
 //!
 //! The output is Markdown limited to what Tally's note renderer understands
-//! (`src/notes/markdown` there): `#` / `##` headings, paragraphs (a single newline is a
-//! line break), `- ` lists, `**bold**` and backslash escapes. It also reads as plain text
-//! when pasted into an email.
+//! (`src/notes/markdown` there): a `# ` heading, paragraphs (a single newline is a line
+//! break), `- ` lists with one nested level, `**bold**` and backslash escapes. It also
+//! reads as plain text when pasted into an email.
 //!
 //! ```text
 //! # Monthly unit meeting
 //!
 //! Test A Unit · Wed 18 Nov 2026, 7:32–8:41 pm
 //!
-//! ## 1.
-//! Presented by Bob Brown
+//! - Vehicle servicing
+//!   - Task: Book service — Bob Brown, due 21 Nov 2026
+//!   - Equipment: KMA56 — Has an issue
+//!   - 2 photos – view them in the Tally photos app
+//! - Christmas BBQ
 //!
-//! <the topic's text, verbatim>
-//!
-//! - Task: Book service — Bob Brown, due 21 Nov 2026
-//! - Equipment: KMA56 — Has an issue
-//!
-//! ## 2.
-//! Presented by Bob Brown
-//!
-//! <the topic's text, verbatim>
+//!   Sat 13 Dec.
 //! ```
 //!
-//! Topics are numbered with a bare `## n.` heading in agenda order, whatever the meeting's
-//! status when they were added. A topic has no title: its text, kept as written, is what
-//! follows, so a name is not repeated in the heading. User text is escaped so it cannot
-//! become structure of its own; a topic's text is the exception, kept verbatim as the
-//! Markdown the member wrote.
+//! It is laid out as the web app's meeting page is: a bullet for each topic in agenda
+//! order with its text, and what is linked to it nested below in the order the page shows
+//! it. Whose topic it is isn't shown. User text is escaped so
+//! it cannot become structure of its own; a topic's text is the exception, kept as the
+//! Markdown the member wrote, indented into its bullet, with its headings made bold (an
+//! indented heading isn't one to Tally's renderer).
 
 use chrono::{DateTime, Utc};
 use chrono_tz::Australia::Sydney;
@@ -52,8 +48,6 @@ pub struct MinutesInput {
 
 #[derive(Clone, Debug, Default)]
 pub struct MinutesItem {
-    /// Absent when the presenter has been deleted.
-    pub presenter: Option<String>,
     /// Markdown, as written; empty when none.
     pub text: String,
     pub tasks: Vec<MinutesTask>,
@@ -61,8 +55,8 @@ pub struct MinutesItem {
     pub on_call: Vec<MinutesRole>,
     pub events: Vec<MinutesEvent>,
     pub reservations: Vec<MinutesReservation>,
-    /// Titles.
-    pub notes: Vec<String>,
+    /// The titles of notes and documents.
+    pub documents: Vec<String>,
     pub photo_count: usize,
 }
 
@@ -78,8 +72,8 @@ pub struct MinutesTask {
 #[derive(Clone, Debug, Default)]
 pub struct MinutesEquipment {
     pub name: String,
-    /// A label such as "Has an issue".
-    pub status: String,
+    /// A label such as "Has an issue"; absent when it is in service, as on the page.
+    pub status: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -94,6 +88,8 @@ pub struct MinutesEvent {
     pub title: String,
     /// From [`format_timing`].
     pub when: String,
+    /// When it starts, to sort by.
+    pub at: u64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -103,6 +99,8 @@ pub struct MinutesReservation {
     pub reserved_for: Vec<String>,
     /// From [`format_span`].
     pub when: String,
+    /// When it starts, to sort by.
+    pub at: u64,
 }
 
 /// An equipment status as people read it, as Tally labels it. An unknown stored value is
@@ -292,12 +290,39 @@ fn escape_block(text: &str) -> String {
 }
 
 /// A topic's text is Markdown the members wrote, so it is kept as written apart from
-/// line endings and surrounding blank space.
-fn verbatim(text: &str) -> String {
-    text.replace("\r\n", "\n")
-        .replace('\r', "\n")
-        .trim_matches(|c: char| c == '\n' || c == ' ' || c == '\t')
-        .to_string()
+/// line endings, surrounding blank space, and headings, which become bold.
+fn topic_text(text: &str) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut in_code = false;
+    text.trim()
+        .lines()
+        .map(|line| {
+            if line.starts_with("```") {
+                in_code = !in_code;
+            }
+            if in_code {
+                line.to_string()
+            } else {
+                bold_heading(line)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `## Decided` as `**Decided**`; any other line as it is.
+fn bold_heading(line: &str) -> String {
+    let rest = line.trim_start_matches('#');
+    let level = line.len() - rest.len();
+    let title = rest.trim();
+    if !(1..=6).contains(&level) || !rest.starts_with(' ') || title.is_empty() {
+        line.to_string()
+    } else if title.contains("**") {
+        // Already has bold of its own, which can't be nested.
+        title.to_string()
+    } else {
+        format!("**{title}**")
+    }
 }
 
 fn names(list: &[String]) -> String {
@@ -307,8 +332,26 @@ fn names(list: &[String]) -> String {
         .join(", ")
 }
 
+/// What is linked to a topic, a line each, in the order the web app's page shows them:
+/// what has a time first, soonest first.
 fn links(item: &MinutesItem) -> Vec<String> {
-    let mut lines = Vec::new();
+    let mut timed: Vec<(u64, String)> = Vec::new();
+    for e in &item.events {
+        timed.push((
+            e.at,
+            format!("Event: {} — {}", escape_inline(&e.title), e.when),
+        ));
+    }
+    for r in &item.reservations {
+        let mut line = format!("Reservation: {} — {}", reserved(r), r.when);
+        if !r.reserved_for.is_empty() {
+            line.push_str(&format!(", for {}", names(&r.reserved_for)));
+        }
+        timed.push((r.at, line));
+    }
+    timed.sort_by_key(|(at, _)| *at);
+    let mut lines: Vec<String> = timed.into_iter().map(|(_, line)| line).collect();
+
     for t in &item.tasks {
         let mut line = format!("Task: {}", escape_inline(&t.title));
         let mut details = Vec::new();
@@ -326,13 +369,6 @@ fn links(item: &MinutesItem) -> Vec<String> {
         }
         lines.push(line);
     }
-    for e in &item.equipment {
-        lines.push(format!(
-            "Equipment: {} — {}",
-            escape_inline(&e.name),
-            escape_inline(&e.status)
-        ));
-    }
     for r in &item.on_call {
         let who = match (&r.primary, r.secondaries.is_empty()) {
             (Some(p), true) => escape_inline(p),
@@ -342,53 +378,88 @@ fn links(item: &MinutesItem) -> Vec<String> {
         };
         lines.push(format!("On call: {} — {who}", escape_inline(&r.name)));
     }
-    for e in &item.events {
-        lines.push(format!("Event: {} — {}", escape_inline(&e.title), e.when));
-    }
-    for r in &item.reservations {
-        let what = if r.equipment.is_empty() {
-            "deleted equipment".to_string()
-        } else {
-            names(&r.equipment)
-        };
-        let mut line = format!("Reservation: {what} — {}", r.when);
-        if !r.reserved_for.is_empty() {
-            line.push_str(&format!(", for {}", names(&r.reserved_for)));
+    for e in &item.equipment {
+        let mut line = format!("Equipment: {}", escape_inline(&e.name));
+        if let Some(status) = &e.status {
+            line.push_str(&format!(" — {}", escape_inline(status)));
         }
         lines.push(line);
     }
-    for n in &item.notes {
-        lines.push(format!("Note: {}", escape_inline(n)));
+    for d in &item.documents {
+        lines.push(format!("Document: {}", escape_inline(d)));
     }
-    if item.photo_count > 0 {
-        lines.push(format!("Photos: {} attached", item.photo_count));
+    match item.photo_count {
+        0 => {}
+        1 => lines.push("1 photo – view it in the Tally photos app".to_string()),
+        n => lines.push(format!("{n} photos – view them in the Tally photos app")),
     }
     lines
 }
 
-/// One topic: its numbered heading, who presented, its text and its links, as blocks
-/// separated by a blank line.
-fn topic(n: usize, item: &MinutesItem) -> String {
-    let mut head = format!("## {n}.");
-    if let Some(p) = &item.presenter {
-        head.push_str(&format!("\nPresented by {}", escape_inline(p)));
+fn reserved(r: &MinutesReservation) -> String {
+    if r.equipment.is_empty() {
+        "deleted equipment".to_string()
+    } else {
+        names(&r.equipment)
     }
-    let mut blocks = vec![head];
-    let text = verbatim(&item.text);
-    if !text.is_empty() {
-        blocks.push(text);
+}
+
+/// What a topic with no text is called, as on the web app's page: the one thing linked to
+/// it, or else what kinds of thing are ("Calendar items, tasks and photos").
+fn untitled(item: &MinutesItem) -> String {
+    let mut only: Vec<String> = Vec::new();
+    only.extend(item.events.iter().map(|e| escape_inline(&e.title)));
+    only.extend(item.reservations.iter().map(reserved));
+    only.extend(item.tasks.iter().map(|t| escape_inline(&t.title)));
+    only.extend(item.on_call.iter().map(|r| escape_inline(&r.name)));
+    only.extend(item.equipment.iter().map(|e| escape_inline(&e.name)));
+    only.extend(item.documents.iter().map(|d| escape_inline(d)));
+    only.extend((0..item.photo_count).map(|_| "Photo".to_string()));
+    if only.len() == 1 {
+        return only.remove(0);
     }
-    let links = links(item);
-    if !links.is_empty() {
-        blocks.push(
-            links
-                .iter()
-                .map(|l| format!("- {l}"))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        );
+    let kinds: Vec<&str> = [
+        ("calendar items", item.events.len()),
+        ("reservations", item.reservations.len()),
+        ("tasks", item.tasks.len()),
+        ("on calls", item.on_call.len()),
+        ("equipment", item.equipment.len()),
+        ("documents", item.documents.len()),
+        ("photos", item.photo_count),
+    ]
+    .into_iter()
+    .filter(|(_, count)| *count > 0)
+    .map(|(kind, _)| kind)
+    .collect();
+    let list = match kinds.split_last() {
+        None => return "Nothing here yet".to_string(),
+        Some((last, [])) => last.to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    };
+    list[..1].to_uppercase() + &list[1..]
+}
+
+/// One topic as a bullet: its text, and its links nested under it.
+fn topic(item: &MinutesItem) -> String {
+    let mut text = topic_text(&item.text);
+    if text.is_empty() {
+        text = untitled(item);
     }
-    blocks.join("\n\n")
+    for link in links(item) {
+        text.push_str(&format!("\n- {link}"));
+    }
+    // Everything after the first line is inside the bullet.
+    let mut out = String::from("- ");
+    for (i, line) in text.lines().enumerate() {
+        if i > 0 {
+            out.push('\n');
+            if !line.is_empty() {
+                out.push_str("  ");
+            }
+        }
+        out.push_str(line);
+    }
+    out
 }
 
 /// The minutes as Markdown; see the module docs for the layout.
@@ -410,8 +481,9 @@ pub fn render_minutes(input: &MinutesInput) -> String {
     if input.items.is_empty() {
         blocks.push("No topics were added to the agenda.".to_string());
     }
-    for (i, item) in input.items.iter().enumerate() {
-        blocks.push(topic(i + 1, item));
+    if !input.items.is_empty() {
+        let topics: Vec<String> = input.items.iter().map(topic).collect();
+        blocks.push(topics.join("\n"));
     }
     let mut text = blocks.join("\n\n");
     text.push('\n');
@@ -423,28 +495,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn events_and_reservations_say_what_when_and_who() {
+    fn events_and_reservations_say_what_when_and_who_soonest_first() {
         let mut coming_up = item("Coming up");
         coming_up.events = vec![MinutesEvent {
             title: "Boat training".into(),
-            when: format_span(at("2026-11-21 09:00"), at("2026-11-21 12:00")),
+            when: format_span(at("2026-11-21 19:00"), at("2026-11-21 21:00")),
+            at: at("2026-11-21 19:00"),
         }];
         coming_up.reservations = vec![
             MinutesReservation {
                 equipment: vec!["KMA56".into(), "Trailer".into()],
                 reserved_for: vec!["Bob Brown".into()],
                 when: format_span(at("2026-11-21 18:00"), at("2026-11-22 08:00")),
+                at: at("2026-11-21 18:00"),
             },
             MinutesReservation {
                 when: "later".into(),
+                at: at("2026-12-01 18:00"),
                 ..Default::default()
             },
         ];
         assert_eq!(
             links(&coming_up),
             vec![
-                "Event: Boat training — Sat 21 Nov 2026, 9:00 am – 12:00 pm",
                 "Reservation: KMA56, Trailer — Sat 21 Nov 2026, 6:00 pm – Sun 22 Nov 2026, 8:00 am, for Bob Brown",
+                "Event: Boat training — Sat 21 Nov 2026, 7:00 pm – 9:00 pm",
                 "Reservation: deleted equipment — later",
             ]
         );
@@ -481,7 +556,6 @@ mod tests {
     #[test]
     fn a_full_meeting_renders_every_part_in_order() {
         let mut vehicles = item("Vehicle servicing\n\n- Book it in\n- **Bob** drives\n");
-        vehicles.presenter = Some("Bob Brown".into());
         vehicles.tasks = vec![
             MinutesTask {
                 title: "Book service".into(),
@@ -494,10 +568,16 @@ mod tests {
                 ..Default::default()
             },
         ];
-        vehicles.equipment = vec![MinutesEquipment {
-            name: "KMA56".into(),
-            status: "Has an issue".into(),
-        }];
+        vehicles.equipment = vec![
+            MinutesEquipment {
+                name: "KMA56".into(),
+                status: Some("Has an issue".into()),
+            },
+            MinutesEquipment {
+                name: "Trailer".into(),
+                status: None,
+            },
+        ];
         vehicles.on_call = vec![
             MinutesRole {
                 name: "Duty officer".into(),
@@ -509,10 +589,9 @@ mod tests {
                 ..Default::default()
             },
         ];
-        vehicles.notes = vec!["Service checklist".into()];
+        vehicles.documents = vec!["Service checklist".into()];
         vehicles.photo_count = 2;
-        let mut roster = item("Roster");
-        roster.presenter = Some("Alice Anderson".into());
+        let roster = item("Roster");
         let text = render_minutes(&MinutesInput {
             title: "Monthly unit meeting".into(),
             unit_name: "Test A Unit".into(),
@@ -528,71 +607,69 @@ Test A Unit · Wed 18 Nov 2026, 7:32–8:41 pm\n\
 \n\
 At the shed\n\
 \n\
-## 1.\n\
-Presented by Bob Brown\n\
+- Vehicle servicing\n\
 \n\
-Vehicle servicing\n\
-\n\
-- Book it in\n\
-- **Bob** drives\n\
-\n\
-- Task: Book service — Bob Brown, Dana Dualunit, due 21 Nov 2026 (done)\n\
-- Task: Wash it\n\
-- Equipment: KMA56 — Has an issue\n\
-- On call: Duty officer — Dana Dualunit (+ Al Adams, Bea Baker)\n\
-- On call: Spare — nobody\n\
-- Note: Service checklist\n\
-- Photos: 2 attached\n\
-\n\
-## 2.\n\
-Presented by Alice Anderson\n\
-\n\
-Roster\n"
+\x20 - Book it in\n\
+\x20 - **Bob** drives\n\
+\x20 - Task: Book service — Bob Brown, Dana Dualunit, due 21 Nov 2026 (done)\n\
+\x20 - Task: Wash it\n\
+\x20 - On call: Duty officer — Dana Dualunit (+ Al Adams, Bea Baker)\n\
+\x20 - On call: Spare — nobody\n\
+\x20 - Equipment: KMA56 — Has an issue\n\
+\x20 - Equipment: Trailer\n\
+\x20 - Document: Service checklist\n\
+\x20 - 2 photos – view them in the Tally photos app\n\
+- Roster\n"
         );
     }
 
     #[test]
-    fn topics_are_numbered_in_the_given_order_with_no_other_business() {
-        let mut a = item("Christmas BBQ\n\nSat 13 Dec.");
-        a.presenter = Some("Bob Brown".into());
-        let mut b = item("Budget");
-        b.presenter = Some("Alice".into());
+    fn topics_are_bullets_in_the_given_order_with_no_other_business() {
+        let a = item("Christmas BBQ\n\nSat 13 Dec.");
+        let b = item("Budget");
         let text = render_minutes(&MinutesInput {
             title: "M".into(),
             items: vec![a, b],
             ..Default::default()
         });
-        assert_eq!(
-            text,
-            "# M\n\n## 1.\nPresented by Bob Brown\n\nChristmas BBQ\n\nSat 13 Dec.\n\n## 2.\nPresented by Alice\n\nBudget\n"
-        );
+        assert_eq!(text, "# M\n\n- Christmas BBQ\n\n  Sat 13 Dec.\n- Budget\n");
         assert!(!text.contains("Other business"));
     }
 
     #[test]
-    fn a_topic_with_no_text_or_presenter_is_just_its_number_and_links() {
+    fn a_topic_with_no_text_is_called_what_is_linked_to_it() {
         let mut linked = item("  ");
         linked.tasks = vec![MinutesTask {
             title: "Book service".into(),
             ..Default::default()
         }];
         let mut photos = item("");
-        photos.photo_count = 3;
+        photos.photo_count = 1;
+        let mut both = item("");
+        both.documents = vec!["Checklist".into()];
+        both.photo_count = 3;
         let text = render_minutes(&MinutesInput {
             title: "M".into(),
-            items: vec![linked, photos],
+            items: vec![linked, photos, both, item("")],
             ..Default::default()
         });
         assert_eq!(
             text,
-            "# M\n\n## 1.\n\n- Task: Book service\n\n## 2.\n\n- Photos: 3 attached\n"
+            "# M\n\n\
+- Book service\n\
+\x20 - Task: Book service\n\
+- Photo\n\
+\x20 - 1 photo – view it in the Tally photos app\n\
+- Documents and photos\n\
+\x20 - Document: Checklist\n\
+\x20 - 3 photos – view them in the Tally photos app\n\
+- Nothing here yet\n"
         );
     }
 
     #[test]
     fn user_text_cannot_become_structure() {
         let mut i = item("# Big *news* [x](https://e.com) `code`");
-        i.presenter = Some("- Eve".into());
         i.tasks = vec![MinutesTask {
             title: "~~gone~~".into(),
             ..Default::default()
@@ -604,10 +681,10 @@ Roster\n"
             items: vec![i],
             ..Default::default()
         });
-        // The heading shows the plain text of the first line; the text itself is verbatim.
+        // The topic's own text is Markdown; everything else is escaped.
         assert_eq!(
             text,
-            "# # Hash\n\n\\# not a heading\n\\> not a quote\n\\- not a list\n\\* nor this\n\\`\\`\\`\n!\\[img](a)\n\n## 1.\nPresented by - Eve\n\n# Big *news* [x](https://e.com) `code`\n\n- Task: \\~\\~gone\\~\\~\n"
+            "# # Hash\n\n\\# not a heading\n\\> not a quote\n\\- not a list\n\\* nor this\n\\`\\`\\`\n!\\[img](a)\n\n- **Big *news* [x](https://e.com) `code`**\n  - Task: \\~\\~gone\\~\\~\n"
         );
     }
 
@@ -624,24 +701,19 @@ Roster\n"
     }
 
     #[test]
-    fn a_missing_presenter_leaves_out_the_line() {
-        let text = render_minutes(&MinutesInput {
-            title: "M".into(),
-            items: vec![item("Orphan")],
-            ..Default::default()
-        });
-        assert_eq!(text, "# M\n\n## 1.\n\nOrphan\n");
-    }
-
-    #[test]
-    fn text_is_kept_verbatim_with_line_endings_normalised() {
-        let i = item("\r\n## Decided\r\n1. One\r\n2. Two  \r\n");
+    fn text_is_kept_with_its_headings_bold_and_line_endings_normalised() {
+        let i = item(
+            "\r\n## Decided\r\n1. One\r\n2. Two\r\n### **Now**\r\n#tag\r\n```\r\n# code\r\n```\r\n",
+        );
         let text = render_minutes(&MinutesInput {
             title: "M".into(),
             items: vec![i],
             ..Default::default()
         });
-        assert_eq!(text, "# M\n\n## 1.\n\n## Decided\n1. One\n2. Two\n");
+        assert_eq!(
+            text,
+            "# M\n\n- **Decided**\n  1. One\n  2. Two\n  **Now**\n  #tag\n  ```\n  # code\n  ```\n"
+        );
     }
 
     #[test]

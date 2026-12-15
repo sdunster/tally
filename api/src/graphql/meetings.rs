@@ -129,10 +129,9 @@ impl<A: App + HasDb + Send + Sync + 'static> Meeting<A> {
     }
 
     /// The meeting's minutes as Markdown, for sharing, copying or saving as a note: the
-    /// title, unit and when, then each topic in order under a bare `## n.` heading:
-    /// its presenter, its text as written, and its linked tasks, equipment, on-call
-    /// roles, notes and a photo count. Only syntax Tally's notes show; also reads as
-    /// plain text. See `api/README.md`'s "Agendas".
+    /// title, unit and when, then a bullet for each topic in order: its text,
+    /// and nested under it what is linked to it and a photo count. Only syntax Tally's
+    /// notes show; also reads as plain text. See `api/src/agendas.rs`.
     async fn minutes(&self, ctx: &Context<'_>) -> Result<String> {
         super::meeting_minutes::minutes::<A>(ctx, &self.rec).await
     }

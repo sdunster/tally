@@ -172,11 +172,11 @@ describe('mock meeting minutes', () => {
     const found = (await mockMeetingsApi.minutes(meeting.id))!;
     expect(found.locationId).toBe('kiama');
     expect(found.minutes).toContain(`# ${meeting.title}`);
-    expect(found.minutes).toContain('## 1.\n\nPresented by');
-    expect(found.minutes).toContain('## Vehicle servicing schedule');
+    expect(found.minutes).not.toContain('Presented by');
+    expect(found.minutes).toContain('\n- **Vehicle servicing schedule**');
     expect(found.minutes).not.toContain('Other business');
-    expect(found.minutes).toContain('- Task: Book vehicle service');
-    expect(found.minutes).toContain('- Photos: 2 attached');
+    expect(found.minutes).toContain('\n  - Task: Book vehicle service');
+    expect(found.minutes).toContain('\n  - 2 photos – view them in the Tally photos app');
   });
 
   it('is null for a meeting that is gone', async () => {

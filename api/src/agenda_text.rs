@@ -2,7 +2,7 @@
 //!
 //! An agenda item has no title: its `text` is what it is about and what was minuted
 //! against it. Everywhere a short name for the item is needed (audit log labels, the
-//! notification to a new presenter, the minutes' headings and the "on agenda" lists) it is
+//! notification to a new presenter, and the "on agenda" lists) it is
 //! the first line of that text as plain text, which is also what Tally's `preview()`
 //! shows. An item with no text is named after its first link, else "Topic n".
 

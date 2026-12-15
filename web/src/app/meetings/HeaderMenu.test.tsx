@@ -7,7 +7,7 @@ function open(onClick = () => {}) {
   render(
     <>
       <HeaderMenu>
-        <MenuItem onClick={onClick}>Copy minutes</MenuItem>
+        <MenuItem onClick={onClick}>Copy notes</MenuItem>
       </HeaderMenu>
       <button type="button">Outside</button>
     </>,
@@ -21,7 +21,7 @@ describe("HeaderMenu", () => {
   it("stays open for a click in it that takes the focus nowhere, as in Safari", () => {
     const onClick = vi.fn();
     const menu = open(onClick);
-    const item = screen.getByText("Copy minutes");
+    const item = screen.getByText("Copy notes");
     fireEvent.pointerDown(item);
     fireEvent.blur(screen.getByText("⋯"), { relatedTarget: null });
     expect(menu.open).toBe(true);
@@ -39,7 +39,7 @@ describe("HeaderMenu", () => {
     fireEvent.blur(screen.getByText("⋯"), { relatedTarget: outside });
     expect(menu.open).toBe(false);
     menu.open = true;
-    fireEvent.keyDown(screen.getByText("Copy minutes"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByText("Copy notes"), { key: "Escape" });
     expect(menu.open).toBe(false);
   });
 });
