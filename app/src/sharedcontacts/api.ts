@@ -2,7 +2,7 @@ import type { GraphQLRequest } from '@/api/graphql';
 
 import type { SharedContact, SharedContactInput, SharedContactsApi } from './types';
 
-const CONTACT = `
+export const SHARED_CONTACT_FIELDS = `
   id name description phone phoneCanSms email statewide locationId
   viewerCanEdit version updatedBy updatedAt
 `;
@@ -15,7 +15,7 @@ export function createSharedContactsApi(request: GraphQLRequest): SharedContacts
   return {
     async contact(id) {
       const data = await request<{ sharedContact: SharedContact | null }>(
-        `query TallySharedContact($id: ID!) { sharedContact(id: $id) { ${CONTACT} } }`,
+        `query TallySharedContact($id: ID!) { sharedContact(id: $id) { ${SHARED_CONTACT_FIELDS} } }`,
         { id },
       );
       return data.sharedContact;
@@ -24,7 +24,7 @@ export function createSharedContactsApi(request: GraphQLRequest): SharedContacts
     async createContact(locationId, input: SharedContactInput) {
       const data = await request<{ createSharedContact: SharedContact }>(
         `mutation TallyCreateSharedContact($locationId: ID, ${INPUT_ARGS}) {
-          createSharedContact(locationId: $locationId, ${INPUT_VALUES}) { ${CONTACT} }
+          createSharedContact(locationId: $locationId, ${INPUT_VALUES}) { ${SHARED_CONTACT_FIELDS} }
         }`,
         { locationId, ...input },
       );
@@ -34,7 +34,7 @@ export function createSharedContactsApi(request: GraphQLRequest): SharedContacts
     async updateContact(id, expectedVersion, input: SharedContactInput) {
       const data = await request<{ updateSharedContact: SharedContact }>(
         `mutation TallyUpdateSharedContact($id: ID!, $expectedVersion: Int!, ${INPUT_ARGS}) {
-          updateSharedContact(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${CONTACT} }
+          updateSharedContact(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${SHARED_CONTACT_FIELDS} }
         }`,
         { id, expectedVersion, ...input },
       );

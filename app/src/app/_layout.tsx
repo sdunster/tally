@@ -20,6 +20,7 @@ import { LocateProvider } from '@/locate/LocateContext';
 import { screenshotRoute } from '@/mocks/screenshots';
 import '@/locate/task';
 import { NotificationsProvider } from '@/notifications/NotificationsContext';
+import { OfflineProvider } from '@/offline/OfflineContext';
 import '@/push/handler';
 import { PushProvider } from '@/push/PushContext';
 import { SopNotesProvider } from '@/sopnotes/SopNotesContext';
@@ -123,21 +124,23 @@ export default function RootLayout() {
             <InstanceFeaturesProvider>
               <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
                 <ContactsProvider>
-                  <UnitsProvider>
-                    <LocateProvider>
-                      <TabBarProvider>
-                        <WifiProvider>
-                          <NotificationsProvider>
-                            <PushProvider>
-                              <SopNotesProvider>
-                                <RootStack />
-                              </SopNotesProvider>
-                            </PushProvider>
-                          </NotificationsProvider>
-                        </WifiProvider>
-                      </TabBarProvider>
-                    </LocateProvider>
-                  </UnitsProvider>
+                  <OfflineProvider>
+                    <UnitsProvider>
+                      <LocateProvider>
+                        <TabBarProvider>
+                          <WifiProvider>
+                            <NotificationsProvider>
+                              <PushProvider>
+                                <SopNotesProvider>
+                                  <RootStack />
+                                </SopNotesProvider>
+                              </PushProvider>
+                            </NotificationsProvider>
+                          </WifiProvider>
+                        </TabBarProvider>
+                      </LocateProvider>
+                    </UnitsProvider>
+                  </OfflineProvider>
                 </ContactsProvider>
               </SQLiteProvider>
             </InstanceFeaturesProvider>

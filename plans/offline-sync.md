@@ -1,6 +1,6 @@
 # Offline sync
 
-Status: phases 1 and 2 built, not yet deployed (15 December 2026). The other phases are planned.
+Status: phases 1 to 3 built, not yet deployed (15 December 2026). Phases 4 and 5 are planned.
 
 ## Goal
 
@@ -127,22 +127,26 @@ Not yet: restore and hard delete, account deletion through the feed, an instance
 
 ## Phase 3: offline store and sync loop in the app
 
-A new `src/offline/` module.
+Built: `app/src/offline/`, mounted as `OfflineProvider` in the root layout. Nothing reads from it yet: phase 4 moves each app over.
 
-- **Store:** new tables in `tally.db` (the next `migrate` step):
-  - `records (type, id, scope, data JSON, version, PRIMARY KEY (type, id))`, with an index on `(type, scope)`
-  - `record_sync (scope PRIMARY KEY, cursor, last_synced_at)`
-  - side tables a screen needs, kept by the registry entry's apply step: pins by layer, and for contacts (phase 4) the existing `contacts`, `contact_locations` and `shared_contacts` tables with their FTS search
-- **Registry:** for each type, its GraphQL fragment (shared with the app's existing queries where possible), how to turn it into a row, and any side tables it keeps.
-- **Which scopes:** your units come from the API on each sync, while online, as the app gets them now. The instance scope comes from your instance. Offline, the last list is used. When a unit is no longer on the list, or its feed replies `FORBIDDEN`, its records, cursor and files are deleted.
-- **Sync loop:** a plain function, not a hook: `syncAll(db, request, { signal })`, running `syncRecords` for each scope. Each page is written in one transaction together with its cursor, as `contacts/sync.ts` does. Keeping it free of React means background sync can call it later.
-- **When it runs:** when the app comes to the foreground (at most every few minutes), on pull to refresh, and after a write. After a write, the record the mutation returns also goes straight into `records`.
-- **Reading:** `useOfflineRecords(type, scope, filter?)` reads from SQLite and updates when a sync writes. It replaces each app's fetch hook. Screens show "Last synced …" where they show a load error today.
-- **Being offline:** an online state from `expo-network` (a new native module, so it needs a new build). Edit buttons are disabled while offline, with a short explanation.
-- **Signing out** deletes everything, as it does for contacts now.
+- **Store** (`store.ts`): two new tables in `tally.db`, migration step 7:
+  - `offline_records (type, id, scope, data JSON, generation, PRIMARY KEY (type, id))`, indexed on `(scope, type)`. `data` is the object the API returned.
+  - `offline_scopes (scope PRIMARY KEY, name, types, cursor, generation, snapshotting, last_synced_at)`.
+  - Side tables a screen needs (pins by layer, contacts' search) come with phase 4, as each app moves over.
+- **Registry** (`registry.ts`): for each type, the `RecordSyncPage` field and the fields to ask for. These are the field lists the app's own queries already use (`EQUIPMENT_FIELDS`, `PIN_FIELDS` and so on, now exported), so a synced record is the object a screen already reads. A test-time check confirmed the generated query is valid against `api/schema.graphql`.
+- **Which scopes** (`api.ts`): each sync asks `tallyViewer` for the units you belong to and their instances. Each unit is synced with every type, and each instance (`instance#<id>`, named "Statewide") with shared contacts. A stored scope that's no longer listed, or whose feed replies `FORBIDDEN`, has its records and state deleted. Files come with phase 5.
+- **Sync loop** (`sync.ts`): plain functions, `syncScope` and `syncAll`, free of React so background sync can call them later. Each page is written in one transaction with its cursor. A snapshot writes the next generation, and once its last page is in, the scope's records left at an older generation are deleted. `CURSOR_EXPIRED` starts one new snapshot. A change in the set of types starts a snapshot without asking the server. One scope failing doesn't stop the others.
+- **When it runs:** 15 seconds after launch, on returning to the app once 5 minutes have passed, on reconnecting, and on `syncNow()` (for pull to refresh). After a failure, it waits a minute before trying again by itself.
+- **Reading:** `useOfflineRecords(type, scope)` and `useOfflineRecord(type, id)` read from SQLite and re-read whenever a sync writes. `putRecord(type, scope, data)` stores what a mutation returned, so a write shows before the next sync.
+- **Being offline:** `useOffline().online`, from `expo-network`'s `useNetworkState()`. It's a new native module, so the app needs a new build. Disabling edit buttons and showing "Last synced …" come with each app in phase 4.
+- **Signing out** deletes everything.
+- **Mock sign-in** doesn't sync: the mock API has no change feed.
 
 ### Checks
-- Tests for the sync loop with a fake API, modelled on `contacts/__tests__`: resuming after an interruption, `CURSOR_EXPIRED`, `FORBIDDEN`, leaving a unit, and an abort during a page.
+
+Done (`src/offline/__tests__/sync.test.ts`, with a fake feed and an in-memory store): a snapshot then changes and removals, resuming an interrupted snapshot, a new snapshot after `CURSOR_EXPIRED` dropping what it didn't send (and only once complete), a second expired cursor, `FORBIDDEN`, a change of types, an abort during a page, a feed that makes no progress, `syncAll` dropping a unit you left and carrying on past a failure, and the query and response mapping.
+
+Not yet: the SQLite store itself on a device or simulator (there's no SQLite in the Jest setup), and a sync against a real API, which needs phase 2 deployed or the local API.
 
 ## Phase 4: move the apps over
 

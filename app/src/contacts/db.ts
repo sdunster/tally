@@ -15,7 +15,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -154,6 +154,31 @@ export async function migrate(db: SQLiteDatabase) {
         WHERE EXISTS (SELECT 1 FROM tab_slots) AND NOT EXISTS (SELECT 1 FROM tab_slots WHERE app = 'signin');
     `);
     version = 6;
+  }
+
+  if (version === 6) {
+    // The offline copy of each unit's records, from the change feed: see src/offline/.
+    await db.execAsync(`
+      CREATE TABLE offline_records (
+        type TEXT NOT NULL,
+        id TEXT NOT NULL,
+        scope TEXT NOT NULL,
+        data TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        PRIMARY KEY (type, id)
+      ) WITHOUT ROWID;
+      CREATE INDEX offline_records_scope ON offline_records (scope, type);
+      CREATE TABLE offline_scopes (
+        scope TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        types TEXT NOT NULL,
+        cursor TEXT,
+        generation INTEGER NOT NULL,
+        snapshotting INTEGER NOT NULL,
+        last_synced_at INTEGER
+      );
+    `);
+    version = 7;
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);

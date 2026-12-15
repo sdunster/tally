@@ -5,7 +5,7 @@ import { PARTY_FIELDS } from '@/parties/types';
 
 import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
 
-const ROLE = `
+export const ROLE_FIELDS = `
   id name description phone locationId
   primary: primaryParty { ${PARTY_FIELDS} } secondaries: secondaryParties { ${PARTY_FIELDS} }
   membersChangedAt notes { id title } noteIds documents { id title kind } documentIds version updatedBy updatedAt
@@ -30,7 +30,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
   return {
     async roles(locationId) {
       const data = await request<{ tallyLocation: { onCallRoles: OnCallRole[] } }>(
-        `query TallyOnCallRoles($locationId: ID!) { tallyLocation(id: $locationId) { onCallRoles { ${ROLE} } } }`,
+        `query TallyOnCallRoles($locationId: ID!) { tallyLocation(id: $locationId) { onCallRoles { ${ROLE_FIELDS} } } }`,
         { locationId },
       );
       return data.tallyLocation.onCallRoles;
@@ -38,7 +38,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
 
     async role(id) {
       const data = await request<{ onCallRole: OnCallRole | null }>(
-        `query TallyOnCallRole($id: ID!) { onCallRole(id: $id) { ${ROLE} } }`,
+        `query TallyOnCallRole($id: ID!) { onCallRole(id: $id) { ${ROLE_FIELDS} } }`,
         { id },
       );
       return data.onCallRole;
@@ -47,7 +47,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
     async createRole(locationId, input: OnCallRoleInput) {
       const data = await request<{ createOnCallRole: OnCallRole }>(
         `mutation TallyCreateOnCallRole($locationId: ID!, ${INPUT_ARGS}) {
-          createOnCallRole(locationId: $locationId, ${INPUT_VALUES}) { ${ROLE} }
+          createOnCallRole(locationId: $locationId, ${INPUT_VALUES}) { ${ROLE_FIELDS} }
         }`,
         { locationId, ...variables(input) },
       );
@@ -57,7 +57,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
     async updateRole(id, expectedVersion, input: OnCallRoleInput) {
       const data = await request<{ updateOnCallRole: OnCallRole }>(
         `mutation TallyUpdateOnCallRole($id: ID!, $expectedVersion: Int!, ${INPUT_ARGS}) {
-          updateOnCallRole(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${ROLE} }
+          updateOnCallRole(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${ROLE_FIELDS} }
         }`,
         { id, expectedVersion, ...variables(input) },
       );

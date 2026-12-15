@@ -9,14 +9,14 @@ export const DOCUMENT_FIELDS = `
   createdBy updatedBy createdAt updatedAt deletedAt purgeAt
 `;
 
-const FOLDER = 'id name locationId';
+export const FOLDER_FIELDS = 'id name locationId';
 
 // The Documents (beta) API (`documents`, `createDocument`, …).
 export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
   return {
     async folders(locationId) {
       const data = await request<{ documentFolders: DocumentFolder[] }>(
-        `query TallyDocumentFolders($locationId: ID!) { documentFolders(locationId: $locationId) { ${FOLDER} } }`,
+        `query TallyDocumentFolders($locationId: ID!) { documentFolders(locationId: $locationId) { ${FOLDER_FIELDS} } }`,
         { locationId },
       );
       return data.documentFolders;
@@ -129,7 +129,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     async createFolder(locationId, name) {
       const data = await request<{ createDocumentFolder: DocumentFolder }>(
         `mutation TallyCreateDocumentFolder($locationId: ID!, $name: String!) {
-          createDocumentFolder(locationId: $locationId, name: $name) { ${FOLDER} }
+          createDocumentFolder(locationId: $locationId, name: $name) { ${FOLDER_FIELDS} }
         }`,
         { locationId, name },
       );
@@ -138,7 +138,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
 
     async renameFolder(id, name) {
       const data = await request<{ renameDocumentFolder: DocumentFolder }>(
-        `mutation TallyRenameDocumentFolder($id: ID!, $name: String!) { renameDocumentFolder(id: $id, name: $name) { ${FOLDER} } }`,
+        `mutation TallyRenameDocumentFolder($id: ID!, $name: String!) { renameDocumentFolder(id: $id, name: $name) { ${FOLDER_FIELDS} } }`,
         { id, name },
       );
       return data.renameDocumentFolder;

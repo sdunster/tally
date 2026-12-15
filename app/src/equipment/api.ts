@@ -3,21 +3,21 @@ import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { Equipment, EquipmentApi, EquipmentWithLog } from './types';
 
-const EQUIPMENT = `
+export const EQUIPMENT_FIELDS = `
   id type name description status statusChangedAt lastCheckedAt locationId version
   createdBy updatedBy createdAt updatedAt
   photos { ${ASSET_FIELDS} } photoAssetIds
   notes { id title } noteIds documents { id title kind } documentIds
 `;
 
-const WITH_LOG = `${EQUIPMENT} log { id kind previousStatus status comment createdAt createdBy }`;
+const WITH_LOG = `${EQUIPMENT_FIELDS} log { id kind previousStatus status comment createdAt createdBy }`;
 
 // The Equipment API (`Location.equipment`, `changeEquipmentStatus`, …).
 export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
   return {
     async list(locationId) {
       const data = await request<{ tallyLocation: { equipment: Equipment[] } }>(
-        `query TallyEquipmentList($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
+        `query TallyEquipmentList($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT_FIELDS} } } }`,
         { locationId },
       );
       return data.tallyLocation.equipment;
@@ -40,7 +40,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
           createEquipment(
             locationId: $locationId, type: $type, name: $name, description: $description,
             status: $status, comment: $comment, photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds
-          ) { ${EQUIPMENT} }
+          ) { ${EQUIPMENT_FIELDS} }
         }`,
         { locationId, ...input, status, comment },
       );
@@ -56,7 +56,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
           updateEquipment(
             id: $id, expectedVersion: $expectedVersion, type: $type, name: $name, description: $description,
             photoAssetIds: $photoAssetIds, noteIds: $noteIds, documentIds: $documentIds
-          ) { ${EQUIPMENT} }
+          ) { ${EQUIPMENT_FIELDS} }
         }`,
         { id, expectedVersion, ...input },
       );
