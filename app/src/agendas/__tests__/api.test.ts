@@ -42,6 +42,20 @@ describe('Agendas API requests', () => {
     expect(calls.every((call) => call.variables.presenterParty === undefined)).toBe(true);
   });
 
+  it('corrects when a meeting finished, leaving a start that wasn’t touched out', async () => {
+    const { api, calls } = recorder({ updateMeeting: { id: 'm' } });
+    await api.update('m', 3, { title: 'Unit meeting', description: '', startsAt: 100, finishedAt: 300 });
+    expect(calls[0].query).toContain('startedAt: $startedAt, finishedAt: $finishedAt');
+    expect(calls[0].variables).toEqual({
+      id: 'm',
+      expectedVersion: 3,
+      title: 'Unit meeting',
+      description: '',
+      startsAt: 100,
+      finishedAt: 300,
+    });
+  });
+
   it('reads each topic’s text with the meeting', async () => {
     const { api, calls } = recorder({ meeting: null });
     await api.get('m');

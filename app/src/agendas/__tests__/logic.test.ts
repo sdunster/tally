@@ -2,6 +2,7 @@ import {
   defaultStart,
   fullWhen,
   itemTitle,
+  corrected,
   meetingProblem,
   orderItems,
   presenterName,
@@ -11,6 +12,7 @@ import {
   splitMeetings,
   startOfDay,
   tileParts,
+  timesProblem,
   topicCount,
 } from '../logic';
 import type { AgendaItemSummary, Meeting } from '../types';
@@ -121,6 +123,29 @@ describe('meetingProblem', () => {
   it('keeps to the API’s limits', () => {
     expect(meetingProblem({ ...ok, title: 'x'.repeat(201) })).toMatch(/200/);
     expect(meetingProblem({ ...ok, description: 'x'.repeat(5001) })).toMatch(/5000/);
+  });
+});
+
+describe('corrected times', () => {
+  const started = at(11, 6, 19, 5);
+  const finished = at(11, 6, 21, 0);
+  const now = at(11, 7);
+
+  it('counts only a time that is recorded and picked differently', () => {
+    expect(corrected(started + 20, started)).toBeUndefined();
+    expect(corrected(started, null)).toBeUndefined();
+    expect(corrected(null, started)).toBeUndefined();
+    expect(corrected(started, started - 60)).toBe(started - 60);
+  });
+
+  it('keeps them in order and in the past', () => {
+    const meeting = { startedAt: started, finishedAt: finished };
+    expect(timesProblem(meeting, {}, now)).toBeNull();
+    expect(timesProblem(meeting, { finishedAt: finished - 60 }, now)).toBeNull();
+    expect(timesProblem(meeting, { startedAt: finished + 60 }, now)).toMatch(/before it started/);
+    expect(timesProblem(meeting, { startedAt: finished + 60, finishedAt: finished + 120 }, now)).toBeNull();
+    expect(timesProblem(meeting, { finishedAt: now + 60 }, now)).toMatch(/future/);
+    expect(timesProblem({ startedAt: started, finishedAt: null }, { startedAt: now + 60 }, now)).toMatch(/future/);
   });
 });
 

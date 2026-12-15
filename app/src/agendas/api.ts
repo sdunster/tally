@@ -120,8 +120,8 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     async update(id, expectedVersion, input) {
       // An empty description clears it.
       const data = await request<{ updateMeeting: Meeting }>(
-        `mutation TallyUpdateMeeting($id: ID!, $expectedVersion: Int!, $title: String, $description: String, $startsAt: Int) {
-          updateMeeting(id: $id, expectedVersion: $expectedVersion, title: $title, description: $description, startsAt: $startsAt) {
+        `mutation TallyUpdateMeeting($id: ID!, $expectedVersion: Int!, $title: String, $description: String, $startsAt: Int, $startedAt: Int, $finishedAt: Int) {
+          updateMeeting(id: $id, expectedVersion: $expectedVersion, title: $title, description: $description, startsAt: $startsAt, startedAt: $startedAt, finishedAt: $finishedAt) {
             ${MEETING}
           }
         }`,

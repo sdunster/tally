@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAgendas } from '@/agendas/AgendasContext';
-import { defaultStart, MAX_DESCRIPTION, MAX_TITLE, meetingProblem } from '@/agendas/logic';
+import { corrected, defaultStart, MAX_DESCRIPTION, MAX_TITLE, meetingProblem, timesProblem } from '@/agendas/logic';
 import type { Meeting, MeetingInput } from '@/agendas/types';
 import { GraphQLRequestError } from '@/api/graphql';
 import { toSeconds } from '@/calendar/time';
@@ -33,6 +33,9 @@ export default function MeetingEdit() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startsAt, setStartsAt] = useState(() => defaultStart());
+  // When it really started and finished, if picked again here.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
 
   const load = useCallback(
     () =>
@@ -58,8 +61,19 @@ export default function MeetingEdit() {
   }, [id, load]);
 
   const locationId = existing?.locationId ?? (id ? null : location?.id) ?? null;
-  const input: MeetingInput = { title: title.trim(), description: description.trim(), startsAt };
-  const problem = meetingProblem(input);
+  const input: MeetingInput = {
+    title: title.trim(),
+    description: description.trim(),
+    startsAt,
+    startedAt: corrected(existing?.startedAt ?? null, startedAt),
+    finishedAt: corrected(existing?.finishedAt ?? null, finishedAt),
+  };
+  const problem = meetingProblem(input) ?? (existing ? timesProblem(existing, input) : null);
+  const times = [
+    { label: existing?.startedAt ? 'Planned start' : 'Starts', value: startsAt, onChange: setStartsAt },
+    { label: 'Started', value: existing?.startedAt && (startedAt ?? existing.startedAt), onChange: setStartedAt },
+    { label: 'Finished', value: existing?.finishedAt && (finishedAt ?? existing.finishedAt), onChange: setFinishedAt },
+  ];
   const canSave = !problem && !saving && !loading && !!locationId;
 
   const save = async () => {
@@ -163,10 +177,14 @@ export default function MeetingEdit() {
       </Section>
 
       <Section title="WHEN" c={c}>
-        <View style={styles.field}>
-          <Text style={[styles.fieldLabel, { color: c.text }]}>Starts</Text>
-          <DateTimeField value={new Date(startsAt * 1000)} onChange={(d) => setStartsAt(toSeconds(d))} label="Starts" />
-        </View>
+        {times.map(({ label, value, onChange }) =>
+          value ? (
+            <View key={label} style={styles.field}>
+              <Text style={[styles.fieldLabel, { color: c.text }]}>{label}</Text>
+              <DateTimeField value={new Date(value * 1000)} onChange={(d) => onChange(toSeconds(d))} label={label} />
+            </View>
+          ) : null,
+        )}
       </Section>
 
       <Section title="DESCRIPTION (OPTIONAL)" c={c}>

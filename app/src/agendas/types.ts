@@ -139,6 +139,9 @@ export type MeetingInput = {
   title: string;
   description: string;
   startsAt: number;
+  // Corrections to when it really started and finished, once it has. Left out, unchanged.
+  startedAt?: number;
+  finishedAt?: number;
 };
 
 export type MeetingsApi = {

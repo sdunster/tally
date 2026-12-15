@@ -83,6 +83,30 @@ export function meetingProblem(input: MeetingInput): string | null {
   return null;
 }
 
+// The time picked in place of a recorded one; undefined when it's the same. The pickers have no
+// seconds, so one put back to the same minute is no correction.
+export function corrected(recorded: number | null, picked: number | null): number | undefined {
+  if (recorded === null || picked === null) return undefined;
+  return Math.floor(picked / 60) === Math.floor(recorded / 60) ? undefined : picked;
+}
+
+// What's wrong with corrected times, if anything, as the API has it.
+export function timesProblem(
+  meeting: Pick<Meeting, 'startedAt' | 'finishedAt'>,
+  input: Pick<MeetingInput, 'startedAt' | 'finishedAt'>,
+  now: number = Math.floor(Date.now() / 1000),
+): string | null {
+  if (input.startedAt === undefined && input.finishedAt === undefined) return null;
+  const started = input.startedAt ?? meeting.startedAt;
+  const finished = input.finishedAt ?? meeting.finishedAt;
+  if ((input.startedAt ?? 0) > now) return 'The meeting can’t have started in the future.';
+  if ((input.finishedAt ?? 0) > now) return 'The meeting can’t have finished in the future.';
+  if (started !== null && finished !== null && finished < started) {
+    return 'The meeting can’t finish before it started.';
+  }
+  return null;
+}
+
 // Agenda topics.
 
 // The API's limit on a topic's text; the Markdown counts toward it.

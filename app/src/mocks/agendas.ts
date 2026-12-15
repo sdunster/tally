@@ -12,6 +12,7 @@ import type {
   MeetingsApi,
 } from '@/agendas/types';
 import { eventWhen, MAX_LINKS, reservationRow } from '@/agendas/links';
+import { timesProblem } from '@/agendas/logic';
 import type { OnCallPerson } from '@/oncall/types';
 
 import { mockCalendarApi } from './calendar';
@@ -459,7 +460,19 @@ export const mockMeetingsApi: MeetingsApi = {
   async update(id, expectedVersion, input) {
     await delay();
     const row = current(id, expectedVersion);
-    change(row, check(input));
+    if (
+      (input.startedAt !== undefined && row.startedAt === null) ||
+      (input.finishedAt !== undefined && row.finishedAt === null)
+    ) {
+      throw new GraphQLRequestError('This meeting hasn’t got that far yet', 'BAD_REQUEST');
+    }
+    const problem = timesProblem(row, input);
+    if (problem) throw new GraphQLRequestError(problem, 'BAD_REQUEST');
+    change(row, {
+      ...check(input),
+      startedAt: input.startedAt ?? row.startedAt,
+      finishedAt: input.finishedAt ?? row.finishedAt,
+    });
     return view(row);
   },
 

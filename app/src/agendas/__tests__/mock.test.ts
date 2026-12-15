@@ -119,6 +119,22 @@ describe('mock meeting running', () => {
     expect(reopened.finishedAt).toBeNull();
   });
 
+  it('corrects when a meeting started and finished, but not before it has', async () => {
+    const input = { title: 'Fix me', description: '', startsAt: 1_700_000_000 };
+    const made = await mockMeetingsApi.create('kiama', input);
+    await expect(
+      mockMeetingsApi.update(made.id, made.version, { ...input, startedAt: 1_700_000_000 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    const started = await mockMeetingsApi.start(made.id, made.version);
+    const finished = await mockMeetingsApi.finish(made.id, started.version);
+    const fixed = await mockMeetingsApi.update(made.id, finished.version, {
+      ...input,
+      startedAt: 1_700_000_300,
+      finishedAt: 1_700_003_600,
+    });
+    expect(fixed).toMatchObject({ status: 'FINISHED', startedAt: 1_700_000_300, finishedAt: 1_700_003_600 });
+  });
+
   it('changes a topic’s text with a patch that leaves everything else alone, and conflicts on a stale version', async () => {
     const [meeting] = await mockMeetingsApi.list('kiama', { startsAfter: Math.floor(Date.now() / 1000) });
     const topic = await mockMeetingsApi.createItem(meeting.id, { text: 'Minutes' });
