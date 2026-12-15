@@ -1,0 +1,182 @@
+# Offline sync
+
+Status: planned (15 December 2026). Nothing here is built yet.
+
+## Goal
+
+These apps work offline, read only:
+
+- Contacts: every member of each of your units, with their mobile number, plus shared contacts
+- Checklists (the checklists themselves; starting a run is a write)
+- Map (pins and layers)
+- Equipment
+- Documents: notes by default, PDFs only if the member turns it on
+- On call
+- Photos, only those linked from the records above, if the member turns it on
+
+Writes still need a connection. A sync fetches only what changed since the last one. Old Notes are left out, as Documents replaces them.
+
+Everything comes through one change feed in the API and one store and sync loop in the app, contacts and unit membership included. Adding an app later means adding an entry to a registry, not writing another sync.
+
+## What exists
+
+- **Contacts already sync.** `GET /api/v1/sync` (`api/src/offline_sync.rs`) and `app/src/contacts/sync.ts` write into SQLite (`tally.db`, `app/src/contacts/db.ts`). It's SESLogin's shape. The sync hashes each whole list, and any change to the member list makes the app sync in full. Each member is sent with only the first of the caller's units, with no role, and no unit list. This plan replaces it.
+- **Every other app fetches on every visit** (for example `useEquipment`) and keeps nothing between visits.
+- **`audit_event` already records changes to a unit's data,** written in the same transaction as the change (SCHEMA.md, "Change history"). `location_id-sk-index` orders a location's events by `sk` (`<at_us>#<id>`), and `scope-sk-index` does the same for instance-wide records. These are already recorded: `checklist`, `map_pin`, `map_layer`, `equipment`, `on_call_role`, `document`, `document_folder` and `shared_contact` (statewide ones under `instance#<id>`). A hard delete is recorded as a `deleted` event.
+- **Membership and people are not recorded.** `put_location_member`, `delete_location_member` and `update_location` are on `NOT_RECORDED` as "not yet recorded", because `location_member` is keyed by location and person, not `id`, and the audited helpers only handle `id`. `update_person_name` is listed as account settings.
+- **Records link photos by asset ID** (`photo_asset_ids` on map pins and equipment). Images are served only as derived WebP files, from `/media/{asset_id}/{variant}` links that last one to two days (`api/src/media.rs`). Asset IDs never change.
+- **A PDF is downloaded from a one-hour link** (`document_download`). `openPdf` (`app/src/documents/files.ts`) saves it as `{id}-{version}-{name}`.
+
+## Phase 1: record unit membership and member details
+
+API only, deployed to prod before any app relies on it. Once it's on prod, every membership change has an event, so the feed can be trusted with membership from then on.
+
+### One audited type: `member`
+
+An event of type `member` in a unit means "member P of unit L has changed; read them again". It covers joining, leaving, role changes and changes to a person's own details.
+
+- `entity_type` `member`, `entity_id` the person ID, `location_id` the unit. A person's own history, across units, is then one query on `entity_id-sk-index`.
+- Actions:
+  - `joined`: by join code, invitation, an approved join request, making a unit (as its Admin), or the CLI
+  - `removed`: an Admin removing them, leaving, or deleting their account
+  - `role_changed`: Admin and Member
+  - `updated`: a change to their name or mobile number
+- `changes` holds the role before and after. Name and mobile are listed as changed but their values are left out, and no `label` is set. `audit_event` is kept forever and nothing edits it, so storing names and numbers there would keep them after an account is deleted. Readers show the person's current name from their ID, as they do for `actor_id`. Do this with an omit list next to `redact` in the type's spec, not with `"[redacted]"`.
+
+### Schema changes
+
+- **`location_member`:** add `v`. The audited helpers learn composite keys, `(location_id, person_id)`, for read, check and conditional write. That's the main piece of work. The rest of the helpers' protocol stays the same.
+- **`person`:** add `v` and an optional `mobile`. The version on prod ignores attributes it doesn't know, and `update_person_name` uses `SET`, so both survive it. A row from before `v` reads as version 0, which is how other tables were brought in.
+- **No new tables or indexes.** The membership events use the existing `location_id-sk-index`.
+
+### Writes to convert (each removed from `NOT_RECORDED`)
+
+| Where | Change | Event |
+|---|---|---|
+| `join.rs` (3 places: join code, approved request, making a unit) | add member | `joined` |
+| `invites.rs` | add member on accepting | `joined` |
+| `graphql/membership.rs` `put_location_member` | role change | `role_changed` |
+| `graphql/membership.rs` `delete_location_member` | remove or leave | `removed` |
+| `graphql/account.rs` (account deletion) | each membership | `removed`, one per unit |
+| `bin/cli.rs` | add member | `joined`, with no actor (the system) |
+| `bin/seed-demo.rs` | demo data | recorded as the system, or listed with a reason |
+| `update_person_name`, and the new mobile mutation | person's details | `updated`, in every unit they belong to |
+
+A change to a person's details writes the person and one event for each of their units in one transaction, conditional on the person's `v`. A transaction is limited to 100 items. Nobody is near 99 units, but the write should refuse past that rather than skip events. Account deletion already removes each membership, and with this each removal gets an event. `erase_person` also removes `mobile`.
+
+### Mobile number
+
+- Every member of a unit sees the mobile numbers of the unit's other members, if they've entered one.
+- A mutation next to `updateMyName`, validated as on-call phone numbers are (3 to 15 digits, `api/src/on_call.rs`).
+- Update the privacy text (`app/src/legal.ts` and the web's).
+- App: a field on Profile > Details. This can ship with phase 1 for entering a number. Contact cards show it once contacts move to the feed (phase 4).
+
+### Who sees the new events
+
+Membership events show in the unit's audit log, which members can read. Check that the app's and the web's history screens show `member` events properly ("Sam joined", "Alex made Sam an Admin", "Sam updated their details"), or at least ignore them cleanly.
+
+### Rollout
+
+- Preprod and prod share data, so while only preprod has this code, changes made through prod create no events. That only matters for testing, because no app uses the feed until phase 3.
+- The same is true after a rollback to a version without this phase. The feed's cursor holds an epoch (phase 2). Raise it after any period in which membership could change without events, so every app takes a fresh snapshot.
+
+### Checks
+- Tests for each write in the table: the event it writes, its actor, and that its `changes` holds no name or number.
+- A change to a person's details writes one event per unit, and none for units they've left.
+- A conditional write fails when the version doesn't match.
+- The `NOT_RECORDED` test passes with the membership entries removed.
+
+## Phase 2: change feed in the API
+
+A GraphQL query that returns what changed in one scope since a cursor. The scope is a location ID, or `instance#<id>` for statewide shared contacts and, later, instance-wide documents.
+
+```graphql
+syncRecords(scope: ID!, types: [SyncType!]!, cursor: String, limit: Int): RecordSyncPage
+# RecordSyncPage { members, sharedContacts, checklists, mapLayers, mapPins, equipment,
+#                  onCallRoles, documents, documentFolders: [...]   current state
+#                  removed: [{ type, id }]
+#                  nextCursor, hasMore }
+```
+
+- **`member`:** `{ personId, firstName, lastName, mobile, role, joinedAt }` for one person in this unit. Its record ID is `{location_id}#{person_id}`, so someone in two of your units is two records. It's live while the `location_member` row exists and the person isn't deleted, and in `removed` otherwise.
+- **Snapshot (no cursor):** read the newest `sk` in the scope's feed first, then return every live record of the requested types. Members come from `list_location_members` plus `get_persons`; the other types use the existing list queries. Start the cursor from that `sk`, so anything that changes during the snapshot is fetched again next time. No history needs filling in, as a snapshot reads current state.
+- **Incremental:** query the feed after the cursor's `sk` and keep the requested types. For each distinct `(type, id)`, fetch the record as it is now: live means it's returned, and deleted, soft-deleted or gone means it goes in `removed`. A record changed many times is sent once.
+- **Overlap:** start each incremental read about 60 seconds before the cursor's `sk`. GSIs are eventually consistent, and Lambdas' clocks differ slightly, so an event can show up late with an earlier `sk`. Without the overlap it would be skipped for good. Applying a record twice is harmless.
+- **Paging:** a page holds up to `limit` records. `hasMore` with a new cursor continues from there. A snapshot pages through each type in turn.
+- **Cursor:** HMAC-signed as in `offline_sync.rs`, holding the epoch, environment, scope, types and `sk`. If any of those don't match, the reply is a `CURSOR_EXPIRED` error, and the app takes a new snapshot of that scope.
+- **Auth:** the caller must be a member of the scope's location, or of the instance for an instance scope. Otherwise the reply is `FORBIDDEN`, which the app reads as "you're no longer in this unit". Documents also need the instance's Documents beta to be on, as the existing queries do.
+- **Links:** the existing types already carry photo links, which are good for a day or more. PDF links aren't included, as they last only an hour.
+- **Checklist runs** aren't recorded, and aren't synced. Read-only offline use needs only the checklists.
+
+It only reads, so preprod sharing prod's data is no risk.
+
+### Checks
+- Snapshot then incremental, for each type.
+- Edit, delete, restore and hard delete.
+- Members joining, leaving and changing role, a name or mobile change, and account deletion.
+- An event that appears late inside the overlap.
+- Paging.
+- Cursors with the wrong scope, types, epoch or environment, and forged cursors.
+- A caller who isn't a member.
+
+## Phase 3: offline store and sync loop in the app
+
+A new `src/offline/` module.
+
+- **Store:** new tables in `tally.db` (the next `migrate` step):
+  - `records (type, id, scope, data JSON, version, PRIMARY KEY (type, id))`, with an index on `(type, scope)`
+  - `record_sync (scope PRIMARY KEY, cursor, last_synced_at)`
+  - side tables a screen needs, kept by the registry entry's apply step: pins by layer, and for contacts (phase 4) the existing `contacts`, `contact_locations` and `shared_contacts` tables with their FTS search
+- **Registry:** for each type, its GraphQL fragment (shared with the app's existing queries where possible), how to turn it into a row, and any side tables it keeps.
+- **Which scopes:** your units come from the API on each sync, while online, as the app gets them now. The instance scope comes from your instance. Offline, the last list is used. When a unit is no longer on the list, or its feed replies `FORBIDDEN`, its records, cursor and files are deleted.
+- **Sync loop:** a plain function, not a hook: `syncAll(db, request, { signal })`, running `syncRecords` for each scope. Each page is written in one transaction together with its cursor, as `contacts/sync.ts` does. Keeping it free of React means background sync can call it later.
+- **When it runs:** when the app comes to the foreground (at most every few minutes), on pull to refresh, and after a write. After a write, the record the mutation returns also goes straight into `records`.
+- **Reading:** `useOfflineRecords(type, scope, filter?)` reads from SQLite and updates when a sync writes. It replaces each app's fetch hook. Screens show "Last synced …" where they show a load error today.
+- **Being offline:** an online state from `expo-network` (a new native module, so it needs a new build). Edit buttons are disabled while offline, with a short explanation.
+- **Signing out** deletes everything, as it does for contacts now.
+
+### Checks
+- Tests for the sync loop with a fake API, modelled on `contacts/__tests__`: resuming after an interruption, `CURSOR_EXPIRED`, `FORBIDDEN`, leaving a unit, and an abort during a page.
+
+## Phase 4: move the apps over
+
+One commit per app, each adding its registry entry and switching its screens to the store:
+
+1. **Contacts.** `member` and `sharedContact` records fill `contacts`, `contact_locations` and `shared_contacts`. A person in several of your units becomes one contact, linked to each unit, with their role in each. Search, member pickers and cards keep working as they do. Contacts stop calling `/api/v1/sync`. The endpoint stays for app versions that still use it, and is removed once they're gone.
+2. **Equipment.** It's simple, and it has linked photos to try phase 5 on.
+3. **Map:** pins and layers.
+4. **Checklists.**
+5. **On call:** roles. Members and shared contacts come from contacts, so a role's members show offline, with their numbers.
+6. **Documents:** folders and notes, with their Markdown in `data`. Linked documents on other records resolve from the store.
+
+Each app needs a test on a phone in flight mode: open the app and look through its records.
+
+## Phase 5: downloading files
+
+- **Files table:** `files (key PRIMARY KEY, kind, state, bytes, path, error, attempts)`. The key is `photo:{asset_id}:{variant}` or `pdf:{document_id}:{version}`. Each file is stored once, however many records link to it: a photo on both a map pin and an equipment item is one file.
+- **Which records need a file:** `file_refs (key, record_type, record_id, PRIMARY KEY (key, record_type, record_id))`, rewritten for a record each time the sync applies it. A PDF document refers to its own file. A record with `photo_asset_ids` refers to each photo.
+- **Queue:** after each sync, download files that have a reference and aren't stored yet. Delete files with no references left: every record that linked them was deleted or changed, the file was replaced, or you left the unit. Downloads use `File.downloadFileAsync` into the app's document directory, not its cache, so the OS doesn't delete them. They run a few at a time, retry with backoff, and are cancelled on sign-out.
+- **Photos:** the one derived variant that screens show. Because an asset ID never changes, a photo that's downloaded stays valid.
+- **PDFs:** ask `document_download` for a link just before each download. `openPdf` uses the downloaded file when it's there.
+- **Settings** (a new Offline section in Profile):
+  - Download PDFs: off by default
+  - Download linked photos: off by default
+  - Only on Wi-Fi: on by default
+  - Space used, and a button to remove downloaded files
+  - A unit's PDFs can reach 2 GB (`document_usage`), so the settings show the size before downloading.
+
+## Later: background sync, about once a day
+
+Not in this work. When it's added, `expo-background-task` runs `syncAll`, and file downloads if the settings allow it, with a minimum interval of about 24 hours. The OS decides the actual timing, especially iOS. It needs a token refresh that works without the UI. Phase 3's plain-function sync loop and phase 5's resumable queue are what make this easy to add.
+
+## Decided
+
+- Old Notes aren't synced.
+- Unit membership comes through the change feed, as `member` events (phase 1), and contacts move onto it (phase 4).
+- Every member of a unit can see the other members' mobile numbers.
+- Writes need a connection: there's no offline queue.
+
+## Open questions
+
+- How big is a typical unit's first snapshot? Count each unit's records on prod before choosing page sizes.
+- When can `/api/v1/sync` be removed? That needs a minimum app version, or usage logs showing no old versions left.
