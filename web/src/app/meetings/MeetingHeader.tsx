@@ -39,8 +39,8 @@ export function BackBubble() {
 }
 
 /**
- * How long the meeting has been going, while it is, and the menu of everything to do
- * with it, floating at the top right of what they are in.
+ * A button to start the meeting, then how long it has been going, while it is, and the
+ * menu of everything to do with it, floating at the top right of what they are in.
  */
 export function MeetingControls({
   meeting: meetingKey,
@@ -149,6 +149,28 @@ export function MeetingControls({
       style={{ anchorName: ANCHOR }}
       className="absolute top-3 right-4 z-5 flex items-center gap-2"
     >
+      {status === "PLANNED" && (
+        <button
+          type="button"
+          aria-label="Start meeting"
+          title="Start meeting"
+          disabled={busy}
+          onClick={() => void start()}
+          className={cn(
+            bubble,
+            "cursor-pointer hover:bg-surface-raised disabled:cursor-default disabled:opacity-50",
+          )}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden
+            // Moved over a little: a triangle's middle is left of where it looks to be.
+            className="ml-0.5 size-5 fill-current"
+          >
+            <path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z" />
+          </svg>
+        </button>
+      )}
       {status === "IN_PROGRESS" && startedAt !== null && (
         <Timer startedAt={startedAt} />
       )}
