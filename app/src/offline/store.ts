@@ -175,6 +175,18 @@ export async function readRecords<T>(db: SQLiteDatabase, type: SyncType, scope: 
   return rows.map((r) => JSON.parse(r.data) as T);
 }
 
+// How many records of each type each scope has stored.
+export type SavedCounts = Record<Scope, Partial<Record<SyncType, number>>>;
+
+export async function countRecords(db: SQLiteDatabase): Promise<SavedCounts> {
+  const rows = await db.getAllAsync<{ scope: Scope; type: SyncType; n: number }>(
+    'SELECT scope, type, COUNT(*) AS n FROM offline_records GROUP BY scope, type',
+  );
+  const counts: SavedCounts = {};
+  for (const { scope, type, n } of rows) (counts[scope] ??= {})[type] = n;
+  return counts;
+}
+
 export async function readRecord<T>(db: SQLiteDatabase, type: SyncType, id: string): Promise<T | null> {
   const row = await db.getFirstAsync<{ data: string }>('SELECT data FROM offline_records WHERE type = ? AND id = ?', [
     type,

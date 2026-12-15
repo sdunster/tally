@@ -7,69 +7,14 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { useAuth } from '@/auth/AuthContext';
 import { SESLOGIN_TARGETS } from '@/auth/seslogintarget';
 import { Avatar } from '@/components/Avatar';
-import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
 import { openPrivacyPolicy } from '@/legal';
 import { stopSharingForSignOut } from '@/locate/sharer';
 import { badgeLabel } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
+import { OfflineData } from '@/offline/OfflineData';
 import { Segmented } from '@/tasks/components/Segmented';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
-
-function formatSyncedAt(at: number): string {
-  return new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-}
-
-function syncButtonText({ syncing, progress }: ContactsSyncStatus): string {
-  if (!syncing) return 'Update Now';
-  const { received = 0, total } = progress ?? {};
-  if (total) return `Updating… ${Math.min(received, total).toLocaleString()} of ${total.toLocaleString()}`;
-  return 'Updating…';
-}
-
-function syncFootnote(s: ContactsSyncStatus): string {
-  if (s.error) return `Couldn’t update: ${s.error}`;
-  return 'Your units’ members and contacts are kept on this device so they work offline. They update automatically while you use the app.';
-}
-
-// What's stored on the device for Contacts (and Units, where there's a unit directory).
-function OfflineData() {
-  const c = usePalette();
-  const { status, syncNow, enabled } = useContactsSync();
-  const rows: [string, string][] = [
-    ['Members', status.count.toLocaleString()],
-    ...(enabled ? [['Units', status.unitCount.toLocaleString()] as [string, string]] : []),
-    ['Last updated', status.lastSyncedAt ? formatSyncedAt(status.lastSyncedAt) : 'Never'],
-  ];
-
-  return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: c.textMuted }]}>OFFLINE DATA</Text>
-      <View style={[styles.group, { backgroundColor: c.surface }]}>
-        {rows.map(([label, value]) => (
-          <View key={label} style={[styles.row, styles.separated, { borderColor: c.border }]}>
-            <Text style={[styles.rowLabel, { color: c.text }]}>{label}</Text>
-            <Text style={[styles.rowValue, styles.statValue, { color: c.textMuted }]} numberOfLines={1}>
-              {value}
-            </Text>
-          </View>
-        ))}
-        <Pressable
-          onPress={() => void syncNow()}
-          disabled={status.syncing}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: status.syncing, busy: status.syncing }}
-          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.rowLabel, { color: status.syncing ? c.textMuted : c.accent }]}>
-            {syncButtonText(status)}
-          </Text>
-        </Pressable>
-      </View>
-      <Text style={[styles.footnote, { color: status.error ? c.danger : c.textMuted }]}>{syncFootnote(status)}</Text>
-    </View>
-  );
-}
 
 export default function Profile() {
   const c = usePalette();
@@ -391,7 +336,6 @@ const styles = StyleSheet.create({
   sesLogin: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   sesLoginHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowValue: { fontSize: 16, flexShrink: 1 },
-  statValue: { marginLeft: 16 },
   separated: { borderBottomWidth: StyleSheet.hairlineWidth },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, marginLeft: 16 },
   section: { gap: 6 },

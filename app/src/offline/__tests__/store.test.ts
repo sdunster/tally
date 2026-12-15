@@ -11,7 +11,7 @@ import {
 } from '@/contacts/db';
 import { testDatabase } from '@/testing/sqlite';
 
-import { readRecord, readRecords, sqliteStore, type OfflineStore } from '../store';
+import { countRecords, readRecord, readRecords, sqliteStore, type OfflineStore } from '../store';
 import { syncAll } from '../sync';
 import {
   ScopeForbiddenError,
@@ -109,6 +109,15 @@ describe('the SQLite store', () => {
     await sync([KIAMA], { L1: [snapshot(pin('c'))] });
     expect(await readRecords(db, 'MAP_PIN', 'L1')).toEqual([{ id: 'c' }]);
     expect(await readRecord(db, 'MAP_PIN', 'b')).toBeNull();
+  });
+
+  it('counts what each unit has saved, by type', async () => {
+    expect(await countRecords(db)).toEqual({});
+    await sync([KIAMA, BERRY], {
+      L1: [snapshot(pin('a'), pin('b'), member('L1', 'p1', 'Sam Lee'))],
+      L2: [snapshot(member('L2', 'p1', 'Sam Lee'))],
+    });
+    expect(await countRecords(db)).toEqual({ L1: { MAP_PIN: 2, MEMBER: 1 }, L2: { MEMBER: 1 } });
   });
 
   it('keeps a record saved during a snapshot that has passed its place', async () => {

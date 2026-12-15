@@ -38,6 +38,10 @@ export type OfflineStatus = {
   lastSyncedAt: number | null;
   // The first failure of the last sync, if any.
   error: string | null;
+  // The scopes that failed in the last sync.
+  failed: string[];
+  // The scope being synced now.
+  current: string | null;
   scopes: ScopeState[];
 };
 
@@ -60,15 +64,17 @@ type OfflineContextValue = {
 
 const OfflineContext = createContext<OfflineContextValue | null>(null);
 
-const EMPTY: OfflineStatus = { syncing: false, lastSyncedAt: null, error: null, scopes: [] };
+const EMPTY: OfflineStatus = { syncing: false, lastSyncedAt: null, error: null, failed: [], current: null, scopes: [] };
 
 function summarise(scopes: ScopeState[], results: ScopeResult[] | null): OfflineStatus {
   const times = scopes.map((s) => s.lastSyncedAt);
-  const failed = results?.find((r): r is Extract<ScopeResult, { error: string }> => !r.ok && 'error' in r);
+  const failed = (results ?? []).filter((r): r is Extract<ScopeResult, { error: string }> => !r.ok && 'error' in r);
   return {
     syncing: false,
     lastSyncedAt: times.length && times.every((t) => t != null) ? Math.min(...(times as number[])) : null,
-    error: failed?.error ?? null,
+    error: failed[0]?.error ?? null,
+    failed: failed.map((r) => r.scope),
+    current: null,
     scopes,
   };
 }
@@ -104,7 +110,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       const controller = new AbortController();
       abort.current = controller;
       lastAttempt.current = Date.now();
-      setStatus((s) => ({ ...s, syncing: true, error: null }));
+      setStatus((s) => ({ ...s, syncing: true, error: null, failed: [] }));
       try {
         const scopes = await api.fetchScopes();
         const results = await syncAll(
@@ -112,7 +118,19 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
           api.fetchRecords,
           scopes,
           (scope) => (isInstanceScope(scope) ? INSTANCE_TYPES : UNIT_TYPES),
-          { pageSize: PAGE_SIZE, signal: controller.signal, onPage: () => setVersion((v) => v + 1) },
+          {
+            pageSize: PAGE_SIZE,
+            signal: controller.signal,
+            onPage: () => setVersion((v) => v + 1),
+            onScope: (current) => {
+              setStatus((s) => ({ ...s, current }));
+              // With those already done, and on a first sync the names of those to come.
+              store.scopes().then(
+                (scopes) => setStatus((s) => (s.syncing && s.current === current ? { ...s, scopes } : s)),
+                () => {},
+              );
+            },
+          },
         );
         const next = summarise(await store.scopes(), results);
         if (!next.error) {

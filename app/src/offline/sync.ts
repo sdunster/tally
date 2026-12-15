@@ -9,7 +9,13 @@ import {
 } from './types';
 import { typesKey } from './registry';
 
-export type SyncOptions = { pageSize: number; signal?: AbortSignal; onPage?: (scope: string) => void };
+export type SyncOptions = {
+  pageSize: number;
+  signal?: AbortSignal;
+  onPage?: (scope: string) => void;
+  // Called as each scope's turn comes.
+  onScope?: (scope: string) => void;
+};
 
 // How one scope's sync ended.
 export type ScopeResult =
@@ -112,6 +118,7 @@ export async function syncAll(
   const results: ScopeResult[] = [];
   for (const info of scopes) {
     if (options.signal?.aborted) throw new Error('Sync cancelled');
+    options.onScope?.(info.scope);
     try {
       results.push(await syncScope(store, fetch, info, typesFor(info.scope), options));
     } catch (e) {

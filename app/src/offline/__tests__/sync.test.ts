@@ -225,6 +225,7 @@ describe('syncAll', () => {
       if (next instanceof Error) throw next;
       return next;
     };
+    const turns: string[] = [];
     const results = await syncAll(
       store,
       fetch,
@@ -233,8 +234,9 @@ describe('syncAll', () => {
         { scope: 'L2', name: 'Two' },
       ],
       () => TYPES,
-      OPTIONS,
+      { ...OPTIONS, onScope: (scope) => turns.push(scope) },
     );
+    expect(turns).toEqual(['L1', 'L2']);
     expect(results).toEqual([
       { scope: 'L1', ok: false, error: 'Server error' },
       { scope: 'L2', ok: true },

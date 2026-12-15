@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { formatAgo } from '@/locate/format';
 import { usePalette } from '@/theme/useTheme';
 
+import { formatSaved } from './format';
 import { useOffline } from './OfflineContext';
 
 // Says that a screen is showing what's saved on the phone, and from when. Nothing while the
@@ -22,12 +22,6 @@ export function OfflineNotice({ style }: { style?: StyleProp<ViewStyle> }) {
       </Text>
     </View>
   );
-}
-
-function formatSaved(at: number): string {
-  const now = Date.now();
-  if (now - at < 24 * 60 * 60 * 1000) return formatAgo(Math.floor(at / 1000), Math.floor(now / 1000));
-  return new Date(at).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 const styles = StyleSheet.create({
