@@ -1,6 +1,21 @@
 # Offline sync
 
-Status: phases 1 to 4 built, not yet deployed or tried on a phone (16 December 2026). Phase 5 is planned.
+Status (16 December 2026): phases 1 to 4 are built and pushed to `preprod` for testing. They aren't on `main` or `prod`, and haven't been tried on a phone or against a real API. Phase 5 is planned.
+
+## Picking this up again
+
+1. **Test on a phone against preprod.** It needs a new native build, as `expo-network` is native code. The list is under [phase 4's checks](#phase-4-move-the-apps-over). Also try saving a mobile number, adding and removing a member, and the audit log's member events on the web.
+2. **Fix what that finds,** then push to `main`. Until then `preprod` is ahead of `main`, so base other work for preprod on it or leave preprod alone.
+3. **Raise `EPOCH`** in `api/src/record_sync.rs` from 1 to 2 in the version that goes to prod. Phones that synced from preprod may have missed membership changes made through prod, which doesn't record them yet, and this makes them take a fresh snapshot. If prod already has phase 1 by then, raise it in the next API deploy instead.
+4. **Deploy the API and web to prod before releasing the app.** The new app's contacts come only from `syncRecords`, and saving a mobile number needs `updateMyMobile`.
+5. **Release the app.**
+6. **Phase 5:** photos and PDFs. Not started.
+
+Known and left as is:
+
+- Reconnecting skips the one-minute wait after a failed sync, so patchy signal can retry often. Decided not to add a back-off.
+- A unit's first sync fetches every type, documents' text included.
+- A statewide contact's change shows only after the sync that follows it, as it has no unit to be stored under.
 
 ## Goal
 
