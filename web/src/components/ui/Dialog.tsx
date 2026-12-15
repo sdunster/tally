@@ -186,7 +186,7 @@ export function Popover({
           onClose();
       }}
       style={{ positionAnchor: name ?? undefined }}
-      className="popover-anchored visible w-[min(28rem,calc(100vw-2rem))] animate-dialog-in flex-col overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-transparent open:flex has-[dialog[open]]:invisible motion-reduce:animate-none"
+      className="popover-anchored visible w-[min(28rem,calc(100vw-2rem))] animate-dialog-in flex-col overflow-hidden rounded-2xl bg-surface p-0 text-ink backdrop:bg-transparent open:flex has-[dialog[open]]:invisible motion-reduce:animate-none"
     >
       <Header title={title} onClose={onClose} className="px-4 py-2 text-lg" />
       <Body className="min-h-0 overflow-y-auto p-4">

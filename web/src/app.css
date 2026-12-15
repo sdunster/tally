@@ -409,6 +409,11 @@
   .popover-anchored {
     margin: auto;
     max-height: 85dvh;
+    /* Not Tailwind's border and shadow: Safari 27 loses the defaults of registered
+     * properties, which those are made of, in any position but the first. The strong line
+     * is because the page behind is the same colour and, when dark, hides a shadow. */
+    border: 1px solid var(--color-line-strong);
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   }
 
   @supports (position-area: bottom) {
