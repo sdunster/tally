@@ -1435,7 +1435,9 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         .await
     }
 
-    /// Change a meeting. Omitted arguments are left as they are. Fails with
+    /// Change a meeting. Omitted arguments are left as they are. `startedAt` and
+    /// `finishedAt` correct when it started and finished, once it has: they can't start
+    /// or finish it, be in the future or be out of order (`BAD_REQUEST`). Fails with
     /// `CONFLICT` if it is no longer at `expectedVersion`.
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn update_meeting(
@@ -1446,6 +1448,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
         title: Option<String>,
         description: Option<String>,
         starts_at: Option<i64>,
+        started_at: Option<i64>,
+        finished_at: Option<i64>,
     ) -> Result<Meeting<A>> {
         meetings::update_meeting(
             ctx,
@@ -1456,6 +1460,8 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
                 title,
                 description,
                 starts_at,
+                started_at,
+                finished_at,
             },
         )
         .await

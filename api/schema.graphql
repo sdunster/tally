@@ -1821,10 +1821,12 @@ type MutationRoot {
 	"""
 	createMeeting(locationId: ID!, title: String!, description: String, startsAt: Int!): Meeting!
 	"""
-	Change a meeting. Omitted arguments are left as they are. Fails with
+	Change a meeting. Omitted arguments are left as they are. `startedAt` and
+	`finishedAt` correct when it started and finished, once it has: they can't start
+	or finish it, be in the future or be out of order (`BAD_REQUEST`). Fails with
 	`CONFLICT` if it is no longer at `expectedVersion`.
 	"""
-	updateMeeting(id: ID!, expectedVersion: Int!, title: String, description: String, startsAt: Int): Meeting!
+	updateMeeting(id: ID!, expectedVersion: Int!, title: String, description: String, startsAt: Int, startedAt: Int, finishedAt: Int): Meeting!
 	"""
 	Delete a meeting. Returns its ID.
 	"""

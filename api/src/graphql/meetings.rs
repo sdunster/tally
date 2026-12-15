@@ -195,6 +195,42 @@ fn validate_starts_at(starts_at: i64) -> Result<u64, String> {
     u64::try_from(starts_at).map_err(|_| "A meeting's start can't be negative".to_string())
 }
 
+/// How far ahead of this clock a time that is meant to have passed may be.
+const CLOCK_SLACK_SECS: u64 = 60;
+
+/// When a meeting started and finished, with any correction to either: what is given
+/// replaces a time already recorded, so it can't start or finish the meeting.
+fn corrected_times(
+    recorded: (Option<u64>, Option<u64>),
+    given: (Option<i64>, Option<i64>),
+    now: u64,
+) -> Result<(Option<u64>, Option<u64>), String> {
+    let correct = |recorded: Option<u64>, given: Option<i64>, done: &str| {
+        let Some(given) = given else {
+            return Ok(recorded);
+        };
+        if recorded.is_none() {
+            return Err(format!("This meeting hasn't {done} yet"));
+        }
+        match u64::try_from(given) {
+            Ok(at) if at <= now + CLOCK_SLACK_SECS => Ok(Some(at)),
+            Ok(_) => Err(format!("A meeting can't have {done} in the future")),
+            Err(_) => Err("A meeting's times can't be negative".to_string()),
+        }
+    };
+    let times = (
+        correct(recorded.0, given.0, "started")?,
+        correct(recorded.1, given.1, "finished")?,
+    );
+    if given != (None, None)
+        && let (Some(started), Some(finished)) = times
+        && finished < started
+    {
+        return Err("A meeting can't finish before it started".to_string());
+    }
+    Ok(times)
+}
+
 // ── Reads ────────────────────────────────────────────────────────────────────
 
 /// `TallyLocation.meetings`: the unit's live meetings scheduled in
@@ -330,6 +366,8 @@ pub(super) struct UpdateMeetingArgs {
     pub title: Option<String>,
     pub description: Option<String>,
     pub starts_at: Option<i64>,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
 }
 
 pub(super) async fn update_meeting<A: App + HasDb + Send + Sync + 'static>(
@@ -354,6 +392,12 @@ pub(super) async fn update_meeting<A: App + HasDb + Send + Sync + 'static>(
         Some(t) => validate_starts_at(t).map_err(bad_request)?,
         None => rec.starts_at,
     };
+    let (started_at, finished_at) = corrected_times(
+        (rec.started_at, rec.finished_at),
+        (args.started_at, args.finished_at),
+        clock::now_sec(),
+    )
+    .map_err(bad_request)?;
     let rec = apply(
         app.db(),
         &rec.id,
@@ -361,6 +405,8 @@ pub(super) async fn update_meeting<A: App + HasDb + Send + Sync + 'static>(
             title: &title,
             description: &description,
             starts_at,
+            started_at,
+            finished_at,
             by: caller_id(ctx, &rec.location_id),
             expected_version,
         },
@@ -467,6 +513,27 @@ mod tests {
         assert!(validate_title("a\nb").is_err());
         assert!(validate_title(&"x".repeat(MAX_TITLE_CHARS + 1)).is_err());
         assert!(validate_title(&"x".repeat(MAX_TITLE_CHARS)).is_ok());
+    }
+
+    #[test]
+    fn recorded_times_can_be_corrected_but_not_invented() {
+        let finished = (Some(100), Some(200));
+        let fix = |recorded, given| corrected_times(recorded, given, 1_000);
+        assert_eq!(fix(finished, (None, None)), Ok(finished));
+        assert_eq!(fix(finished, (Some(90), None)), Ok((Some(90), Some(200))));
+        assert_eq!(
+            fix(finished, (Some(300), Some(400))),
+            Ok((Some(300), Some(400)))
+        );
+        assert_eq!(
+            fix((Some(100), None), (Some(50), None)),
+            Ok((Some(50), None))
+        );
+        assert!(fix((None, None), (Some(50), None)).is_err());
+        assert!(fix((Some(100), None), (None, Some(200))).is_err());
+        assert!(fix(finished, (Some(201), None)).is_err());
+        assert!(fix(finished, (None, Some(2_000))).is_err());
+        assert!(fix(finished, (Some(-1), None)).is_err());
     }
 
     #[test]

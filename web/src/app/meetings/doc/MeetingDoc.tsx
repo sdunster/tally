@@ -27,7 +27,7 @@ import {
   type TopicPatch,
 } from "../session";
 import { outlineButton } from "../styles";
-import { whenText } from "../time";
+import { meetingText } from "../time";
 import { upload } from "../uploads";
 import type { MeetingDoc_meeting$key } from "./__generated__/MeetingDoc_meeting.graphql";
 import {
@@ -96,10 +96,15 @@ function Doc({
   meeting: MeetingDoc_meeting$key;
 }) {
   const meeting = useFragment(
+    // The times are read by meetingText.
+    /* eslint-disable relay/unused-fields */
     graphql`
       fragment MeetingDoc_meeting on Meeting {
         title
+        description
         startsAt
+        startedAt
+        finishedAt
         status
         ...MeetingHeader_meeting
         items {
@@ -108,6 +113,7 @@ function Doc({
         }
       }
     `,
+    /* eslint-enable relay/unused-fields */
     meetingKey,
   );
   const { items, status } = meeting;
@@ -444,8 +450,13 @@ function Doc({
                   {meeting.title}
                 </h1>
                 <p className="m-0 text-lg whitespace-nowrap text-ink-muted">
-                  {whenText(meeting.startsAt)}
+                  {meetingText(meeting)}
                 </p>
+                {meeting.description && (
+                  <p className="m-0 mt-1 basis-full text-lg wrap-break-word whitespace-pre-wrap text-ink-muted">
+                    {meeting.description}
+                  </p>
+                )}
               </div>
               <ul className="m-0 list-none p-0 text-xl/relaxed">
                 {items.flatMap((item) => [

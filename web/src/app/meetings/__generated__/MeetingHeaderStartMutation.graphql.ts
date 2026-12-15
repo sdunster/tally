@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<fe607c874062ff5c84f8f1a3f2f4c880>>
+ * @generated SignedSource<<d30421878e734e4b9d3a26a87507b99d>>
  * @lightSyntaxTransform
  */
 
@@ -134,6 +134,20 @@ return {
             "kind": "ScalarField",
             "name": "id",
             "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "title",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "description",
+            "storageKey": null
           }
         ],
         "storageKey": null
@@ -141,12 +155,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "8ffd44d5ee891e6c00bdc58072e916e1",
+    "cacheID": "068091f5ea258c5dc6dbde0445505b01",
     "id": null,
     "metadata": {},
     "name": "MeetingHeaderStartMutation",
     "operationKind": "mutation",
-    "text": "mutation MeetingHeaderStartMutation(\n  $id: ID!\n  $expectedVersion: Int!\n) {\n  startMeeting(id: $id, expectedVersion: $expectedVersion) {\n    ...MeetingHeader_meeting\n    id\n  }\n}\n\nfragment MeetingHeader_meeting on Meeting {\n  startsAt\n  startedAt\n  finishedAt\n  status\n  version\n}\n"
+    "text": "mutation MeetingHeaderStartMutation(\n  $id: ID!\n  $expectedVersion: Int!\n) {\n  startMeeting(id: $id, expectedVersion: $expectedVersion) {\n    ...MeetingHeader_meeting\n    id\n  }\n}\n\nfragment MeetingForm_meeting on Meeting {\n  id\n  title\n  description\n  startsAt\n  startedAt\n  finishedAt\n  version\n}\n\nfragment MeetingHeader_meeting on Meeting {\n  startsAt\n  startedAt\n  finishedAt\n  status\n  version\n  ...MeetingForm_meeting\n}\n"
   }
 };
 })();

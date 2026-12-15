@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<abf8eb13fd6f8cedfb143ecfeb17f86c>>
+ * @generated SignedSource<<cc641c79b5344f1cba1a44ab984d0dce>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type MeetingHeader_meeting$data = {
   readonly startsAt: number;
   readonly status: MeetingStatus;
   readonly version: number;
+  readonly " $fragmentSpreads": FragmentRefs<"MeetingForm_meeting">;
   readonly " $fragmentType": "MeetingHeader_meeting";
 };
 export type MeetingHeader_meeting$key = {
@@ -63,12 +64,17 @@ const node: ReaderFragment = {
       "kind": "ScalarField",
       "name": "version",
       "storageKey": null
+    },
+    {
+      "args": null,
+      "kind": "FragmentSpread",
+      "name": "MeetingForm_meeting"
     }
   ],
   "type": "Meeting",
   "abstractKey": null
 };
 
-(node as any).hash = "4ef6204872e7bb64fd6a2a1f4e015875";
+(node as any).hash = "e190576c31ac16ced413827aae636f13";
 
 export default node;

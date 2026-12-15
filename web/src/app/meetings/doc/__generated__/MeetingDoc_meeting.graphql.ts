@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<af6804eae0933e9f1adc870a612ecbf4>>
+ * @generated SignedSource<<414e4c286c47d4e469be80441cf072e9>>
  * @lightSyntaxTransform
  */
 
@@ -11,10 +11,13 @@ import { ReaderFragment } from 'relay-runtime';
 export type MeetingStatus = "FINISHED" | "IN_PROGRESS" | "PLANNED" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type MeetingDoc_meeting$data = {
+  readonly description: string;
+  readonly finishedAt: number | null | undefined;
   readonly items: ReadonlyArray<{
     readonly id: string;
     readonly " $fragmentSpreads": FragmentRefs<"Bullet_item">;
   }>;
+  readonly startedAt: number | null | undefined;
   readonly startsAt: number;
   readonly status: MeetingStatus;
   readonly title: string;
@@ -43,7 +46,28 @@ const node: ReaderFragment = {
       "alias": null,
       "args": null,
       "kind": "ScalarField",
+      "name": "description",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
       "name": "startsAt",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "startedAt",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "finishedAt",
       "storageKey": null
     },
     {
@@ -86,6 +110,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "c7fe4fccb2477a8e6aa515836a08a156";
+(node as any).hash = "e3f261947873d1b88933ac614d3b776c";
 
 export default node;

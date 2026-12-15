@@ -8,19 +8,21 @@ const MEETING: Audited = Audited {
     entity_type: "meeting",
     table: "meeting",
     label: &["title"],
-    skip: &["started_at", "finished_at"],
+    skip: &[],
     redact: &[],
     action: Some(meeting_action),
 };
 
 fn meeting_action(before: Option<&Item>, after: Option<&Item>) -> Option<&'static str> {
     let (before, after) = (before?, after?);
-    let changed = |f: &str| before.0.get(f) != after.0.get(f);
-    if after.has_field("finished_at") && changed("finished_at") {
+    let set = |f: &str| !before.has_field(f) && after.has_field(f);
+    let reopened = before.has_field("finished_at") && !after.has_field("finished_at");
+    if set("finished_at") {
         Some("finished")
-    } else if after.has_field("started_at") && (changed("started_at") || changed("finished_at")) {
+    } else if set("started_at") || reopened {
         Some("started")
     } else {
+        // Correcting when it started or finished is an ordinary update.
         None
     }
 }
@@ -242,9 +244,16 @@ impl db::AgendaStore for Handler {
                 title,
                 description,
                 starts_at,
+                started_at,
+                finished_at,
                 by,
                 expected_version,
             } => {
+                for (attr, at) in [("started_at", started_at), ("finished_at", finished_at)] {
+                    if let Some(at) = at {
+                        update.set(attr, AttributeValue::N(at.to_string()));
+                    }
+                }
                 update.set("title", AttributeValue::S(title.to_string()));
                 update.set("starts_at", AttributeValue::N(starts_at.to_string()));
                 update.set_or_remove(
@@ -492,6 +501,28 @@ mod tests {
         assert!(!item.contains_key("presenter_id"));
         // With no attribute at all it is nobody too.
         assert_eq!(read(item), None);
+    }
+
+    #[test]
+    fn correcting_a_time_is_not_starting_or_finishing() {
+        let meeting = |started: Option<u64>, finished: Option<u64>| {
+            let mut m = HashMap::new();
+            for (attr, at) in [("started_at", started), ("finished_at", finished)] {
+                if let Some(at) = at {
+                    m.insert(attr.to_string(), AttributeValue::N(at.to_string()));
+                }
+            }
+            Item(m)
+        };
+        let action = |before, after| meeting_action(Some(&before), Some(&after));
+        let planned = || meeting(None, None);
+        let running = || meeting(Some(10), None);
+        let finished = || meeting(Some(10), Some(20));
+        assert_eq!(action(planned(), running()), Some("started"));
+        assert_eq!(action(running(), finished()), Some("finished"));
+        assert_eq!(action(finished(), running()), Some("started"));
+        assert_eq!(action(running(), meeting(Some(9), None)), None);
+        assert_eq!(action(finished(), meeting(Some(9), Some(21))), None);
     }
 
     /// Against DynamoDB itself: see `local_handler`.

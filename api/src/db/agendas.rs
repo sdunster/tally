@@ -73,11 +73,14 @@ pub struct NewMeeting<'a> {
 /// returns the meeting as it is after the write.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MeetingUpdateShape<'a> {
-    /// Replace the editable fields. An empty description is removed.
+    /// Replace the editable fields. An empty description is removed. `started_at` and
+    /// `finished_at` correct the times recorded; `None` leaves each as it is.
     Fields {
         title: &'a str,
         description: &'a str,
         starts_at: u64,
+        started_at: Option<u64>,
+        finished_at: Option<u64>,
         by: Option<&'a str>,
         expected_version: u64,
     },

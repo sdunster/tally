@@ -67,6 +67,21 @@ export function rangeText(
     : `${whenText(start, now)} – ${whenText(end, now)}`;
 }
 
+/** When a meeting is planned for, or once it has begun, when it really was. */
+export function meetingText(
+  m: {
+    readonly startsAt: number;
+    readonly startedAt?: number | null;
+    readonly finishedAt?: number | null;
+  },
+  now: Date = new Date(),
+): string {
+  if (m.startedAt == null) return whenText(m.startsAt, now);
+  return m.finishedAt == null
+    ? whenText(m.startedAt, now)
+    : rangeText(m.startedAt, m.finishedAt, now);
+}
+
 /** When something is: a timed range, or an all-day event's date or dates. */
 export interface Timing {
   readonly startTime?: number | null;

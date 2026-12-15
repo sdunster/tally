@@ -9,12 +9,16 @@ import type { MeetingHeaderMinutesQuery } from "./__generated__/MeetingHeaderMin
 import type { MeetingHeaderStartMutation } from "./__generated__/MeetingHeaderStartMutation.graphql";
 import HeaderMenu, { MenuItem } from "./HeaderMenu";
 import { useMeeting } from "./MeetingContext";
+import MeetingForm from "./MeetingForm";
 import { toggleFullScreen, useNow, useTextSize } from "./screen";
 import { outlineButton } from "./styles";
 import { elapsedText, timerText, whenText } from "./time";
 
 /** A control floating over the meeting, rather than in a bar that takes space from it. */
 const bubble = tw`flex h-11 min-w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-lg backdrop-blur-sm`;
+
+/** For what is opened from the menu to go beside. */
+const ANCHOR = "--meeting-controls";
 
 /** Back to the unit's meetings, floating at the top left of what it is in. */
 export function BackBubble() {
@@ -51,6 +55,7 @@ export function MeetingControls({
         finishedAt
         status
         version
+        ...MeetingForm_meeting
       }
     `,
     meetingKey,
@@ -61,6 +66,7 @@ export function MeetingControls({
   const { session, run, say, openPhotos } = useMeeting();
   const [size, setSize] = useTextSize();
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const variables = { id: session.meetingId, expectedVersion: version };
 
   const act = async (change: () => Promise<unknown>) => {
@@ -139,7 +145,10 @@ export function MeetingControls({
         : `Finished after ${elapsedText(startedAt, finishedAt)}`;
 
   return (
-    <div className="absolute top-3 right-4 z-5 flex items-center gap-2">
+    <div
+      style={{ anchorName: ANCHOR }}
+      className="absolute top-3 right-4 z-5 flex items-center gap-2"
+    >
       {status === "IN_PROGRESS" && startedAt !== null && (
         <Timer startedAt={startedAt} />
       )}
@@ -168,6 +177,7 @@ export function MeetingControls({
         <MenuItem disabled={busy} onClick={() => void copyNotes()}>
           Copy notes
         </MenuItem>
+        <MenuItem onClick={() => setEditing(true)}>Meeting details</MenuItem>
         <hr className="my-1 w-full border-0 border-t border-line-faint" />
         <MenuItem shortcut="P" onClick={openPhotos}>
           Photos
@@ -199,6 +209,13 @@ export function MeetingControls({
           </button>
         </div>
       </HeaderMenu>
+      {editing && (
+        <MeetingForm
+          meeting={meeting}
+          anchor={ANCHOR}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </div>
   );
 }
