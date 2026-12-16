@@ -12,7 +12,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ContactsProvider } from '@/contacts/ContactsContext';
-import { DATABASE_NAME, DATABASE_OPTIONS, migrate } from '@/contacts/db';
+import { DATABASE_NAME, migrate } from '@/contacts/db';
 import { InstanceFeaturesProvider } from '@/instance/InstanceFeaturesContext';
 import { enterApp } from '@/join/navigation';
 import { needsOnboarding } from '@/join/onboarding';
@@ -126,7 +126,7 @@ export default function RootLayout() {
         <ThemeProvider value={theme}>
           <AuthProvider>
             <InstanceFeaturesProvider>
-              <SQLiteProvider databaseName={DATABASE_NAME} options={DATABASE_OPTIONS} onInit={migrate}>
+              <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
                 <OfflineProvider>
                   <ContactsProvider>
                     <UnitsProvider>

@@ -32,7 +32,6 @@ Dependencies were brought up to date on 12 and 14 December 2026, apart from what
 
 ### Worth doing
 
-- [#68](https://github.com/sdunster/tally/issues/68): remove the expo-sqlite closing workaround.
 - **Terraform:** `terraform plan` always shows `max_delivery_seconds = 0 -> null` on `aws_sesv2_configuration_set.default`. It's a [bug in the AWS provider](https://github.com/hashicorp/terraform-provider-aws/issues/51115), still in 6.75. Nothing is wrong in AWS, and applying doesn't clear it. Check whether newer providers still show it.
 
 ### Not yet
