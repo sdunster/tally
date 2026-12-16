@@ -1,5 +1,6 @@
 //! HTTP surface of the OAuth 2.1 authorization server: RFC 8414 metadata, RFC
-//! 7591 dynamic client registration, and the RFC 6749 §3.2 token endpoint.
+//! 7591 dynamic client registration, the RFC 6749 §3.2 token endpoint, and RFC 7009
+//! token revocation.
 //!
 //! Framework-agnostic on purpose — everything here takes plain strings/bytes and
 //! returns an [`HttpReply`], so both `server.rs` (poem) and `bin/lambda/handler.rs`
@@ -15,7 +16,7 @@
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
-use tracing::warn;
+use tracing::{info, warn};
 
 use crate::app::{App, HasDb};
 use crate::auth::{AuthError, hash_token};
@@ -68,6 +69,7 @@ pub fn is_cors_preflight_path(path: &str) -> bool {
             | "/.well-known/oauth-protected-resource/mcp"
             | "/oauth/register"
             | "/oauth/token"
+            | "/oauth/revoke"
             | "/mcp"
     )
 }
@@ -106,11 +108,13 @@ struct AuthServerMetadata {
     issuer: String,
     authorization_endpoint: String,
     token_endpoint: String,
+    revocation_endpoint: String,
     registration_endpoint: String,
     response_types_supported: Vec<&'static str>,
     grant_types_supported: Vec<&'static str>,
     code_challenge_methods_supported: Vec<&'static str>,
     token_endpoint_auth_methods_supported: Vec<&'static str>,
+    revocation_endpoint_auth_methods_supported: Vec<&'static str>,
     scopes_supported: Vec<&'static str>,
 }
 
@@ -134,11 +138,13 @@ pub fn metadata(host: Option<&str>) -> HttpReply {
             issuer: api_base.clone(),
             authorization_endpoint: format!("{api_base}{AUTHORIZE_PATH}"),
             token_endpoint: format!("{api_base}/oauth/token"),
+            revocation_endpoint: format!("{api_base}/oauth/revoke"),
             registration_endpoint: format!("{api_base}/oauth/register"),
             response_types_supported: vec!["code"],
             grant_types_supported: vec!["authorization_code", "refresh_token"],
             code_challenge_methods_supported: vec!["S256"],
             token_endpoint_auth_methods_supported: vec!["none"],
+            revocation_endpoint_auth_methods_supported: vec!["none"],
             scopes_supported: vec![DEFAULT_SCOPE],
         },
     )
@@ -416,4 +422,93 @@ async fn token_refresh<A: App + HasDb>(app: &A, params: &HashMap<String, String>
     }
 
     token_response(&access_token, &new_refresh_token, &grant.scope)
+}
+
+// ── RFC 7009: token revocation ──────────────────────────────────────────────
+
+/// `POST /oauth/revoke`, `application/x-www-form-urlencoded`: how a client signs out.
+/// Either of a grant's tokens ends the whole grant, and with it the push devices it
+/// registered.
+///
+/// As RFC 7009 §2.2 asks, a token that is unknown (or already revoked) still gets a
+/// `200`: the client wanted it gone, and it is. `token_type_hint` is ignored, since a
+/// token's prefix says which kind it is.
+pub async fn revoke<D: db::Handler>(db: &D, body: &[u8]) -> HttpReply {
+    let params: HashMap<String, String> = form_urlencoded::parse(body).into_owned().collect();
+    let (Some(token), Some(client_id)) = (params.get("token"), params.get("client_id")) else {
+        return error_reply(400, "invalid_request", "token and client_id are required");
+    };
+    let Some((grant_id, _)) =
+        oauth::parse_refresh_token(token).or_else(|| oauth::parse_access_token(token))
+    else {
+        return revoked();
+    };
+    let grant = match db.get_oauth_grant(&grant_id).await {
+        Ok(Some(grant)) => grant,
+        Ok(None) => return revoked(),
+        Err(e) => return server_error("loading oauth grant to revoke", e),
+    };
+    if !may_revoke(&grant, token) {
+        return revoked();
+    }
+    if grant.client_id != *client_id {
+        return error_reply(400, "invalid_grant", "client_id does not match this token");
+    }
+    if let Err(e) = db.delete_oauth_grant(&grant.id).await {
+        return server_error("revoking oauth grant", e);
+    }
+    crate::push::forget_grant(db, &grant.user_id, &grant.id).await;
+    info!(user_id = %grant.user_id, grant_id = %grant.id, "oauth: token revoked by its client");
+    revoked()
+}
+
+/// Whether `token`, which names `grant`, can end it. An access token must be the current
+/// one, expired or not.
+///
+/// A refresh token needn't be: one that has been rotated away ends the grant here just as
+/// it does when [`token_refresh`] sees it. Otherwise, someone who copied a refresh token
+/// and used it first would stay signed in after the real device signs out.
+fn may_revoke(grant: &db::OAuthGrant, token: &str) -> bool {
+    oauth::parse_refresh_token(token).is_some()
+        || oauth::constant_time_eq(
+            hash_token(token).as_bytes(),
+            grant.access_token_hash.as_bytes(),
+        )
+}
+
+fn revoked() -> HttpReply {
+    HttpReply {
+        status: 200,
+        headers: vec![],
+        body: String::new(),
+    }
+    .no_store()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_advertises_revocation() {
+        let reply = metadata(Some("localhost:8000"));
+        let meta: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+        let token = meta["token_endpoint"].as_str().unwrap();
+        assert_eq!(
+            meta["revocation_endpoint"],
+            token.replace("/oauth/token", "/oauth/revoke")
+        );
+        assert!(is_cors_preflight_path("/oauth/revoke"));
+    }
+
+    #[test]
+    fn only_a_grants_own_tokens_revoke_it() {
+        let (grant, access, refresh) =
+            oauth::mint_grant("u", "tally", "Tally", "tally://cb", "r", DEFAULT_SCOPE, 1);
+        assert!(may_revoke(&grant, &access));
+        assert!(may_revoke(&grant, &refresh));
+        // Rotated away: still ends the grant.
+        assert!(may_revoke(&grant, &format!("slrt_{}.old", grant.id)));
+        assert!(!may_revoke(&grant, &format!("slat_{}.guess", grant.id)));
+    }
 }

@@ -331,6 +331,25 @@ where
 }
 
 #[handler]
+async fn oauth_revoke<H, M, S>(app: Data<&SharedApp<H, M, S>>, body: Vec<u8>) -> impl IntoResponse
+where
+    H: db::Handler + Send + Sync + 'static,
+    M: mail::Handler + Send + Sync + 'static,
+    S: storage::Handler + Send + Sync + 'static,
+{
+    let request_start = Instant::now();
+    let reply = crate::oauth_http::revoke(crate::app::HasDb::db(&***app), &body).await;
+    telemetry::RequestTelemetry {
+        status: reply.status,
+        operation_name: "oauth:revoke",
+        latency_ms: request_start.elapsed().as_secs_f64() * 1000.0,
+        ..Default::default()
+    }
+    .emit();
+    oauth_response(reply)
+}
+
+#[handler]
 async fn offline_sync<H, M, S>(
     app: Data<&SharedApp<H, M, S>>,
     req: &poem::Request,
@@ -439,6 +458,12 @@ where
         .at(
             "/oauth/token",
             post(oauth_token::<H, M, S> {
+                ..Default::default()
+            }),
+        )
+        .at(
+            "/oauth/revoke",
+            post(oauth_revoke::<H, M, S> {
                 ..Default::default()
             }),
         )

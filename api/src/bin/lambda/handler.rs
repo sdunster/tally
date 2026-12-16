@@ -102,6 +102,18 @@ impl<
                 .emit();
                 return oauth_reply_response(reply);
             }
+            (Method::POST, "/oauth/revoke") => {
+                let body = body_bytes(request);
+                let reply = tally_api::oauth_http::revoke(app::HasDb::db(&*self.app), &body).await;
+                RequestTelemetry {
+                    status: reply.status,
+                    operation_name: "oauth:revoke",
+                    latency_ms: request_start.elapsed().as_secs_f64() * 1000.0,
+                    ..Default::default()
+                }
+                .emit();
+                return oauth_reply_response(reply);
+            }
             (Method::GET, tally_api::offline_sync::SYNC_PATH) => {
                 let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
                 let reply = tally_api::offline_sync::sync(

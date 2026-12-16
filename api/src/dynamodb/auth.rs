@@ -575,3 +575,85 @@ impl db::AuthStore for Handler {
         self.delete_ephemeral_state(id).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::{AuthStore, PushDevice, PushDeviceStore, PushPlatform};
+    use crate::oauth::{mint_grant, rotate_grant};
+
+    /// A stored grant of the `tally` client with a push device, and its tokens.
+    async fn signed_in(db: &Handler, user_id: &str) -> (OAuthGrant, String, String) {
+        let now = crate::clock::now_sec();
+        let (grant, access, refresh) =
+            mint_grant(user_id, "tally", "Tally", "tally://cb", "r", "s", now);
+        db.create_oauth_grant(&grant).await.unwrap();
+        db.put_push_device(&PushDevice {
+            id: db::push_device_id(PushPlatform::Fcm, &grant.id),
+            platform: PushPlatform::Fcm,
+            token: grant.id.clone(),
+            apns_environment: None,
+            user_id: user_id.to_string(),
+            grant_id: grant.id.clone(),
+            app_version: None,
+            created_at: now,
+            updated_at: now,
+            expires_at: grant.expires_at,
+        })
+        .await
+        .unwrap();
+        (grant, access, refresh)
+    }
+
+    async fn revoke(db: &Handler, token: &str, client_id: &str) -> u16 {
+        let body = form_urlencoded::Serializer::new(String::new())
+            .append_pair("token", token)
+            .append_pair("client_id", client_id)
+            .finish();
+        crate::oauth_http::revoke(db, body.as_bytes()).await.status
+    }
+
+    #[tokio::test]
+    async fn local_revoking_a_token_ends_its_grant_and_push_devices() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let user = format!("test-revoke-{}", new_id());
+        let (kept, _, _) = signed_in(&db, &user).await;
+        let (by_refresh, _, refresh) = signed_in(&db, &user).await;
+        let (by_access, access, _) = signed_in(&db, &user).await;
+        let (by_rotated, _, rotated) = signed_in(&db, &user).await;
+        let (shape, _, _) = rotate_grant(&by_rotated, crate::clock::now_sec());
+        db.update_oauth_grant(&by_rotated.id, shape).await.unwrap();
+
+        // Nothing is revoked by another client, a guessed access token or nonsense.
+        assert_eq!(revoke(&db, &refresh, "tally-web").await, 400);
+        assert_eq!(
+            revoke(&db, &format!("slat_{}.guess", kept.id), "tally").await,
+            200
+        );
+        assert_eq!(revoke(&db, "nonsense", "tally").await, 200);
+        assert_eq!(crate::oauth_http::revoke(&db, b"").await.status, 400);
+        assert_eq!(db.list_push_devices_by_user(&user).await.unwrap().len(), 4);
+
+        for (grant, token) in [
+            (&by_refresh, &refresh),
+            (&by_access, &access),
+            (&by_rotated, &rotated),
+        ] {
+            assert_eq!(revoke(&db, token, "tally").await, 200);
+            assert!(db.get_oauth_grant(&grant.id).await.unwrap().is_none());
+            // Again: already gone, which is still a success.
+            assert_eq!(revoke(&db, token, "tally").await, 200);
+        }
+
+        // The user's other sign-in is untouched.
+        assert!(db.get_oauth_grant(&kept.id).await.unwrap().is_some());
+        let devices = db.list_push_devices_by_user(&user).await.unwrap();
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].grant_id, kept.id);
+
+        db.delete_oauth_grant(&kept.id).await.unwrap();
+        db.delete_push_device(&devices[0].id).await.unwrap();
+    }
+}
