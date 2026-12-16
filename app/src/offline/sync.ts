@@ -27,6 +27,14 @@ function newState({ scope, name }: ScopeInfo, types: string): ScopeState {
   return { scope, name, types, cursor: null, generation: 0, snapshotting: false, lastSyncedAt: null };
 }
 
+// Starts a snapshot from the beginning. Records written by one it abandons are at the next
+// generation already, so this one has to write the generation after, or those the server has
+// since deleted would be kept when it finishes.
+function startSnapshot(state: ScopeState): ScopeState {
+  const generation = state.snapshotting ? state.generation + 1 : state.generation;
+  return { ...state, cursor: null, generation, snapshotting: true };
+}
+
 // Brings one scope's records up to date, a page at a time. Each page is written with its
 // cursor in one transaction, so an interrupted sync resumes where it stopped.
 //
@@ -47,8 +55,8 @@ export async function syncScope(
   let state: ScopeState = stored ?? newState(info, key);
   state = { ...state, name: info.name };
   // A cursor for other types can't be used: the server would refuse it.
-  if (state.types !== key) state = { ...state, types: key, cursor: null, snapshotting: false };
-  if (state.cursor == null && !state.snapshotting) state = { ...state, snapshotting: true };
+  if (state.types !== key) state = { ...startSnapshot(state), types: key };
+  else if (state.cursor == null && !state.snapshotting) state = startSnapshot(state);
   let restarted = false;
 
   for (;;) {
@@ -59,7 +67,7 @@ export async function syncScope(
       if (signal?.aborted) throw new Error('Sync cancelled');
       if (e instanceof CursorExpiredError && !restarted) {
         restarted = true;
-        state = { ...state, cursor: null, snapshotting: true };
+        state = startSnapshot(state);
         continue;
       }
       if (e instanceof ScopeForbiddenError) {

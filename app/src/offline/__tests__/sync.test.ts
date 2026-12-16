@@ -141,6 +141,25 @@ describe('syncScope', () => {
     expect(await store.scope('L1')).toMatchObject({ generation: 2 });
   });
 
+  it.each([
+    ['its cursor expires', TYPES, [new CursorExpiredError('expired')], ['s1', null]],
+    ['the types change', ['MAP_PIN', 'MAP_LAYER'] as SyncType[], [], [null]],
+  ])('drops what an abandoned snapshot sent when %s', async (_, types, refusals, cursors) => {
+    const store = memoryStore();
+    const broken = feed([
+      page({ records: [pin('a'), pin('b')], nextCursor: 's1', hasMore: true }),
+      new Error('Network down'),
+    ]);
+    await expect(syncScope(store, broken.fetch, UNIT, TYPES, OPTIONS)).rejects.toThrow('Network down');
+
+    // `a` was deleted in between: the new snapshot leaving it out is the only sign of that.
+    const again = feed([...refusals, page({ records: [pin('b')], nextCursor: 'f1', snapshotComplete: true })]);
+    await syncScope(store, again.fetch, UNIT, types, OPTIONS);
+    expect(again.cursors).toEqual(cursors);
+    expect(store.ids('L1')).toEqual(['b']);
+    expect(await store.scope('L1')).toMatchObject({ cursor: 'f1', snapshotting: false });
+  });
+
   it('gives up after a second expired cursor', async () => {
     const store = memoryStore();
     const fetch = feed([new CursorExpiredError('expired'), new CursorExpiredError('expired')]).fetch;
