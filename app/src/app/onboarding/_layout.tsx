@@ -1,8 +1,9 @@
-import { Redirect, router, Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { RedirectWhenShown } from '@/components/RedirectWhenShown';
 import { AddingUnitContext } from '@/join/navigation';
 import { pendingJoin } from '@/join/onboarding';
 import { usePalette } from '@/theme/useTheme';
@@ -20,7 +21,7 @@ export default function OnboardingLayout() {
 
   // They scanned a code before signing in: carry on to joining with it.
   const token = pendingJoin.get();
-  if (token) return <Redirect href={{ pathname: '/join', params: { token } }} />;
+  if (token) return <RedirectWhenShown href={{ pathname: '/join', params: { token } }} />;
 
   return (
     <AddingUnitContext value={adding}>

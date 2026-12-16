@@ -42,7 +42,6 @@ These were on `main` but not yet on prod. Remove each one once it's been checked
 ### Worth doing
 
 - [#66](https://github.com/sdunster/tally/issues/66): allow ES384 passkeys, once prod is on webauthn-rs 0.6 and won't go back to 0.5.
-- [#67](https://github.com/sdunster/tally/issues/67): use route names for `redirectTo` in the app's root layout.
 - [#68](https://github.com/sdunster/tally/issues/68): remove the expo-sqlite closing workaround.
 - [#69](https://github.com/sdunster/tally/issues/69): drop the vendored OpenSSL from the API.
 - **Terraform:** `terraform plan` always shows `max_delivery_seconds = 0 -> null` on `aws_sesv2_configuration_set.default`. It's a [bug in the AWS provider](https://github.com/hashicorp/terraform-provider-aws/issues/51115), still in 6.75. Nothing is wrong in AWS, and applying doesn't clear it. Check whether newer providers still show it.

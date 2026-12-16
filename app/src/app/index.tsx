@@ -1,5 +1,6 @@
-import { Redirect, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 
+import { RedirectWhenShown } from '@/components/RedirectWhenShown';
 import { HIDE_FEED } from '@/flags';
 import { pendingJoin } from '@/join/onboarding';
 import { screenshotRoute } from '@/mocks/screenshots';
@@ -10,11 +11,11 @@ import { useTabBar } from '@/tabs/TabBarContext';
 export default function Index() {
   const { tabs } = useTabBar();
   const token = pendingJoin.get();
-  if (token) return <Redirect href={{ pathname: '/join', params: { token } }} />;
-  if (screenshotRoute) return <Redirect href={screenshotRoute as Href} />;
-  if (!HIDE_FEED) return <Redirect href="/feed" />;
+  if (token) return <RedirectWhenShown href={{ pathname: '/join', params: { token } }} />;
+  if (screenshotRoute) return <RedirectWhenShown href={screenshotRoute as Href} />;
+  if (!HIDE_FEED) return <RedirectWhenShown href="/feed" />;
   // Read from the device's database at launch, which takes a moment.
   if (!tabs) return null;
   const first = tabs[0];
-  return <Redirect href={(first ? `/(tabs)/(${first.id})/${first.screen}` : '/(tabs)/(more)/more') as Href} />;
+  return <RedirectWhenShown href={(first ? `/(tabs)/(${first.id})/${first.screen}` : '/(tabs)/(more)/more') as Href} />;
 }

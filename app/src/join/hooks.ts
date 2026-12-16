@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { createGraphQLRequest } from '@/api/graphql';
@@ -27,18 +27,20 @@ export function useRefreshWhileVisible(refresh: () => void | Promise<void>, ever
     latest.current = refresh;
   }, [refresh]);
 
-  useFocusEffect(
-    useCallback(() => {
-      const run = () => void latest.current();
-      run();
-      const timer = setInterval(run, everyMs);
-      const sub = AppState.addEventListener('change', (state) => {
-        if (state === 'active') run();
-      });
-      return () => {
-        clearInterval(timer);
-        sub.remove();
-      };
-    }, [everyMs]),
-  );
+  // Not `useFocusEffect`: it doesn't run on a screen that takes the place of a withheld one, as
+  // onboarding does (see RedirectWhenShown).
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    const run = () => void latest.current();
+    run();
+    const timer = setInterval(run, everyMs);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [focused, everyMs]);
 }

@@ -67,18 +67,20 @@ function RootStack() {
   // Keep the native splash up while the stored session is restored.
   if (status === 'loading') return null;
 
-  // Each group says where a withheld screen goes. Without it Expo Router falls back to the
-  // first unguarded route by file name, which is `join`: with no token, a dead end.
-  const home = onboarding ? '/onboarding' : '/';
+  // Each group names the screen of this stack that replaces a withheld one, which leaves the
+  // stack as soon as its guard fails. Without a name Expo Router falls back to the first
+  // unguarded route by file name, which is `join`: with no token, a dead end. Not a link
+  // (`/sign-in`): those are deprecated.
+  const home = onboarding ? 'onboarding' : 'index';
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn && !onboarding} redirectTo={signedIn ? '/onboarding' : '/sign-in'}>
+      <Stack.Protected guard={signedIn && !onboarding} redirectTo={signedIn ? 'onboarding' : 'sign-in'}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="unit-welcome" options={{ presentation: 'modal' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn} redirectTo="/sign-in">
+      <Stack.Protected guard={signedIn} redirectTo="sign-in">
         {/* A modal when opened over the app (from Profile), else the whole app. Not from
             `onboarding`: that turns false when the first unit loads, while this screen is
             still open, and the app would replace it inside a modal. */}
