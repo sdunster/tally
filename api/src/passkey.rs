@@ -104,8 +104,9 @@ pub struct RegistrationChallenge {
     pub options_json: String,
 }
 
-/// The key types a new passkey may use: ES256 and RS256, by COSE number.
-const KEY_TYPES: [i64; 2] = [-7, -257];
+/// The key types a new passkey may use, by COSE number, the preferred first: ES384, ES256
+/// and RS256. Phones make ES256 keys; some security keys can make ES384.
+const KEY_TYPES: [i64; 3] = [-35, -7, -257];
 
 /// webauthn-rs's registration options, adjusted for the browser.
 ///
@@ -113,9 +114,9 @@ const KEY_TYPES: [i64; 2] = [-7, -257];
 ///   can't use any other. webauthn-rs asks for the opposite, which platform authenticators
 ///   ignore but security keys may not. (finish_* doesn't validate residency, so there's no
 ///   verification mismatch.)
-/// - Only [`KEY_TYPES`] are offered. webauthn-rs 0.6 prefers ES384, which 0.5 can't verify.
-///   Environments share their passkeys, so one made where 0.6 runs would fail where 0.5
-///   still does, and after a rollback.
+/// - Only [`KEY_TYPES`] are offered, whatever webauthn-rs's own list becomes. Environments
+///   share their passkeys, so a type can be added only once every version that might run,
+///   after a rollback too, can verify it.
 fn browser_options(mut options: serde_json::Value) -> serde_json::Value {
     if let Some(sel) = options
         .get_mut("authenticatorSelection")
@@ -292,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn browsers_are_asked_for_a_discoverable_key_every_version_can_verify() {
+    fn browsers_are_asked_for_a_discoverable_key_of_our_types() {
         let (ccr, _) = webauthn()
             .start_passkey_registration(uuid::Uuid::nil(), "a", "a", None)
             .unwrap();
@@ -300,6 +301,7 @@ mod tests {
         assert_eq!(
             options["pubKeyCredParams"],
             serde_json::json!([
+                { "type": "public-key", "alg": -35 },
                 { "type": "public-key", "alg": -7 },
                 { "type": "public-key", "alg": -257 }
             ])
@@ -308,5 +310,91 @@ mod tests {
         assert_eq!(selection["residentKey"], "required");
         assert_eq!(selection["requireResidentKey"], true);
         assert_eq!(selection["userVerification"], "required");
+    }
+
+    /// Few authenticators make ES384 keys, and no phone does, so this plays one.
+    #[test]
+    fn an_es384_passkey_registers_and_signs_in() {
+        use p384::ecdsa::{Signature, SigningKey, signature::Signer};
+        use p384::elliptic_curve::Generate;
+        use sha2::{Digest, Sha256};
+        use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential};
+
+        let b64 = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
+        let client_data = |kind: &str, challenge: &serde_json::Value| {
+            serde_json::json!({
+                "type": kind, "challenge": challenge, "origin": "https://tally.sdunster.com",
+            })
+            .to_string()
+        };
+        // Flags: present and verified, plus `extra`; then a signature counter.
+        let authenticator_data = |extra: u8, counter: u8| {
+            let mut data = Sha256::digest(b"tally.sdunster.com").to_vec();
+            data.extend([0x05 | extra, 0, 0, 0, counter]);
+            data
+        };
+        let key = SigningKey::generate();
+        let id = [7u8; 16];
+
+        // Register it.
+        let (ccr, state) = webauthn()
+            .start_passkey_registration(uuid::Uuid::nil(), "a", "a", None)
+            .unwrap();
+        let options = serde_json::to_value(&ccr.public_key).unwrap();
+        let mut data = authenticator_data(0x40, 1);
+        data.extend([0; 16]);
+        data.extend([0, id.len() as u8]);
+        data.extend(id);
+        // The public key in COSE: {1: 2 (EC2), 3: -35 (ES384), -1: 2 (P-384), -2: x, -3: y}.
+        let point = key.verifying_key().to_sec1_point(false);
+        data.extend([0xa5, 0x01, 0x02, 0x03, 0x38, 0x22, 0x20, 0x02]);
+        data.extend([0x21, 0x58, 48]);
+        data.extend(&point.as_bytes()[1..49]);
+        data.extend([0x22, 0x58, 48]);
+        data.extend(&point.as_bytes()[49..97]);
+        // CBOR: {"fmt": "none", "attStmt": {}, "authData": data}.
+        let mut attestation = b"\xa3\x63fmt\x64none\x67attStmt\xa0\x68authData\x58".to_vec();
+        attestation.push(u8::try_from(data.len()).unwrap());
+        attestation.extend(&data);
+        let credential: RegisterPublicKeyCredential = serde_json::from_value(serde_json::json!({
+            "id": b64(&id), "rawId": b64(&id), "type": "public-key", "extensions": {},
+            "response": {
+                "attestationObject": b64(&attestation),
+                "clientDataJSON": b64(client_data("webauthn.create", &options["challenge"]).as_bytes()),
+            },
+        }))
+        .unwrap();
+        // Through JSON, as the state and the passkey are stored.
+        let state: PasskeyRegistration =
+            serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        let passkey = webauthn()
+            .finish_passkey_registration(&credential, &state)
+            .unwrap();
+        let stored = serde_json::to_string(&passkey).unwrap();
+        assert!(stored.contains("ES384"), "{stored}");
+        let passkey: Passkey = serde_json::from_str(&stored).unwrap();
+
+        // Sign in with it, and not with another key's signature.
+        let sign_in = |key: &SigningKey| {
+            let (rcr, state) = webauthn().start_discoverable_authentication().unwrap();
+            let options = serde_json::to_value(&rcr.public_key).unwrap();
+            let client = client_data("webauthn.get", &options["challenge"]);
+            let data = authenticator_data(0, 2);
+            let signed = [&data[..], &Sha256::digest(&client)[..]].concat();
+            let signature: Signature = key.sign(&signed);
+            let assertion: PublicKeyCredential = serde_json::from_value(serde_json::json!({
+                "id": b64(&id), "rawId": b64(&id), "type": "public-key", "extensions": {},
+                "response": {
+                    "authenticatorData": b64(&data),
+                    "clientDataJSON": b64(client.as_bytes()),
+                    "signature": b64(signature.to_der().as_bytes()),
+                    "userHandle": b64(&[0; 16]),
+                },
+            }))
+            .unwrap();
+            webauthn().finish_discoverable_authentication_v2(&assertion, state, &passkey)
+        };
+        assert!(sign_in(&key).is_ok());
+        assert!(sign_in(&SigningKey::generate()).is_err());
     }
 }

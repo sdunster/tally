@@ -4501,6 +4501,7 @@ dependencies = [
  "nanoid",
  "openssl",
  "p256",
+ "p384",
  "percent-encoding",
  "poem",
  "qcms",

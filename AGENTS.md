@@ -24,7 +24,7 @@ What isn't obvious from the code. Start with [`README.md`](README.md) for what e
 
 Every passkey sign-in saves the passkey again, so preprod and prod must be able to read each other's. `api/src/passkey.rs` has tests with a passkey made by webauthn-rs 0.5.5; keep them passing.
 
-New passkeys are limited to ES256 and RS256 (`KEY_TYPES`). webauthn-rs 0.6 prefers ES384, but 0.5 can't verify it. [#66](https://github.com/sdunster/tally/issues/66) covers when that can change.
+New passkeys can be ES384, ES256 or RS256 (`KEY_TYPES`). webauthn-rs 0.5 can't verify ES384, so **don't roll the API back to a version from before 15 December 2026**, when prod moved to 0.6. Add another type only once every version you might roll back to can verify it.
 
 ## State of things (16 December 2026)
 
@@ -32,7 +32,6 @@ Dependencies were brought up to date on 12 and 14 December 2026, apart from what
 
 ### Worth doing
 
-- [#66](https://github.com/sdunster/tally/issues/66): allow ES384 passkeys, once prod is on webauthn-rs 0.6 and won't go back to 0.5.
 - [#68](https://github.com/sdunster/tally/issues/68): remove the expo-sqlite closing workaround.
 - [#69](https://github.com/sdunster/tally/issues/69): drop the vendored OpenSSL from the API.
 - **Terraform:** `terraform plan` always shows `max_delivery_seconds = 0 -> null` on `aws_sesv2_configuration_set.default`. It's a [bug in the AWS provider](https://github.com/hashicorp/terraform-provider-aws/issues/51115), still in 6.75. Nothing is wrong in AWS, and applying doesn't clear it. Check whether newer providers still show it.

@@ -64,5 +64,7 @@ debug = "line-tables-only"
 debug = false
 
 [dev-dependencies]
+# An ES384 security key, for the passkey tests.
+p384 = { version = "0.14", features = ["ecdsa"] }
 # `poem::test::TestClient`, for the `/dev/storage/upload` route tests.
 poem = { version = "3.1.12", features = ["multipart", "test"] }
