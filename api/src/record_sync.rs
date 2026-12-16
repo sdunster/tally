@@ -37,7 +37,7 @@ use sha2::Sha256;
 use crate::db::{self, UserStore, sort_key};
 
 /// The cursor format and feed generation. Raise it to make every app take a new snapshot.
-pub const EPOCH: u32 = 1;
+pub const EPOCH: u32 = 2;
 /// How far before its cursor a fresh incremental read starts; see the module docs.
 pub const OVERLAP_US: u64 = 60_000_000;
 /// Records in a page when the caller doesn't say.
