@@ -7,9 +7,9 @@ import { searchContacts, type ContactRow } from './db';
 const PAGE_SIZE = 100;
 const NO_ROWS: ContactRow[] = [];
 // Wait for a pause in typing so a fast typist doesn't queue a query per keystroke.
-const DEBOUNCE_MS = 120;
+export const DEBOUNCE_MS = 120;
 
-function useDebounced<T>(value: T, ms: number): T {
+export function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(value), ms);

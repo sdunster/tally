@@ -229,8 +229,9 @@ export async function migrate(db: SQLiteDatabase) {
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
+// Whether this platform has FTS5. `migrate` makes every FTS table or none of them.
 const ftsCache = new WeakMap<SQLiteDatabase, Promise<boolean>>();
-function hasFts(db: SQLiteDatabase): Promise<boolean> {
+export function hasFts(db: SQLiteDatabase): Promise<boolean> {
   let cached = ftsCache.get(db);
   if (!cached) {
     cached = db
@@ -485,8 +486,14 @@ export function searchTerms(query: string): string[] {
   return q.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t));
 }
 
-function ftsQuery(terms: string[]): string {
+// An FTS5 query for rows with every term, each at the start of a word.
+export function ftsQuery(terms: string[]): string {
   return terms.map((t) => `"${t.replace(/"/g, '""')}"*`).join(' ');
+}
+
+// A LIKE pattern for text with `term` anywhere in it, for use with ESCAPE '\\'.
+export function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (m) => '\\' + m)}%`;
 }
 
 const COLUMNS = `id, first_name, last_name, preferred_name, member_number, location_id, unit, role, mobile, email,
@@ -517,8 +524,7 @@ export async function searchContacts(
       for (const t of terms) {
         where.push("search_text LIKE ? ESCAPE '\\'");
         // Apostrophes are dropped to hit the squashed name form ("o'connor" → "oconnor").
-        const plain = t.replace(/['’]/g, '');
-        params.push(`%${plain.replace(/[\\%_]/g, (m) => '\\' + m)}%`);
+        params.push(likePattern(t.replace(/['’]/g, '')));
       }
     }
   }
