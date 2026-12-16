@@ -17,14 +17,16 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use openssl::hash::MessageDigest;
-use openssl::pkey::{PKey, Private};
-use openssl::sign::Signer;
+use rsa::PrivateKey;
+use rsa::pkcs1v15::SigningKey;
+use rsa::pkcs8::DecodePrivateKey as _;
+use rsa::signature::{SignatureEncoding as _, Signer as _};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use sha2::Sha256;
 
 use super::{Outcome, PushMessage};
 use crate::db::PushDevice;
@@ -52,7 +54,7 @@ struct ServiceAccount {
 pub struct Fcm {
     project_id: String,
     client_email: String,
-    key: PKey<Private>,
+    key: SigningKey<Sha256>,
     token_uri: String,
     client: reqwest::Client,
     /// The current access token and when it expires, Unix seconds.
@@ -73,8 +75,8 @@ impl Fcm {
     pub fn new(service_account_json: &str) -> anyhow::Result<Self> {
         let account: ServiceAccount = serde_json::from_str(service_account_json)
             .context("FCM_SERVICE_ACCOUNT isn't a service account key file")?;
-        let key = PKey::private_key_from_pem(account.private_key.as_bytes())
-            .map_err(|e| anyhow!("FCM_SERVICE_ACCOUNT's private_key isn't a PEM key: {e}"))?;
+        let key = PrivateKey::from_pkcs8_pem(&account.private_key)
+            .context("FCM_SERVICE_ACCOUNT's private_key isn't a PKCS#8 PEM key")?;
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
             .build()
@@ -82,7 +84,7 @@ impl Fcm {
         Ok(Self {
             project_id: account.project_id,
             client_email: account.client_email,
-            key,
+            key: SigningKey::new(key),
             token_uri: account
                 .token_uri
                 .unwrap_or_else(|| DEFAULT_TOKEN_URI.to_string()),
@@ -178,7 +180,7 @@ impl Fcm {
 
 /// The signed JWT exchanged for an access token: claims `{iss, scope, aud, iat, exp}`.
 fn assertion(
-    key: &PKey<Private>,
+    key: &SigningKey<Sha256>,
     client_email: &str,
     token_uri: &str,
     now: u64,
@@ -195,9 +197,7 @@ fn assertion(
         .to_string(),
     );
     let signing_input = format!("{header}.{claims}");
-    let mut signer = Signer::new(MessageDigest::sha256(), key)?;
-    signer.update(signing_input.as_bytes())?;
-    let signature = signer.sign_to_vec()?;
+    let signature = key.try_sign(signing_input.as_bytes())?.to_vec();
     Ok(format!(
         "{signing_input}.{}",
         URL_SAFE_NO_PAD.encode(signature)
@@ -275,8 +275,11 @@ pub fn classify(status: u16, error_code: Option<&str>) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openssl::rsa::Rsa;
-    use openssl::sign::Verifier;
+
+    // A throwaway key in the form Google's key files hold one, and OpenSSL's signature with it
+    // for the JWT in `assertion_is_an_rs256_jwt`. RS256 signatures are always the same.
+    const KEY: &str = include_str!("testdata/fcm_test_key.pem");
+    const OPENSSL_SIGNATURE: &str = "asNKBcnn7IudqmCobjd7YPXHC7eNEivJlOlcoFCNxLKcX8wE9mnU7Lz9zNTROwZyad4NOTaS5aZLkiAWUEvZ5138SMMj5oCk9wuer2O2mVnwWs-3eo7GYlhe74mM7YEhCXMQcM-ONug9fMk3hqY_Rgo2JZuJfGlfjj6cdt73GEA0qUZnVIrpC9YRpesAAiRWZfe62y4qqi_WTjpp2RYNJvCnOUNO2qQzW1Vw-Pa292vejFRrZdf9ixw81llGTGSo_mmd49GxhlBUFMq2-kwVnEbrgn5NHTQQtkyboaJJXi4YQSrMPXm8Xcu15tUPhVZU37c4OPeluQebieDf_AzDbg";
 
     fn message() -> PushMessage {
         let mut data = Map::new();
@@ -291,17 +294,16 @@ mod tests {
         }
     }
 
-    fn key() -> PKey<Private> {
-        PKey::from_rsa(Rsa::generate(2048).unwrap()).unwrap()
+    fn key() -> SigningKey<Sha256> {
+        SigningKey::new(PrivateKey::from_pkcs8_pem(KEY).unwrap())
     }
 
-    fn service_account(key: &PKey<Private>) -> String {
-        let pem = String::from_utf8(key.private_key_to_pem_pkcs8().unwrap()).unwrap();
+    fn service_account() -> String {
         json!({
             "type": "service_account",
             "project_id": "tally-test",
             "private_key_id": "abc",
-            "private_key": pem,
+            "private_key": KEY,
             "client_email": "push@tally-test.iam.gserviceaccount.com",
             "token_uri": "https://oauth2.googleapis.com/token",
         })
@@ -346,8 +348,7 @@ mod tests {
 
     #[test]
     fn reads_a_service_account_key_file() {
-        let k = key();
-        let fcm = Fcm::new(&service_account(&k)).unwrap();
+        let fcm = Fcm::new(&service_account()).unwrap();
         assert_eq!(fcm.project_id, "tally-test");
         assert_eq!(fcm.client_email, "push@tally-test.iam.gserviceaccount.com");
         assert!(Fcm::new("{}").is_err());
@@ -355,10 +356,9 @@ mod tests {
     }
 
     #[test]
-    fn assertion_is_a_verifiable_rs256_jwt() {
-        let k = key();
+    fn assertion_is_an_rs256_jwt() {
         let jwt = assertion(
-            &k,
+            &key(),
             "push@x.iam.gserviceaccount.com",
             DEFAULT_TOKEN_URI,
             1_700_000_000,
@@ -366,10 +366,12 @@ mod tests {
         .unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         assert_eq!(parts.len(), 3);
-        let claims: Value =
-            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+        let json_of = |part: &str| -> Value {
+            serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
+        };
+        assert_eq!(json_of(parts[0]), json!({ "alg": "RS256", "typ": "JWT" }));
         assert_eq!(
-            claims,
+            json_of(parts[1]),
             json!({
                 "iss": "push@x.iam.gserviceaccount.com",
                 "scope": SCOPE,
@@ -378,20 +380,12 @@ mod tests {
                 "exp": 1_700_003_600,
             })
         );
-        let mut verifier = Verifier::new(MessageDigest::sha256(), &k).unwrap();
-        verifier
-            .update(format!("{}.{}", parts[0], parts[1]).as_bytes())
-            .unwrap();
-        assert!(
-            verifier
-                .verify(&URL_SAFE_NO_PAD.decode(parts[2]).unwrap())
-                .unwrap()
-        );
+        assert_eq!(parts[2], OPENSSL_SIGNATURE);
     }
 
     #[test]
     fn access_token_is_cached_until_near_expiry() {
-        let fcm = Fcm::new(&service_account(&key())).unwrap();
+        let fcm = Fcm::new(&service_account()).unwrap();
         *fcm.token.lock().unwrap() = Some(("t1".into(), 10_000));
         assert_eq!(
             fcm.cached_token(10_000 - TOKEN_MARGIN_SECS - 1).as_deref(),
