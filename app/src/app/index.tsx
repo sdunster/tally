@@ -14,5 +14,5 @@ export default function Index() {
   if (token) return <RedirectWhenShown href={{ pathname: '/join', params: { token } }} />;
   if (screenshotRoute) return <RedirectWhenShown href={screenshotRoute as Href} />;
   const home = homeHref(tabs);
-  return home && <RedirectWhenShown href={home} />;
+  return home ? <RedirectWhenShown href={home} /> : null;
 }
