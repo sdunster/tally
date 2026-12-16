@@ -106,3 +106,10 @@ export function useDocumentsContext() {
   useActivateWhenFocused(ctx.activate);
   return ctx;
 }
+
+// For opening the app from another at a unit and folder, without loading anything until then.
+export function useDocumentsSelect() {
+  const ctx = use(DocumentsContext);
+  if (!ctx) throw new Error('useDocumentsSelect must be used inside DocumentsProvider');
+  return ctx.select;
+}

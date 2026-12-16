@@ -12,6 +12,7 @@ This first version sets up the base:
 - **Contacts**: who is on call at your unit, and contacts added by hand, such as a unit's Duty Officer phone or the statewide EAP; see [Shared contacts](#shared-contacts). On SESLogin it also holds the NSW SES member directory (about 12,000 people), stored on the device so search works offline; see [Contacts and offline sync](#contacts-and-offline-sync).
 - **Tasks**: a shared to-do list for each unit; see [Tasks](#tasks).
 - **Checklists** (from More): lists of things to check that a unit defines, such as a vehicle pre-start, which members start, check off and finish, with every result kept for the unit to see; see [Checklists](#checklists).
+- **Search** (from More): finds members, shared contacts, on-call roles, equipment, documents, checklists and map pins in the phone's offline copy; see [Search](#search).
 - **Notes** (from More): a shared notebook for each unit; see [Notes](#notes).
 - **Photos** (from More): a unit's photo stream, kept for 30 days and visible to everyone at the unit, with a viewer that zooms; see [Photos](#photos).
 - **On Call** (from More, and at the top of Contacts): a unit's on-call roles, such as Duty Officer, and who holds each now; see [On Call](#on-call).
@@ -24,7 +25,7 @@ This first version sets up the base:
 - **WiFi** (from More): the unit's WiFi networks, each with its name and password to copy, a QR code to scan and a button to join it; see [WiFi](#wifi).
 - **Hike tracker** (from More): count laps of a track against distance and time targets, such as 4 km in 55 minutes, and see whether you're ahead or behind; kept on the phone only. See [Hike tracker](#hike-tracker).
 - **Units** (from More): a directory of every NSW SES unit, stored on the device, searchable by name or code, with each unit's address on a map, code, phone, email, rescue accreditations and members; SESLogin only (see [Units](#units)).
-- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Checklists, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
+- **More**: a 3-column grid of unit tools. Sign in, Contacts, Tasks, Checklists, Search, Notes, Photos, On Call, Agendas, Equipment, Reservations, Calendar, Map, Locate, WiFi, Units and Settings work; the rest are placeholders, hidden for now (see [Flags](#flags)).
 - **Tab bar**: Feed on the left (when shown) and More on the right, with the apps you use most (or have pinned) in between; see [Tab bar](#tab-bar).
 - **Profile**: opened from the avatar in any header; shows your name, lets you choose which units the app shows (see [Choosing units](#choosing-units)), sets up your unit's SOP notes under **Unit Settings** (see [SOP notes](#sop-notes)), lists your passkeys (see [Passkeys](#passkeys)) and the devices you're signed in on (see [Signed-in devices](#signed-in-devices)), and lets you log out.
 - **Light and dark mode**: follows the system setting.
@@ -115,6 +116,17 @@ Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`): every
 Equipment, the Map's pins and layers, Checklists, On Call and Documents show what was last synced when there's no connection, read only. They ask the API first and use the same offline copy as Contacts when it can't be reached or takes over 5 seconds (`src/offline/reads.ts`, and `offline.ts` in each app's folder). A notice says when the copy is from, and editing is hidden until the connection is back. An equipment log and checklist runs still need a connection. [`plans/offline-sync.md`](../plans/offline-sync.md) has the design and what's planned.
 
 **Photos and PDFs** are kept on the phone only if the member turns them on in Profile → Photos and PDFs Offline (`src/offline/OfflineFiles.tsx`), each on its own, and by default only on Wi-Fi. It shows how many there are, and the PDFs' size, before they're turned on. After each sync, `src/offline/downloads.ts` deletes the files no synced record links to any more and downloads the ones that are missing, three at a time: each PDF document's file, and the display size of each photo on equipment and map pins. One that fails is tried again after a minute, then two, up to six hours. They're in the app's document directory (`src/offline/disk.ts`), kept out of iCloud backups by a native module of our own (`modules/backup-exclusion`) as expo-file-system can't do it; `file_refs` and `files` in `tally.db` say which records link to which file and what's been downloaded (`src/offline/files.ts`). Opening a PDF uses the downloaded file if there is one, and photos use theirs when the record itself comes from the offline copy. Signing out deletes the files and the settings.
+
+## Search
+
+Search is one field over everything in the phone's offline copy (see [Working offline](#working-offline)), with the results grouped by type and each opening the thing itself. It only reads `tally.db`, so it works the same without a connection.
+
+- **What it finds:** members, shared contacts, on-call roles, equipment, documents (their text too), document folders, checklists, map pins and map layers, in the units chosen in Profile. Members come from Contacts' own search.
+- **What it doesn't:** whatever isn't in the offline copy, such as tasks, calendar events, reservations, agendas, photos, Notes, checklist runs, equipment logs and the text inside PDFs. The screen says so before a search and when nothing matches.
+- **Matching** is as in Contacts: every word has to be the start of a word in the item, ignoring case and accents. "pump" finds "pumps", but not the other way round. A phone number is found however it's written. Titles count most, and a result shows the part of its text that matched.
+- **Opening a pin, layer or folder** switches the Map or Documents to its unit, the same as choosing it there. A shared contact has its call, text and email buttons on the row.
+
+The index is the `offline_search` table, with an FTS5 index over it (`src/search/indexing.ts`). The store writes it in the same transaction as each record, and a trigger removes what's deleted. Roles and pins are indexed by the current names of their people and layer. `src/search/text.ts` says what each type is found by: changing that needs a migration that calls `rebuildSearchIndex`, for records already on phones. Without FTS5, as on the web, it falls back to `LIKE`. Mock mode fills the offline copy from the mocks at launch (`src/mocks/offline.ts`), so things added after that aren't found.
 
 ## Shared contacts
 
@@ -529,7 +541,7 @@ src/app/                 Expo Router routes
   (tabs)/(more,signin,…)/ Every app's screens, shared by the More tab and each app's own tab group: More (more, tab-bar),
                          Sign in (signin, signout-forgot, signout-category, signout-confirm), Contacts (contacts),
                          Tasks (tasks, task, task-select, task-lists),
-                         Checklists (checklists, checklist, checklist-edit, checklist-run, checklists-select), Notes (notes, note, note-select, note-folders),
+                         Checklists (checklists, checklist, checklist-edit, checklist-run, checklists-select), Search (search), Notes (notes, note, note-select, note-folders),
                          Photos (photos, photos-select, photo), attached photos' viewer (attached-photo),
                          On Call (oncall, oncall-role, oncall-select),
                          Equipment (equipment, equipment-item, equipment-edit, equipment-log, equipment-select),
@@ -547,6 +559,7 @@ src/api/                 Minimal typed GraphQL client for the API
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
 src/checklists/          Checklists: API operations, selected unit and its checklists, the rules for editing items, runs and their lists, progress and time text
+src/search/              Search: what each type is found by, its index, the query and the screen
 src/notes/               Notes: API operations, selected unit/folder, title search
 src/photos/              Photos: API operations, the selected unit's stream and the photos being added, day grouping, the zoomable viewer
 src/uploads/             Picking, checking, converting and uploading photos (used by Photos and attached photos)

@@ -16,6 +16,7 @@ import { AppState } from 'react-native';
 import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
+import { seedOffline } from '@/mocks/offline';
 
 import { createFetchRecords, createFetchScopes } from './api';
 import { fileUri } from './disk';
@@ -117,7 +118,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   });
 
   const syncNow = useCallback(() => {
-    // The mock API has no change feed: what's stored stays as it is.
+    // The mock API has no change feed: what's stored stays as `seedOffline` left it.
     if (mockAuth) return Promise.resolve();
     running.current ??= (async () => {
       const controller = new AbortController();
@@ -195,6 +196,11 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
+      if (mockAuth) {
+        await seedOffline(db);
+        if (cancelled) return;
+        setVersion((v) => v + 1);
+      }
       notBefore.current = Date.now() + LAUNCH_DELAY_MS;
       const scopes = await store.scopes();
       if (cancelled) return;
@@ -207,7 +213,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [authStatus, store, syncIfStale, clearFiles]);
+  }, [authStatus, db, store, syncIfStale, clearFiles]);
 
   // While signed in, check again on returning to the foreground and every so often.
   useEffect(() => {

@@ -2,6 +2,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { ftsQuery, hasFts, likePattern, searchContacts, searchTerms, type ContactRow } from '@/contacts/db';
 import type { Scope, SyncType } from '@/offline/types';
+import type { OnCallRole } from '@/oncall/types';
+
+import { roleNamer } from './indexing';
 
 // The types the index holds. Members come from `searchContacts` instead.
 export type ResultType = Exclude<SyncType, 'MEMBER'>;
@@ -16,7 +19,7 @@ export type SearchResult = {
   title: string;
   // Null unless the text was part of what matched.
   excerpt: Excerpt | null;
-  // The record as the API returned it.
+  // The record as the API returned it, but with a role's people by their current names.
   data: unknown;
 };
 
@@ -118,13 +121,15 @@ export async function searchRecords(
        ORDER BY ${order}, s.title COLLATE NOCASE, s.id LIMIT ?`,
       [...params, type, ...(fts ? [] : [likePattern(terms[0])]), limit(type)],
     );
+    const named = type === 'ON_CALL_ROLE' ? await roleNamer(db) : null;
+    const read = (json: string): unknown => (named ? named(JSON.parse(json) as OnCallRole) : JSON.parse(json));
     groups.push({
       type,
       total: n,
       results: rows.map((r) => ({
         ...r,
         excerpt: fts ? marked(r.excerpt) : excerptAround(r.excerpt, terms),
-        data: JSON.parse(r.data) as unknown,
+        data: read(r.data),
       })),
     });
   }

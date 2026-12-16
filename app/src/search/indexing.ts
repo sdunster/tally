@@ -74,34 +74,43 @@ export async function indexRecord(txn: SQLiteDatabase, scope: Scope, record: Sto
 
 type Stored<T> = { id: string; scope: Scope; data: T };
 
-async function stored<T>(txn: SQLiteDatabase, type: SyncType, scope?: Scope): Promise<Stored<T>[]> {
-  const rows = await txn.getAllAsync<Stored<string>>(
+async function stored<T>(db: SQLiteDatabase, type: SyncType, scope?: Scope): Promise<Stored<T>[]> {
+  const rows = await db.getAllAsync<Stored<string>>(
     `SELECT id, scope, data FROM offline_records WHERE type = ?${scope == null ? '' : ' AND scope = ?'}`,
     scope == null ? [type] : [type, scope],
   );
   return rows.map((r) => ({ ...r, data: JSON.parse(r.data) as T }));
 }
 
-// Indexes the on-call roles again with their people's current names: a role is stored with
-// the names as they were when it last changed. Anyone no longer stored keeps the name they
-// had. It does every unit's, as a person can be in several and a statewide contact in any.
-export async function indexRoles(txn: SQLiteDatabase) {
-  const roles = await stored<OnCallRole>(txn, 'ON_CALL_ROLE');
-  if (!roles.length) return;
+// Gives on-call roles their people's current names: a role is stored with the names as they
+// were when it last changed. Anyone no longer stored keeps the name they had.
+export async function roleNamer(db: SQLiteDatabase): Promise<(role: OnCallRole) => OnCallRole> {
   const names = new Map([
-    ...(await stored<SyncMember>(txn, 'MEMBER')).map(({ data: m }): [string, string] => [
+    ...(await stored<SyncMember>(db, 'MEMBER')).map(({ data: m }): [string, string] => [
       `MEMBER ${m.personId}`,
       m.name,
     ]),
-    ...(await stored<SharedContact>(txn, 'SHARED_CONTACT')).map(({ data: c }): [string, string] => [
+    ...(await stored<SharedContact>(db, 'SHARED_CONTACT')).map(({ data: c }): [string, string] => [
       `CONTACT ${c.id}`,
       c.name,
     ]),
   ]);
   const named = (p: OnCallPerson): OnCallPerson => ({ ...p, name: names.get(`${p.kind} ${p.id}`) ?? p.name });
+  return (role) => ({
+    ...role,
+    primary: role.primary && named(role.primary),
+    secondaries: (role.secondaries ?? []).map(named),
+  });
+}
+
+// Indexes the on-call roles again with their people's current names. It does every unit's, as
+// a person can be in several and a statewide contact in any.
+export async function indexRoles(txn: SQLiteDatabase) {
+  const roles = await stored<OnCallRole>(txn, 'ON_CALL_ROLE');
+  if (!roles.length) return;
+  const named = await roleNamer(txn);
   for (const { id, scope, data } of roles) {
-    const role = { ...data, primary: data.primary && named(data.primary), secondaries: data.secondaries?.map(named) };
-    await indexRecord(txn, scope, { type: 'ON_CALL_ROLE', id, data: role });
+    await indexRecord(txn, scope, { type: 'ON_CALL_ROLE', id, data: named(data) });
   }
 }
 

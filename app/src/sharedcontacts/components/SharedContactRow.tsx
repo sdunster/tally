@@ -8,17 +8,20 @@ import type { Palette } from '@/theme/colors';
 import type { SharedContactSummary } from '../types';
 
 // One contact added by hand: its name, description and number, with call, text (when
-// the number takes messages) and email buttons. `onPress` opens it for editing.
+// the number takes messages) and email buttons. `onPress` opens it for editing. `unit` is whose
+// it is, where the list has several units'.
 export const SharedContactRow = memo(function SharedContactRow({
   contact,
   onPress,
+  unit,
   c,
 }: {
   contact: SharedContactSummary;
   onPress?: () => void;
+  unit?: string;
   c: Palette;
 }) {
-  const detail = [contact.phone, contact.email].filter(Boolean).join('  ·  ');
+  const detail = [contact.phone, contact.email, unit].filter(Boolean).join('  ·  ');
   return (
     <View style={styles.row}>
       <Pressable

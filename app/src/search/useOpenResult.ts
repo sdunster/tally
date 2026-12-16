@@ -1,0 +1,41 @@
+import { router } from 'expo-router';
+import { useCallback } from 'react';
+
+import { useDocumentsSelect } from '@/documents/DocumentsContext';
+import { useMapSelect } from '@/map/MapContext';
+
+import type { SearchResult } from './db';
+
+// Opens what a result is. The Map and Documents show one unit at a time, with one of its
+// layers or folders, so those are chosen first, the same as choosing them there.
+export function useOpenResult(): (result: SearchResult) => void {
+  const selectMap = useMapSelect();
+  const selectDocuments = useDocumentsSelect();
+  return useCallback(
+    ({ type, id, scope }) => {
+      switch (type) {
+        case 'EQUIPMENT':
+          return router.push({ pathname: '/equipment-item', params: { id } });
+        case 'DOCUMENT':
+          return router.push({ pathname: '/document-item', params: { id } });
+        case 'DOCUMENT_FOLDER':
+          selectDocuments(scope, id);
+          return router.push('/documents');
+        case 'CHECKLIST':
+          return router.push({ pathname: '/checklist', params: { id } });
+        case 'ON_CALL_ROLE':
+          return router.push({ pathname: '/oncall-item', params: { id } });
+        case 'MAP_PIN':
+          selectMap(scope, null);
+          return router.push({ pathname: '/map', params: { pin: id } });
+        case 'MAP_LAYER':
+          selectMap(scope, id);
+          return router.push('/map');
+        case 'SHARED_CONTACT':
+          // Its row has the buttons to call, text and email; its only screen is for editing.
+          return;
+      }
+    },
+    [selectMap, selectDocuments],
+  );
+}
