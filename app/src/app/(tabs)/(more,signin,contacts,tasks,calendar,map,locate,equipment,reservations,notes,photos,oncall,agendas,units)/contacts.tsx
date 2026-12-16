@@ -14,7 +14,8 @@ import {
 
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { ContactListItem } from '@/contacts/ContactListItem';
-import { useContactsSync, type ContactsSyncStatus } from '@/contacts/ContactsContext';
+import type { ContactsSyncStatus } from '@/contacts/context';
+import { useContactsSync } from '@/contacts/ContactsContext';
 import type { ContactRow as Row } from '@/contacts/db';
 import { useContactSearch } from '@/contacts/useContactSearch';
 import { RoleRow } from '@/oncall/components/RoleRow';

@@ -1,36 +1,13 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { use, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { mockAuth } from '@/auth/config';
 import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import { MockContactsProvider } from '@/mocks/MockContactsProvider';
 import { useOffline } from '@/offline/OfflineContext';
 
+import { ContactsContext } from './context';
 import { countContacts, countUnits } from './db';
-
-export type SyncProgress = { received: number; total?: number };
-
-export type ContactsSyncStatus = {
-  syncing: boolean;
-  progress: SyncProgress | null;
-  lastSyncedAt: number | null;
-  error: string | null;
-  count: number;
-  unitCount: number;
-};
-
-export type ContactsContextValue = {
-  status: ContactsSyncStatus;
-  // Bumped whenever the stored contacts may have changed, so queries know to re-run.
-  version: number;
-  // Starts a sync now, or joins the one already running.
-  syncNow: () => Promise<void>;
-  // Whether the user's instance has the member and unit directories (CONTACT_SYNC).
-  // Without them, Contacts holds only the members of the user's units, and shared contacts.
-  enabled: boolean;
-};
-
-export const ContactsContext = createContext<ContactsContextValue | null>(null);
 
 // Contacts as stored on the device. They're part of the offline copy, which fills their
 // tables as it syncs (src/offline/contacts.ts) and empties them on signing out.

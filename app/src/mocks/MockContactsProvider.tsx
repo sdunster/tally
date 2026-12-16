@@ -2,7 +2,7 @@ import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/auth/AuthContext';
-import { ContactsContext, type ContactsSyncStatus, type SyncProgress } from '@/contacts/ContactsContext';
+import { ContactsContext, type ContactsSyncStatus, type SyncProgress } from '@/contacts/context';
 import {
   applyPage,
   clearContacts,
