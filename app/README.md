@@ -90,6 +90,16 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 
 `scripts/play-store-screenshots.sh` does the same for Google Play on a running Android emulator: Sign in, Contacts, Map and Calendar at 1080×1920 (Play allows at most 2:1, so the script resizes the emulator's screen for the run), into `screenshots/play-store/phone/`. Android has no launch arguments JS can read, so each screen gets its own Metro with `EXPO_PUBLIC_SCREENSHOT_ROUTE` set instead. The Play icon (512×512) and feature graphic (1024×500) are in `screenshots/play-store/`.
 
+### End-to-end tests
+
+`e2e/run.sh` runs the iOS app in a simulator against the local API and DynamoDB Local, through XCUITest (`e2e/Tests/`). Each test signs in as someone with no unit, gets into one, and checks that onboarding closes and that Contacts, Equipment and Documents load the unit's data:
+
+- `testCreateAUnit`: creates a unit.
+- `testScanAJoinCode`: joins with a code another person makes. A simulator has no camera, so the code is opened as a link while the scanner shows; reading a QR code has to be checked on a phone.
+- `testRequestToJoin`: asks to join, and is approved by another person while Tally is in the background.
+
+The other person is the test itself, using the API. Every test is recorded, to `e2e/output/<test>.mp4`, and runs a Release build from a fresh install, so the animations are the ones people get. `--watch` shows the simulator and pauses after each step, `--slow <seconds>` sets the pause, and `--no-build` reuses the last build; a test's name runs just that one. Stop `make dev-local` first, as it uses the same ports. The database is its own, in memory. CI doesn't run these.
+
 ## Contacts and offline sync
 
 Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`): everyone in each of the member's units, with the mobile number they chose to share, and the [shared contacts](#shared-contacts). They are part of the app's offline copy (`src/offline/`), which the API's change feed, `syncRecords`, keeps up to date; [`plans/offline-sync.md`](../plans/offline-sync.md) has the design. The statewide member and unit directories below are SESLogin's, and stay empty on Tally's API (`CONTACT_SYNC`; see [Instance features](#instance-features)).

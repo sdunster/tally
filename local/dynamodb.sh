@@ -17,13 +17,17 @@
 #   LOCAL_DDB_PORT     port to listen on (default 8120; must match local/local.env)
 #   LOCAL_DDB_MEMORY   1 to run in memory — nothing survives a restart. Sensible
 #                      in a throwaway sandbox; on a laptop you want the default.
+#   LOCAL_DDB_STATE    where to keep the data, log and PID file (default: here), so a
+#                      second one can run beside the first, as app/e2e/run.sh does.
+#                      With LOCAL_DDB=java only: Docker has one container.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PORT="${LOCAL_DDB_PORT:-8120}"
-DATA_DIR="$HERE/.dynamodb-data"
-PID_FILE="$HERE/.dynamodb.pid"
-LOG_FILE="$HERE/.dynamodb.log"
+STATE_DIR="${LOCAL_DDB_STATE:-$HERE}"
+DATA_DIR="$STATE_DIR/.dynamodb-data"
+PID_FILE="$STATE_DIR/.dynamodb.pid"
+LOG_FILE="$STATE_DIR/.dynamodb.log"
 DIST_DIR="$HERE/dynamodb-local"
 JAR="$DIST_DIR/DynamoDBLocal.jar"
 # The Maven fallback resolves the same program as a plain classpath: one directory

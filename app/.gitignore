@@ -42,6 +42,10 @@ google-services.json
 # generated native folders
 /ios
 /android
+
+# End-to-end tests: builds, logs and videos (e2e/run.sh)
+/e2e/.build/
+/e2e/output/
 coverage/
 
 # App Store screenshots (scripts/app-store-screenshots.sh)

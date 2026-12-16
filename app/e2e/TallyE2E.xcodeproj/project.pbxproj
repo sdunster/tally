@@ -1,0 +1,58 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		E2E000000000000000000001 /* TallyE2E.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TallyE2E.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2E000000000000000000002 /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests; sourceTree = "<group>"; };
+		E2E000000000000000000003 = {isa = PBXGroup; children = (E2E000000000000000000002 /* Tests */, E2E000000000000000000004 /* Products */, ); sourceTree = "<group>"; };
+		E2E000000000000000000004 /* Products */ = {isa = PBXGroup; children = (E2E000000000000000000001 /* TallyE2E.xctest */, ); name = Products; sourceTree = "<group>"; };
+		E2E000000000000000000005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E2E000000000000000000006 /* TallyE2E */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E2E000000000000000000007;
+			buildPhases = (E2E000000000000000000005 /* Sources */, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (E2E000000000000000000002 /* Tests */, );
+			name = TallyE2E;
+			productName = TallyE2E;
+			productReference = E2E000000000000000000001 /* TallyE2E.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		E2E000000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (E2E000000000000000000008 /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		E2E000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sdunster.tally.e2e;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E2E000000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; };
+			buildConfigurationList = E2E00000000000000000000A;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, );
+			mainGroup = E2E000000000000000000003;
+			productRefGroup = E2E000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (E2E000000000000000000006 /* TallyE2E */, );
+		};
+		E2E00000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (E2E00000000000000000000B /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		E2E00000000000000000000B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+	};
+	rootObject = E2E000000000000000000009 /* Project object */;
+}
