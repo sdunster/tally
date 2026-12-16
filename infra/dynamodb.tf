@@ -176,13 +176,6 @@ locals {
       attrs = { id = "S", location_id = "S" }
       gsis  = [{ name = "location_id-index", hash = "location_id" }]
     }
-    equipment_log = {
-      hash  = "id"
-      attrs = { id = "S", equipment_id = "S" }
-      gsis  = [{ name = "equipment_id-index", hash = "equipment_id" }]
-      # Retired, and about to be deleted: see issue #65.
-      deletion_protection = false
-    }
     # Documents (beta): notes and PDFs, on a unit's list or (later) an instance's. See
     # SCHEMA.md's "Documents" section.
     document = {
