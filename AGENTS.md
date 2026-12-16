@@ -26,18 +26,9 @@ Every passkey sign-in saves the passkey again, so preprod and prod must be able 
 
 New passkeys are limited to ES256 and RS256 (`KEY_TYPES`). webauthn-rs 0.6 prefers ES384, but 0.5 can't verify it. [#66](https://github.com/sdunster/tally/issues/66) covers when that can change.
 
-## State of things (14 December 2026)
+## State of things (16 December 2026)
 
-Dependencies were brought up to date on 12 and 14 December 2026, apart from what's listed below.
-
-### To check with the next release
-
-These were on `main` but not yet on prod. Remove each one once it's been checked.
-
-- **SESLogin sign-in** from the app, on preprod: hmac 0.13, sha2 0.11 and p256 0.14 handle the signature AWS KMS makes.
-- **Passkeys** on preprod, on iPhone and Android: sign in with an existing one, and add a new one (webauthn-rs 0.6).
-- **The app on real devices** (Expo 58.1, React Native 0.88.2): sign-in, push notifications, scanning a QR code, location, the map, and joining a WiFi network (react-native-wifi-reborn 4.14.1). The Android build hadn't been run at all.
-- **A push notification**, after the prod deploy: its signing uses the new p256.
+Dependencies were brought up to date on 12 and 14 December 2026, apart from what's listed below. Those upgrades are on prod, and were checked there and in the app.
 
 ### Worth doing
 
