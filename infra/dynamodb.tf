@@ -4,6 +4,9 @@
 #
 # All on-demand, with point-in-time recovery and deletion protection. Most are also
 # backed up daily to Melbourne by AWS Backup (backup.tf).
+#
+# To delete a table, set `deletion_protection = false` on it and apply, then remove it
+# and apply again.
 
 locals {
   tables = {
@@ -177,6 +180,8 @@ locals {
       hash  = "id"
       attrs = { id = "S", equipment_id = "S" }
       gsis  = [{ name = "equipment_id-index", hash = "equipment_id" }]
+      # Retired, and about to be deleted: see issue #65.
+      deletion_protection = false
     }
     # Documents (beta): notes and PDFs, on a unit's list or (later) an instance's. See
     # SCHEMA.md's "Documents" section.
@@ -237,7 +242,7 @@ resource "aws_dynamodb_table" "main" {
   billing_mode                = "PAY_PER_REQUEST"
   hash_key                    = each.value.hash
   range_key                   = try(each.value.range, null)
-  deletion_protection_enabled = true
+  deletion_protection_enabled = try(each.value.deletion_protection, true)
 
   point_in_time_recovery {
     enabled                 = true
