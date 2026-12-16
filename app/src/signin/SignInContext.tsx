@@ -4,6 +4,7 @@ import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { getItem, setItem } from '@/auth/storage';
+import { useInstanceFeatures } from '@/instance/InstanceFeaturesContext';
 import { mockSignInApi } from '@/mocks/signin';
 import type { Unit } from '@/units/types';
 import { useFilteredUnits, useUnits } from '@/units/UnitsContext';
@@ -68,7 +69,9 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   }, [getAccessToken, viaAssertion, userId, sesLoginTarget]);
   const { units: allUnits, primaryUnitId: tallyPrimaryUnitId, error: tallyUnitsError } = useUnits();
   const tallyUnits = useFilteredUnits(allUnits);
-  const sesUnits = useSesLoginUnits(viaAssertion ? api : null);
+  // Without Sign in there is no SESLogin to ask.
+  const enabled = useInstanceFeatures().has('SIGN_IN');
+  const sesUnits = useSesLoginUnits(viaAssertion && enabled ? api : null);
   // undefined until the remembered choice has been read; null for the primary unit.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<Loaded | null>(null);

@@ -5,6 +5,7 @@ import { createGraphQLRequest } from '@/api/graphql';
 import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 import { mockNotificationsApi } from '@/mocks/notifications';
+import { useUnits } from '@/units/UnitsContext';
 
 import { createNotificationsApi } from './api';
 import { appendPage, applyMarkAllRead, applyMarkRead, restoreItems } from './logic';
@@ -38,6 +39,11 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { getAccessToken, status } = useAuth();
   const signedIn = status === 'signedIn';
+  // Someone new has no notifications, nor anywhere to show a count, until they're in a unit; the
+  // server refuses to count for them before they've given a name. If their units can't be
+  // loaded, the apps show, so it tries.
+  const { units, error: unitsError } = useUnits();
+  const counting = signedIn && (units ? units.length > 0 : unitsError !== null);
   const api: NotificationsApi = useMemo(
     () => (mockAuth ? mockNotificationsApi : createNotificationsApi(createGraphQLRequest(getAccessToken))),
     [getAccessToken],
@@ -68,7 +74,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!counting) return;
     refreshCount();
     let timer: ReturnType<typeof setInterval> | null = null;
     const start = () => {
@@ -91,7 +97,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       stop();
       sub.remove();
     };
-  }, [refreshCount, signedIn]);
+  }, [refreshCount, counting]);
 
   // Forgets the last person's notifications at sign-out, while rendering so the next person
   // never sees them, and drops any page still on its way.
