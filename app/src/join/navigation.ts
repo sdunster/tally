@@ -1,4 +1,4 @@
-import { router, useNavigation } from 'expo-router';
+import { router, useNavigation, type Href } from 'expo-router';
 import { StackActions } from 'expo-router/react-navigation';
 import { createContext, use, useCallback } from 'react';
 
@@ -34,8 +34,11 @@ export function useLeaveForApp(adding: boolean): (unitName: string) => void {
 // Replaces everything on the stack with the app, when someone's first unit loads. Only the root
 // layout calls it, so it runs once: Expo Router queues navigation, and a second call would see
 // the old stack and pop one that is already gone. Replacing alone would swap out only the top
-// screen, such as `join` pushed over onboarding, and leave onboarding beneath the app.
-export function enterApp() {
+// screen, such as `join` pushed over onboarding, and leave onboarding beneath the app. `home` is
+// the app's first screen (`homeHref`). Going by way of `/` instead, which is blank and redirects
+// there, slid in twice: an empty screen, then the app over it.
+export function enterApp(home: Href | null) {
   if (router.canDismiss()) router.dismissAll();
-  router.replace('/');
+  if (home) router.replace(home);
+  else router.replace('/');
 }

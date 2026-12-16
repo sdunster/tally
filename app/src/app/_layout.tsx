@@ -24,7 +24,8 @@ import { OfflineProvider } from '@/offline/OfflineContext';
 import '@/push/handler';
 import { PushProvider } from '@/push/PushContext';
 import { SopNotesProvider } from '@/sopnotes/SopNotesContext';
-import { TabBarProvider } from '@/tabs/TabBarContext';
+import { homeHref } from '@/tabs/home';
+import { TabBarProvider, useTabBar } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
 import { UnitsProvider, useUnits } from '@/units/UnitsContext';
 import { WifiProvider } from '@/wifi/WifiContext';
@@ -43,6 +44,7 @@ function openedOverApp(state: { routes: readonly { name: string }[] } | undefine
 function RootStack() {
   const { status, login } = useAuth();
   const { units } = useUnits();
+  const { tabs } = useTabBar();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();
@@ -60,9 +62,9 @@ function RootStack() {
   const wasOnboarding = useRef(onboarding);
   const hasUnit = signedIn && units !== null && units.length > 0;
   useEffect(() => {
-    if (wasOnboarding.current && hasUnit) enterApp();
+    if (wasOnboarding.current && hasUnit) enterApp(homeHref(tabs));
     wasOnboarding.current = onboarding;
-  }, [onboarding, hasUnit]);
+  }, [onboarding, hasUnit, tabs]);
 
   // Keep the native splash up while the stored session is restored.
   if (status === 'loading') return null;

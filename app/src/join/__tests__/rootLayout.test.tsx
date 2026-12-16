@@ -166,9 +166,12 @@ describe('the root layout', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
 
     await go(() => router.push('/onboarding/create'));
+    const replace = jest.spyOn(router, 'replace');
     await set({ status: 'signedIn', units: UNIT });
     await go(() => onboarding.leave('Kiama'));
     expect(stack()).toEqual(['(tabs)']);
+    // Straight to the first tab: by way of `/`, a blank screen would slide in before it.
+    expect(replace.mock.calls).toEqual([['/(tabs)/(more)/more']]);
   });
 
   it('closes back to the app after adding a unit from Profile', async () => {

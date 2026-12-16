@@ -1,21 +1,18 @@
 import type { Href } from 'expo-router';
 
 import { RedirectWhenShown } from '@/components/RedirectWhenShown';
-import { HIDE_FEED } from '@/flags';
 import { pendingJoin } from '@/join/onboarding';
 import { screenshotRoute } from '@/mocks/screenshots';
+import { homeHref } from '@/tabs/home';
 import { useTabBar } from '@/tabs/TabBarContext';
 
-// Where Tally opens: the Feed, or with the Feed hidden, the first tab. A join code scanned
-// before signing in comes first.
+// Where Tally opens: on its first screen (`homeHref`), unless a join code was scanned before
+// signing in, which comes first.
 export default function Index() {
   const { tabs } = useTabBar();
   const token = pendingJoin.get();
   if (token) return <RedirectWhenShown href={{ pathname: '/join', params: { token } }} />;
   if (screenshotRoute) return <RedirectWhenShown href={screenshotRoute as Href} />;
-  if (!HIDE_FEED) return <RedirectWhenShown href="/feed" />;
-  // Read from the device's database at launch, which takes a moment.
-  if (!tabs) return null;
-  const first = tabs[0];
-  return <RedirectWhenShown href={(first ? `/(tabs)/(${first.id})/${first.screen}` : '/(tabs)/(more)/more') as Href} />;
+  const home = homeHref(tabs);
+  return home && <RedirectWhenShown href={home} />;
 }
