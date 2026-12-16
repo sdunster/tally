@@ -265,6 +265,7 @@ describe('upgrading', () => {
     await migrate(db);
     // As version 7 left it.
     await db.execAsync(`
+      DROP TRIGGER offline_records_search_ad; DROP TABLE offline_search_fts; DROP TABLE offline_search;
       DROP TRIGGER offline_records_ad; DROP TABLE file_refs; DROP TABLE files; DROP TABLE file_settings;
       INSERT INTO offline_scopes VALUES ('L1', 'Kiama', '', 'cursor', 3, 0, 5);
       INSERT INTO offline_records VALUES ('DOCUMENT', 'd1', 'L1', '{}', 3);

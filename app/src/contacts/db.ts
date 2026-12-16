@@ -2,13 +2,15 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import type { DirectoryUnit } from '@/directory/types';
+import { createSearchTables, rebuildSearchIndex } from '@/search/indexing';
 
+import { digits, fold, phoneForms, squash } from './text';
 import { contactLocationIds, contactTitle, type Contact, type RemoteContact, type RemoteSharedContact } from './types';
 
 export const DATABASE_NAME = 'tally.db';
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -212,6 +214,18 @@ export async function migrate(db: SQLiteDatabase) {
     version = 8;
   }
 
+  if (version === 8) {
+    // Search's index, filled from the records already stored: see src/search/. That can take
+    // a moment, so it's one transaction with the new version: if the app is closed partway,
+    // the next launch starts it again.
+    await db.withTransactionAsync(async () => {
+      await createSearchTables(db);
+      await rebuildSearchIndex(db);
+      await db.execAsync('PRAGMA user_version = 9');
+    });
+    version = 9;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -246,14 +260,6 @@ export function writeTransaction(db: SQLiteDatabase, task: (txn: SQLiteDatabase)
   return result;
 }
 
-function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-function digits(s: string): string {
-  return s.replace(/\D/g, '');
-}
-
 // Everything a search can match, lowercased: names, units, ranks and roles, capabilities,
 // email, member number and phone numbers. Phone numbers are stored as bare digits in both
 // local (04…) and international (614…) form so either prefix matches, and names with
@@ -261,7 +267,7 @@ function digits(s: string): string {
 export function buildSearchText(c: Contact): string {
   const parts: string[] = [c.firstName, c.lastName, c.preferredName ?? '', c.unit ?? '', c.email ?? ''];
   for (const name of [c.firstName, c.lastName, c.preferredName ?? '']) {
-    const squashed = fold(name).replace(/[^\p{L}\p{N}]/gu, '');
+    const squashed = squash(name);
     if (squashed && squashed !== fold(name)) parts.push(squashed);
   }
   for (const u of c.units) {
@@ -269,13 +275,7 @@ export function buildSearchText(c: Contact): string {
   }
   for (const t of c.capabilityTags) parts.push(t.name ?? '');
   if (c.memberNumber) parts.push(c.memberNumber);
-  const numbers = new Set([c.mobile, ...c.phones.map((p) => p.number)].map((n) => (n ? digits(n) : '')));
-  for (const d of numbers) {
-    if (!d) continue;
-    parts.push(d);
-    if (d.startsWith('61')) parts.push('0' + d.slice(2));
-    else if (d.startsWith('0')) parts.push('61' + d.slice(1));
-  }
+  for (const number of [c.mobile, ...c.phones.map((p) => p.number)]) parts.push(...phoneForms(number ?? ''));
   // The same unit or role often appears several times; once is enough.
   return [...new Set(fold(parts.filter(Boolean).join(' ')).split(/\s+/))].join(' ');
 }

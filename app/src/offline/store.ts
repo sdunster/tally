@@ -1,9 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { clearContacts, writeTransaction } from '@/contacts/db';
+import { indexPins, indexRecord, indexRoles } from '@/search/indexing';
 
 import { rebuildContacts } from './contacts';
 import { clearFiles, writeRefs } from './files';
+import { ALL_TYPES } from './registry';
 import type { RemovedRecord, Scope, ScopeState, StoredRecord, SyncType } from './types';
 
 // One page's changes, written together with the scope's new state.
@@ -75,6 +77,7 @@ async function upsert(db: SQLiteDatabase, scope: Scope, r: StoredRecord, generat
     [r.type, r.id, scope, JSON.stringify(r.data), generation],
   );
   await writeRefs(db, r);
+  await indexRecord(db, scope, r);
 }
 
 // The types Contacts keeps tables of its own for: see ./contacts.
@@ -82,6 +85,13 @@ const CONTACT_TYPES: SyncType[] = ['MEMBER', 'SHARED_CONTACT'];
 
 function hasContacts(records: { type: SyncType }[]): boolean {
   return records.some((r) => CONTACT_TYPES.includes(r.type));
+}
+
+// Search finds a role by its people's names and a pin by its layer's, which can change
+// without it. Indexes them again if any of these types did.
+async function indexNames(txn: SQLiteDatabase, scope: Scope, types: Set<SyncType>) {
+  if (types.has('ON_CALL_ROLE') || CONTACT_TYPES.some((t) => types.has(t))) await indexRoles(txn);
+  if (types.has('MAP_PIN') || types.has('MAP_LAYER')) await indexPins(txn, scope);
 }
 
 export function sqliteStore(db: SQLiteDatabase): OfflineStore {
@@ -125,6 +135,9 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
         ) {
           await rebuildContacts(txn);
         }
+        // A finished snapshot can drop records of any type.
+        const changed = w.dropOlderThan != null ? ALL_TYPES : [...w.upserts, ...w.removed].map((r) => r.type);
+        await indexNames(txn, w.scope, new Set(changed));
       });
     },
     async putRecord(scope, record) {
@@ -139,12 +152,18 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
         // During a snapshot, as one of its records: it may have passed this one's place already.
         await upsert(txn, scope, record, row.generation + (row.snapshotting ? 1 : 0));
         if (hasContacts([record])) await rebuildContacts(txn);
+        await indexNames(txn, scope, new Set([record.type]));
       });
     },
     async removeRecord(record) {
       await writeTransaction(db, async (txn) => {
+        const row = await txn.getFirstAsync<{ scope: Scope }>(
+          'SELECT scope FROM offline_records WHERE type = ? AND id = ?',
+          [record.type, record.id],
+        );
         await txn.runAsync('DELETE FROM offline_records WHERE type = ? AND id = ?', [record.type, record.id]);
         if (hasContacts([record])) await rebuildContacts(txn);
+        if (row) await indexNames(txn, row.scope, new Set([record.type]));
       });
     },
     async dropScope(scope) {
