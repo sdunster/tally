@@ -109,40 +109,6 @@ impl TryInto<db::Equipment> for Item {
     }
 }
 
-impl TryInto<db::EquipmentLogEntry> for Item {
-    type Error = HydrationError;
-    fn try_into(self) -> Result<db::EquipmentLogEntry, Self::Error> {
-        let kind = self
-            .string_field("kind")?
-            .ok_or_else(|| anyhow!("EquipmentLogEntry missing kind"))?;
-        let created_at =
-            self.i64_field("created_at")?
-                .ok_or_else(|| anyhow!("EquipmentLogEntry missing created_at"))? as u64;
-        Ok(db::EquipmentLogEntry {
-            id: self.id()?,
-            equipment_id: self
-                .string_field("equipment_id")?
-                .ok_or_else(|| anyhow!("EquipmentLogEntry missing equipment_id"))?,
-            location_id: self
-                .string_field("location_id")?
-                .ok_or_else(|| anyhow!("EquipmentLogEntry missing location_id"))?,
-            kind: db::EquipmentLogKind::parse(&kind)
-                .ok_or_else(|| anyhow!("EquipmentLogEntry has unknown kind {kind}"))?,
-            from_status: self.string_field("from_status")?,
-            status: self
-                .string_field("status")?
-                .ok_or_else(|| anyhow!("EquipmentLogEntry missing status"))?,
-            comment: self.string_field("comment")?.unwrap_or_default(),
-            created_by: self.string_field("created_by")?,
-            created_at,
-            created_us: self
-                .i64_field("created_us")?
-                .map(|i| i as u64)
-                .unwrap_or(created_at * 1_000_000),
-        })
-    }
-}
-
 impl db::EquipmentStore for Handler {
     async fn get_equipment<T: AsRef<str> + Sync>(
         &self,
@@ -374,99 +340,9 @@ impl db::EquipmentStore for Handler {
     }
 }
 
-impl Handler {
-    /// Copy the old `equipment_log` table into the change history, as the events the log
-    /// is now read from. Safe to run again: an entry already copied (same ID) is skipped.
-    /// Returns how many entries were read and how many were newly written.
-    pub async fn import_equipment_log(&self) -> db::Result<(usize, usize)> {
-        let entries: Vec<db::EquipmentLogEntry> = scan_all("scan_equipment_log", || {
-            self.client
-                .scan()
-                .table_name(self.table_name("equipment_log"))
-        })
-        .await?;
-        let mut ids: Vec<&str> = entries.iter().map(|e| e.equipment_id.as_str()).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        let names: HashMap<String, String> = self
-            .get_records::<db::Equipment, _>("equipment", &ids)
-            .await?
-            .into_iter()
-            .flatten()
-            .map(|e| (e.id, e.name))
-            .collect();
-        let events: Vec<db::AuditEvent> =
-            entries.iter().map(|e| imported_event(e, &names)).collect();
-        let written = self.import_audit_events(&events).await?;
-        Ok((entries.len(), written))
-    }
-}
-
-/// An old log entry as the event that would have recorded it.
-fn imported_event(e: &db::EquipmentLogEntry, names: &HashMap<String, String>) -> db::AuditEvent {
-    let status = |s: &Option<String>| s.clone().map(serde_json::Value::String);
-    let (action, changes) = match (e.kind, &e.from_status) {
-        (db::EquipmentLogKind::Check, _) => ("checked", Vec::new()),
-        (db::EquipmentLogKind::StatusChange, None) => (
-            "created",
-            vec![db::FieldChange {
-                field: "status".to_string(),
-                before: None,
-                after: status(&Some(e.status.clone())),
-            }],
-        ),
-        (db::EquipmentLogKind::StatusChange, from) => (
-            "status_changed",
-            vec![db::FieldChange {
-                field: "status".to_string(),
-                before: status(from),
-                after: status(&Some(e.status.clone())),
-            }],
-        ),
-    };
-    db::AuditEvent {
-        id: e.id.clone(),
-        location_id: Some(e.location_id.clone()),
-        scope: Some(e.location_id.clone()),
-        at_us: e.created_us,
-        entity_type: EQUIPMENT.entity_type.to_string(),
-        entity_id: e.equipment_id.clone(),
-        // Unknown: these predate versions being tied to the history.
-        entity_version: 0,
-        action: action.to_string(),
-        label: names.get(&e.equipment_id).cloned().unwrap_or_default(),
-        changes,
-        comment: (!e.comment.is_empty()).then(|| e.comment.clone()),
-        actor_person_id: e.created_by.clone(),
-        actor_user_id: None,
-        via: None,
-        ip: None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn entry(
-        kind: db::EquipmentLogKind,
-        from: Option<&str>,
-        status: &str,
-        us: u64,
-    ) -> db::EquipmentLogEntry {
-        db::EquipmentLogEntry {
-            id: format!("l{us}"),
-            equipment_id: "e1".into(),
-            location_id: "L".into(),
-            kind,
-            from_status: from.map(str::to_string),
-            status: status.into(),
-            comment: format!("c{us}"),
-            created_by: Some("p1".into()),
-            created_at: us / 1_000_000,
-            created_us: us,
-        }
-    }
 
     /// Against DynamoDB Local: every kind of change lands with its event, the log reads
     /// back from the events, and a stale edit is refused.
@@ -640,30 +516,5 @@ mod tests {
         let mut event_versions: Vec<u64> = history.iter().map(|e| e.entity_version).collect();
         event_versions.sort();
         assert_eq!(event_versions, [1, 2, 3, 4, 5]);
-    }
-
-    /// An imported log reads back exactly as it was written, checks included.
-    #[test]
-    fn imported_entries_read_back_as_the_same_log() {
-        use db::EquipmentLogKind::{Check, StatusChange};
-        let old = vec![
-            entry(StatusChange, None, "in_service", 1),
-            entry(Check, None, "in_service", 2),
-            entry(StatusChange, Some("in_service"), "has_issue", 3),
-            entry(Check, None, "has_issue", 4),
-        ];
-        let names = HashMap::from([("e1".to_string(), "Generator".to_string())]);
-        let mut status = String::new();
-        let back: Vec<_> = old
-            .iter()
-            .map(|e| imported_event(e, &names))
-            .filter_map(|ev| {
-                assert_eq!(ev.label, "Generator");
-                let entry = log_entry(&ev, &status, None)?;
-                status = entry.status.clone();
-                Some(entry)
-            })
-            .collect();
-        assert_eq!(back, old);
     }
 }

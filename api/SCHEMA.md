@@ -2,7 +2,7 @@
 
 DynamoDB, one table per entity, named `{DB_PREFIX}_{name}`. `src/bin/local-tables.rs` is the list of tables and indexes. Optional attributes are omitted rather than stored as Null.
 
-Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_log` (retired: see below), `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, Tally's original backend, so data could be copied across. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
+Tool tables (`task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `location_share`, `notification`, `photo`, `asset`, `asset_ref`, `note_ref`) keep the shapes they had in SESLogin, Tally's original backend, so data could be copied across. See `SCHEMA.md` in that repo. Every person ID in them is a `person` row here.
 
 Since then, tasks, equipment reservations, on-call roles and agenda items can also name the location's own shared contacts and free-text names ("parties"; see `src/parties.rs`), beside the members they always held by person ID:
 
@@ -102,10 +102,6 @@ A write that is recorded reads the row first, checks its preconditions against i
 - `actor_user_id`: the signed-in user; with no `actor_id`, a user acting where they have no person (a super user). Neither means the system: an operator command or a job.
 - `via`: how they were connected: `tally-app`, `tally-web`, `mcp` (any connected app) or `dev`.
 - `ip`: kept for investigations, never returned by the API.
-
-### `equipment_log` (retired)
-
-Equipment's status changes and checks, before they were events. `cli import-equipment-log` copies its rows into `audit_event` (as `created`, `status_changed` and `checked` events with the same IDs), after which nothing reads or writes it; it will be dropped.
 
 ## Documents (beta)
 

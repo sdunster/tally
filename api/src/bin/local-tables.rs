@@ -448,14 +448,6 @@ const TABLES: &[Table] = &[
         ttl: None,
     },
     Table {
-        name: "equipment_log",
-        hash: "id",
-        range: None,
-        attrs: &[Attr("id", S), Attr("equipment_id", S)],
-        gsis: &[all("equipment_id-index", "equipment_id", None)],
-        ttl: None,
-    },
-    Table {
         name: "audit_event",
         hash: "id",
         range: None,

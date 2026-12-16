@@ -105,33 +105,10 @@ pub struct EquipmentLogEntry {
     pub created_us: u64,
 }
 
-impl HasID for EquipmentLogEntry {
-    fn id(&self) -> &str {
-        &self.id
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EquipmentLogKind {
     StatusChange,
     Check,
-}
-
-impl EquipmentLogKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::StatusChange => "status_change",
-            Self::Check => "check",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "status_change" => Some(Self::StatusChange),
-            "check" => Some(Self::Check),
-            _ => None,
-        }
-    }
 }
 
 /// What a new log entry records.

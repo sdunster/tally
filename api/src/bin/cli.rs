@@ -70,9 +70,6 @@ enum Command {
     },
     /// List the devices a user has registered for push.
     ListPushDevices { email: String },
-    /// Copy the old equipment_log table into the change history (audit_event), which the
-    /// equipment log is now read from. Safe to run more than once.
-    ImportEquipmentLog,
     /// Give change records written before scopes their `scope` (their unit, or a statewide
     /// contact's instance), so they show in scope-based feeds. Safe to run more than once.
     BackfillAuditScope,
@@ -261,10 +258,6 @@ async fn main() -> Result<()> {
         Command::BackfillAuditScope => {
             let (read, written) = db.backfill_audit_scope().await?;
             println!("read {read} change records without a scope, gave {written} one");
-        }
-        Command::ImportEquipmentLog => {
-            let (read, written) = db.import_equipment_log().await?;
-            println!("read {read} equipment log entries, wrote {written} new events");
         }
         Command::ListPushDevices { email } => {
             let user_id = db
