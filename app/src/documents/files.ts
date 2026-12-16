@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { Directory, File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 
+import { openedPdfs } from '@/offline/disk';
 import { DEFAULT_RETRY_DELAYS_MS, MAX_UPLOAD_BYTES, resolveApiUrl, withRetries } from '@/uploads';
 import { withFileBytes } from '@/uploads/bytes';
 import type { UploadsApi } from '@/uploads/types';
@@ -109,21 +110,20 @@ export async function pickTextFile(): Promise<ImportedText | null> {
   return textToNote(asset.name, new TextDecoder('utf-8').decode(bytes));
 }
 
-// Downloads a PDF document's file to the cache and shows it: Quick Look on iOS, the
-// phone's PDF viewer on Android. The link from the API works for an hour, so it's asked
-// for each time.
-export async function openPdf(api: DocumentsApi, document: Document): Promise<void> {
-  const { url } = await api.download(document.id);
-  const resolved = resolveApiUrl(url);
-  const dir = new Directory(Paths.cache, 'documents');
+// Shows a PDF document's file: Quick Look on iOS, the phone's PDF viewer on Android. It's
+// opened from the cache, where it's named after the file so a viewer that shows the name
+// shows the right one. It gets there from the offline copy (`saved`) if there is one, or
+// else is downloaded; the link from the API works for an hour, so it's asked for each time.
+export async function openPdf(api: DocumentsApi, document: Document, saved?: string): Promise<void> {
+  const dir = openedPdfs();
   if (!dir.exists) dir.create({ intermediates: true });
-  // Named after the file, so a viewer that shows the name shows the right one.
   const safeName = (document.file?.fileName ?? `${document.title}.pdf`).replace(/[/\\:]/g, '_');
   const target = new File(dir, `${document.id}-${document.version}-${safeName}`);
   if (!target.exists) {
-    // A local mock file is copied rather than downloaded.
-    if (resolved.startsWith('file:')) new File(resolved).copy(target);
-    else await File.downloadFileAsync(resolved, target, { idempotent: true });
+    const source = saved ?? resolveApiUrl((await api.download(document.id)).url);
+    // A local file (a mock's, too) is copied rather than downloaded.
+    if (source.startsWith('file:')) await new File(source).copy(target);
+    else await File.downloadFileAsync(source, target, { idempotent: true });
   }
   await File.preview(target, { title: document.title, mimeType: PDF });
 }

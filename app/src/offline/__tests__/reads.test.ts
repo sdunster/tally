@@ -12,8 +12,10 @@ import { offlineMap } from '@/map/offline';
 import type { MapApi } from '@/map/types';
 import { offlineOnCall } from '@/oncall/offline';
 import type { OnCallApi } from '@/oncall/types';
+import { asset } from '@/photos/testing/fixtures';
 import { testDatabase } from '@/testing/sqlite';
 
+import { markStored, photoKey } from '../files';
 import { Connection, createOfflineReads, OfflineError, type OfflineReads } from '../reads';
 import { readRecord, sqliteStore, type OfflineStore } from '../store';
 import type { StoredRecord, SyncType } from '../types';
@@ -44,6 +46,7 @@ describe('reading and writing through the offline copy', () => {
       connection,
       onAnswer: (from) => answers.push(from),
       onChange: () => {},
+      fileUri: (name) => `file:///offline/${name}`,
       slowMs: 20,
     });
   });
@@ -207,5 +210,30 @@ describe('reading and writing through the offline copy', () => {
     const api = offlineChecklists(unreachable<ChecklistsApi>(), reads);
     expect((await api.checklists('L1'))[0].items).toEqual(['Oil']);
     await expect(api.runs('L1', 'FINISHED')).rejects.toThrow(OfflineError);
+  });
+
+  it('shows the photos that are on the phone, in place of the server’s', async () => {
+    const photo = (id: string) => asset({ id });
+    await stored([
+      ['EQUIPMENT', item('e1', 'Pump', { photos: [photo('a1'), photo('a2')] })],
+      ['MAP_PIN', item('p1', 'Shed', { title: 'Shed', photos: [photo('a1')] })],
+    ]);
+    const file = { key: photoKey('a1'), kind: 'photo' as const, type: 'EQUIPMENT' as const, recordId: 'e1' };
+    await markStored(db, file, 'a1.webp', 10);
+    connection.setOnline(false);
+
+    const local = { thumbUrl: 'file:///offline/a1.webp', displayUrl: 'file:///offline/a1.webp', fullUrl: null };
+    const [pump] = await offlineEquipment(unreachable<EquipmentApi>(), reads).list('L1');
+    expect(pump.photos).toEqual([{ ...photo('a1'), ...local }, photo('a2')]);
+    const pin = await offlineMap(unreachable<MapApi>(), reads).mapPin('p1');
+    expect(pin?.photos).toEqual([{ ...photo('a1'), ...local }]);
+  });
+
+  it('finds a downloaded PDF by its version', async () => {
+    await stored([['DOCUMENT', { id: 'd1', version: 2, file: { fileName: 'a.pdf', byteSize: 5 } } as { id: string }]]);
+    const file = { key: 'pdf:d1:2', kind: 'pdf' as const, type: 'DOCUMENT' as const, recordId: 'd1' };
+    await markStored(db, file, 'd1-2.pdf', 5);
+    expect(await reads.pdf({ id: 'd1', version: 2 })).toBe('file:///offline/d1-2.pdf');
+    expect(await reads.pdf({ id: 'd1', version: 3 })).toBeUndefined();
   });
 });

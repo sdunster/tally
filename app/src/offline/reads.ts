@@ -3,7 +3,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { GraphQLRequestError } from '@/api/graphql';
 import type { Document } from '@/documents/types';
 import type { LinkedDocument } from '@/linkeddocuments/types';
+import type { Asset } from '@/uploads/types';
 
+import { pdfKey, photoKey, storedFile, storedPhotos } from './files';
 import { readRecord, readRecords, type OfflineStore } from './store';
 import type { Scope, SyncType } from './types';
 
@@ -54,6 +56,10 @@ export type OfflineReads = {
   // A unit's stored records of one type, or undefined if the unit hasn't synced yet.
   list<T>(type: SyncType, scope: Scope): Promise<T[] | undefined>;
   one<T>(type: SyncType, id: string): Promise<T | undefined>;
+  // Where a PDF document's file is on the phone, if it's been downloaded.
+  pdf(document: { id: string; version: number }): Promise<string | undefined>;
+  // Where each downloaded photo is on the phone, by `photoKey`.
+  photos(): Promise<Map<string, string>>;
   // Makes a change on the server, then stores the record it returns.
   save<T extends { id: string; locationId: string | null }>(type: SyncType, server: () => Promise<T>): Promise<T>;
   // Deletes a record on the server, then from what's stored.
@@ -66,6 +72,7 @@ export function createOfflineReads({
   connection,
   onAnswer,
   onChange,
+  fileUri,
   slowMs = SLOW_MS,
 }: {
   db: SQLiteDatabase;
@@ -75,6 +82,8 @@ export function createOfflineReads({
   onAnswer: (from: 'server' | 'stored') => void;
   // Called after the stored records change.
   onChange: () => void;
+  // Where a downloaded file is, from its name.
+  fileUri: (name: string) => string;
   slowMs?: number;
 }): OfflineReads {
   const needsServer = async <T>(server: () => Promise<T>): Promise<T> => {
@@ -144,6 +153,16 @@ export function createOfflineReads({
       return (await readRecord<T>(db, type, id)) ?? undefined;
     },
 
+    async pdf(document) {
+      const name = await storedFile(db, pdfKey(document));
+      return name == null ? undefined : fileUri(name);
+    },
+
+    async photos() {
+      const names = await storedPhotos(db);
+      return new Map([...names].map(([key, name]) => [key, fileUri(name)]));
+    },
+
     async save(type, server) {
       const saved = await needsServer(server);
       const scope = saved.locationId;
@@ -183,4 +202,19 @@ export async function withLinkedDocuments<
       ? { ...r, documents: r.documentIds.flatMap((id) => (found.has(id) ? [found.get(id)!] : [])) }
       : r,
   );
+}
+
+// Records with their photos' links pointing at the copies on the phone, where they've been
+// downloaded. There's one size of each, so it stands in for the thumbnail too.
+export async function withStoredPhotos<T extends { photos?: Asset[] }>(
+  reads: OfflineReads,
+  records: T[],
+): Promise<T[]> {
+  if (!records.some((r) => r.photos?.length)) return records;
+  const stored = await reads.photos();
+  const local = (asset: Asset): Asset => {
+    const uri = stored.get(photoKey(asset.id));
+    return uri ? { ...asset, thumbUrl: uri, displayUrl: uri, fullUrl: null } : asset;
+  };
+  return records.map((r) => (r.photos?.length ? { ...r, photos: r.photos.map(local) } : r));
 }

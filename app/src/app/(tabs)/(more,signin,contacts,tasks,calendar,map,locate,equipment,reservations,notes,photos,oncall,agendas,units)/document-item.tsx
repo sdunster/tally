@@ -22,7 +22,7 @@ export default function DocumentItem() {
   const c = usePalette();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, locations, version } = useDocumentsContext();
-  const { online } = useOffline();
+  const { online, reads } = useOffline();
   const [document, setDocument] = useState<Document | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -58,7 +58,7 @@ export default function DocumentItem() {
     if (!document || opening) return;
     setOpening(true);
     try {
-      await openPdf(api, document);
+      await openPdf(api, document, await reads.pdf(document));
     } catch (e) {
       showError('Couldn’t open the PDF', e);
     } finally {

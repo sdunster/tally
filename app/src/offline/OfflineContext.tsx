@@ -1,4 +1,4 @@
-import { useNetworkState } from 'expo-network';
+import { NetworkStateType, useNetworkState } from 'expo-network';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
   createContext,
@@ -18,11 +18,13 @@ import { useAuth } from '@/auth/AuthContext';
 import { mockAuth } from '@/auth/config';
 
 import { createFetchRecords, createFetchScopes } from './api';
+import { fileUri } from './disk';
 import { INSTANCE_TYPES, UNIT_TYPES } from './registry';
 import { Connection, createOfflineReads, type OfflineReads } from './reads';
 import { sqliteStore } from './store';
 import { syncAll, type ScopeResult } from './sync';
 import { isInstanceScope, type ScopeState } from './types';
+import { useFiles, type Files } from './useFiles';
 
 // Sync again on returning to the app once this long has passed.
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
@@ -58,6 +60,8 @@ type OfflineContextValue = {
   reads: OfflineReads;
   // Bumped whenever the offline copy changes, so readers re-read.
   version: number;
+  // The photos and PDFs kept on the phone, and the settings for them.
+  files: Files;
   // Starts a sync now, or joins the one running.
   syncNow: () => Promise<void>;
 };
@@ -98,10 +102,19 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const [unanswered, setUnanswered] = useState(false);
   const [restored, setRestored] = useState(0);
 
-  const api = useMemo(() => {
-    const request = createGraphQLRequest(getAccessToken);
-    return { fetchRecords: createFetchRecords(request), fetchScopes: createFetchScopes(request) };
-  }, [getAccessToken]);
+  const request = useMemo(() => createGraphQLRequest(getAccessToken), [getAccessToken]);
+  const api = useMemo(
+    () => ({ fetchRecords: createFetchRecords(request), fetchScopes: createFetchScopes(request) }),
+    [request],
+  );
+  const { files, clear: clearFiles } = useFiles({
+    db,
+    request,
+    signedIn: authStatus === 'signedIn',
+    online,
+    onWifi: network.type === NetworkStateType.WIFI || network.type === NetworkStateType.ETHERNET,
+    version,
+  });
 
   const syncNow = useCallback(() => {
     // The mock API has no change feed: what's stored stays as it is.
@@ -171,6 +184,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       if (authStatus === 'signedOut') {
         abort.current?.abort();
         await running.current?.catch(() => {});
+        // Whatever happens to the files, the records go.
+        await clearFiles().catch(() => {});
         await store.clear();
         lastSuccess.current = null;
         lastAttempt.current = 0;
@@ -192,7 +207,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [authStatus, store, syncIfStale]);
+  }, [authStatus, store, syncIfStale, clearFiles]);
 
   // While signed in, check again on returning to the foreground and every so often.
   useEffect(() => {
@@ -233,6 +248,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         connection,
         onAnswer: (from) => setUnanswered(from === 'stored'),
         onChange: () => setVersion((v) => v + 1),
+        fileUri,
       }),
     [db, store, connection],
   );
@@ -245,9 +261,10 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       restored,
       reads,
       version,
+      files,
       syncNow,
     }),
-    [status, online, unanswered, restored, reads, version, syncNow],
+    [status, online, unanswered, restored, reads, version, files, syncNow],
   );
   return <OfflineContext value={value}>{children}</OfflineContext>;
 }

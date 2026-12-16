@@ -15,7 +15,7 @@ export const DATABASE_NAME = 'tally.db';
 export const DATABASE_OPTIONS: SQLiteOpenOptions = { finalizeUnusedStatementsBeforeClosing: false };
 
 // Bump when the schema changes and add a step to `migrate`.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 // Runs from <SQLiteProvider onInit>, before any screen reads the database.
 export async function migrate(db: SQLiteDatabase) {
@@ -181,6 +181,44 @@ export async function migrate(db: SQLiteDatabase) {
     version = 7;
   }
 
+  if (version === 7) {
+    // The photos and PDFs that synced records link to, and those downloaded: see
+    // src/offline/files.ts. Records already stored haven't had their links noted, so each
+    // unit takes a new snapshot; its records stay until that's in.
+    await db.execAsync(`
+      CREATE TABLE file_refs (
+        record_type TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        bytes INTEGER,
+        PRIMARY KEY (record_type, record_id, key)
+      ) WITHOUT ROWID;
+      CREATE INDEX file_refs_key ON file_refs (key);
+      CREATE TRIGGER offline_records_ad AFTER DELETE ON offline_records BEGIN
+        DELETE FROM file_refs WHERE record_type = old.type AND record_id = old.id;
+      END;
+      CREATE TABLE files (
+        key TEXT PRIMARY KEY NOT NULL,
+        kind TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('stored', 'failed')),
+        bytes INTEGER,
+        path TEXT,
+        error TEXT,
+        attempts INTEGER NOT NULL,
+        retry_at INTEGER
+      );
+      CREATE TABLE file_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        pdfs INTEGER NOT NULL,
+        photos INTEGER NOT NULL,
+        wifi_only INTEGER NOT NULL
+      );
+      UPDATE offline_scopes SET cursor = NULL, generation = generation + 1;
+    `);
+    version = 8;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -196,14 +234,23 @@ function hasFts(db: SQLiteDatabase): Promise<boolean> {
   return cached;
 }
 
+const lastWrite = new WeakMap<SQLiteDatabase, Promise<void>>();
+
 // Exclusive transactions stop other async queries interleaving with a sync write, but
-// they aren't available on web.
-export async function writeTransaction(db: SQLiteDatabase, task: (txn: SQLiteDatabase) => Promise<void>) {
-  if (Platform.OS === 'web') {
-    await db.withTransactionAsync(() => task(db));
-  } else {
-    await db.withExclusiveTransactionAsync((txn) => task(txn));
-  }
+// they aren't available on web. One at a time: each has its own connection, and SQLite
+// refuses a second writer ("database is locked") rather than have it wait. So `task` must
+// not start another.
+export function writeTransaction(db: SQLiteDatabase, task: (txn: SQLiteDatabase) => Promise<void>): Promise<void> {
+  const write = () =>
+    Platform.OS === 'web'
+      ? db.withTransactionAsync(() => task(db))
+      : db.withExclusiveTransactionAsync((txn) => task(txn));
+  const result = (lastWrite.get(db) ?? Promise.resolve()).then(write);
+  lastWrite.set(
+    db,
+    result.catch(() => {}),
+  );
+  return result;
 }
 
 function fold(s: string): string {

@@ -1,21 +1,21 @@
 # Offline sync
 
-Status (16 December 2026): phases 1 to 4 are built and pushed to `preprod` for testing. They aren't on `main` or `prod`, and haven't been tried on a phone or against a real API. Phase 5 is planned.
+Status (16 December 2026): phases 1 to 5 are built and on `preprod`. None of it is on `main` or `prod`. It's been tried on a phone and looked good, but which of the phone checks below that covered isn't recorded, so they're still listed.
 
 ## Picking this up again
 
-1. **Test on a phone against preprod.** It needs a new native build, as `expo-network` is native code. The list is under [phase 4's checks](#phase-4-move-the-apps-over). Also try saving a mobile number, adding and removing a member, and the audit log's member events on the web.
+1. **Finish the phone checks against preprod.** It needs a new native build, as `expo-network` and our `backup-exclusion` module are native code. The lists are under [phase 4's](#phase-4-move-the-apps-over) and [phase 5's](#phase-5-downloading-files) checks. Also try saving a mobile number, adding and removing a member, and the audit log's member events on the web.
 2. **Fix what that finds,** then push to `main`. Until then `preprod` is ahead of `main`, so base other work for preprod on it or leave preprod alone.
-3. **Raise `EPOCH`** in `api/src/record_sync.rs` from 1 to 2 in the version that goes to prod. Phones that synced from preprod may have missed membership changes made through prod, which doesn't record them yet, and this makes them take a fresh snapshot. If prod already has phase 1 by then, raise it in the next API deploy instead.
+3. **Deploy to prod soon after `preprod`.** `EPOCH` in `api/src/record_sync.rs` is now 2, so phones that synced from preprod take a fresh snapshot, as they may have missed membership changes made through prod. Prod doesn't record those until it has phase 1, so any made after a phone's fresh snapshot are missed again. If that matters, raise `EPOCH` once more after prod has it.
 4. **Deploy the API and web to prod before releasing the app.** The new app's contacts come only from `syncRecords`, and saving a mobile number needs `updateMyMobile`.
 5. **Release the app.**
-6. **Phase 5:** photos and PDFs. Not started.
 
 Known and left as is:
 
 - Reconnecting skips the one-minute wait after a failed sync, so patchy signal can retry often. Decided not to add a back-off.
 - A unit's first sync fetches every type, documents' text included.
 - A statewide contact's change shows only after the sync that follows it, as it has no unit to be stored under.
+- Any edit to a PDF document, its title included, makes a new version, so its file is downloaded again. The API doesn't say whether the file itself changed.
 
 ## Goal
 
@@ -150,7 +150,7 @@ Built: `app/src/offline/`, mounted as `OfflineProvider` in the root layout. Noth
   - Side tables a screen needs (pins by layer, contacts' search) come with phase 4, as each app moves over.
 - **Registry** (`registry.ts`): for each type, the `RecordSyncPage` field and the fields to ask for. These are the field lists the app's own queries already use (`EQUIPMENT_FIELDS`, `PIN_FIELDS` and so on, now exported), so a synced record is the object a screen already reads. A test-time check confirmed the generated query is valid against `api/schema.graphql`.
 - **Which scopes** (`api.ts`): each sync asks `tallyViewer` for the units you belong to and their instances. Each unit is synced with every type, and each instance (`instance#<id>`, named "Statewide") with shared contacts. A stored scope that's no longer listed, or whose feed replies `FORBIDDEN`, has its records and state deleted. Files come with phase 5.
-- **Sync loop** (`sync.ts`): plain functions, `syncScope` and `syncAll`, free of React so background sync can call them later. Each page is written in one transaction with its cursor. A snapshot writes the next generation, and once its last page is in, the scope's records left at an older generation are deleted. `CURSOR_EXPIRED` starts one new snapshot. A change in the set of types starts a snapshot without asking the server. One scope failing doesn't stop the others.
+- **Sync loop** (`sync.ts`): plain functions, `syncScope` and `syncAll`, free of React so background sync can call them later. Each page is written in one transaction with its cursor. A snapshot writes the next generation, and once its last page is in, the scope's records left at an older generation are deleted. `CURSOR_EXPIRED` starts one new snapshot. A change in the set of types starts a snapshot without asking the server. One that replaces an unfinished snapshot writes a generation later than it did, so what that one stored is dropped too if the server no longer has it. One scope failing doesn't stop the others.
 - **When it runs:** 15 seconds after launch, on returning to the app once 5 minutes have passed, on reconnecting, and on `syncNow()` (for pull to refresh). After a failure, it waits a minute before trying again by itself.
 - **Reading:** `useOfflineRecords(type, scope)` and `useOfflineRecord(type, id)` read from SQLite and re-read whenever a sync writes. `putRecord(type, scope, data)` stores what a mutation returned, so a write shows before the next sync.
 - **Being offline:** `useOffline().online`, from `expo-network`'s `useNetworkState()`. It's a new native module, so the app needs a new build. Disabling edit buttons and showing "Last synced …" come with each app in phase 4.
@@ -199,21 +199,38 @@ Not yet, and needing a phone with a new build and the API deployed:
 
 ## Phase 5: downloading files
 
-- **Files table:** `files (key PRIMARY KEY, kind, state, bytes, path, error, attempts)`. The key is `photo:{asset_id}:{variant}` or `pdf:{document_id}:{version}`. Each file is stored once, however many records link to it: a photo on both a map pin and an equipment item is one file.
-- **Which records need a file:** `file_refs (key, record_type, record_id, PRIMARY KEY (key, record_type, record_id))`, rewritten for a record each time the sync applies it. A PDF document refers to its own file. A record with `photo_asset_ids` refers to each photo.
-- **Queue:** after each sync, download files that have a reference and aren't stored yet. Delete files with no references left: every record that linked them was deleted or changed, the file was replaced, or you left the unit. Downloads use `File.downloadFileAsync` into the app's document directory, not its cache, so the OS doesn't delete them. They run a few at a time, retry with backoff, and are cancelled on sign-out.
-- **Photos:** the one derived variant that screens show. Because an asset ID never changes, a photo that's downloaded stays valid.
-- **PDFs:** ask `document_download` for a link just before each download. `openPdf` uses the downloaded file when it's there.
-- **Settings** (a new Offline section in Profile):
-  - Download PDFs: off by default
-  - Download linked photos: off by default
-  - Only on Wi-Fi: on by default
-  - Space used, and a button to remove downloaded files
-  - A unit's PDFs can reach 2 GB (`document_usage`), so the settings show the size before downloading.
+Built, in the app only: the API didn't need to change. `files.ts`, `downloads.ts`, `disk.ts`, `useFiles.ts` and `OfflineFiles.tsx` in `app/src/offline/`.
+
+- **Which records need a file:** `file_refs (record_type, record_id, key, kind, bytes)`, rewritten for a record in the transaction that stores it. A trigger on `offline_records` deletes a record's links with it, however it's deleted. The key is `photo:{asset_id}:display` or `pdf:{document_id}:{version}`, so a photo on both a map pin and an equipment item is one file.
+- **Downloaded files:** `files (key, kind, state, bytes, path, error, attempts, retry_at)`, with a row only once a file is stored or has failed. Migration step 8 adds both tables and has each unit take a new snapshot, as records already stored have no links noted.
+- **Queue** (`FileQueue`): after each sync, and when the settings or connection change, it deletes files with no links left, then downloads the missing ones, three at a time. Tidying up happens even when downloading isn't allowed, so leaving a unit deletes its files. Losing the connection or Wi-Fi, or turning a setting off, cancels downloads without counting them as failures. Another sync finishing doesn't. Failures wait a minute, doubling up to six hours, and five in a row end the pass.
+- **Photos:** the display size, which stands in for the thumbnail as well. The synced link is used while it lasts, and after that the record is read again for a new one.
+- **PDFs:** `documentDownload` gives a link just before each download. `openPdf` copies the downloaded file to the cache under its own name and opens that, and no longer asks for a link to a PDF it already has.
+- **Reading:** photos point at the downloaded files only when the record came from the offline copy (`withStoredPhotos`). Otherwise the server's links are used, as before.
+- **Writes to `tally.db`** now wait for each other (`writeTransaction`). SQLite refuses a second writer, so a download finishing as a sync wrote a page would have failed the sync.
+- **Settings** (Profile > Photos and PDFs Offline): Download PDFs and Download Photos, both off by default, and Only on Wi-Fi, on by default. The PDFs' total size comes from the synced documents, so it shows before turning them on. Photos show only a count, as the API doesn't know the served images' sizes. Remove Downloaded Files also turns both off, or they'd download again.
+- **Backups:** the files are kept out of them, as they can be downloaded again and a unit's PDFs can reach 2 GB.
+  - **iOS** backs up the document directory, so the folder is marked `isExcludedFromBackup`, by a small native module of our own (`app/modules/backup-exclusion`, used by `backups.ts`). Apple says iOS can drop the mark, so it's set again at each tidy-up and download.
+  - There's no way to do that without native code (checked 16 December 2026): nothing in expo-file-system up to 59.0.0 sets it, and `updates.excludeFromBackup` covers only expo-updates' own folder. `Library/Caches` is never backed up, but iOS empties it when space is short, and Apple says not to use it for files an app needs offline. If expo-file-system gains a way, use that and delete the module.
+  - **Android** needs nothing: expo-secure-store's config plugin sets backup rules that include only shared preferences, so no files are backed up, `tally.db` among them. Adding backup rules of our own would replace those, so they'd have to leave `files/offline` out.
+- **Signing out** deletes the files, the settings, and PDFs opened before (these used to stay in the cache).
+
+### Checks
+
+Done: `src/offline/__tests__/downloads.test.ts` and `OfflineFiles.test.tsx`, additions to `reads.test.ts` and `savePhoto.test.ts`, `src/documents/__tests__/openPdf.test.ts` and `src/offline/__tests__/disk.test.ts`. The queries are valid against `api/schema.graphql`.
+
+Not yet, and needing a phone with a new build:
+
+- Turn on both, wait for them to be saved, then turn on flight mode: photos on equipment and pins show and zoom, and PDFs open. Include a photo and a PDF never opened before.
+- With Only on Wi-Fi on, switch to mobile data partway through: it stops, and carries on back on Wi-Fi.
+- Close and reopen Tally, and install an update over it: the files are still found and not downloaded again.
+- Replace a PDF, and remove a photo from a pin, on the web: after a sync the new file is there and the old one isn't counted.
+- Remove Downloaded Files, and signing out: the space used goes.
+- On an iPhone with files downloaded, Settings > your name > iCloud > iCloud Backup: Tally's size for the next backup doesn't include them.
 
 ## Later: background sync, about once a day
 
-Not in this work. When it's added, `expo-background-task` runs `syncAll`, and file downloads if the settings allow it, with a minimum interval of about 24 hours. The OS decides the actual timing, especially iOS. It needs a token refresh that works without the UI. Phase 3's plain-function sync loop and phase 5's resumable queue are what make this easy to add.
+Not in this work. When it's added, `expo-background-task` runs `syncAll`, and file downloads if the settings allow it, with a minimum interval of about 24 hours. The OS decides the actual timing, especially iOS. It needs a token refresh that works without the UI. Phase 3's plain-function sync loop and phase 5's queue, which is free of React too, are what make this easy to add.
 
 ## Decided
 

@@ -82,7 +82,9 @@ async function withJpeg<T>(
     try {
       const target = new File(Paths.cache, `${verb}-${asset.id}-${Date.now()}.webp`);
       downloaded = target.uri;
-      await File.downloadFileAsync(url, target, { idempotent: true });
+      // Without a connection it can be a copy already on the phone.
+      if (url.startsWith('file:')) await new File(url).copy(target);
+      else await File.downloadFileAsync(url, target, { idempotent: true });
     } catch {
       throw new SavePhotoError('The photo couldn’t be downloaded. Check your connection and try again.');
     }

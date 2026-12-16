@@ -1,9 +1,10 @@
-import { byName, withLinkedDocuments, type OfflineReads } from '@/offline/reads';
+import { byName, withLinkedDocuments, withStoredPhotos, type OfflineReads } from '@/offline/reads';
 
 import type { MapApi, MapLayer, MapPin } from './types';
 
 // Pins as the API would send them now: renaming or deleting a layer doesn't change its pins'
-// own records, and neither does renaming a document they link.
+// own records, and neither does renaming a document they link. Their photos are those on the
+// phone, where they've been downloaded.
 async function current(reads: OfflineReads, locationId: string, pins: MapPin[]): Promise<MapPin[]> {
   const stored = await reads.list<MapLayer>('MAP_LAYER', locationId);
   const layers = new Map(stored?.map((l) => [l.id, l]));
@@ -12,7 +13,7 @@ async function current(reads: OfflineReads, locationId: string, pins: MapPin[]):
     const layer = p.layer && layers.get(p.layer.id);
     return { ...p, layer: layer ? { id: layer.id, name: layer.name } : null };
   });
-  return withLinkedDocuments(reads, named);
+  return withStoredPhotos(reads, await withLinkedDocuments(reads, named));
 }
 
 // The Map API, reading pins and layers from the offline copy without a connection.

@@ -33,6 +33,7 @@ jest.mock('@/api/config', () => ({ apiConfig: { graphqlUrl: 'https://api.example
 const mockDeleted: string[] = [];
 const mockCreated: string[] = [];
 const mockDirsDeleted: string[] = [];
+const mockCopied: [string, string][] = [];
 const mockWritten: [string, unknown][] = [];
 jest.mock('expo-file-system', () => {
   class File {
@@ -44,7 +45,9 @@ jest.mock('expo-file-system', () => {
     delete() {
       mockDeleted.push(this.uri);
     }
-    copy() {}
+    async copy(to: { uri: string }) {
+      mockCopied.push([this.uri, to.uri]);
+    }
     write(bytes: unknown) {
       mockWritten.push([this.uri, bytes]);
     }
@@ -138,6 +141,14 @@ describe('savePhotoToLibrary', () => {
     expect(download.mock.calls[0][0]).toBe('https://api.example.com/media/a1/full?e=1&s=2');
     expect(create).toHaveBeenCalledWith('file:///cache/converted.jpg');
     expect(mockDeleted).toEqual([expect.stringMatching(/save-a1-\d+\.webp$/), 'file:///cache/converted.jpg']);
+  });
+
+  it('copies a photo that’s already on the phone rather than downloading it', async () => {
+    const local = 'file:///document/offline/a1.webp';
+    await savePhotoToLibrary(asset({ displayUrl: local, fullUrl: null }));
+    expect(download).not.toHaveBeenCalled();
+    expect(mockCopied).toEqual([[local, expect.stringMatching(/save-a1-\d+\.webp$/)]]);
+    expect(mockDeleted).not.toContain(local);
   });
 
   it('stops without downloading when access is denied', async () => {

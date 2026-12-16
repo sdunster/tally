@@ -1,6 +1,12 @@
-import { byName, withLinkedDocuments, type OfflineReads } from '@/offline/reads';
+import { byName, withLinkedDocuments, withStoredPhotos, type OfflineReads } from '@/offline/reads';
 
 import type { Equipment, EquipmentApi } from './types';
+
+// Equipment as the API would send it now: with its documents' current titles, and the photos
+// that are on the phone.
+async function current(reads: OfflineReads, items: Equipment[]): Promise<Equipment[]> {
+  return withStoredPhotos(reads, await withLinkedDocuments(reads, items));
+}
 
 // The Equipment API, reading from the offline copy without a connection. The log isn't kept
 // offline, so equipment read from the copy has an empty one (a real log never is).
@@ -11,7 +17,7 @@ export function offlineEquipment(api: EquipmentApi, reads: OfflineReads): Equipm
         () => api.list(locationId),
         async () => {
           const items = await reads.list<Equipment>('EQUIPMENT', locationId);
-          return items && withLinkedDocuments(reads, items.sort(byName((e) => e.name)));
+          return items && current(reads, items.sort(byName((e) => e.name)));
         },
       ),
     get: (id) =>
@@ -19,7 +25,7 @@ export function offlineEquipment(api: EquipmentApi, reads: OfflineReads): Equipm
         () => api.get(id),
         async () => {
           const item = await reads.one<Equipment>('EQUIPMENT', id);
-          return item && { ...(await withLinkedDocuments(reads, [item]))[0], log: [] };
+          return item && { ...(await current(reads, [item]))[0], log: [] };
         },
       ),
     create: (...args) => reads.save('EQUIPMENT', () => api.create(...args)),

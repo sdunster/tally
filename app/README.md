@@ -102,7 +102,9 @@ Contacts live in a local SQLite database (`expo-sqlite`, file `tally.db`): every
 
 ## Working offline
 
-Equipment, the Map's pins and layers, Checklists, On Call and Documents show what was last synced when there's no connection, read only. They ask the API first and use the same offline copy as Contacts when it can't be reached or takes over 5 seconds (`src/offline/reads.ts`, and `offline.ts` in each app's folder). A notice says when the copy is from, and editing is hidden until the connection is back. An equipment log, checklist runs, photos and PDFs' files still need a connection. [`plans/offline-sync.md`](../plans/offline-sync.md) has the design and what's planned.
+Equipment, the Map's pins and layers, Checklists, On Call and Documents show what was last synced when there's no connection, read only. They ask the API first and use the same offline copy as Contacts when it can't be reached or takes over 5 seconds (`src/offline/reads.ts`, and `offline.ts` in each app's folder). A notice says when the copy is from, and editing is hidden until the connection is back. An equipment log and checklist runs still need a connection. [`plans/offline-sync.md`](../plans/offline-sync.md) has the design and what's planned.
+
+**Photos and PDFs** are kept on the phone only if the member turns them on in Profile → Photos and PDFs Offline (`src/offline/OfflineFiles.tsx`), each on its own, and by default only on Wi-Fi. It shows how many there are, and the PDFs' size, before they're turned on. After each sync, `src/offline/downloads.ts` deletes the files no synced record links to any more and downloads the ones that are missing, three at a time: each PDF document's file, and the display size of each photo on equipment and map pins. One that fails is tried again after a minute, then two, up to six hours. They're in the app's document directory (`src/offline/disk.ts`), kept out of iCloud backups by a native module of our own (`modules/backup-exclusion`) as expo-file-system can't do it; `file_refs` and `files` in `tally.db` say which records link to which file and what's been downloaded (`src/offline/files.ts`). Opening a PDF uses the downloaded file if there is one, and photos use theirs when the record itself comes from the offline copy. Signing out deletes the files and the settings.
 
 ## Shared contacts
 
@@ -562,6 +564,7 @@ src/tabs/                Tab bar: choosing the middle slots from pins and usage,
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
 src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Checklists, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
+modules/                 Native modules of our own: backup-exclusion (iOS) keeps downloaded files out of backups
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
 docs/                    The offline sync feed's contract
 .github/workflows/       CI

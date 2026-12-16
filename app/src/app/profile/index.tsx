@@ -12,6 +12,7 @@ import { stopSharingForSignOut } from '@/locate/sharer';
 import { badgeLabel } from '@/notifications/logic';
 import { useNotifications } from '@/notifications/NotificationsContext';
 import { OfflineData } from '@/offline/OfflineData';
+import { OfflineFiles } from '@/offline/OfflineFiles';
 import { Segmented } from '@/tasks/components/Segmented';
 import { usePalette } from '@/theme/useTheme';
 import { useUnits } from '@/units/UnitsContext';
@@ -217,6 +218,8 @@ export default function Profile() {
       </View>
 
       <OfflineData />
+
+      <OfflineFiles />
 
       <View style={[styles.group, { backgroundColor: c.surface }]}>
         <Pressable

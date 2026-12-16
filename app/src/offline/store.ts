@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { clearContacts, writeTransaction } from '@/contacts/db';
 
 import { rebuildContacts } from './contacts';
+import { clearFiles, writeRefs } from './files';
 import type { RemovedRecord, Scope, ScopeState, StoredRecord, SyncType } from './types';
 
 // One page's changes, written together with the scope's new state.
@@ -73,6 +74,7 @@ async function upsert(db: SQLiteDatabase, scope: Scope, r: StoredRecord, generat
      ON CONFLICT (type, id) DO UPDATE SET scope = excluded.scope, data = excluded.data, generation = excluded.generation`,
     [r.type, r.id, scope, JSON.stringify(r.data), generation],
   );
+  await writeRefs(db, r);
 }
 
 // The types Contacts keeps tables of its own for: see ./contacts.
@@ -92,7 +94,7 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
       return row ? toState(row) : null;
     },
     async putState(state) {
-      await writeState(db, state);
+      await writeTransaction(db, (txn) => writeState(txn, state));
     },
     async writePage(w) {
       await writeTransaction(db, async (txn) => {
@@ -156,6 +158,7 @@ export function sqliteStore(db: SQLiteDatabase): OfflineStore {
       await writeTransaction(db, async (txn) => {
         await txn.runAsync('DELETE FROM offline_records');
         await txn.runAsync('DELETE FROM offline_scopes');
+        await clearFiles(txn);
         await clearContacts(txn);
       });
     },
