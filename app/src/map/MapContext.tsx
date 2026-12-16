@@ -105,3 +105,10 @@ export function useMapContext() {
   useActivateWhenFocused(ctx.activate);
   return ctx;
 }
+
+// For opening the app from another at a unit and layer, without loading anything until then.
+export function useMapSelect() {
+  const ctx = use(MapContext);
+  if (!ctx) throw new Error('useMapSelect must be used inside MapProvider');
+  return ctx.select;
+}

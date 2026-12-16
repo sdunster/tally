@@ -231,8 +231,9 @@ export default function MapScreen() {
   const hqs = useMemo(() => (units ?? []).filter(hasPosition), [units]);
   // The selected unit's own HQ, framed along with its pins.
   const home = hqs.find((u) => u.id === location?.id) ?? null;
-  // A share to show, when opened from Locate.
-  const { share: focusShare } = useLocalSearchParams<{ share?: string }>();
+  // A share to show, when opened from Locate, or a pin, from Search (which selects its unit
+  // first).
+  const { share: focusShare, pin: focusPin } = useLocalSearchParams<{ share?: string; pin?: string }>();
   const showsUserLocation = useUserLocation();
   const map = useRef<MapCanvasHandle>(null);
   const camera = useRef<Camera>(DEFAULT_CAMERA);
@@ -248,8 +249,10 @@ export default function MapScreen() {
     };
   }, [showsUserLocation]);
   const [locating, setLocating] = useState(false);
-  // Opened from Locate on a share: start with it selected.
-  const [selectedId, setSelectedId] = useState<string | null>(focusShare ? SHARE_PREFIX + focusShare : null);
+  // Opened on a share or a pin: start with it selected.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    focusShare ? SHARE_PREFIX + focusShare : (focusPin ?? null),
+  );
   const selected = pins?.find((p) => p.id === selectedId) ?? null;
   const selectedShare = selectedId?.startsWith(SHARE_PREFIX)
     ? (shares?.find((s) => SHARE_PREFIX + s.id === selectedId) ?? null)
@@ -259,8 +262,17 @@ export default function MapScreen() {
     : null;
 
   // Frame the pins, shares, the unit's HQ and this device whenever a different unit or
-  // layer has loaded (or failed to), or go to the share opened from Locate.
+  // layer has loaded (or failed to), or go to the share or pin it was opened on.
   useEffect(() => {
+    // A pin doesn't move, so there's nothing else to wait for, and it's only gone to once.
+    const pin = focusPin ? pins?.find((p) => p.id === focusPin) : undefined;
+    if (pin) {
+      const fitKey = `${key}|${pin.id}`;
+      if (fitted.current === fitKey) return;
+      fitted.current = fitKey;
+      map.current?.setCamera({ latitude: pin.latitude, longitude: pin.longitude, zoom: 16 });
+      return;
+    }
     if ((!pins && !error) || (!shares && !sharesError) || here === undefined) return;
     const focus = focusShare ? shares?.find((s) => s.id === focusShare) : undefined;
     const fitKey = `${key}|${focus?.id ?? ''}|${home ? 'home' : ''}|${here ? 'here' : ''}`;
@@ -273,7 +285,7 @@ export default function MapScreen() {
     // A selection from the last unit or layer matches nothing here, so shows no card.
     const points: LatLng[] = [...(pins ?? []), ...(shares ?? []), ...(home ? [home] : []), ...(here ? [here] : [])];
     if (points.length > 0) map.current?.setCamera(cameraFor(points));
-  }, [pins, error, shares, sharesError, home, here, key, focusShare]);
+  }, [pins, error, shares, sharesError, home, here, key, focusShare, focusPin]);
 
   // Zoom in on this device, asking for permission if it hasn't been given yet.
   const showMe = async () => {
