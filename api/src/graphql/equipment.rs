@@ -23,6 +23,7 @@ use super::linked_documents;
 use super::linked_notes;
 use super::notes::Note;
 use super::query::Location;
+use super::stowage::{self, StowedItem};
 use crate::app::{App, HasDb};
 use crate::db::{self, EquipmentStore, Handler, LocationStore};
 use crate::equipment::{self as rules, EquipmentStatus as Status, EquipmentType as Type};
@@ -229,6 +230,17 @@ impl<A: App + HasDb + Send + Sync + 'static> Equipment<A> {
         let mut rows = app.db().list_equipment_log(&self.rec.id).await?;
         rows.sort_by(|a, b| (b.created_us, &b.id).cmp(&(a.created_us, &a.id)));
         Ok(rows.into_iter().map(EquipmentLogEntry::new).collect())
+    }
+
+    /// What's stowed on it, by name: a vehicle's gear and the lockers it's in. Empty for
+    /// most equipment.
+    async fn stowed_items(&self, ctx: &Context<'_>) -> Result<Vec<StowedItem<A>>> {
+        stowage::on_vehicle(ctx, &self.rec).await
+    }
+
+    /// Where it's stowed, when it's on a vehicle's list itself. Null otherwise.
+    async fn stowed_in(&self, ctx: &Context<'_>) -> Result<Option<StowedItem<A>>> {
+        stowage::stowed_in(ctx, &self.rec).await
     }
 
     async fn location_id(&self) -> ID {

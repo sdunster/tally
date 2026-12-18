@@ -16,6 +16,7 @@ use super::map::{MapLayer, MapPin};
 use super::membership::LocationRoleInput;
 use super::on_call::OnCallRole;
 use super::shared_contacts::SharedContact;
+use super::stowage::StowedItem;
 use super::tally::split_name;
 use crate::app::{App, HasDb};
 use crate::auth::AuthInfo;
@@ -34,6 +35,7 @@ pub enum SyncType {
     OnCallRole,
     Document,
     DocumentFolder,
+    StowedItem,
 }
 
 impl From<SyncType> for record_sync::SyncType {
@@ -48,6 +50,7 @@ impl From<SyncType> for record_sync::SyncType {
             SyncType::OnCallRole => Self::OnCallRole,
             SyncType::Document => Self::Document,
             SyncType::DocumentFolder => Self::DocumentFolder,
+            SyncType::StowedItem => Self::StowedItem,
         }
     }
 }
@@ -65,6 +68,7 @@ impl From<record_sync::SyncType> for SyncType {
             T::OnCallRole => Self::OnCallRole,
             T::Document => Self::Document,
             T::DocumentFolder => Self::DocumentFolder,
+            T::StowedItem => Self::StowedItem,
         }
     }
 }
@@ -122,6 +126,7 @@ pub struct RecordSyncPage<A: App + HasDb + 'static> {
     on_call_roles: Vec<OnCallRole<A>>,
     documents: Vec<Document<A>>,
     document_folders: Vec<DocumentFolder<A>>,
+    stowed_items: Vec<StowedItem<A>>,
     removed: Vec<RemovedRecord>,
     next_cursor: String,
     has_more: bool,
@@ -158,6 +163,11 @@ impl<A: App + HasDb + Send + Sync + 'static> RecordSyncPage<A> {
     }
     async fn document_folders(&self) -> &[DocumentFolder<A>] {
         &self.document_folders
+    }
+    /// What's stowed on the unit's vehicles. One whose vehicle has been deleted is still
+    /// sent.
+    async fn stowed_items(&self) -> &[StowedItem<A>] {
+        &self.stowed_items
     }
     /// Records deleted, gone, or (members) no longer in the unit.
     async fn removed(&self) -> &[RemovedRecord] {
@@ -232,6 +242,7 @@ pub(super) async fn sync_records<A: App + HasDb + Send + Sync + 'static>(
         on_call_roles: Vec::new(),
         documents: Vec::new(),
         document_folders: Vec::new(),
+        stowed_items: Vec::new(),
         removed: page
             .removed
             .into_iter()
@@ -255,6 +266,7 @@ pub(super) async fn sync_records<A: App + HasDb + Send + Sync + 'static>(
             Record::OnCallRole(r) => out.on_call_roles.push(OnCallRole::new(r)),
             Record::Document(r) => out.documents.push(Document::new(r)),
             Record::DocumentFolder(r) => out.document_folders.push(DocumentFolder::new(r)),
+            Record::StowedItem(r) => out.stowed_items.push(StowedItem::new(r)),
         }
     }
     Ok(out)

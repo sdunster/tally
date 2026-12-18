@@ -44,6 +44,7 @@ mod on_call;
 mod push_devices;
 mod reservations;
 mod shared_contacts;
+mod stowage;
 mod tasks;
 mod users;
 

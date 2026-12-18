@@ -49,6 +49,7 @@ pub mod sesmail;
 pub mod shared_contact;
 pub mod signup;
 pub mod storage;
+pub mod stowage;
 pub mod tally_sign_in;
 pub mod tasks;
 pub mod telemetry;

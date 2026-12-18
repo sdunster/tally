@@ -333,7 +333,7 @@ type ChangeEvent {
 	What kind of record: `task`, `task_list`, `note`, `note_folder`, `map_pin`,
 	`map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`,
 	`equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`,
-	`document`, `document_folder` or `member` (someone's membership of the unit, and
+	`document`, `document_folder`, `stowed_item` or `member` (someone's membership of the unit, and
 	their own details; `entityId` is their person ID).
 	"""
 	entityType: String!
@@ -727,6 +727,15 @@ type Equipment {
 	saying why.
 	"""
 	log: [EquipmentLogEntry!]!
+	"""
+	What's stowed on it, by name: a vehicle's gear and the lockers it's in. Empty for
+	most equipment.
+	"""
+	stowedItems: [StowedItem!]!
+	"""
+	Where it's stowed, when it's on a vehicle's list itself. Null otherwise.
+	"""
+	stowedIn: StowedItem
 	locationId: ID!
 	location: Location!
 	"""
@@ -2507,6 +2516,11 @@ type RecordSyncPage {
 	documents: [Document!]!
 	documentFolders: [DocumentFolder!]!
 	"""
+	What's stowed on the unit's vehicles. One whose vehicle has been deleted is still
+	sent.
+	"""
+	stowedItems: [StowedItem!]!
+	"""
 	Records deleted, gone, or (members) no longer in the unit.
 	"""
 	removed: [RemovedRecord!]!
@@ -2782,6 +2796,65 @@ enum SopPlace {
 	PHOTOS
 }
 
+type StowedItem {
+	id: ID!
+	locationId: ID!
+	"""
+	The equipment it's stowed on.
+	"""
+	vehicleId: ID!
+	"""
+	The equipment it's stowed on; null if that was deleted.
+	"""
+	vehicle: Equipment
+	"""
+	One line of plain text.
+	"""
+	name: String!
+	"""
+	What kind of gear it is, in the words of the vehicle's list; empty for none.
+	"""
+	category: String!
+	"""
+	Plain text; empty when there is none.
+	"""
+	notes: String!
+	"""
+	Where it is, in the order shown. Empty when that isn't recorded.
+	"""
+	places: [StowedPlace!]!
+	"""
+	Its own entry in the equipment register, when the unit tracks it. That may have
+	been deleted since.
+	"""
+	equipmentId: ID
+	"""
+	Bumped by every change.
+	"""
+	version: Int!
+	createdAt: Int!
+	updatedAt: Int!
+}
+
+"""
+One place an item is stowed, and how many are there.
+"""
+type StowedPlace {
+	"""
+	As the vehicle labels it, such as "Locker 6" or "Cabin". Null when it isn't
+	recorded.
+	"""
+	locker: String
+	"""
+	The shelf, or the box or bag inside the locker.
+	"""
+	shelf: String
+	"""
+	Null when it isn't known.
+	"""
+	quantity: Int
+}
+
 """
 One person in one unit, as the offline copy holds them.
 """
@@ -2822,6 +2895,7 @@ enum SyncType {
 	ON_CALL_ROLE
 	DOCUMENT
 	DOCUMENT_FOLDER
+	STOWED_ITEM
 }
 
 """

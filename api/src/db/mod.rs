@@ -31,6 +31,7 @@ mod on_call;
 mod push_devices;
 mod reservations;
 mod shared_contacts;
+mod stowage;
 mod tasks;
 mod users;
 
@@ -54,6 +55,7 @@ pub use on_call::*;
 pub use push_devices::*;
 pub use reservations::*;
 pub use shared_contacts::*;
+pub use stowage::*;
 pub use tasks::*;
 pub use users::*;
 
@@ -190,6 +192,7 @@ pub trait Handler:
     + OnCallStore
     + AgendaStore
     + SharedContactStore
+    + StowageStore
     + LocateStore
     + NotificationStore
     + PushDeviceStore
@@ -216,6 +219,7 @@ impl<T> Handler for T where
         + OnCallStore
         + AgendaStore
         + SharedContactStore
+        + StowageStore
         + LocateStore
         + NotificationStore
         + PushDeviceStore

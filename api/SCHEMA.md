@@ -96,7 +96,7 @@ A write that is recorded reads the row first, checks its preconditions against i
 
 `id` (PK), `sk` (`<at_us, 17 digits>#<id>`, the sort key of every index), `location_id` (GSI `location_id-sk-index`; absent for a record outside any location), `scope` (whose list the record is on: its location's ID, or `instance#<id>` for an instance-wide record such as a statewide shared contact; the row's own `scope` where it has one, else its `location_id`; GSI `scope-sk-index`, the offline change feed (`Query.syncRecords`, `src/record_sync.rs`) for every scope; `cli backfill-audit-scope` filled it in for records from before it), `entity_id` (GSI `entity_id-sk-index`; a person ID for `member`), `actor_id` (the acting member's person ID; GSI `actor_id-sk-index`; absent for the system), `at` (Unix seconds), `at_us` (Unix microseconds), `entity_type` (e.g. `task`, `equipment`), `entity_version` (the record's `v` after the change; 0 for imported equipment log entries), `action`, `label` (the record's name or title then), `changes`, `comment`, `actor_user_id`, `via`, `ip`.
 
-- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`, `document`, `document_folder` or `member`.
+- `entity_type`: `task`, `task_list`, `note`, `note_folder`, `map_pin`, `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`, `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`, `document`, `document_folder`, `stowed_item` or `member`.
 - `member` is one person in one unit: their membership (`location_member`) and their own details (`person`), so an event of it means "this member changed; read them again". `entity_id` is the person ID and `location_id` the unit. It has no `label`, as the history is kept forever and a name goes when its account does: readers show the member's current name.
 - `action`: `created`, `updated`, `deleted` (a soft delete sets `deleted`; a hard delete has no row after), `restored`, or one a record type names: a task's `completed` (or one occurrence of a repeating task), a meeting's `started` and `finished`, equipment's `status_changed` and `checked`, a photo's `hidden`, a member's `joined`, `removed` and `role_changed`. A member's `updated` is a change to their `name` or `mobile`, listed with both values as `"[redacted]"` (absent when the attribute was).
 - `changes`: JSON, `[{"f": field, "b": before, "a": after}]`, one per attribute that differs, `b`/`a` absent when the attribute was. A creation lists every attribute it was created with. Bookkeeping (`id`, `v`, `location_id`, timestamps, `created_by`, `updated_by`, `deleted`) and each type's derived attributes are left out; secrets show as `"[redacted]"`. Absent when nothing but the action changed (a check).
@@ -130,6 +130,17 @@ Tasks, map pins, equipment, calendar events, on-call roles and agenda items link
 ### `document_usage`
 
 `scope` (PK), `bytes`: the bytes of the live PDFs on that scope's list, against its quota (2 GB for a location). Adjusted atomically with each upload, replacement, delete and restore.
+
+## Stowed equipment
+
+### `stowed_item`
+
+Something stowed on a vehicle, and which lockers it's in. These aren't in the equipment register (`equipment`): a truck carries hundreds. Imported with `cli import-stowage` (see `src/stowage.rs` for its CSV); nothing in the API edits them yet.
+
+`id` (PK), `location_id` (GSI `location_id-index`), `vehicle_id` (the `equipment` row it's on; GSI `vehicle_id-index`), `name`, `category` (as the vehicle's list words it), `notes`, `places` (L of M, in the order shown: `locker`, `shelf` and `quantity` (N), each absent when unknown), `equipment_id`, `created_by`, `updated_by` (absent after an import), `v`, `deleted`, `created_at`, `updated_at`.
+
+- `locker` is the vehicle's own label ("Locker 6", "Cabin"), and `shelf` the shelf or box inside it. An item in two lockers has two places, each with its own quantity.
+- `equipment_id` links something the unit also tracks by itself to its row in the register, which holds its status, log and reservations. Nothing is cleaned up when that row or the vehicle is deleted: readers ignore a link to a deleted row, and hide what's on a deleted vehicle.
 
 ## Checklists
 

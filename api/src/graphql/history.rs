@@ -10,7 +10,9 @@ use std::sync::Arc;
 use super::auth::require_member_location;
 use super::tally::member_name;
 use crate::app::{App, HasDb};
-use crate::db::{self, AuditStore, CalendarStore, DocumentStore, MapStore, NoteStore, TaskStore};
+use crate::db::{
+    self, AuditStore, CalendarStore, DocumentStore, EquipmentStore, MapStore, NoteStore, TaskStore,
+};
 
 /// The most events one `activity` page may ask for.
 const MAX_PAGE: usize = 200;
@@ -29,7 +31,14 @@ const PERSON_FIELDS: &[&str] = &[
 
 /// Fields that hold another of the unit's records by ID, and what kind: the event lists
 /// their names in `references`.
-const REFERENCE_FIELDS: &[&str] = &["list_id", "folder_id", "layer_id", "calendar_id"];
+const REFERENCE_FIELDS: &[&str] = &[
+    "list_id",
+    "folder_id",
+    "layer_id",
+    "calendar_id",
+    "vehicle_id",
+    "equipment_id",
+];
 
 /// Another record a change names (the list a task is on, a note's folder), with its
 /// name.
@@ -93,7 +102,7 @@ impl<A: App + HasDb + Send + Sync + 'static> ChangeEvent<A> {
     /// What kind of record: `task`, `task_list`, `note`, `note_folder`, `map_pin`,
     /// `map_layer`, `calendar`, `calendar_event`, `meeting`, `agenda_item`, `checklist`,
     /// `equipment`, `equipment_reservation`, `on_call_role`, `shared_contact`, `photo`,
-    /// `document`, `document_folder` or `member` (someone's membership of the unit, and
+    /// `document`, `document_folder`, `stowed_item` or `member` (someone's membership of the unit, and
     /// their own details; `entityId` is their person ID).
     async fn entity_type(&self) -> &str {
         &self.rec.entity_type
@@ -258,6 +267,13 @@ async fn reference_name<A: App + HasDb + Send + Sync + 'static>(
             .map(|r| (r.location_id, r.name, r.deleted)),
         "calendar_id" => db
             .get_calendars(&[id])
+            .await?
+            .pop()
+            .flatten()
+            .map(|r| (r.location_id, r.name, r.deleted)),
+        // A stowed item's vehicle, and its own entry in the register.
+        "vehicle_id" | "equipment_id" => db
+            .get_equipment(&[id])
             .await?
             .pop()
             .flatten()

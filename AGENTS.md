@@ -26,6 +26,10 @@ Every passkey sign-in saves the passkey again, so preprod and prod must be able 
 
 New passkeys can be ES384, ES256 or RS256 (`KEY_TYPES`). webauthn-rs 0.5 can't verify ES384, so **don't roll the API back to a version from before 15 December 2026**, when prod moved to 0.6. Add another type only once every version you might roll back to can verify it.
 
+## Stowed equipment
+
+What's stowed on a vehicle (`stowed_item`) is only imported, with `import-stowage` in `api/src/bin/cli.rs`; nothing edits it yet. The app downloads it through `syncRecords`, and an API that doesn't know `STOWED_ITEM` refuses the app's whole sync. So the table and then the API have to be on prod before an app that asks for it is released, and after that **don't roll the API back to a version without it**.
+
 ## State of things (16 December 2026)
 
 Dependencies were brought up to date on 12 and 14 December 2026, apart from what's listed below. Those upgrades are on prod, and were checked there and in the app.

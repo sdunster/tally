@@ -4,7 +4,9 @@
 use anyhow::{Result, anyhow};
 use clap::{Parser, Subcommand};
 
-use tally_api::db::{self, InstanceStore, LocationStore, PushDeviceStore, UserStore};
+use tally_api::db::{
+    self, EquipmentStore, InstanceStore, LocationStore, PushDeviceStore, StowageStore, UserStore,
+};
 use tally_api::dynamodb;
 use tally_api::seslogin_assertion::NSW_SES_INSTANCE_ID;
 
@@ -73,6 +75,20 @@ enum Command {
     /// Give change records written before scopes their `scope` (their unit, or a statewide
     /// contact's instance), so they show in scope-based feeds. Safe to run more than once.
     BackfillAuditScope,
+    /// Make what's stowed on a vehicle match a CSV: see `src/stowage.rs` for its columns.
+    /// Only shows what would change unless `--apply` is given.
+    ImportStowage {
+        /// The vehicle's equipment ID.
+        vehicle_id: String,
+        csv: std::path::PathBuf,
+        #[arg(long)]
+        apply: bool,
+        /// Also replace items someone has changed since the last import.
+        #[arg(long)]
+        force: bool,
+    },
+    /// List a unit's equipment with its IDs, for `import-stowage`.
+    ListEquipment { location_id: String },
 }
 
 #[tokio::main]
@@ -259,6 +275,19 @@ async fn main() -> Result<()> {
             let (read, written) = db.backfill_audit_scope().await?;
             println!("read {read} change records without a scope, gave {written} one");
         }
+        Command::ImportStowage {
+            vehicle_id,
+            csv,
+            apply,
+            force,
+        } => import_stowage(&db, &vehicle_id, &csv, apply, force).await?,
+        Command::ListEquipment { location_id } => {
+            let mut equipment = db.list_equipment(&location_id).await?;
+            equipment.sort_by(|a, b| a.name.cmp(&b.name));
+            for e in equipment {
+                println!("{} {} {}", e.id, e.equipment_type, e.name);
+            }
+        }
         Command::ListPushDevices { email } => {
             let user_id = db
                 .get_user_id_by_email(&email)
@@ -278,5 +307,139 @@ async fn main() -> Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// "Locker 6 / Top ×2, Cabin" for what an import prints.
+fn places_text(places: &[db::StowedPlace]) -> String {
+    if places.is_empty() {
+        return "no place".to_string();
+    }
+    let place = |p: &db::StowedPlace| {
+        let locker = p.locker.as_deref().unwrap_or("no locker");
+        let shelf = p
+            .shelf
+            .as_ref()
+            .map_or(String::new(), |s| format!(" / {s}"));
+        let quantity = p.quantity.map_or(String::new(), |q| format!(" ×{q}"));
+        format!("{locker}{shelf}{quantity}")
+    };
+    places.iter().map(place).collect::<Vec<_>>().join(", ")
+}
+
+async fn import_stowage(
+    db: &dynamodb::Handler,
+    vehicle_id: &str,
+    csv: &std::path::Path,
+    apply: bool,
+    force: bool,
+) -> Result<()> {
+    use tally_api::stowage;
+
+    let live = |found: Vec<Option<db::Equipment>>| {
+        found
+            .into_iter()
+            .flatten()
+            .filter(|e| e.deleted.is_none())
+            .collect::<Vec<_>>()
+    };
+    let vehicle = live(db.get_equipment(&[vehicle_id]).await?)
+        .pop()
+        .ok_or_else(|| anyhow!("No equipment {vehicle_id}"))?;
+    let listed = stowage::parse_csv(&std::fs::read_to_string(csv)?).map_err(|e| anyhow!(e))?;
+    if listed.is_empty() {
+        return Err(anyhow!("{} has no items", csv.display()));
+    }
+
+    let links: Vec<&str> = listed
+        .iter()
+        .filter_map(|i| i.equipment_id.as_deref())
+        .collect();
+    let linked = live(db.get_equipment(&links).await?);
+    let elsewhere = db.list_stowed_items(&vehicle.location_id).await?;
+    for id in links {
+        let tracked = linked
+            .iter()
+            .find(|e| e.id == id && e.location_id == vehicle.location_id && e.id != vehicle.id)
+            .ok_or_else(|| anyhow!("{id} isn't other equipment of the vehicle's unit"))?;
+        if let Some(other) = elsewhere
+            .iter()
+            .find(|i| i.equipment_id.as_deref() == Some(id) && i.vehicle_id != vehicle.id)
+        {
+            return Err(anyhow!(
+                "{} is already linked to {} on {}",
+                tracked.name,
+                other.name,
+                other.vehicle_id
+            ));
+        }
+    }
+
+    let existing = db.list_vehicle_stowed_items(&vehicle.id).await?;
+    let plan = stowage::plan_import(existing, listed);
+    for item in &plan.add {
+        let link = item
+            .equipment_id
+            .as_ref()
+            .and_then(|id| linked.iter().find(|e| &e.id == id))
+            .map_or(String::new(), |e| format!(" (tracked as {})", e.name));
+        println!("+ {}: {}{link}", item.name, places_text(&item.places));
+    }
+    for (old, new) in &plan.update {
+        println!(
+            "~ {}: {} -> {}",
+            new.name,
+            places_text(&old.places),
+            places_text(&new.places)
+        );
+    }
+    for item in &plan.remove {
+        println!("- {}: {}", item.name, places_text(&item.places));
+    }
+    println!(
+        "{} ({}): {} to add, {} to change, {} to remove, {} the same",
+        vehicle.name,
+        vehicle.id,
+        plan.add.len(),
+        plan.update.len(),
+        plan.remove.len(),
+        plan.unchanged
+    );
+    let overwrites = plan.overwrites();
+    if !overwrites.is_empty() {
+        for item in &overwrites {
+            println!("! {} was changed by a member", item.name);
+        }
+        if !force {
+            return Err(anyhow!(
+                "This would replace members' changes: use --force to do it anyway"
+            ));
+        }
+    }
+    if !apply {
+        println!("Nothing was changed. Use --apply to make these changes.");
+        return Ok(());
+    }
+
+    // Each is its own transaction. If one fails, running the import again does the rest.
+    for item in &plan.add {
+        db.create_stowed_item(&vehicle.location_id, &vehicle.id, item.fields(), None)
+            .await?;
+    }
+    for (old, new) in &plan.update {
+        let change = db::StowedItemUpdateShape::Fields(new.fields());
+        db.update_stowed_item(&old.id, old.version, change, None)
+            .await?;
+    }
+    for item in &plan.remove {
+        db.update_stowed_item(
+            &item.id,
+            item.version,
+            db::StowedItemUpdateShape::Delete,
+            None,
+        )
+        .await?;
+    }
+    println!("Done.");
     Ok(())
 }

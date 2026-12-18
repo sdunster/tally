@@ -50,6 +50,7 @@ pub mod search;
 pub mod seslogin_assertion;
 pub mod shared_contacts;
 pub mod sop_notes;
+pub mod stowage;
 pub mod tally;
 pub mod tally_passkeys;
 pub mod tally_sign_in;

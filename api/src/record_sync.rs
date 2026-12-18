@@ -62,10 +62,12 @@ pub enum SyncType {
     OnCallRole,
     Document,
     DocumentFolder,
+    /// After `Equipment`, so a snapshot sends a vehicle before what's on it.
+    StowedItem,
 }
 
 impl SyncType {
-    pub const ALL: [SyncType; 9] = [
+    pub const ALL: [SyncType; 10] = [
         SyncType::Member,
         SyncType::SharedContact,
         SyncType::Checklist,
@@ -75,6 +77,7 @@ impl SyncType {
         SyncType::OnCallRole,
         SyncType::Document,
         SyncType::DocumentFolder,
+        SyncType::StowedItem,
     ];
 
     /// Its `entity_type` in the change history.
@@ -89,6 +92,7 @@ impl SyncType {
             SyncType::OnCallRole => "on_call_role",
             SyncType::Document => "document",
             SyncType::DocumentFolder => "document_folder",
+            SyncType::StowedItem => "stowed_item",
         }
     }
 
@@ -161,6 +165,7 @@ pub enum Record {
     OnCallRole(db::OnCallRole),
     Document(db::Document),
     DocumentFolder(db::DocumentFolder),
+    StowedItem(db::StowedItem),
 }
 
 impl Record {
@@ -175,6 +180,7 @@ impl Record {
             Record::OnCallRole(_) => SyncType::OnCallRole,
             Record::Document(_) => SyncType::Document,
             Record::DocumentFolder(_) => SyncType::DocumentFolder,
+            Record::StowedItem(_) => SyncType::StowedItem,
         }
     }
 
@@ -190,6 +196,7 @@ impl Record {
             Record::OnCallRole(r) => r.id.clone(),
             Record::Document(r) => r.id.clone(),
             Record::DocumentFolder(r) => r.id.clone(),
+            Record::StowedItem(r) => r.id.clone(),
         }
     }
 }
@@ -579,6 +586,11 @@ async fn list_live<D: db::Handler>(
             |r| r.deleted,
             Record::DocumentFolder,
         ),
+        SyncType::StowedItem => live(
+            db.list_stowed_items(loc).await?,
+            |r| r.deleted,
+            Record::StowedItem,
+        ),
     })
 }
 
@@ -655,6 +667,13 @@ async fn get_live<D: db::Handler>(
             found(db.get_document_folders(ids).await?, |r| r.scope == key),
             |r| r.deleted,
             Record::DocumentFolder,
+        ),
+        SyncType::StowedItem => live(
+            found(db.get_stowed_items(ids).await?, |r| {
+                in_location(&r.location_id)
+            }),
+            |r| r.deleted,
+            Record::StowedItem,
         ),
     })
 }
