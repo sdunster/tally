@@ -21,6 +21,7 @@ const TYPE_NOUNS: Record<string, string> = {
   equipment_reservation: "reservation",
   on_call_role: "on-call role",
   shared_contact: "contact",
+  stowed_item: "stowed item",
   photo: "photo",
   member: "member",
 };
@@ -96,6 +97,9 @@ const FIELD_LABELS: Record<string, string> = {
   reservation_ids: "linked reservations",
   document_ids: "linked documents",
   equipment_type: "type",
+  places: "where it’s stowed",
+  vehicle_id: "vehicle",
+  equipment_id: "equipment record",
   status: "status",
   items: "items",
   position: "order",
@@ -169,6 +173,8 @@ const REFERENCE_FIELDS = new Set([
   "folder_id",
   "layer_id",
   "calendar_id",
+  "vehicle_id",
+  "equipment_id",
 ]);
 
 /** Fields holding one shared contact's ID, which the API doesn't name. */
@@ -234,6 +240,21 @@ export function formatValue(
     return typeof value === "string"
       ? (people.get(value) ?? "one since deleted")
       : "—";
+  }
+  if (field === "places" && Array.isArray(value)) {
+    return (
+      (value as { locker?: string; shelf?: string; quantity?: number }[])
+        .map(({ locker, shelf, quantity }) =>
+          [
+            locker ?? "No locker",
+            shelf && `(${shelf})`,
+            quantity != null && `×${quantity}`,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        )
+        .join(", ") || "—"
+    );
   }
   if (field === "status" && typeof value === "string")
     return statusLabel(value);
