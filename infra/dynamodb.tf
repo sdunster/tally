@@ -184,6 +184,15 @@ locals {
       attrs = { id = "S", location_id = "S" }
       gsis  = [{ name = "location_id-index", hash = "location_id" }]
     }
+    # What's stowed on vehicles, and in which lockers.
+    stowed_item = {
+      hash  = "id"
+      attrs = { id = "S", location_id = "S", vehicle_id = "S" }
+      gsis = [
+        { name = "location_id-index", hash = "location_id" },
+        { name = "vehicle_id-index", hash = "vehicle_id" },
+      ]
+    }
     # Documents (beta): notes and PDFs, on a unit's list or (later) an instance's. See
     # SCHEMA.md's "Documents" section.
     document = {
