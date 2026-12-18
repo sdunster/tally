@@ -68,8 +68,12 @@ locals {
     ephemeral_state = { hash = "id", attrs = { id = "S" }, ttl = "expires_at" }
     task = {
       hash  = "id"
-      attrs = { id = "S", open_location_id = "S", show_date = "S" }
-      gsis  = [{ name = "open_location_id-show_date-index", hash = "open_location_id", range = "show_date" }]
+      attrs = { id = "S", open_location_id = "S", show_date = "S", location_id = "S", created_at = "N" }
+      gsis = [
+        { name = "open_location_id-show_date-index", hash = "open_location_id", range = "show_date" },
+        # Every task, completed ones too, newest first: for search.
+        { name = "location_id-created_at-index", hash = "location_id", range = "created_at" },
+      ]
     }
     task_list = {
       hash  = "id"
@@ -126,8 +130,12 @@ locals {
     }
     agenda_item = {
       hash  = "id"
-      attrs = { id = "S", meeting_id = "S" }
-      gsis  = [{ name = "meeting_id-index", hash = "meeting_id" }]
+      attrs = { id = "S", meeting_id = "S", location_id = "S", created_at = "N" }
+      gsis = [
+        { name = "meeting_id-index", hash = "meeting_id" },
+        # A unit's topics, newest first, without a query per meeting: for search.
+        { name = "location_id-created_at-index", hash = "location_id", range = "created_at" },
+      ]
     }
     location_share = {
       hash  = "id"

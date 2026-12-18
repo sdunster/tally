@@ -202,12 +202,21 @@ const TABLES: &[Table] = &[
             Attr("id", S),
             Attr("open_location_id", S),
             Attr("show_date", S),
+            Attr("location_id", S),
+            Attr("created_at", N),
         ],
-        gsis: &[all(
-            "open_location_id-show_date-index",
-            "open_location_id",
-            Some("show_date"),
-        )],
+        gsis: &[
+            all(
+                "open_location_id-show_date-index",
+                "open_location_id",
+                Some("show_date"),
+            ),
+            all(
+                "location_id-created_at-index",
+                "location_id",
+                Some("created_at"),
+            ),
+        ],
         ttl: None,
     },
     Table {
@@ -314,8 +323,20 @@ const TABLES: &[Table] = &[
         name: "agenda_item",
         hash: "id",
         range: None,
-        attrs: &[Attr("id", S), Attr("meeting_id", S)],
-        gsis: &[all("meeting_id-index", "meeting_id", None)],
+        attrs: &[
+            Attr("id", S),
+            Attr("meeting_id", S),
+            Attr("location_id", S),
+            Attr("created_at", N),
+        ],
+        gsis: &[
+            all("meeting_id-index", "meeting_id", None),
+            all(
+                "location_id-created_at-index",
+                "location_id",
+                Some("created_at"),
+            ),
+        ],
         ttl: None,
     },
     Table {
