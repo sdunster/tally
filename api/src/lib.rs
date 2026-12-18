@@ -41,6 +41,7 @@ pub mod request_context;
 pub mod request_metrics;
 pub mod reservations;
 pub mod s3;
+pub mod search;
 pub mod server;
 pub mod server_secret;
 pub mod seslogin_assertion;
