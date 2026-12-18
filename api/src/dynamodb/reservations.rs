@@ -98,6 +98,21 @@ impl db::ReservationStore for Handler {
         .await
     }
 
+    async fn list_recent_equipment_reservations(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> db::Result<Vec<db::EquipmentReservation>> {
+        self.newest(
+            "list_recent_equipment_reservations",
+            "equipment_reservation",
+            "location_id-end_time-index",
+            location_id,
+            limit,
+        )
+        .await
+    }
+
     async fn create_equipment_reservation(
         &self,
         r: db::NewEquipmentReservation<'_>,

@@ -205,6 +205,14 @@ pub trait TaskStore: Sync {
     /// Open tasks only, deleted ones never; in `show_date` order. Reads a GSI, so a
     /// write may take a moment to show up.
     fn list_tasks(&self, query: ListTasksQuery) -> impl Future<Output = Result<Vec<Task>>> + Send;
+    /// Up to `limit` of a location's tasks, open and completed, deleted ones left out,
+    /// the most recently created first. Reads a GSI, so a write may take a moment to show
+    /// up.
+    fn list_recent_tasks(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<Task>>> + Send;
 
     fn create_task(&self, task: NewTask<'_>) -> impl Future<Output = Result<Task>> + Send;
 

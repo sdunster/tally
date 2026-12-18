@@ -144,6 +144,21 @@ impl db::TaskStore for Handler {
         .await
     }
 
+    async fn list_recent_tasks(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> db::Result<Vec<db::Task>> {
+        self.newest(
+            "list_recent_tasks",
+            "task",
+            "location_id-created_at-index",
+            location_id,
+            limit,
+        )
+        .await
+    }
+
     async fn create_task(&self, task: db::NewTask<'_>) -> db::Result<db::Task> {
         let now = crate::clock::now_sec();
         let s = |v: &str| AttributeValue::S(v.to_string());

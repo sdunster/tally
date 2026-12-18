@@ -13,6 +13,8 @@ Since then, tasks, equipment reservations, on-call roles and agenda items can al
 
 An `agenda_item` also links calendar events and equipment reservations: `calendar_event_ids` and `reservation_ids` (lists in the order shown, at most 10 of each), kept as `task_ids`, `equipment_ids` and `on_call_role_ids` are: with no reverse index, so one may name something deleted since. An event is linked as a whole; which occurrence of a repeating one to show is worked out from when the meeting starts.
 
+Search (`Query.search`, `src/graphql/search.rs`) reads a unit's records newest first. `task` and `agenda_item` have a `location_id-created_at-index` for it, as their other indexes hold only open tasks, or one meeting's topics.
+
 Nothing here comes from NSW SES: there is no member directory, member number or official unit list. A person is someone who signed in, with the name they typed; a location is a unit someone created, with the name they gave it.
 
 ## Who can use what

@@ -367,6 +367,24 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
         super::record_sync::sync_records(ctx, &scope, types, cursor, limit).await
     }
 
+    /// Tasks (completed ones too), calendar events, equipment reservations, meetings and
+    /// agenda topics in `locationIds` with every word of `text`, each at the start of a
+    /// word, ignoring case and accents; nothing for fewer than two letters or digits.
+    /// The app's offline copy finds the rest. A group for each of `types` (all by
+    /// default), each at most `limit` (5 by default, at most 50). Each unit's newest 2,000
+    /// of each type are searched. The caller must be in every unit.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn search(
+        &self,
+        ctx: &Context<'_>,
+        location_ids: Vec<ID>,
+        text: String,
+        types: Option<Vec<super::search::SearchType>>,
+        limit: Option<i32>,
+    ) -> Result<super::search::SearchResults> {
+        super::search::search::<A>(ctx, location_ids, &text, types, limit).await
+    }
+
     /// The statewide contacts added by hand (the SOC, the EAP, peer support, …), by name.
     /// Every member signed in to Tally may read them; only super users change them. A
     /// unit's own are `TallyLocation.sharedContacts`.

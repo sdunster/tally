@@ -149,6 +149,15 @@ pub trait CalendarStore: Sync {
         ending_after: u64,
     ) -> impl Future<Output = Result<Vec<CalendarEvent>>> + Send;
 
+    /// Up to `limit` of a location's events, deleted ones left out, those whose last
+    /// occurrence ends latest first: events that repeat forever, then those still to
+    /// come, then the most recent past ones.
+    fn list_recent_calendar_events(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<CalendarEvent>>> + Send;
+
     fn create_calendar_event(
         &self,
         event: NewCalendarEvent<'_>,

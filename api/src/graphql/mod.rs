@@ -46,6 +46,7 @@ pub mod push_devices;
 pub mod query;
 pub mod record_sync;
 pub mod reservations;
+pub mod search;
 pub mod seslogin_assertion;
 pub mod shared_contacts;
 pub mod sop_notes;

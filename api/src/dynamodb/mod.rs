@@ -486,6 +486,54 @@ impl Handler {
         format!("{}_{}", self.table_prefix, name)
     }
 
+    /// Up to `limit` of a location's live rows from `index`, which is keyed on
+    /// `location_id`, in descending order of its sort key: the newest first.
+    async fn newest<T>(
+        &self,
+        op: &'static str,
+        table: &str,
+        index: &str,
+        location_id: &str,
+        limit: usize,
+    ) -> db::Result<Vec<T>>
+    where
+        Item: TryInto<T, Error = HydrationError>,
+    {
+        let mut rows: Vec<T> = Vec::new();
+        let mut exclusive_start_key = None;
+        while rows.len() < limit {
+            // `Limit` counts rows read before the filter drops the deleted ones, so a
+            // page can come back short with more to read.
+            let page_size = limit.saturating_sub(rows.len()).clamp(25, 1000);
+            let resp = self
+                .client
+                .query()
+                .table_name(self.table_name(table))
+                .index_name(index)
+                .key_condition_expression("location_id = :location_id")
+                .filter_expression("attribute_not_exists(deleted)")
+                .expression_attribute_values(
+                    ":location_id",
+                    AttributeValue::S(location_id.to_string()),
+                )
+                .scan_index_forward(false)
+                .limit(i32::try_from(page_size).unwrap_or(i32::MAX))
+                .set_exclusive_start_key(exclusive_start_key.take())
+                .return_consumed_capacity(ReturnConsumedCapacity::Total)
+                .send()
+                .await
+                .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
+            record_capacity(op, resp.consumed_capacity(), CapKind::Read);
+            rows.extend(hydrate_items::<T>(resp.items)?);
+            exclusive_start_key = resp.last_evaluated_key;
+            if exclusive_start_key.is_none() {
+                break;
+            }
+        }
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
     /// The `ConditionCheck` that an asset is `ready` and at `location_id`, for a
     /// transaction that makes something refer to it.
     fn asset_ready_check(
@@ -794,3 +842,5 @@ where
 
 #[cfg(test)]
 mod record_sync_tests;
+#[cfg(test)]
+mod search_tests;

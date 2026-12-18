@@ -903,6 +903,14 @@ enum EventRepeat {
 }
 
 """
+A stretch of a result's text, and whether it is a word that matched.
+"""
+type ExcerptPart {
+	text: String!
+	matched: Boolean!
+}
+
+"""
 One field's value before and after a change.
 """
 type FieldChange {
@@ -2458,6 +2466,15 @@ type QueryRoot {
 	"""
 	syncRecords(scope: ID!, types: [SyncType!]!, cursor: String, limit: Int): RecordSyncPage!
 	"""
+	Tasks (completed ones too), calendar events, equipment reservations, meetings and
+	agenda topics in `locationIds` with every word of `text`, each at the start of a
+	word, ignoring case and accents; nothing for fewer than two letters or digits.
+	The app's offline copy finds the rest. A group for each of `types` (all by
+	default), each at most `limit` (5 by default, at most 50). Each unit's newest 2,000
+	of each type are searched. The caller must be in every unit.
+	"""
+	search(locationIds: [ID!]!, text: String!, types: [SearchType!], limit: Int): SearchResults!
+	"""
 	The statewide contacts added by hand (the SOC, the EAP, peer support, …), by name.
 	Every member signed in to Tally may read them; only super users change them. A
 	unit's own are `TallyLocation.sharedContacts`.
@@ -2530,6 +2547,117 @@ A record to drop from the offline copy.
 type RemovedRecord {
 	type: SyncType!
 	id: ID!
+}
+
+"""
+One type's best matches.
+"""
+type SearchGroup {
+	type: SearchType!
+	"""
+	The best first: those with more of the words in their title, then open or still
+	to come before done or past, then the nearest in time.
+	"""
+	results: [SearchResult!]!
+	"""
+	There are more matches than `results`: ask again with a higher `limit`.
+	"""
+	more: Boolean!
+	"""
+	A unit had more of these than are searched, so older ones weren't.
+	"""
+	truncated: Boolean!
+}
+
+"""
+One record that matched.
+"""
+type SearchResult {
+	type: SearchType!
+	id: ID!
+	locationId: ID!
+	"""
+	One line: a task's or event's title, the equipment a reservation is for, a
+	meeting's title, or the first line of a topic.
+	"""
+	title: String!
+	"""
+	What tells it from others like it: a task's list, an event's calendar, who a
+	reservation is for, or the meeting a topic is in. Null when there is none.
+	"""
+	context: String
+	"""
+	The part of its longer text that matched, with the matching words marked. Null
+	when the title had every word.
+	"""
+	excerpt: [ExcerptPart!]
+	"""
+	A task completed, a meeting (or a topic's meeting) finished, or an event or
+	reservation over.
+	"""
+	done: Boolean!
+	"""
+	When it starts, Unix seconds: a reservation, a meeting, a topic's meeting, or a
+	timed event's occurrence (the next, or the last when they're over).
+	"""
+	startTime: Int
+	"""
+	When a reservation or a timed event's occurrence ends, Unix seconds.
+	"""
+	endTime: Int
+	"""
+	An all-day event occurrence's first date, `YYYY-MM-DD`.
+	"""
+	startDate: String
+	"""
+	An all-day event occurrence's last date, inclusive.
+	"""
+	endDate: String
+	"""
+	The day a task is due, `YYYY-MM-DD` (Sydney).
+	"""
+	dueDate: String
+	"""
+	When a task was completed, Unix seconds.
+	"""
+	completedAt: Int
+	"""
+	The meeting a topic is in.
+	"""
+	meetingId: ID
+}
+
+type SearchResults {
+	"""
+	One for each type asked for, in the order asked, empty ones included.
+	"""
+	groups: [SearchGroup!]!
+}
+
+"""
+A kind of record `search` finds.
+"""
+enum SearchType {
+	"""
+	Open and completed. Opens as `Query.task`.
+	"""
+	TASK
+	"""
+	Opens as `Query.calendarEvent`.
+	"""
+	CALENDAR_EVENT
+	"""
+	An equipment reservation. Opens as `Query.equipmentReservation`.
+	"""
+	RESERVATION
+	"""
+	A meeting in Agendas. Opens as `Query.meeting`.
+	"""
+	MEETING
+	"""
+	A topic on a meeting's agenda. Opens as its meeting, at the topic.
+	"""
+	AGENDA_ITEM
 }
 
 """

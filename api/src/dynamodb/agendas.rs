@@ -324,6 +324,21 @@ impl db::AgendaStore for Handler {
         .await
     }
 
+    async fn list_recent_agenda_items(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> db::Result<Vec<db::AgendaItem>> {
+        self.newest(
+            "list_recent_agenda_items",
+            "agenda_item",
+            "location_id-created_at-index",
+            location_id,
+            limit,
+        )
+        .await
+    }
+
     async fn create_agenda_item(&self, i: db::NewAgendaItem<'_>) -> db::Result<db::AgendaItem> {
         let id = i.id.to_string();
         let now = crate::clock::now_sec();

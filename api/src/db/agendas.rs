@@ -237,6 +237,14 @@ pub trait AgendaStore: Sync {
         &self,
         meeting_id: &str,
     ) -> impl Future<Output = Result<Vec<AgendaItem>>> + Send;
+    /// Up to `limit` of a location's agenda items, in every meeting, deleted ones left
+    /// out, the most recently added first. Items of a deleted meeting are included. Reads
+    /// a GSI, so a write may take a moment to show up.
+    fn list_recent_agenda_items(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<AgendaItem>>> + Send;
 
     fn create_agenda_item(
         &self,

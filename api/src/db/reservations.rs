@@ -87,6 +87,14 @@ pub trait ReservationStore: Sync {
         ending_after: u64,
     ) -> impl Future<Output = Result<Vec<EquipmentReservation>>> + Send;
 
+    /// Up to `limit` of a location's reservations, deleted ones left out, those ending
+    /// latest first.
+    fn list_recent_equipment_reservations(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<EquipmentReservation>>> + Send;
+
     fn create_equipment_reservation(
         &self,
         reservation: NewEquipmentReservation<'_>,

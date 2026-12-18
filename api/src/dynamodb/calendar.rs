@@ -265,6 +265,21 @@ impl db::CalendarStore for Handler {
         .await
     }
 
+    async fn list_recent_calendar_events(
+        &self,
+        location_id: &str,
+        limit: usize,
+    ) -> db::Result<Vec<db::CalendarEvent>> {
+        self.newest(
+            "list_recent_calendar_events",
+            "calendar_event",
+            "location_id-last_end-index",
+            location_id,
+            limit,
+        )
+        .await
+    }
+
     async fn create_calendar_event(
         &self,
         e: db::NewCalendarEvent<'_>,
