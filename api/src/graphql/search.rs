@@ -156,52 +156,85 @@ impl Unit {
     }
 }
 
+/// Reads one unit's rows of the types asked for, and the names they refer to, all at once.
 async fn read_unit<D: db::Handler>(
     db: &D,
     location_id: &str,
     types: &[SearchType],
 ) -> Result<Unit> {
-    let mut unit = Unit::default();
     let wants = |t| types.contains(&t);
-    if wants(SearchType::Task) {
-        unit.tasks = Some(capped(
-            db.list_recent_tasks(location_id, MAX_ROWS + 1).await?,
-        ));
-        for l in db.list_task_lists(location_id).await? {
-            unit.names.insert(l.id, l.name);
-        }
-    }
-    if wants(SearchType::CalendarEvent) {
-        unit.events = Some(capped(
-            db.list_recent_calendar_events(location_id, MAX_ROWS + 1)
-                .await?,
-        ));
-        for c in db.list_calendars(location_id).await? {
-            unit.names.insert(c.id, c.name);
-        }
-    }
-    if wants(SearchType::Reservation) {
-        unit.reservations = Some(capped(
-            db.list_recent_equipment_reservations(location_id, MAX_ROWS + 1)
-                .await?,
-        ));
-        for e in db.list_equipment(location_id).await? {
-            unit.names.insert(e.id, e.name);
-        }
-    }
-    if wants(SearchType::Meeting) {
-        unit.meetings = Some(capped(
-            db.list_meetings(location_id, None, None, true, MAX_ROWS + 1)
-                .await?,
-        ));
-    }
-    if wants(SearchType::AgendaItem) {
-        unit.topics = Some(capped(
-            db.list_recent_agenda_items(location_id, MAX_ROWS + 1)
-                .await?,
-        ));
-    }
-    Ok(unit)
+    let (tasks, events, reservations, meetings, topics) = tokio::try_join!(
+        async {
+            if !wants(SearchType::Task) {
+                return Ok::<_, anyhow::Error>((None, vec![]));
+            }
+            let (rows, lists) = tokio::try_join!(
+                db.list_recent_tasks(location_id, MAX_ROWS + 1),
+                db.list_task_lists(location_id),
+            )?;
+            Ok((
+                Some(capped(rows)),
+                lists.into_iter().map(|l| (l.id, l.name)).collect(),
+            ))
+        },
+        async {
+            if !wants(SearchType::CalendarEvent) {
+                return Ok((None, vec![]));
+            }
+            let (rows, calendars) = tokio::try_join!(
+                db.list_recent_calendar_events(location_id, MAX_ROWS + 1),
+                db.list_calendars(location_id),
+            )?;
+            Ok((
+                Some(capped(rows)),
+                calendars.into_iter().map(|c| (c.id, c.name)).collect(),
+            ))
+        },
+        async {
+            if !wants(SearchType::Reservation) {
+                return Ok((None, vec![]));
+            }
+            let (rows, equipment) = tokio::try_join!(
+                db.list_recent_equipment_reservations(location_id, MAX_ROWS + 1),
+                db.list_equipment(location_id),
+            )?;
+            Ok((
+                Some(capped(rows)),
+                equipment.into_iter().map(|e| (e.id, e.name)).collect(),
+            ))
+        },
+        async {
+            if !wants(SearchType::Meeting) {
+                return Ok(None);
+            }
+            let rows = db
+                .list_meetings(location_id, None, None, true, MAX_ROWS + 1)
+                .await?;
+            Ok(Some(capped(rows)))
+        },
+        async {
+            if !wants(SearchType::AgendaItem) {
+                return Ok(None);
+            }
+            let rows = db
+                .list_recent_agenda_items(location_id, MAX_ROWS + 1)
+                .await?;
+            Ok(Some(capped(rows)))
+        },
+    )?;
+    Ok(Unit {
+        tasks: tasks.0,
+        events: events.0,
+        reservations: reservations.0,
+        meetings,
+        topics,
+        names: tasks
+            .1
+            .into_iter()
+            .chain(events.1)
+            .chain(reservations.1)
+            .collect(),
+    })
 }
 
 /// The names of the members and contacts the units' rows name, and the meetings their
@@ -256,39 +289,47 @@ async fn look_up<D: db::Handler>(db: &D, units: &[(String, Unit)]) -> Result<Loo
     let mut meeting_ids: Vec<String> = meeting_ids.into_iter().collect();
     meeting_ids.sort();
 
-    let people = if person_ids.is_empty() {
-        HashMap::new()
-    } else {
-        db.get_persons(&person_ids)
-            .await?
-            .into_iter()
-            .flatten()
-            .filter(|p| p.deleted.is_none() && !p.name.is_empty())
-            .map(|p| (p.id, p.name))
-            .collect()
-    };
-    let contacts = if contact_ids.is_empty() {
-        HashMap::new()
-    } else {
-        db.get_shared_contacts(&contact_ids)
-            .await?
-            .into_iter()
-            .flatten()
-            .filter(|c| c.deleted.is_none())
-            .map(|c| (c.id, c.name))
-            .collect()
-    };
-    let meetings = if meeting_ids.is_empty() {
-        HashMap::new()
-    } else {
-        db.get_meetings(&meeting_ids)
-            .await?
-            .into_iter()
-            .flatten()
-            .filter(|m| m.deleted.is_none())
-            .map(|m| (m.id.clone(), m))
-            .collect()
-    };
+    let (people, contacts, meetings) = tokio::try_join!(
+        async {
+            if person_ids.is_empty() {
+                return Ok::<_, anyhow::Error>(HashMap::new());
+            }
+            Ok(db
+                .get_persons(&person_ids)
+                .await?
+                .into_iter()
+                .flatten()
+                .filter(|p| p.deleted.is_none() && !p.name.is_empty())
+                .map(|p| (p.id, p.name))
+                .collect())
+        },
+        async {
+            if contact_ids.is_empty() {
+                return Ok(HashMap::new());
+            }
+            Ok(db
+                .get_shared_contacts(&contact_ids)
+                .await?
+                .into_iter()
+                .flatten()
+                .filter(|c| c.deleted.is_none())
+                .map(|c| (c.id, c.name))
+                .collect())
+        },
+        async {
+            if meeting_ids.is_empty() {
+                return Ok(HashMap::new());
+            }
+            Ok(db
+                .get_meetings(&meeting_ids)
+                .await?
+                .into_iter()
+                .flatten()
+                .filter(|m| m.deleted.is_none())
+                .map(|m| (m.id.clone(), m))
+                .collect())
+        },
+    )?;
     Ok(Lookups {
         people,
         contacts,
@@ -606,10 +647,12 @@ pub async fn run<D: db::Handler>(
     }
 
     let started = Instant::now();
-    let mut units = Vec::new();
-    for id in location_ids {
-        units.push((id.clone(), read_unit(db, id, &types).await?));
-    }
+    // Every unit at once: each is a handful of small queries.
+    let units = futures_util::future::try_join_all(location_ids.iter().map(|id| {
+        let types = &types;
+        async move { Ok::<_, anyhow::Error>((id.clone(), read_unit(db, id, types).await?)) }
+    }))
+    .await?;
     let look = look_up(db, &units).await?;
     let now = Now {
         secs: crate::clock::now_sec(),
