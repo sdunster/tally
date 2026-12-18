@@ -1,14 +1,15 @@
 import type { Document } from '@/documents/types';
-import { statusLabel, typeInfo, type Equipment } from '@/equipment/types';
+import { statusLabel, typeInfo } from '@/equipment/types';
 import { pinTypeInfo, type MapPin } from '@/map/types';
 import type { SyncType } from '@/offline/types';
 import type { OnCallRole } from '@/oncall/types';
+import { placesText, totalQuantity } from '@/stowage/places';
 
 import { dayText, timeText } from '@/calendar/time';
 import { formatRange } from '@/reservations/time';
 import { dateToDay, formatDay } from '@/tasks/dates';
 
-import type { SearchResult } from './db';
+import type { EquipmentResult, SearchResult, StowedResult } from './db';
 import type { ServerResult, ServerType } from './server';
 
 // Each type's heading, and the app whose icon it has, in the order they're shown.
@@ -17,6 +18,7 @@ export const SECTIONS: { type: SyncType; title: string; app: string }[] = [
   { type: 'SHARED_CONTACT', title: 'Shared contacts', app: 'contacts' },
   { type: 'ON_CALL_ROLE', title: 'On call', app: 'oncall' },
   { type: 'EQUIPMENT', title: 'Equipment', app: 'equipment' },
+  { type: 'STOWED_ITEM', title: 'Stowed on vehicles', app: 'equipment' },
   { type: 'DOCUMENT', title: 'Documents', app: 'documents' },
   { type: 'DOCUMENT_FOLDER', title: 'Document folders', app: 'documents' },
   { type: 'CHECKLIST', title: 'Checklists', app: 'checklists' },
@@ -29,8 +31,17 @@ export function resultDetail({ type, data }: Pick<SearchResult, 'type' | 'data'>
   const parts = (): (string | null | undefined)[] => {
     switch (type) {
       case 'EQUIPMENT': {
-        const e = data as Equipment;
-        return [typeInfo(e.type).label, statusLabel(e.status)];
+        const { type: kind, status, stowed } = data as EquipmentResult;
+        return [
+          typeInfo(kind).label,
+          statusLabel(status),
+          stowed && `${stowed.vehicle.name}, ${placesText(stowed.item.places)}`,
+        ];
+      }
+      case 'STOWED_ITEM': {
+        const { vehicle, places } = data as StowedResult;
+        const quantity = totalQuantity(places);
+        return [vehicle.name, placesText(places), quantity == null ? null : `Qty ${quantity.toLocaleString('en-AU')}`];
       }
       case 'DOCUMENT':
         return [(data as Document).kind === 'PDF' ? 'PDF' : 'Note'];

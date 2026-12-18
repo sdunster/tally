@@ -145,6 +145,7 @@ export default function AppsLayout() {
       />
       <Stack.Screen name="equipment" options={{ ...MAIN_SCREEN, title: 'Equipment' }} />
       <Stack.Screen name="equipment-item" options={{ headerLargeTitle: false, title: 'Equipment' }} />
+      <Stack.Screen name="stowed-equipment" options={{ headerLargeTitle: false, title: 'Stowed equipment' }} />
       <Stack.Screen
         name="equipment-edit"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Equipment' }}

@@ -11,7 +11,8 @@ export type SyncType =
   | 'EQUIPMENT'
   | 'ON_CALL_ROLE'
   | 'DOCUMENT'
-  | 'DOCUMENT_FOLDER';
+  | 'DOCUMENT_FOLDER'
+  | 'STOWED_ITEM';
 
 // Whose records: a unit's ID, or `instance#<id>` for an instance's statewide shared contacts.
 export type Scope = string;

@@ -1,5 +1,7 @@
 import { byName, withLinkedDocuments, withStoredPhotos, type OfflineReads } from '@/offline/reads';
 
+import type { StowedItem } from '@/stowage/types';
+
 import type { Equipment, EquipmentApi } from './types';
 
 // Equipment as the API would send it now: with its documents' current titles, and the photos
@@ -33,5 +35,26 @@ export function offlineEquipment(api: EquipmentApi, reads: OfflineReads): Equipm
     remove: (id) => reads.remove('EQUIPMENT', id, () => api.remove(id)),
     changeStatus: (...args) => reads.save('EQUIPMENT', () => api.changeStatus(...args)),
     check: (...args) => reads.save('EQUIPMENT', () => api.check(...args)),
+    stowedOn: (vehicle) =>
+      reads.read(
+        () => api.stowedOn(vehicle),
+        async () => {
+          const items = await reads.list<StowedItem>('STOWED_ITEM', vehicle.locationId);
+          return items?.filter((i) => i.vehicleId === vehicle.id).sort(byName((i) => i.name));
+        },
+      ),
+    stowedIn: (equipment) =>
+      reads.read(
+        () => api.stowedIn(equipment),
+        async () => {
+          const items = await reads.list<StowedItem>('STOWED_ITEM', equipment.locationId);
+          if (!items) return undefined;
+          for (const item of items.filter((i) => i.equipmentId === equipment.id)) {
+            const vehicle = await reads.one<Equipment>('EQUIPMENT', item.vehicleId);
+            if (vehicle) return { item, vehicle: { id: vehicle.id, name: vehicle.name } };
+          }
+          return null;
+        },
+      ),
   };
 }

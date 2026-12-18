@@ -24,6 +24,7 @@ const TYPE_NOUNS: Record<string, string> = {
   checklist: 'checklist',
   on_call_role: 'role',
   shared_contact: 'contact',
+  stowed_item: 'stowed item',
 };
 
 export function typeNoun(entityType: string): string {
@@ -72,6 +73,9 @@ const FIELD_LABELS: Record<string, string> = {
   calendar_event_ids: 'linked events',
   reservation_ids: 'linked reservations',
   equipment_type: 'type',
+  places: 'where it’s stowed',
+  vehicle_id: 'vehicle',
+  equipment_id: 'equipment record',
   position: 'order',
   starts_at: 'planned start',
   started_at: 'start time',
@@ -136,7 +140,7 @@ const PERSON_FIELDS = new Set([
 
 // Fields holding the ID of another of the unit's records; the API names them in
 // `references`, and one it can't name has since been deleted.
-const REFERENCE_FIELDS = new Set(['list_id', 'folder_id', 'layer_id', 'calendar_id']);
+const REFERENCE_FIELDS = new Set(['list_id', 'folder_id', 'layer_id', 'calendar_id', 'vehicle_id', 'equipment_id']);
 
 // Fields holding one shared contact's ID, which the API doesn't name.
 const CONTACT_FIELDS = new Set(['primary_contact_id', 'presenter_contact_id']);
@@ -219,6 +223,15 @@ export function formatValue(
   }
   if (field === 'status' && typeof value === 'string') return statusLabel(value);
   // A document's file is named by `file_name`; its asset ID means nothing to a member.
+  if (field === 'places' && Array.isArray(value)) {
+    return (
+      (value as { locker?: string; shelf?: string; quantity?: number }[])
+        .map(({ locker, shelf, quantity }) =>
+          [locker ?? 'No locker', shelf && `(${shelf})`, quantity != null && `×${quantity}`].filter(Boolean).join(' '),
+        )
+        .join(', ') || '—'
+    );
+  }
   if (field === 'asset_id') return 'a PDF';
   if (field === 'byte_size' && typeof value === 'number') return formatBytes(value);
   if (field === 'kind' && typeof value === 'string') return value === 'pdf' ? 'PDF' : 'Note';

@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useDocumentsSelect } from '@/documents/DocumentsContext';
 import { useMapSelect } from '@/map/MapContext';
 
-import type { SearchResult } from './db';
+import type { SearchResult, StowedResult } from './db';
 import type { ServerResult } from './server';
 
 // Opens what a result is. The Map and Documents show one unit at a time, with one of its
@@ -13,10 +13,16 @@ export function useOpenResult(): (result: SearchResult) => void {
   const selectMap = useMapSelect();
   const selectDocuments = useDocumentsSelect();
   return useCallback(
-    ({ type, id, scope }) => {
+    ({ type, id, scope, data }) => {
       switch (type) {
         case 'EQUIPMENT':
           return router.push({ pathname: '/equipment-item', params: { id } });
+        case 'STOWED_ITEM': {
+          const { vehicle, trackedAs } = data as StowedResult;
+          return trackedAs
+            ? router.push({ pathname: '/equipment-item', params: { id: trackedAs } })
+            : router.push({ pathname: '/stowed-equipment', params: { id: vehicle.id, item: id } });
+        }
         case 'DOCUMENT':
           return router.push({ pathname: '/document-item', params: { id } });
         case 'DOCUMENT_FOLDER':

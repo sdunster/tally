@@ -7,6 +7,7 @@ import { toPlainText } from '@/notes/markdown/plainText';
 import type { StoredRecord, SyncType } from '@/offline/types';
 import type { OnCallRole } from '@/oncall/types';
 import type { SharedContact } from '@/sharedcontacts/types';
+import type { StowedItem } from '@/stowage/types';
 
 // What Search finds a record by, as people wrote it: the index ignores case and accents by
 // itself. `keywords` matches but isn't shown; `body` is shown as an excerpt.
@@ -67,6 +68,11 @@ const TEXT: Record<SyncType, ((data: unknown) => Parts) | null> = {
     body: [p.note],
   })),
   MAP_LAYER: parts<MapLayer>((l) => ({ title: l.name })),
+  STOWED_ITEM: parts<StowedItem>((s) => ({
+    title: s.name,
+    keywords: [s.category, ...(s.places ?? []).flatMap((p) => [p.locker, p.shelf])],
+    body: [s.notes],
+  })),
 };
 
 export function searchText({ type, data }: Pick<StoredRecord, 'type' | 'data'>): SearchText | null {

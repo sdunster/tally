@@ -8,6 +8,8 @@ import type {
   EquipmentWithLog,
 } from '@/equipment/types';
 
+import type { StowedItem, StowedPlace } from '@/stowage/types';
+
 import { checkPhotoAssetIds, mockAttachedPhotos } from './attachments';
 import { checkDocumentIds, mockLinkedDocuments } from './linkeddocuments';
 import { checkNoteIds, mockLinkedNotes } from './linkednotes';
@@ -129,6 +131,54 @@ seed('ku-ring-gai', 'BOX', 'Roof kit', 'Tarps, ropes and sandbags.', [
   { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 60 },
 ]);
 
+seed('kiama', 'TOOL', 'Vortex', 'Artificial high directional. Stowed on KMA48.', [
+  { kind: 'STATUS_CHANGE', status: 'IN_SERVICE', comment: '', daysAgo: 250 },
+  { kind: 'CHECK', status: 'IN_SERVICE', comment: 'All pins there', daysAgo: 21 },
+]);
+
+// What's stowed on KMA48: a little of its real list.
+const place = (locker: string | null, quantity: number | null = 1, shelf: string | null = null): StowedPlace => ({
+  locker,
+  shelf,
+  quantity,
+});
+const STOWED: [category: string, name: string, places: StowedPlace[], notes?: string, equipment?: string][] = [
+  ['HYDRAULIC KIT', 'HYDRAULIC CUTTER LUKAS S510', [place('Locker 6')]],
+  [
+    'HYDRAULIC KIT',
+    'HYD RAM TELESCOPIC 575mm R420',
+    [place('Locker 6', null)],
+    'Shared qty: 2 rams in total (820mm R430 and/or 575mm R420)',
+  ],
+  ['POWER TOOLS', 'MILWAUKEE M18 ANGLE GRINDER SKIN', [place('Locker 2')]],
+  ['POWER TOOLS', 'MILWAUKEE PACKOUT TOOL BOX SLIM', [place('Locker 2', 2), place('Locker 10', 1)]],
+  ['POWER TOOLS', '7600 PELICAN LED TORCH AND WAND', [place('Cabin', 2)]],
+  ['CONSUMABLES', 'DISC CUTTING STEEL 125MM ANGLE GRINDER', [place('Locker 2', 5)]],
+  ['CONSUMABLES', 'SCREW, HEXAGONAL, ROOF, METAL CL3 (100)', [place('Cabin', 1, 'Packout Organiser')]],
+  ['PATIENT / CASUALTY HANDLING', 'BLANKET, RESCUE, 100% COTTON', [place('Locker 2', 3), place('Locker 6', 2)]],
+  ['HEIGHTS AND DEPTHS', 'VORTEX ARIZONA EDGE MANAGEMENT KIT', [place('Locker 6')], '', 'Vortex'],
+  ['HEIGHTS AND DEPTHS', 'POWERMASTER F/G LADDER EXT 7.6M 160KG YL', [place('Roof')]],
+  ['LIFTING AND STABILISATION', 'LACKET STABILISER BAR BUNDLE', [place(null)], 'Locker number not given in source'],
+];
+const stowed: StowedItem[] = STOWED.map(([category, name, places, notes = '', equipment], i) => ({
+  id: `mock-stowed-${i + 1}`,
+  locationId: 'kiama',
+  vehicleId: mockEquipmentIdByName('KMA48'),
+  name,
+  category,
+  notes,
+  places,
+  equipmentId: equipment ? mockEquipmentIdByName(equipment) : null,
+  version: 1,
+  createdAt: now(),
+  updatedAt: now(),
+}));
+
+// For the offline copy that Search reads.
+export function mockStowedItems(locationId: string): StowedItem[] {
+  return stowed.filter((i) => i.locationId === locationId);
+}
+
 const delay = () => new Promise((r) => setTimeout(r, 150));
 
 function find(equipmentId: string): Row {
@@ -238,6 +288,16 @@ export const mockEquipmentApi: EquipmentApi = {
     row.log.unshift(entry('CHECK', null, row.status, comment.trim(), at, ME));
     row.lastCheckedAt = at;
     return withLog(row);
+  },
+  async stowedOn(vehicle) {
+    await delay();
+    return stowed.filter((i) => i.vehicleId === vehicle.id).sort((a, b) => a.name.localeCompare(b.name));
+  },
+  async stowedIn(equipment) {
+    await delay();
+    const item = stowed.find((i) => i.equipmentId === equipment.id);
+    const vehicle = item && rows.find((r) => r.id === item.vehicleId);
+    return vehicle ? { item, vehicle: { id: vehicle.id, name: vehicle.name } } : null;
   },
 };
 

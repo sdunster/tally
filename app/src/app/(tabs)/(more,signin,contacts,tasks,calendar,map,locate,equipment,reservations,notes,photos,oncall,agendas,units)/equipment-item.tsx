@@ -16,6 +16,7 @@ import { useOffline } from '@/offline/OfflineContext';
 import { OfflineNotice } from '@/offline/OfflineNotice';
 import { usePalette } from '@/theme/useTheme';
 import { HistoryLink } from '@/history';
+import { StowedSections } from '@/stowage/StowedSections';
 
 function LogRow({ entry, last, c }: { entry: EquipmentLogEntry; last: boolean; c: Palette }) {
   const check = entry.kind === 'CHECK';
@@ -161,6 +162,8 @@ export default function EquipmentItem() {
           </Pressable>
         </View>
       ) : null}
+
+      <StowedSections equipment={item} c={c} />
 
       {item.photos.length > 0 ? (
         <View style={styles.section}>

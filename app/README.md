@@ -121,12 +121,14 @@ Equipment, the Map's pins and layers, Checklists, On Call and Documents show wha
 
 Search is one field over everything in the phone's offline copy (see [Working offline](#working-offline)), with the results grouped by type and each opening the thing itself. It only reads `tally.db`, so it works the same without a connection.
 
-- **What it finds:** members, shared contacts, on-call roles, equipment, documents (their text too), document folders, checklists, map pins and map layers, in the units chosen in Profile. Members come from Contacts' own search.
+- **What it finds:** members, shared contacts, on-call roles, equipment, what's stowed on vehicles, documents (their text too), document folders, checklists, map pins and map layers, in the units chosen in Profile. Members come from Contacts' own search.
 - **What it doesn't:** whatever isn't in the offline copy, such as tasks, calendar events, reservations, agendas, photos, Notes, checklist runs, equipment logs and the text inside PDFs. The screen says so before a search and when nothing matches.
 - **Matching** is as in Contacts: every word has to be the start of a word in the item, ignoring case and accents. "pump" finds "pumps", but not the other way round. A phone number is found however it's written. Titles count most, and a result shows the part of its text that matched.
 - **Opening a pin, layer or folder** switches the Map or Documents to its unit, the same as choosing it there. A shared contact has its call, text and email buttons on the row.
 
 The index is the `offline_search` table, with an FTS5 index over it (`src/search/indexing.ts`). The store writes it in the same transaction as each record, and a trigger removes what's deleted. Roles and pins are indexed by the current names of their people and layer. `src/search/text.ts` says what each type is found by: changing that needs a migration that calls `rebuildSearchIndex`, for records already on phones. Without FTS5, as on the web, it falls back to `LIKE`. Mock mode fills the offline copy from the mocks at launch (`src/mocks/offline.ts`), so things added after that aren't found.
+
+**Stowed equipment** comes from each vehicle's list, shown on its Equipment screen (`src/stowage/`) and imported on the server with `cli import-stowage`. A result says which vehicle and locker the item is in. Something the unit tracks by itself is linked to its own equipment record, which its result opens, and that record and its result say where it's stowed. What's on a deleted vehicle isn't found.
 
 ## Shared contacts
 

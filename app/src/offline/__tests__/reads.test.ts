@@ -135,6 +135,31 @@ describe('reading and writing through the offline copy', () => {
     expect(await readRecord(db, 'EQUIPMENT', 'e1')).toBeNull();
   });
 
+  it('knows what’s stowed on a vehicle, and where equipment is stowed', async () => {
+    const on = (
+      id: string,
+      name: string,
+      vehicleId: string,
+      equipmentId: string | null = null,
+    ): [SyncType, { id: string }] => [
+      'STOWED_ITEM',
+      { id, name, vehicleId, equipmentId, locationId: 'L1', places: [] } as { id: string },
+    ];
+    await stored([
+      ['EQUIPMENT', item('truck', 'KMA48')],
+      on('s1', 'Saw', 'truck'),
+      on('s2', 'Axe', 'truck', 'e1'),
+      on('s3', 'Bar', 'other'),
+      on('s4', 'Rope', 'deleted', 'e2'),
+    ]);
+    const api = offlineEquipment(unreachable<EquipmentApi>(), reads);
+    const at = (id: string) => ({ id, locationId: 'L1' });
+    expect((await api.stowedOn(at('truck'))).map((i) => i.name)).toEqual(['Axe', 'Saw']);
+    expect(await api.stowedIn(at('e1'))).toMatchObject({ item: { id: 's2' }, vehicle: { name: 'KMA48' } });
+    expect(await api.stowedIn(at('e2'))).toBeNull();
+    expect(await api.stowedIn(at('truck'))).toBeNull();
+  });
+
   it('lists equipment by name, with linked documents’ current titles and no log', async () => {
     const linked = { documentIds: ['d1', 'gone'], documents: [{ id: 'd1', title: 'Old', kind: 'PDF' }] };
     await stored([

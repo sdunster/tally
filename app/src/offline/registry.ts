@@ -4,6 +4,7 @@ import { EQUIPMENT_FIELDS } from '@/equipment/api';
 import { LAYER_FIELDS, PIN_FIELDS } from '@/map/api';
 import { ROLE_FIELDS } from '@/oncall/api';
 import { SHARED_CONTACT_FIELDS } from '@/sharedcontacts/api';
+import { STOWED_ITEM_FIELDS } from '@/stowage/api';
 
 import type { SyncType } from './types';
 
@@ -30,6 +31,7 @@ export const REGISTRY: Record<SyncType, Entry> = {
   ON_CALL_ROLE: { field: 'onCallRoles', fields: ROLE_FIELDS },
   DOCUMENT: { field: 'documents', fields: DOCUMENT_FIELDS },
   DOCUMENT_FOLDER: { field: 'documentFolders', fields: FOLDER_FIELDS },
+  STOWED_ITEM: { field: 'stowedItems', fields: STOWED_ITEM_FIELDS },
 };
 
 export const ALL_TYPES = Object.keys(REGISTRY) as SyncType[];

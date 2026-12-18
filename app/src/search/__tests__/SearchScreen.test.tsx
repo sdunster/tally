@@ -175,6 +175,37 @@ describe('<SearchScreen />', () => {
     expect(router.push).toHaveBeenLastCalledWith('/documents');
   });
 
+  it('says which vehicle and locker something is in, and opens it there', async () => {
+    const place = (locker: string, quantity: number) => ({ locker, shelf: null, quantity });
+    const stowed = (id: string, name: string, equipmentId: string | null, places: object[]) =>
+      record('STOWED_ITEM', id, { name, vehicleId: 'truck', category: 'HEIGHTS', notes: '', equipmentId, places });
+    await sqliteStore(mockDb).writePage({
+      scope: 'L1',
+      upserts: [
+        record('EQUIPMENT', 'truck', { name: 'KMA48', type: 'VEHICLE', status: 'IN_SERVICE', description: '' }),
+        record('EQUIPMENT', 'vortex', { name: 'Vortex', type: 'TOOL', status: 'HAS_ISSUE', description: '' }),
+        stowed('s1', 'VORTEX KIT', 'vortex', [place('Locker 6', 1)]),
+        stowed('s2', 'VORTEX BAG', null, [place('Locker 2', 3), place('Locker 10', 2)]),
+      ],
+      removed: [],
+      generation: 1,
+      state: scope('L1', 'Kiama', 1),
+    });
+    await show();
+    await search('vortex');
+    expect(await screen.findByText('Stowed on vehicles')).toBeOnTheScreen();
+    expect(screen.getByText('Tool  ·  Has an issue  ·  KMA48, Locker 6  ·  Kiama')).toBeOnTheScreen();
+    expect(screen.getByText('KMA48  ·  Locker 2 & 10  ·  Qty 5  ·  Kiama')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('VORTEX BAG'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/stowed-equipment',
+      params: { id: 'truck', item: 's2' },
+    });
+    // One the unit tracks by itself opens its own record.
+    await fireEvent.press(screen.getByText('VORTEX KIT'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/equipment-item', params: { id: 'vortex' } });
+  });
+
   it('leaves out units not chosen in Profile', async () => {
     mockChosen = ['L2'];
     await show();

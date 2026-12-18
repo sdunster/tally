@@ -166,6 +166,45 @@ describe.each([['FTS5', true] as const, ['LIKE', false] as const])('searching wi
     expect(await search('hydrants', 5, ['L1', 'L2'])).toEqual([]);
   });
 
+  it('finds what’s stowed on a vehicle, and says which and where', async () => {
+    const stowed = (id: string, name: string, extra: object = {}) =>
+      record('STOWED_ITEM', id, {
+        name,
+        vehicleId: 'truck',
+        category: 'POWER TOOLS',
+        notes: '',
+        places: [{ locker: 'Locker 2', shelf: 'Top', quantity: 1 }],
+        equipmentId: null,
+        ...extra,
+      });
+    await write('L1', [
+      record('EQUIPMENT', 'truck', { name: 'KMA48', type: 'VEHICLE', status: 'IN_SERVICE', description: '' }),
+      record('EQUIPMENT', 'vortex', { name: 'Vortex', type: 'TOOL', status: 'IN_SERVICE', description: '' }),
+      stowed('grinder', 'M18 ANGLE GRINDER', { notes: 'Two spare discs' }),
+      stowed('kit', 'VORTEX ARIZONA KIT', { equipmentId: 'vortex' }),
+      stowed('old', 'OLD GRINDER', { equipmentId: 'deleted' }),
+      stowed('orphan', 'GRINDER', { vehicleId: 'deleted' }),
+    ]);
+
+    const [group] = await search('grind');
+    expect(group).toMatchObject({ type: 'STOWED_ITEM', total: 2 });
+    expect(group.results.map((r) => r.id).sort()).toEqual(['grinder', 'old']);
+    expect(group.results.map((r) => r.data)).toEqual([
+      expect.objectContaining({ vehicle: { id: 'truck', name: 'KMA48' }, trackedAs: null }),
+      expect.objectContaining({ vehicle: { id: 'truck', name: 'KMA48' }, trackedAs: null }),
+    ]);
+    for (const query of ['power grinder', 'grinder locker 2', 'grinder top', 'spare discs']) {
+      expect(await ids(query)).toContain('grinder');
+    }
+
+    // What the unit tracks itself is found both ways, each saying where it is.
+    const found = (await search('vortex')).flatMap((g) => g.results);
+    expect(found.find((r) => r.type === 'STOWED_ITEM')?.data).toMatchObject({ trackedAs: 'vortex' });
+    expect(found.find((r) => r.type === 'EQUIPMENT')?.data).toMatchObject({
+      stowed: { item: { id: 'kit' }, vehicle: { name: 'KMA48' } },
+    });
+  });
+
   it('finds members by name and number, and nobody without something to look for', async () => {
     const names = async (query: string) => (await searchMembers(db, query, 5)).map((m) => m.firstName);
     expect(await names('oconnor')).toEqual(['Pat']);

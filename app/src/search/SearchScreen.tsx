@@ -63,8 +63,8 @@ function Covers({ c }: { c: Palette }) {
   return (
     <>
       <Text style={[styles.message, { color: c.textMuted }]}>
-        Search finds members, shared contacts, on-call roles, equipment, documents, checklists and map pins on this
-        phone, and tasks, calendar events, reservations and agendas when you’re online.
+        Search finds members, shared contacts, on-call roles, equipment, what’s stowed on vehicles, documents,
+        checklists and map pins on this phone, and tasks, calendar events, reservations and agendas when you’re online.
       </Text>
       <Text style={[styles.message, { color: c.textMuted }]}>
         {not.join(', ')} and the text inside PDFs aren’t searched yet.

@@ -8,7 +8,7 @@ import { fromSynced } from '@/sharedcontacts/types';
 
 import { mockChecklistsApi } from './checklists';
 import { mockDocumentsApi } from './documents';
-import { mockEquipmentApi } from './equipment';
+import { mockEquipmentApi, mockStowedItems } from './equipment';
 import { mockMapApi } from './map';
 import { mockOnCallApi } from './oncall';
 import { mockSyncedSharedContacts } from './sharedcontacts';
@@ -26,6 +26,7 @@ async function unitRecords(unit: string): Promise<StoredRecord[]> {
     ...of('ON_CALL_ROLE', await mockOnCallApi.roles(unit)),
     ...of('MAP_PIN', await mockMapApi.mapPins(unit, null)),
     ...of('MAP_LAYER', await mockMapApi.mapLayers(unit)),
+    ...of('STOWED_ITEM', mockStowedItems(unit)),
   ];
 }
 

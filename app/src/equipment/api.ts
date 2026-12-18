@@ -1,4 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
+import { STOWED_ITEM_FIELDS } from '@/stowage/api';
+import type { StowedItem, Vehicle } from '@/stowage/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
 import type { Equipment, EquipmentApi, EquipmentWithLog } from './types';
@@ -85,6 +87,27 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
         { id, comment },
       );
       return data.checkEquipment;
+    },
+
+    async stowedOn({ id }) {
+      const data = await request<{ equipment: { stowedItems: StowedItem[] } | null }>(
+        `query TallyStowedItems($id: ID!) { equipment(id: $id) { stowedItems { ${STOWED_ITEM_FIELDS} } } }`,
+        { id },
+      );
+      return data.equipment?.stowedItems ?? [];
+    },
+
+    async stowedIn({ id }) {
+      const data = await request<{ equipment: { stowedIn: (StowedItem & { vehicle: Vehicle | null }) | null } | null }>(
+        `query TallyStowedIn($id: ID!) {
+          equipment(id: $id) { stowedIn { ${STOWED_ITEM_FIELDS} vehicle { id name } } }
+        }`,
+        { id },
+      );
+      const found = data.equipment?.stowedIn;
+      if (!found?.vehicle) return null;
+      const { vehicle, ...item } = found;
+      return { item, vehicle };
     },
   };
 }

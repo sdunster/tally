@@ -3,6 +3,7 @@ import type { Ionicons } from '@expo/vector-icons';
 
 import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
+import type { Stowed, StowedItem } from '@/stowage/types';
 import type { Asset } from '@/uploads/types';
 
 // Mirrors the API's Equipment GraphQL types. Timestamps are Unix seconds.
@@ -80,6 +81,10 @@ export type EquipmentApi = {
   changeStatus(id: string, status: EquipmentStatus, comment: string): Promise<EquipmentWithLog>;
   // Log a check; the status is unchanged and the comment is optional.
   check(id: string, comment: string): Promise<EquipmentWithLog>;
+  // What's stowed on a vehicle. Empty for equipment that isn't one, or has no list.
+  stowedOn(vehicle: Pick<Equipment, 'id' | 'locationId'>): Promise<StowedItem[]>;
+  // Where a piece of equipment is stowed, or null when it isn't on a vehicle's list.
+  stowedIn(equipment: Pick<Equipment, 'id' | 'locationId'>): Promise<Stowed | null>;
 };
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
