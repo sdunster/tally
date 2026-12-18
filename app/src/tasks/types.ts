@@ -48,6 +48,9 @@ export type Task = {
   createdBy: string | null;
   lastCompletedAt: number | null;
   lastCompletedBy: string | null;
+  // When a task that doesn't repeat was completed, and by whom; null while it's open.
+  completedAt: number | null;
+  completedBy: string | null;
 };
 
 // The editable fields of a task. Every field is sent on save, so null clears it.

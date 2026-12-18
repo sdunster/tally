@@ -1,12 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { PhotoAttachments, useAttachedPhotos } from '@/attachments';
+import { PhotoAttachments, PhotoGallery, useAttachedPhotos } from '@/attachments';
 import { useAuth } from '@/auth/AuthContext';
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
-import { LinkedDocuments, useLinkedDocuments } from '@/linkeddocuments';
-import { LinkedNotes, useLinkedNotes } from '@/linkednotes';
+import { LinkedDocuments, LinkedDocumentsList, useLinkedDocuments } from '@/linkeddocuments';
+import { LinkedNotes, LinkedNotesList, useLinkedNotes } from '@/linkednotes';
 import { addParty, memberParty, removeParty, sameParties } from '@/parties/logic';
 import { PartyList } from '@/parties/PartyList';
 import { PartyPicker } from '@/parties/PartyPicker';
@@ -15,7 +15,7 @@ import { MAX_ASSIGNEES } from '@/tasks/assignees';
 import { DateField } from '@/tasks/components/DateField';
 import { Segmented } from '@/tasks/components/Segmented';
 import { confirm, showError } from '@/tasks/confirm';
-import { addDays, todaySydney } from '@/tasks/dates';
+import { addDays, dateToDay, formatDay, todaySydney } from '@/tasks/dates';
 import { useTasksContext } from '@/tasks/TasksContext';
 import type { RecurrenceUnit, Task, TaskList } from '@/tasks/types';
 import type { Palette } from '@/theme/colors';
@@ -40,6 +40,12 @@ function Row({ label, children, c, last }: { label: string; children: React.Reac
       {children}
     </View>
   );
+}
+
+// "Completed Mon 7 Dec by Sam Lee. It can’t be changed."
+function completedText({ completedAt, completedBy }: Task): string {
+  const when = completedAt != null ? ` ${formatDay(dateToDay(new Date(completedAt * 1000)))}` : '';
+  return `Completed${when}${completedBy ? ` by ${completedBy}` : ''}. It can’t be changed.`;
 }
 
 export default function EditTask() {
@@ -122,7 +128,9 @@ export default function EditTask() {
 
   const everyNumber = Number.parseInt(every, 10);
   const everyValid = !repeats || (everyNumber >= 1 && everyNumber <= 365);
-  const canSave = title.trim().length > 0 && everyValid && !saving && !loading && !photos.blocking;
+  // A completed task can't be changed, only deleted: the server refuses an edit to it.
+  const completed = !!existing && !existing.open;
+  const canSave = title.trim().length > 0 && everyValid && !saving && !loading && !photos.blocking && !completed;
 
   const save = async () => {
     if (!canSave || !location) return;
@@ -174,21 +182,22 @@ export default function EditTask() {
   const screen = (
     <Stack.Screen
       options={{
-        title: id ? 'Edit task' : 'New task',
+        title: completed ? 'Completed task' : id ? 'Edit task' : 'New task',
         headerLeft: () => (
           <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8}>
-            <Text style={{ color: c.accent, fontSize: 17 }}>Cancel</Text>
+            <Text style={{ color: c.accent, fontSize: 17 }}>{completed ? 'Close' : 'Cancel'}</Text>
           </Pressable>
         ),
-        headerRight: () => (
-          <Pressable onPress={save} disabled={!canSave} accessibilityRole="button" hitSlop={8}>
-            {saving ? (
-              <ActivityIndicator color={c.accent} />
-            ) : (
-              <Text style={{ color: canSave ? c.accent : c.textMuted, fontSize: 17, fontWeight: '600' }}>Save</Text>
-            )}
-          </Pressable>
-        ),
+        headerRight: () =>
+          completed ? null : (
+            <Pressable onPress={save} disabled={!canSave} accessibilityRole="button" hitSlop={8}>
+              {saving ? (
+                <ActivityIndicator color={c.accent} />
+              ) : (
+                <Text style={{ color: canSave ? c.accent : c.textMuted, fontSize: 17, fontWeight: '600' }}>Save</Text>
+              )}
+            </Pressable>
+          ),
       }}
     />
   );
@@ -199,6 +208,72 @@ export default function EditTask() {
         {screen}
         <ActivityIndicator color={c.accent} />
       </View>
+    );
+  }
+
+  const deleteButton = existing ? (
+    <Pressable
+      onPress={remove}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.delete, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete task</Text>
+    </Pressable>
+  ) : null;
+  const addedBy = existing?.createdBy ? (
+    <Text style={[styles.footer, { color: c.textMuted }]}>Added by {existing.createdBy}</Text>
+  ) : null;
+
+  // A completed task (only Search opens one) can't be changed, so it's shown, not edited.
+  if (completed && existing) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={styles.container}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        {screen}
+        <Text style={[styles.completed, { color: c.textMuted }]}>{completedText(existing)}</Text>
+        <Section c={c}>
+          <View style={styles.readBody}>
+            <Text style={[styles.readTitle, { color: c.text }]}>{existing.title}</Text>
+            {existing.description ? (
+              <Text style={[styles.readDescription, { color: c.text }]}>{existing.description}</Text>
+            ) : null}
+          </View>
+        </Section>
+        {existing.photos.length > 0 ? (
+          <Section title="PHOTOS" c={c}>
+            <PhotoGallery assets={existing.photos} c={c} inset />
+          </Section>
+        ) : null}
+        <LinkedNotesList noteIds={existing.noteIds} notes={existing.notes} locationId={existing.locationId} c={c} />
+        <LinkedDocumentsList
+          documentIds={existing.documentIds}
+          documents={existing.documents}
+          locationId={existing.locationId}
+          c={c}
+        />
+        {existing.list || existing.assignees.length > 0 ? (
+          <Section c={c}>
+            {existing.list ? (
+              <Row label="List" c={c} last={existing.assignees.length === 0}>
+                <Text style={[styles.readValue, { color: c.textMuted }]}>{existing.list.name}</Text>
+              </Row>
+            ) : null}
+            {existing.assignees.length > 0 ? (
+              <Row label="Assigned to" c={c} last>
+                <Text style={[styles.readValue, { color: c.textMuted }]}>
+                  {existing.assignees.map((p) => p.name).join(', ')}
+                </Text>
+              </Row>
+            ) : null}
+          </Section>
+        ) : null}
+        <HistoryLink entityType="task" inSheet id={existing.id} title={existing.title} c={c} />
+        {deleteButton}
+        {addedBy}
+      </ScrollView>
     );
   }
 
@@ -362,18 +437,8 @@ export default function EditTask() {
       />
 
       {existing ? <HistoryLink entityType="task" inSheet id={existing.id} title={existing.title} c={c} /> : null}
-      {existing ? (
-        <Pressable
-          onPress={remove}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.delete, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={{ color: c.danger, fontSize: 16, fontWeight: '600' }}>Delete task</Text>
-        </Pressable>
-      ) : null}
-      {existing?.createdBy ? (
-        <Text style={[styles.footer, { color: c.textMuted }]}>Added by {existing.createdBy}</Text>
-      ) : null}
+      {deleteButton}
+      {addedBy}
     </KeyboardAwareScrollView>
   );
 }
@@ -395,7 +460,12 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingBottom: 12 },
+  completed: { fontSize: 15, textAlign: 'center', paddingHorizontal: 16 },
   hintTop: { paddingTop: 12 },
+  readBody: { paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  readTitle: { fontSize: 17, fontWeight: '600' },
+  readDescription: { fontSize: 15 },
+  readValue: { fontSize: 16, flexShrink: 1, textAlign: 'right', marginLeft: 16 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

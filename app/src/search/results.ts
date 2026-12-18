@@ -4,7 +4,12 @@ import { pinTypeInfo, type MapPin } from '@/map/types';
 import type { SyncType } from '@/offline/types';
 import type { OnCallRole } from '@/oncall/types';
 
+import { dayText, timeText } from '@/calendar/time';
+import { formatRange } from '@/reservations/time';
+import { dateToDay, formatDay } from '@/tasks/dates';
+
 import type { SearchResult } from './db';
+import type { ServerResult, ServerType } from './server';
 
 // Each type's heading, and the app whose icon it has, in the order they're shown.
 export const SECTIONS: { type: SyncType; title: string; app: string }[] = [
@@ -44,6 +49,67 @@ export function resultDetail({ type, data }: Pick<SearchResult, 'type' | 'data'>
       }
       default:
         return [];
+    }
+  };
+  return parts().filter((p): p is string => !!p);
+}
+
+// The server's types, after the phone's: headings and the apps whose icons they have.
+export const SERVER_SECTIONS: { type: ServerType; title: string; app: string }[] = [
+  { type: 'TASK', title: 'Tasks', app: 'tasks' },
+  { type: 'CALENDAR_EVENT', title: 'Calendar', app: 'calendar' },
+  { type: 'RESERVATION', title: 'Reservations', app: 'reservations' },
+  { type: 'MEETING', title: 'Meetings', app: 'agendas' },
+  { type: 'AGENDA_ITEM', title: 'Agenda topics', app: 'agendas' },
+];
+
+const day = (unixSeconds: number) => dateToDay(new Date(unixSeconds * 1000));
+
+// "Tue 18 Nov, 7:30 pm", with the year when it isn't this one.
+function when(unixSeconds: number, now: Date): string {
+  return `${dayText(day(unixSeconds), dateToDay(now))}, ${timeText(unixSeconds)}`;
+}
+
+// The line under a server result's title, before its unit: when it is, and what it's in or
+// who it's for.
+export function serverDetail(r: ServerResult, now: Date = new Date()): string[] {
+  const today = dateToDay(now);
+  const parts = (): (string | null)[] => {
+    switch (r.type) {
+      case 'TASK':
+        return [
+          r.completedAt != null
+            ? `Completed ${formatDay(day(r.completedAt), today)}`
+            : r.done
+              ? 'Completed'
+              : r.dueDate
+                ? `Due ${formatDay(r.dueDate, today)}`
+                : null,
+          r.context,
+        ];
+      case 'CALENDAR_EVENT': {
+        const { startTime, endTime } = r;
+        let time: string | null = null;
+        if (startTime != null && endTime != null) time = formatRange({ startTime, endTime }, now, true);
+        else if (r.startDate) {
+          time =
+            r.endDate && r.endDate !== r.startDate
+              ? `${dayText(r.startDate, today)} – ${dayText(r.endDate, today)}`
+              : dayText(r.startDate, today);
+        }
+        return [time, r.context];
+      }
+      case 'RESERVATION': {
+        const { startTime, endTime } = r;
+        return [
+          startTime != null && endTime != null ? formatRange({ startTime, endTime }, now, true) : null,
+          r.context,
+        ];
+      }
+      case 'MEETING':
+        return [r.startTime != null ? when(r.startTime, now) : null, r.done ? 'Finished' : null];
+      case 'AGENDA_ITEM':
+        return [r.context, r.startTime != null ? dayText(day(r.startTime), today) : null];
     }
   };
   return parts().filter((p): p is string => !!p);

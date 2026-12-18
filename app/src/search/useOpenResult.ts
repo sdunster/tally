@@ -5,6 +5,7 @@ import { useDocumentsSelect } from '@/documents/DocumentsContext';
 import { useMapSelect } from '@/map/MapContext';
 
 import type { SearchResult } from './db';
+import type { ServerResult } from './server';
 
 // Opens what a result is. The Map and Documents show one unit at a time, with one of its
 // layers or folders, so those are chosen first, the same as choosing them there.
@@ -38,4 +39,21 @@ export function useOpenResult(): (result: SearchResult) => void {
     },
     [selectMap, selectDocuments],
   );
+}
+
+// Opens what a server result is. These screens load it from the server, as they do from
+// their own apps.
+export function openServerResult({ type, id, meetingId }: ServerResult): void {
+  switch (type) {
+    case 'TASK':
+      return router.push({ pathname: '/task', params: { id } });
+    case 'CALENDAR_EVENT':
+      return router.push({ pathname: '/calendar-event', params: { id } });
+    case 'RESERVATION':
+      return router.push({ pathname: '/reservation', params: { id } });
+    case 'MEETING':
+      return router.push({ pathname: '/meeting', params: { id } });
+    case 'AGENDA_ITEM':
+      return router.push({ pathname: '/meeting', params: meetingId ? { id: meetingId, itemId: id } : { itemId: id } });
+  }
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -9,11 +9,13 @@ import type { ScopeState, StoredRecord, SyncType } from '@/offline/types';
 import { testDatabase } from '@/testing/sqlite';
 
 import { SearchScreen } from '../SearchScreen';
+import type { ServerGroup, ServerResult, ServerType } from '../server';
 
 let mockDb: SQLiteDatabase;
 const mockSelectMap = jest.fn();
 const mockSelectDocuments = jest.fn();
 let mockChosen: string[] | null = null;
+const mockRequest = jest.fn();
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -27,9 +29,53 @@ jest.mock('@/components/KeyboardAwareScrollView', () => {
   const { ScrollView } = jest.requireActual('react-native');
   return { renderKeyboardAwareScrollView: (props: object) => <ScrollView {...props} /> };
 });
-const mockFilterUnits = (list: { id: string }[]) =>
-  mockChosen ? list.filter((u) => mockChosen?.includes(u.id)) : list;
-jest.mock('@/units/UnitsContext', () => ({ useUnits: () => ({ filterUnits: mockFilterUnits }) }));
+const mockFilterUnits = (list: { id: string }[] | null) =>
+  list && mockChosen ? list.filter((u) => mockChosen?.includes(u.id)) : list;
+const mockUnits = [
+  { id: 'L1', name: 'Kiama' },
+  { id: 'L2', name: 'Berry' },
+];
+jest.mock('@/units/UnitsContext', () => ({
+  useUnits: () => ({ units: mockUnits, filterUnits: mockFilterUnits }),
+  useFilteredUnits: (list: { id: string }[] | null) => mockFilterUnits(list),
+}));
+const mockAuth = { getAccessToken: async () => 'token' };
+jest.mock('@/auth/AuthContext', () => ({ useAuth: () => mockAuth }));
+jest.mock('@/api/graphql', () => ({ createGraphQLRequest: () => mockRequest }));
+jest.mock('@/mocks/search', () => ({ mockSearchApi: {} }));
+
+const TYPES: ServerType[] = ['TASK', 'CALENDAR_EVENT', 'RESERVATION', 'MEETING', 'AGENDA_ITEM'];
+const found = (type: ServerType, id: string, fields: Partial<ServerResult>) => ({
+  type,
+  id,
+  locationId: 'L1',
+  title: id,
+  context: null,
+  excerpt: null,
+  done: false,
+  startTime: null,
+  endTime: null,
+  startDate: null,
+  endDate: null,
+  dueDate: null,
+  completedAt: null,
+  meetingId: null,
+  ...fields,
+});
+// The server's answer: these groups, and an empty one for each other type asked for.
+function answer(groups: Partial<ServerGroup>[] = []) {
+  return async (_query: string, { types }: { types: ServerType[] }) => ({
+    search: {
+      groups: types.map((type) => ({
+        type,
+        results: [],
+        more: false,
+        truncated: false,
+        ...groups.find((g) => g.type === type),
+      })),
+    },
+  });
+}
 
 const record = (type: SyncType, id: string, data: object): StoredRecord => ({ type, id, data: { id, ...data } });
 const scope = (id: string, name: string, lastSyncedAt: number | null): ScopeState => ({
@@ -55,6 +101,7 @@ describe('<SearchScreen />', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockChosen = null;
+    mockRequest.mockImplementation(answer());
     mockDb = testDatabase();
     await migrate(mockDb);
     const store = sqliteStore(mockDb);
@@ -64,9 +111,9 @@ describe('<SearchScreen />', () => {
     await write(scope('L2', 'Berry', 1), BERRY);
   });
 
-  async function show({ lastSyncedAt = Date.now() as number | null } = {}) {
+  async function show({ lastSyncedAt = Date.now() as number | null, online = true } = {}) {
     const scopes = [scope('L1', 'Kiama', lastSyncedAt), scope('L2', 'Berry', lastSyncedAt)];
-    jest.mocked(useOffline).mockReturnValue({ version: 1, status: { scopes, lastSyncedAt } } as never);
+    jest.mocked(useOffline).mockReturnValue({ version: 1, online, status: { scopes, lastSyncedAt } } as never);
     await render(<SearchScreen />);
   }
   async function search(text: string) {
@@ -75,7 +122,8 @@ describe('<SearchScreen />', () => {
 
   it('says what it covers before and after finding nothing', async () => {
     await show();
-    expect(screen.getByText(/Tasks, calendar events.*aren’t searched yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/tasks, calendar events, reservations and agendas when you’re online/)).toBeOnTheScreen();
+    expect(screen.getByText(/Photos, checklist results.*aren’t searched yet/)).toBeOnTheScreen();
     expect(screen.getByText(/^Last updated/)).toBeOnTheScreen();
     await search('zebra');
     expect(await screen.findByText('Nothing matches “zebra”.')).toBeOnTheScreen();
@@ -133,5 +181,98 @@ describe('<SearchScreen />', () => {
     await search('flood');
     expect(await screen.findByText('Flood list 0')).toBeOnTheScreen();
     expect(screen.queryByText('Flood pump')).toBeNull();
+  });
+
+  it('adds what the server finds below the phone’s results, and opens each', async () => {
+    const completedAt = Math.floor(new Date(2026, 11, 7, 10).getTime() / 1000);
+    mockRequest.mockImplementation(
+      answer([
+        {
+          type: 'TASK',
+          results: [found('TASK', 'Clean the flood boat', { done: true, completedAt, context: 'Vehicles' })],
+        },
+        {
+          type: 'AGENDA_ITEM',
+          results: [
+            found('AGENDA_ITEM', 'Sandbags', {
+              meetingId: 'm1',
+              context: 'Monthly meeting',
+              excerpt: [
+                { text: 'after the last ', match: false },
+                { text: 'flood', match: true },
+              ],
+            }),
+          ],
+        },
+      ]),
+    );
+    await show();
+    await search('flood');
+    expect(await screen.findByText('Clean the flood boat')).toBeOnTheScreen();
+    expect(mockRequest).toHaveBeenCalledWith(expect.stringContaining('search('), {
+      locationIds: ['L1', 'L2'],
+      text: 'flood',
+      types: TYPES,
+      limit: 5,
+    });
+    const headers = screen.getAllByRole('header').map((h) => h.props.children);
+    expect(headers.slice(-2)).toEqual(['Tasks', 'Agenda topics']);
+    // Matched after runs of spaces become one.
+    expect(screen.getByText(/^Completed .*7 Dec · Vehicles · Kiama$/)).toBeOnTheScreen();
+    expect(screen.getByText('flood')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Clean the flood boat'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/task', params: { id: 'Clean the flood boat' } });
+    await fireEvent.press(screen.getByText('Sandbags'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/meeting', params: { id: 'm1', itemId: 'Sandbags' } });
+  });
+
+  it('says the rest can’t be searched offline, without asking', async () => {
+    await show({ online: false });
+    await search('zebra');
+    expect(await screen.findByText('Nothing on this phone matches “zebra”.')).toBeOnTheScreen();
+    expect(screen.getByText('Tasks, events and meetings can’t be searched offline.')).toBeOnTheScreen();
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('says when the server couldn’t be searched, and tries again', async () => {
+    mockRequest.mockRejectedValueOnce(new Error('Request failed (HTTP 502)'));
+    await show();
+    await search('flood');
+    expect(await screen.findByText('Tasks, events and meetings couldn’t be searched.')).toBeOnTheScreen();
+    // The phone's own results still show.
+    expect(screen.getByText('Flood pump')).toBeOnTheScreen();
+    mockRequest.mockImplementation(answer([{ type: 'MEETING', results: [found('MEETING', 'Flood planning', {})] }]));
+    await fireEvent.press(screen.getByText('Try Again'));
+    expect(await screen.findByText('Flood planning')).toBeOnTheScreen();
+    expect(screen.queryByText(/couldn’t be searched/)).toBeNull();
+  });
+
+  it('shows all of a type on request, and says when older ones weren’t searched', async () => {
+    const tasks = Array.from({ length: 5 }, (_, i) => found('TASK', `Flood task ${i}`, {}));
+    mockRequest.mockImplementation(answer([{ type: 'TASK', results: tasks, more: true, truncated: true }]));
+    await show();
+    await search('flood');
+    await screen.findByText('Flood task 0');
+    expect(screen.getByText('Only the most recent were searched.')).toBeOnTheScreen();
+    mockRequest.mockClear();
+    await fireEvent.press(screen.getByLabelText('Show all tasks'));
+    await screen.findByText('Flood task 0');
+    expect(mockRequest).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ types: ['TASK'], limit: 50 }),
+    );
+    expect(mockRequest).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ types: TYPES.filter((t) => t !== 'TASK'), limit: 5 }),
+    );
+  });
+
+  it('doesn’t ask the server about a single character', async () => {
+    await show();
+    await search('f');
+    await screen.findByText('Flood pump');
+    await act(() => new Promise((r) => setTimeout(r, 500)));
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 });

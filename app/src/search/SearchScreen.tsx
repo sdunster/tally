@@ -16,15 +16,32 @@ import { usePalette } from '@/theme/useTheme';
 
 import type { SearchResult } from './db';
 import { ResultRow } from './ResultRow';
-import { SECTIONS } from './results';
-import { useOpenResult } from './useOpenResult';
+import { resultDetail, SECTIONS, SERVER_SECTIONS, serverDetail } from './results';
+import type { ServerGroup, ServerResult, ServerType } from './server';
+import { openServerResult, useOpenResult } from './useOpenResult';
 import { MOST, useSearch, type Found } from './useSearch';
+import { SERVER_MOST, useServerSearch, type ServerState } from './useServerSearch';
 
-type Item = { kind: 'member'; member: ContactRow } | { kind: 'record'; result: SearchResult };
-// `total` is null when there are more than were counted.
-type Section = { type: SyncType; title: string; data: Item[]; total: number | null };
+type Item =
+  | { kind: 'member'; member: ContactRow }
+  | { kind: 'record'; result: SearchResult }
+  | { kind: 'server'; result: ServerResult };
+// `total` is null when there are more than were counted. `server` is the group a section
+// of the server's results came from.
+type Section = { type: SyncType | ServerType; title: string; data: Item[]; total: number | null; server?: ServerGroup };
 
-const NONE: ReadonlySet<SyncType> = new Set();
+const NONE: ReadonlySet<string> = new Set();
+const PHONE_APPS = new Map(SECTIONS.map(({ type, app }) => [type, app]));
+const SERVER_APPS = new Map(SERVER_SECTIONS.map(({ type, app }) => [type, app]));
+
+function serverSections(groups: ServerGroup[]): Section[] {
+  return SERVER_SECTIONS.flatMap(({ type, title }): Section[] => {
+    const group = groups.find((g) => g.type === type);
+    if (!group?.results.length) return [];
+    const data = group.results.map((result): Item => ({ kind: 'server', result }));
+    return [{ type, title, data, total: group.more ? null : data.length, server: group }];
+  });
+}
 
 function sectionsFor({ members, moreMembers, groups }: Found): Section[] {
   return SECTIONS.flatMap(({ type, title }): Section[] => {
@@ -42,17 +59,53 @@ function sectionsFor({ members, moreMembers, groups }: Found): Section[] {
 // something that doesn't exist.
 function Covers({ c }: { c: Palette }) {
   const { notesRetired } = useInstanceFeatures();
-  const not = ['Tasks', 'calendar events', 'reservations', 'agendas', 'photos', ...(notesRetired ? [] : ['Notes'])];
+  const not = ['Photos', 'checklist results', ...(notesRetired ? [] : ['Notes'])];
   return (
     <>
       <Text style={[styles.message, { color: c.textMuted }]}>
-        Search finds members, shared contacts, on-call roles, equipment, documents, checklists and map pins.
+        Search finds members, shared contacts, on-call roles, equipment, documents, checklists and map pins on this
+        phone, and tasks, calendar events, reservations and agendas when you’re online.
       </Text>
       <Text style={[styles.message, { color: c.textMuted }]}>
         {not.join(', ')} and the text inside PDFs aren’t searched yet.
       </Text>
     </>
   );
+}
+
+// How the server's part of the search is going, when there's something to say.
+function ServerStatus({ state, retry, c }: { state: ServerState; retry: () => void; c: Palette }) {
+  if (state === 'waiting') {
+    return (
+      <View style={styles.status}>
+        <ActivityIndicator size="small" color={c.textMuted} />
+        <Text style={[styles.message, { color: c.textMuted }]}>Searching tasks, events and meetings…</Text>
+      </View>
+    );
+  }
+  if (state === 'offline') {
+    return (
+      <Text style={[styles.message, { color: c.textMuted }]}>
+        Tasks, events and meetings can’t be searched offline.
+      </Text>
+    );
+  }
+  if (state === 'failed') {
+    return (
+      <View style={styles.status}>
+        <Text style={[styles.message, { color: c.textMuted }]}>Tasks, events and meetings couldn’t be searched.</Text>
+        <Pressable
+          onPress={retry}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={[styles.retry, { color: c.accent }]}>Try Again</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  return null;
 }
 
 // How old the phone's copy is, or that it isn't all there.
@@ -69,17 +122,19 @@ function Saved({ c }: { c: Palette }) {
 }
 
 // Search: everything in the phone's offline copy that matches, by type, each opening the
-// thing itself. It only reads the local database, so it works the same without a connection.
+// thing itself, then what the server finds of what isn't kept on the phone. The phone's
+// part works the same without a connection.
 export function SearchScreen() {
   const c = usePalette();
   const [query, setQuery] = useState('');
   // The types showing all their results, until the search changes.
   const [expanded, setExpanded] = useState(NONE);
-  const { found, loading } = useSearch(query, expanded);
+  const { found, loading } = useSearch(query, expanded as ReadonlySet<SyncType>);
+  const server = useServerSearch(query, expanded);
   const { status } = useOffline();
   const open = useOpenResult();
 
-  const sections = useMemo(() => sectionsFor(found), [found]);
+  const sections = useMemo(() => [...sectionsFor(found), ...serverSections(server.groups)], [found, server.groups]);
   const searching = query.trim().length > 0;
   // Worth saying whose a result is only when there's more than one unit.
   const units = useMemo(() => {
@@ -94,6 +149,19 @@ export function SearchScreen() {
 
   const renderItem = ({ item }: { item: Item }) => {
     if (item.kind === 'member') return <ContactListItem contact={item.member} c={c} />;
+    if (item.kind === 'server') {
+      const { result } = item;
+      return (
+        <ResultRow
+          app={SERVER_APPS.get(result.type)!}
+          title={result.title}
+          detail={[...serverDetail(result), units.get(result.locationId) ?? '']}
+          excerpt={result.excerpt}
+          onPress={() => openServerResult(result)}
+          c={c}
+        />
+      );
+    }
     const { result } = item;
     const unit = units.get(result.scope);
     if (result.type === 'SHARED_CONTACT') {
@@ -103,18 +171,36 @@ export function SearchScreen() {
         </View>
       );
     }
-    return <ResultRow result={result} unit={unit} onPress={open} c={c} />;
+    return (
+      <ResultRow
+        app={PHONE_APPS.get(result.type)!}
+        title={result.title}
+        detail={[...resultDetail(result), unit ?? '']}
+        excerpt={result.excerpt}
+        onPress={() => open(result)}
+        c={c}
+      />
+    );
   };
 
   const renderFooter = ({ section }: { section: Section }) => {
     const { total, data } = section;
-    if (total === data.length) return null;
+    const older = section.server?.truncated ? (
+      <Text style={[styles.note, { color: c.textMuted }]}>Only the most recent were searched.</Text>
+    ) : null;
+    if (total === data.length) return older;
     if (expanded.has(section.type)) {
       // Still fetching the rest, unless this is as many as are shown.
-      return data.length < MOST ? null : (
-        <Text style={[styles.more, { color: c.textMuted }]}>
-          Showing the first {MOST}. Type more to narrow it down.
-        </Text>
+      const most = section.server ? SERVER_MOST : MOST;
+      return data.length < most ? (
+        older
+      ) : (
+        <>
+          <Text style={[styles.more, { color: c.textMuted }]}>
+            Showing the first {most}. Type more to narrow it down.
+          </Text>
+          {older}
+        </>
       );
     }
     return (
@@ -127,9 +213,13 @@ export function SearchScreen() {
         <Text style={[styles.more, { color: c.accent }]}>
           {total == null ? 'Show all' : `Show all ${total.toLocaleString('en-AU')}`}
         </Text>
+        {older}
       </Pressable>
     );
   };
+
+  // Nothing on the phone matched, and the server hasn't answered or can't.
+  const serverPending = server.state === 'waiting' || server.state === 'offline' || server.state === 'failed';
 
   return (
     <SectionList
@@ -163,20 +253,33 @@ export function SearchScreen() {
       }
       ListEmptyComponent={
         <View style={styles.empty}>
-          {searching && loading ? (
-            <ActivityIndicator color={c.textMuted} />
+          {searching && (loading || server.state === 'waiting') ? (
+            <>
+              <ActivityIndicator color={c.textMuted} />
+              {!loading ? <ServerStatus state={server.state} retry={server.retry} c={c} /> : null}
+            </>
           ) : (
             <>
               {searching ? (
-                <Text style={[styles.nothing, { color: c.text }]}>Nothing matches “{query.trim()}”.</Text>
+                <Text style={[styles.nothing, { color: c.text }]}>
+                  {serverPending ? 'Nothing on this phone matches' : 'Nothing matches'} “{query.trim()}”.
+                </Text>
               ) : null}
+              {searching ? <ServerStatus state={server.state} retry={server.retry} c={c} /> : null}
               <Covers c={c} />
               <Saved c={c} />
             </>
           )}
         </View>
       }
-      ListFooterComponent={sections.length && status.lastSyncedAt == null ? <Saved c={c} /> : undefined}
+      ListFooterComponent={
+        sections.length ? (
+          <View style={styles.footerParts}>
+            <ServerStatus state={server.state} retry={server.retry} c={c} />
+            {status.lastSyncedAt == null ? <Saved c={c} /> : null}
+          </View>
+        ) : undefined
+      }
       ListFooterComponentStyle={styles.footer}
       renderSectionHeader={({ section }) => (
         <Text accessibilityRole="header" style={[styles.section, { color: c.textMuted }]}>
@@ -211,4 +314,8 @@ const styles = StyleSheet.create({
   nothing: { textAlign: 'center', fontSize: 16, fontWeight: '600' },
   message: { textAlign: 'center', fontSize: 15, lineHeight: 21 },
   footer: { paddingHorizontal: 32, paddingTop: 20 },
+  footerParts: { gap: 12 },
+  status: { alignItems: 'center', gap: 8 },
+  retry: { fontSize: 15, fontWeight: '600' },
+  note: { fontSize: 13, paddingHorizontal: 16, paddingBottom: 8 },
 });

@@ -12,7 +12,7 @@ const TASK = `
   assigneeIds assignees: assigneeParties { ${PARTY_FIELDS} } assignedToViewer
   photos { ${ASSET_FIELDS} } photoAssetIds
   notes { id title } noteIds documents { id title kind } documentIds
-  createdBy lastCompletedAt lastCompletedBy
+  createdBy lastCompletedAt lastCompletedBy completedAt completedBy
 `;
 
 const LIST = 'id name locationId';

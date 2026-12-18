@@ -5,45 +5,47 @@ import { AppIcon } from '@/apps/AppIcon';
 import { findApp } from '@/apps/registry';
 import type { Palette } from '@/theme/colors';
 
-import type { SearchResult } from './db';
-import { resultDetail, SECTIONS } from './results';
+import type { Excerpt } from './db';
 
-const ICONS = new Map(SECTIONS.map(({ type, app }) => [type, findApp(app)]));
-
-// A record that was found: its app's icon, its title, what it is and whose, and the part of
-// its text that matched. `unit` is left out when there's only one.
+// Something that was found: its app's icon, its title, what it is and whose, and the part
+// of its text that matched.
 export const ResultRow = memo(function ResultRow({
-  result,
-  unit,
+  app: appId,
+  title,
+  detail,
+  excerpt,
   onPress,
   c,
 }: {
-  result: SearchResult;
-  unit?: string;
-  onPress: (result: SearchResult) => void;
+  // The app whose icon it has.
+  app: string;
+  title: string;
+  detail: string[];
+  excerpt: Excerpt | null;
+  onPress: () => void;
   c: Palette;
 }) {
-  const app = ICONS.get(result.type);
-  const detail = [...resultDetail(result), unit].filter(Boolean).join('  ·  ');
+  const app = findApp(appId);
+  const line = detail.filter(Boolean).join('  ·  ');
   return (
     <Pressable
-      onPress={() => onPress(result)}
+      onPress={onPress}
       accessibilityRole="button"
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
     >
       {app ? <AppIcon app={app} size={36} /> : null}
       <View style={styles.text}>
         <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
-          {result.title}
+          {title}
         </Text>
-        {detail ? (
+        {line ? (
           <Text style={[styles.detail, { color: c.textMuted }]} numberOfLines={1}>
-            {detail}
+            {line}
           </Text>
         ) : null}
-        {result.excerpt ? (
+        {excerpt ? (
           <Text style={[styles.detail, { color: c.textMuted }]} numberOfLines={2}>
-            {result.excerpt.map((part, i) => (
+            {excerpt.map((part, i) => (
               <Text key={i} style={part.match ? { color: c.text, fontWeight: '600' } : undefined}>
                 {part.text}
               </Text>

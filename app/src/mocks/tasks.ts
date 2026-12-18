@@ -93,6 +93,8 @@ function seed(locationId: string, { assigneeIds, ...input }: TaskInput & { assig
     createdOn: today,
     lastCompletedAt: null,
     lastCompletedBy: null,
+    completedAt: null,
+    completedBy: null,
   });
 }
 
@@ -136,6 +138,19 @@ function seed(locationId: string, { assigneeIds, ...input }: TaskInput & { assig
     dueDate: addDays(today, 12),
     recurrence: null,
     assigneeIds: ['m10'],
+  });
+  // A completed one, which only Search finds.
+  seed('kiama', {
+    title: 'Replace the flood boat bung',
+    description: 'The old one was cracked.',
+    listId: 'vehicles',
+    dueDate: addDays(today, -10),
+    recurrence: null,
+  });
+  Object.assign(rows[rows.length - 1], {
+    open: false,
+    completedAt: Math.floor(Date.now() / 1000) - 8 * 24 * 60 * 60,
+    completedBy: 'Sam Lee',
   });
   seed('ku-ring-gai', {
     title: 'Clean the training room',
@@ -211,6 +226,8 @@ export const mockTasksApi: TasksApi = {
       createdOn: today,
       lastCompletedAt: null,
       lastCompletedBy: null,
+      completedAt: null,
+      completedBy: null,
     };
     rows.push(row);
     return present(row);
@@ -246,6 +263,8 @@ export const mockTasksApi: TasksApi = {
       row.lastCompletedBy = ME;
     } else {
       row.open = false;
+      row.completedAt = Math.floor(Date.now() / 1000);
+      row.completedBy = 'Alex Morgan';
     }
     row.version += 1;
     return present(row);
@@ -275,6 +294,11 @@ export const mockTasksApi: TasksApi = {
 };
 
 // The ID of a seeded task, by title: for the mock items that link to tasks (see ./agendas).
+// Every task, open and completed, for the mock search.
+export function mockAllTasks(): Task[] {
+  return rows.map(present);
+}
+
 export function mockTaskIdByTitle(title: string): string {
   const row = rows.find((r) => r.title === title);
   if (!row) throw new Error(`No mock task called ${title}`);
