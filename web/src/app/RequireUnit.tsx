@@ -9,7 +9,7 @@ import {
   PanelIntro,
   PanelTitle,
 } from "../components/ui/Panel";
-import { APP_STORE_URL } from "../lib/stores";
+import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/stores";
 
 /**
  * Fully signed in means in a unit, as in the app. Joining or making one happens in
@@ -26,9 +26,14 @@ export default function RequireUnit({ children }: { children: ReactNode }) {
         <PanelTitle>You're not in a unit yet</PanelTitle>
         <PanelIntro>
           You're signed in as <strong>{userEmail}</strong>, but Tally on the web
-          is for members of a unit. Join or create one in the{" "}
+          is for members of a unit. Join or create one in the Tally app, from
+          the{" "}
           <a href={APP_STORE_URL} className="text-navy underline">
-            Tally app
+            App Store
+          </a>{" "}
+          or{" "}
+          <a href={PLAY_STORE_URL} className="text-navy underline">
+            Google Play
           </a>
           , then come back.
         </PanelIntro>

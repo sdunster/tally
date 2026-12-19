@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 
 import { SUPPORT_EMAIL } from "../tally/Document";
-import { APP_STORE_URL, PLAY_STORE_OPEN, PLAY_STORE_URL } from "../lib/stores";
+import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/stores";
 import { cn } from "../lib/tw";
 import {
   BUILT_RIGHT,
@@ -130,57 +130,35 @@ function StoreButtons({ className }: { className?: string }) {
       <div className="flex flex-wrap gap-3">
         <StoreButton
           href={APP_STORE_URL}
-          open
           small="Download on the"
           big="App Store"
         />
         <StoreButton
           href={PLAY_STORE_URL}
-          open={PLAY_STORE_OPEN}
           small="Get it on"
           big="Google Play"
         />
       </div>
-      {!PLAY_STORE_OPEN && (
-        <p className="mt-3 text-ink-muted">Coming soon to Google Play.</p>
-      )}
     </div>
   );
 }
 
 function StoreButton({
   href,
-  open,
   small,
   big,
 }: {
   href: string;
-  /** Off until Tally is in that store: the badge shows greyed out, without a link. */
-  open: boolean;
   small: string;
   big: string;
 }) {
-  const content = (
-    <>
+  return (
+    <a
+      href={href}
+      className="min-w-44 rounded-xl bg-neutral-900 px-5 py-2 text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-neutral-900"
+    >
       <span className="block text-xs">{small}</span>
       <span className="block font-title text-xl/tight font-bold">{big}</span>
-    </>
-  );
-  const style =
-    "min-w-44 rounded-xl bg-neutral-900 px-5 py-2 text-white dark:bg-white dark:text-neutral-900";
-  if (!open) {
-    return (
-      <span
-        aria-disabled="true"
-        className={cn(style, "cursor-not-allowed opacity-40")}
-      >
-        {content}
-      </span>
-    );
-  }
-  return (
-    <a href={href} className={cn(style, "transition-opacity hover:opacity-85")}>
-      {content}
     </a>
   );
 }
