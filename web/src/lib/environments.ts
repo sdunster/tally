@@ -9,6 +9,16 @@ import {
 import { fetchGraphQL } from "./graphql";
 
 /**
+ * Names of a person or record, not records of their own: their `id` is that of what they
+ * name, whose record they would otherwise be mixed up with.
+ */
+const NAMES = new Set(["Party", "ChangePerson", "ChangeReference"]);
+
+/** What the store files a record under. One with no ID goes under what it is on. */
+const getDataID = (value: { [key: string]: unknown }, type: string) =>
+  NAMES.has(type) ? undefined : value.id;
+
+/**
  * The Relay environment for the member area (`/app/*`). Tokens are read per
  * request (see `fetchGraphQL`), so the environment, and its store, last as long
  * as the session does.
@@ -19,5 +29,6 @@ export function createMemberEnvironment(onSignedOut: () => void): Environment {
   return new Environment({
     network: Network.create(fetchFn),
     store: new Store(new RecordSource()),
+    getDataID,
   });
 }

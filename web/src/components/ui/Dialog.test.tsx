@@ -74,4 +74,21 @@ describe("Popover", () => {
     expect(closeInner).not.toHaveBeenCalled();
     expect(closeOuter).not.toHaveBeenCalled();
   });
+
+  it("stays open when one opened from inside it is closed", () => {
+    const closeOuter = vi.fn();
+    const closeInner = vi.fn();
+    show(
+      <Popover title="Task" onClose={closeOuter}>
+        <Popover title="Photo" onClose={closeInner}>
+          <p>Photo</p>
+        </Popover>
+      </Popover>,
+    );
+    const inner = screen.getByRole("dialog", { name: "Photo" });
+    fireEvent(inner, new Event("cancel", { cancelable: true }));
+    fireEvent(inner, new Event("close"));
+    expect(closeInner).toHaveBeenCalled();
+    expect(closeOuter).not.toHaveBeenCalled();
+  });
 });

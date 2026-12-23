@@ -7,7 +7,7 @@
  *   is when its turn comes, and tried again on a conflict;
  * - a re-read never lands on top of a change made after it was asked for.
  */
-import { commitMutation, fetchQuery, graphql } from "react-relay";
+import { fetchQuery, graphql } from "react-relay";
 import type {
   Environment,
   GraphQLTaggedNode,
@@ -16,6 +16,7 @@ import type {
   Subscription,
 } from "relay-runtime";
 
+import { mutate, type MutateConfig } from "../../lib/mutate";
 import { MutationFieldError } from "../../lib/relayErrors";
 import type { sessionCreateTopicMutation } from "./__generated__/sessionCreateTopicMutation.graphql";
 import type { sessionDeleteTopicMutation } from "./__generated__/sessionDeleteTopicMutation.graphql";
@@ -195,20 +196,12 @@ export class MeetingSession {
   async mutate<T extends MutationParameters>(
     mutation: GraphQLTaggedNode,
     variables: T["variables"],
-    config: Pick<MutationConfig<T>, "updater" | "optimisticUpdater"> = {},
+    config: MutateConfig<T> = {},
   ): Promise<T["response"]> {
     this.stopReading();
     this.writing++;
     try {
-      return await new Promise<T["response"]>((resolve, reject) => {
-        commitMutation<T>(this.environment, {
-          ...config,
-          mutation,
-          variables,
-          onCompleted: (response) => resolve(response),
-          onError: reject,
-        });
-      });
+      return await mutate<T>(this.environment, mutation, variables, config);
     } finally {
       this.writing--;
       this.lastWrite = Date.now();

@@ -41,13 +41,18 @@ export default function Dialog({
   );
 }
 
-/** Escape closes it through `onClose`, so that it is open while it is mounted. */
+/**
+ * Escape closes it through `onClose`, so that it is open while it is mounted. React also
+ * tells a dialog of the closing of one opened from inside it, which isn't its own.
+ */
 const closing = (onClose: () => void): ComponentProps<"dialog"> => ({
   onCancel: (e) => {
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     onClose();
   },
   onClose: (e) => {
+    if (e.target !== e.currentTarget) return;
     // The browser may close it regardless of onCancel.
     if (!e.currentTarget.open) onClose();
   },

@@ -12,6 +12,7 @@ import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
 import RequireUnit from "./RequireUnit";
+import TasksPage from "./tasks/TasksPage";
 
 /**
  * The member area, mounted at `/app/*` (paths here are relative to it). Not the
@@ -51,6 +52,7 @@ export default function AppRoute() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
+          <Route path="u/:unitId/tasks" element={<TasksPage />} />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

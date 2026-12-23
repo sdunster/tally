@@ -145,6 +145,7 @@ Shared contacts are contacts added by hand to Contacts, for numbers everyone sho
 
 Tasks is a to-do list shared by everyone at a unit. It is stored by Tally's API (`api/`) and read through its GraphQL API (`/graphql` on the chosen [environment](#environments)).
 
+- **On the web:** Tasks is also in the web app's member area ([`web/src/app/tasks/`](../web/src/app/tasks/)), with everything below except starting a new note from a task.
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit, complete or delete a task, and manage the unit's lists.
 - **Due** is the main view. It shows every task that is due today or earlier, overdue ones first. **Scheduled** shows tasks with a later start date, so they can be checked or changed before they appear.
 - **Units and lists:** tap the unit name at the top to switch unit, or to narrow the view to one list. Every task belongs to its unit and shows under **All tasks**. A list, such as Vehicles or Shed, is an optional extra way to group tasks. **Manage lists** adds, renames and deletes lists. Deleting a list doesn't delete its tasks. Tally remembers which unit and list you last looked at.
