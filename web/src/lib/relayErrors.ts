@@ -17,3 +17,19 @@ export class MutationFieldError extends Error {
     this.errors = errors;
   }
 }
+
+/** Whether the API refused a change because the record had changed. */
+export function isConflict(error: unknown): boolean {
+  return (
+    error instanceof MutationFieldError &&
+    error.errors.some(
+      (e) =>
+        (e as { extensions?: { code?: string } }).extensions?.code ===
+        "CONFLICT",
+    )
+  );
+}
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong.";
+}

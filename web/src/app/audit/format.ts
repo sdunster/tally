@@ -10,6 +10,8 @@ const TYPE_NOUNS: Record<string, string> = {
   task_list: "task list",
   note: "note",
   note_folder: "note folder",
+  document: "document",
+  document_folder: "document folder",
   map_pin: "map pin",
   map_layer: "map layer",
   calendar: "calendar",
@@ -34,6 +36,11 @@ export function typeNoun(entityType: string): string {
 export const TYPE_FILTERS: { key: string; label: string; types: string[] }[] = [
   { key: "tasks", label: "Tasks", types: ["task", "task_list"] },
   { key: "notes", label: "Notes", types: ["note", "note_folder"] },
+  {
+    key: "documents",
+    label: "Documents",
+    types: ["document", "document_folder"],
+  },
   { key: "map", label: "Map", types: ["map_pin", "map_layer"] },
   { key: "equipment", label: "Equipment", types: ["equipment"] },
   {
@@ -96,6 +103,7 @@ const FIELD_LABELS: Record<string, string> = {
   calendar_event_ids: "linked events",
   reservation_ids: "linked reservations",
   document_ids: "linked documents",
+  asset_id: "file",
   equipment_type: "type",
   places: "where it’s stowed",
   vehicle_id: "vehicle",
@@ -236,6 +244,8 @@ export function formatValue(
     return `${value.length} ${value.length === 1 ? one : many}`;
   }
   if (CONTACT_FIELDS.has(field)) return "a contact";
+  // A document's, whose file name is a change of its own.
+  if (field === "asset_id") return "a PDF";
   if (REFERENCE_FIELDS.has(field)) {
     return typeof value === "string"
       ? (people.get(value) ?? "one since deleted")

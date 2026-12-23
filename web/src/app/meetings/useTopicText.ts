@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 
-import { errorText, TextConflictError, type MeetingSession } from "./session";
+import { errorText } from "../../lib/relayErrors";
+import { TextConflictError, type MeetingSession } from "./session";
 import {
   canSave,
   initialText,

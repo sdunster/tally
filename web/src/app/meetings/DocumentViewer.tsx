@@ -37,7 +37,8 @@ export default function DocumentViewer({
   );
 }
 
-function Pdf({ id, title }: { id: string; title: string }) {
+/** A PDF in the browser's own viewer, as big as what it is in. */
+export function Pdf({ id, title }: { id: string; title: string }) {
   const { documentDownload } =
     useRetryableLazyLoadQuery<DocumentViewerPdfQuery>(
       graphql`

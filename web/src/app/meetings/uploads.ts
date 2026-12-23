@@ -4,18 +4,27 @@
  * API signs (see `createAssetUpload`).
  */
 import { graphql } from "react-relay";
+import type { GraphQLTaggedNode, MutationParameters } from "relay-runtime";
 
 import { resolveApiUrl } from "../../lib/api";
 import type { uploadsCompleteMutation } from "./__generated__/uploadsCompleteMutation.graphql";
 import type { uploadsCreateMutation } from "./__generated__/uploadsCreateMutation.graphql";
 import type { uploadsDocumentMutation } from "./__generated__/uploadsDocumentMutation.graphql";
 import type { LinkField } from "./links";
-import type { MeetingSession } from "./session";
 
-const MAX_BYTES = 30 * 1024 * 1024;
+export const MAX_BYTES = 30 * 1024 * 1024;
 
 /** What a file input offers. */
 export const ACCEPT = "application/pdf,image/*";
+
+/** The unit a file is for, and how to send its mutations. */
+export interface UploadTarget {
+  readonly unitId: string;
+  mutate<T extends MutationParameters>(
+    mutation: GraphQLTaggedNode,
+    variables: T["variables"],
+  ): Promise<T["response"]>;
+}
 
 export interface Uploaded {
   field: LinkField;
@@ -23,8 +32,9 @@ export interface Uploaded {
   name: string;
 }
 
-async function send(
-  session: MeetingSession,
+/** Upload a file, for a photo or document to be made from. Returns its asset's ID. */
+export async function send(
+  session: UploadTarget,
   file: Blob,
   filename: string,
 ): Promise<string> {
@@ -101,7 +111,7 @@ async function asPhoto(file: File): Promise<Blob> {
 }
 
 export async function upload(
-  session: MeetingSession,
+  session: UploadTarget,
   file: File,
 ): Promise<Uploaded> {
   if (file.type.startsWith("image/")) {

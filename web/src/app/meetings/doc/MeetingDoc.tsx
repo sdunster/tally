@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 
 import { useViewer } from "../../../auth/useViewer";
 import { useRetryableLazyLoadQuery } from "../../../components/useRetryableLazyLoadQuery";
+import { errorText } from "../../../lib/relayErrors";
 import NotFound from "../../NotFound";
 import type { sessionMeetingQuery } from "../__generated__/sessionMeetingQuery.graphql";
 import { MAX_LINKS, type LinkField } from "../links";
@@ -20,12 +21,7 @@ import {
   useShortcuts,
   useUnsavedWarning,
 } from "../screen";
-import {
-  errorText,
-  meetingQuery,
-  MeetingSession,
-  type TopicPatch,
-} from "../session";
+import { meetingQuery, MeetingSession, type TopicPatch } from "../session";
 import { outlineButton } from "../styles";
 import { meetingText } from "../time";
 import { upload } from "../uploads";

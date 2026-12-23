@@ -7,7 +7,7 @@
  *   is when its turn comes, and tried again on a conflict;
  * - a re-read never lands on top of a change made after it was asked for.
  */
-import { commitMutation, fetchQuery, graphql } from "react-relay";
+import { fetchQuery, graphql } from "react-relay";
 import type {
   Environment,
   GraphQLTaggedNode,
@@ -16,7 +16,8 @@ import type {
   Subscription,
 } from "relay-runtime";
 
-import { MutationFieldError } from "../../lib/relayErrors";
+import { commit } from "../../lib/commit";
+import { isConflict, MutationFieldError } from "../../lib/relayErrors";
 import type { sessionCreateTopicMutation } from "./__generated__/sessionCreateTopicMutation.graphql";
 import type { sessionDeleteTopicMutation } from "./__generated__/sessionDeleteTopicMutation.graphql";
 import type { sessionMeetingQuery } from "./__generated__/sessionMeetingQuery.graphql";
@@ -154,22 +155,6 @@ export class TextConflictError extends Error {
   }
 }
 
-/** Whether the API refused a change because the record had changed. */
-export function isConflict(error: unknown): boolean {
-  return (
-    error instanceof MutationFieldError &&
-    error.errors.some(
-      (e) =>
-        (e as { extensions?: { code?: string } }).extensions?.code ===
-        "CONFLICT",
-    )
-  );
-}
-
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
-
 // The agenda is read from an index that can lag a write by a moment.
 const SETTLE_MS = 2_500;
 
@@ -200,15 +185,7 @@ export class MeetingSession {
     this.stopReading();
     this.writing++;
     try {
-      return await new Promise<T["response"]>((resolve, reject) => {
-        commitMutation<T>(this.environment, {
-          ...config,
-          mutation,
-          variables,
-          onCompleted: (response) => resolve(response),
-          onError: reject,
-        });
-      });
+      return await commit<T>(this.environment, mutation, variables, config);
     } finally {
       this.writing--;
       this.lastWrite = Date.now();

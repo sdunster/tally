@@ -7,6 +7,10 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import RelayErrorBoundary from "../components/RelayErrorBoundary";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
+import DeletedDocumentsPage from "./documents/DeletedDocumentsPage";
+import DocumentPage from "./documents/DocumentPage";
+import DocumentsPage from "./documents/DocumentsPage";
+import { EditDocumentPage, NewNotePage } from "./documents/EditorPages";
 import Home from "./Home";
 import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingsPage from "./meetings/MeetingsPage";
@@ -51,6 +55,20 @@ export default function AppRoute() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
+          <Route path="u/:unitId/documents" element={<DocumentsPage />} />
+          <Route path="u/:unitId/documents/new" element={<NewNotePage />} />
+          <Route
+            path="u/:unitId/documents/deleted"
+            element={<DeletedDocumentsPage />}
+          />
+          <Route
+            path="u/:unitId/documents/:documentId"
+            element={<DocumentPage />}
+          />
+          <Route
+            path="u/:unitId/documents/:documentId/edit"
+            element={<EditDocumentPage />}
+          />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
