@@ -15,6 +15,11 @@ import { clientHeaders } from "./clientInfo";
 export const CLIENT_ID = "tally-web";
 
 const SESSION_KEY = "tally_web_session";
+/**
+ * Set once the member asks not to be warned before downloading photos. Forgotten with
+ * the session, so that the next person to sign in here is warned.
+ */
+export const SKIP_DOWNLOAD_WARNING_KEY = "tally_web_skip_download_warning";
 const REFRESH_LOCK = "tally_web_session_refresh";
 /** Refresh this long before the access token expires, to allow for clock skew. */
 const EXPIRY_MARGIN_MS = 60_000;
@@ -58,6 +63,7 @@ function saveSession(session: Session) {
 
 export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SKIP_DOWNLOAD_WARNING_KEY);
 }
 
 /**

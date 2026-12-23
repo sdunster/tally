@@ -17,3 +17,10 @@ export class MutationFieldError extends Error {
     this.errors = errors;
   }
 }
+
+/** The API's code for what went wrong (`FORBIDDEN`, `RATE_LIMITED`…), if it gave one. */
+export function errorCode(error: unknown): string | undefined {
+  if (!(error instanceof MutationFieldError)) return undefined;
+  const [first] = error.errors as readonly { extensions?: { code?: string } }[];
+  return first?.extensions?.code;
+}

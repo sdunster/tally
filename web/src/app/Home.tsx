@@ -12,6 +12,11 @@ const TOOLS = [
       "Present the meeting agenda, take notes and make changes as you go.",
   },
   {
+    path: "photos",
+    name: "Photos",
+    description: "Look through the unit's photos, and add yours from here.",
+  },
+  {
     path: "audit",
     name: "Audit log",
     description: "Every change to the unit's tasks, notes, equipment and more.",
