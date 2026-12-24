@@ -34,6 +34,7 @@ const NO_IDS: readonly string[] = [];
 /** The form for a new task (no `task`), or to change an open one. */
 export default function TaskEditor({
   task: taskKey,
+  draft,
   unitId,
   lists,
   listId: initialListId,
@@ -42,6 +43,8 @@ export default function TaskEditor({
   onReload,
 }: {
   task: TaskEditor_task$key | null;
+  /** What a new task starts out as. */
+  draft?: { readonly title: string; readonly description: string };
   unitId: string;
   lists: readonly List[];
   /** The list a new task goes on. */
@@ -101,8 +104,10 @@ export default function TaskEditor({
   const [task] = useState(latest);
   const environment = useRelayEnvironment();
 
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [description, setDescription] = useState(task?.description ?? "");
+  const [title, setTitle] = useState(task?.title ?? draft?.title ?? "");
+  const [description, setDescription] = useState(
+    task?.description ?? draft?.description ?? "",
+  );
   const [listId, setListId] = useState(
     task ? (task.list?.id ?? null) : initialListId,
   );

@@ -11,6 +11,13 @@ import DeletedDocumentsPage from "./documents/DeletedDocumentsPage";
 import DocumentPage from "./documents/DocumentPage";
 import DocumentsPage from "./documents/DocumentsPage";
 import { EditDocumentPage, NewNotePage } from "./documents/EditorPages";
+import {
+  EditEquipmentPage,
+  NewEquipmentPage,
+} from "./equipment/EquipmentFormPages";
+import EquipmentListPage from "./equipment/EquipmentListPage";
+import EquipmentPage from "./equipment/EquipmentPage";
+import StowagePage from "./equipment/StowagePage";
 import Home from "./Home";
 import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingsPage from "./meetings/MeetingsPage";
@@ -75,6 +82,23 @@ export default function AppRoute() {
           <Route
             path="u/:unitId/documents/:documentId/edit"
             element={<EditDocumentPage />}
+          />
+          <Route path="u/:unitId/equipment" element={<EquipmentListPage />} />
+          <Route
+            path="u/:unitId/equipment/new"
+            element={<NewEquipmentPage />}
+          />
+          <Route
+            path="u/:unitId/equipment/:equipmentId"
+            element={<EquipmentPage />}
+          />
+          <Route
+            path="u/:unitId/equipment/:equipmentId/edit"
+            element={<EditEquipmentPage />}
+          />
+          <Route
+            path="u/:unitId/equipment/:equipmentId/stowage"
+            element={<StowagePage />}
           />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFound />} />
