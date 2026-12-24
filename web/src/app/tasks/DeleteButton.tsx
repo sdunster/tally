@@ -6,15 +6,18 @@ import { outlineButton, quietButton } from "../meetings/styles";
 export default function DeleteButton({
   name,
   question,
-  action,
+  verb = "Delete",
+  noun,
   disabled = false,
   onDelete,
 }: {
   name: string;
   /** What deleting it does. */
   question: string;
-  /** What to call it with the name, where that isn't deleting. */
-  action?: string;
+  /** What deleting it is called, where that is something else. */
+  verb?: string;
+  /** What it is, where the verb alone could be taken for something else. */
+  noun?: string;
   disabled?: boolean;
   onDelete: () => Promise<unknown>;
 }) {
@@ -24,11 +27,11 @@ export default function DeleteButton({
     return (
       <button
         type="button"
-        aria-label={`${action ?? "Delete"} ${name}`}
+        aria-label={`${verb} ${name}`}
         className={`${quietButton} ${danger}`}
         onClick={() => setAsking(true)}
       >
-        {action ? `${action} ${name}` : "Delete"}
+        {noun ? `${verb} ${noun}` : verb}
       </button>
     );
   return (
@@ -44,7 +47,7 @@ export default function DeleteButton({
           setAsking(false);
         }}
       >
-        {action ?? "Delete"} it
+        {verb} it
       </button>
       <button
         type="button"

@@ -14,6 +14,7 @@ import SopBanner from "../photos/SopBanner";
 import { useRefresh } from "../tasks/useRefresh";
 import type { CalendarPageQuery } from "./__generated__/CalendarPageQuery.graphql";
 import type { monthQuery as MonthQuery } from "./__generated__/monthQuery.graphql";
+import CalendarReservationDialog from "./CalendarReservationDialog";
 import CalendarsDialog from "./CalendarsDialog";
 import { colorHex, RESERVATIONS_COLOR } from "./colors";
 import EventDialog from "./EventDialog";
@@ -28,7 +29,6 @@ import {
 } from "./items";
 import Month, { MonthView, type Showing } from "./Month";
 import { monthQuery } from "./monthQuery";
-import ReservationDialog from "./ReservationDialog";
 
 /**
  * A unit's shared calendar, as in the app: a month, and what is on the day picked. What is
@@ -220,7 +220,7 @@ function Calendar({ unit }: { unit: { id: string; name: string } }) {
         />
       )}
       {!eventId && reservationId && (
-        <ReservationDialog
+        <CalendarReservationDialog
           key={reservationId}
           reservationId={reservationId}
           unitId={unitId}

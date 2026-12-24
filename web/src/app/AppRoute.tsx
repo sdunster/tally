@@ -27,6 +27,7 @@ import NotFound from "./NotFound";
 import PhotosPage from "./photos/PhotosPage";
 import PhotoUploadsProvider from "./photos/PhotoUploadsProvider";
 import RequireUnit from "./RequireUnit";
+import ReservationsPage from "./reservations/ReservationsPage";
 import TasksPage from "./tasks/TasksPage";
 
 // Its own chunk, as only the map needs Leaflet.
@@ -76,6 +77,7 @@ export default function AppRoute() {
           <Route path="u/:unitId/photos" element={<PhotosPage />} />
           <Route path="u/:unitId/tasks" element={<TasksPage />} />
           <Route path="u/:unitId/map" element={<MapPage />} />
+          <Route path="u/:unitId/reservations" element={<ReservationsPage />} />
           <Route path="u/:unitId/documents" element={<DocumentsPage />} />
           <Route path="u/:unitId/documents/new" element={<NewNotePage />} />
           <Route

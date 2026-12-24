@@ -36,6 +36,11 @@ const TOOLS = [
       "The unit's shared pins: hazards, gates, staging areas and more.",
   },
   {
+    path: "reservations",
+    name: "Reservations",
+    description: "Book vehicles and gear for a time, as a list or a timeline.",
+  },
+  {
     path: "photos",
     name: "Photos",
     description: "Look through the unit's photos, and add yours from here.",

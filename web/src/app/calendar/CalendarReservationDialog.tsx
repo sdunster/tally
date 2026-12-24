@@ -8,8 +8,8 @@ import { mutate } from "../../lib/mutate";
 import { errorText } from "../../lib/relayErrors";
 import { ReservationEditor, type Session } from "../meetings/ReservationForm";
 import DeleteButton from "../tasks/DeleteButton";
-import type { ReservationDialogCancelMutation } from "./__generated__/ReservationDialogCancelMutation.graphql";
-import type { ReservationDialogQuery } from "./__generated__/ReservationDialogQuery.graphql";
+import type { CalendarReservationDialogCancelMutation } from "./__generated__/CalendarReservationDialogCancelMutation.graphql";
+import type { CalendarReservationDialogQuery } from "./__generated__/CalendarReservationDialogQuery.graphql";
 import type { daysWindow } from "./items";
 import { removeReservation } from "./store";
 
@@ -25,7 +25,7 @@ interface Props {
 }
 
 /** A reservation of equipment, to read, change or cancel. */
-export default function ReservationDialog(props: Props) {
+export default function CalendarReservationDialog(props: Props) {
   return (
     <Dialog title="Reservation" onClose={props.onClose}>
       <Existing {...props} />
@@ -46,16 +46,15 @@ function Existing({
   const session = useMemo<Session>(
     () => ({
       unitId,
-      environment,
       mutate: (mutation, variables, config) =>
         mutate(environment, mutation, variables, config),
     }),
     [unitId, environment],
   );
   const { equipmentReservation: reservation } =
-    useRetryableLazyLoadQuery<ReservationDialogQuery>(
+    useRetryableLazyLoadQuery<CalendarReservationDialogQuery>(
       graphql`
-        query ReservationDialogQuery($id: ID!) {
+        query CalendarReservationDialogQuery($id: ID!) {
           equipmentReservation(id: $id) {
             locationId
             createdBy
@@ -90,10 +89,10 @@ function Existing({
   };
   const cancel = async () => {
     const worked = await run(() =>
-      mutate<ReservationDialogCancelMutation>(
+      mutate<CalendarReservationDialogCancelMutation>(
         environment,
         graphql`
-          mutation ReservationDialogCancelMutation($id: ID!) {
+          mutation CalendarReservationDialogCancelMutation($id: ID!) {
             deleteEquipmentReservation(id: $id)
           }
         `,
@@ -132,7 +131,8 @@ function Existing({
         <div className="ml-auto text-base">
           <DeleteButton
             name="reservation"
-            action="Cancel"
+            verb="Cancel"
+            noun="reservation"
             question="It goes for everyone at the unit."
             onDelete={cancel}
           />
