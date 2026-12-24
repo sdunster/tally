@@ -30,6 +30,12 @@ const TOOLS = [
       "Training nights, meetings and open days, with equipment reservations.",
   },
   {
+    path: "oncall",
+    name: "On call",
+    description:
+      "Who holds each of the unit's on-call roles, and how to reach them.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:

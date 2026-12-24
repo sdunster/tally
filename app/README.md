@@ -270,6 +270,7 @@ Tasks (assignees), on-call roles (primary and secondaries), equipment reservatio
 
 On Call lists a unit's on-call roles, such as Duty Officer or Duty Incident Commander, and who holds each one now. It is stored by Tally's API (`api/`) and read through its GraphQL API. Scheduling who is on call each week will come later.
 
+- **On the web:** On Call is also in the web app's member area ([`web/src/app/oncall/`](../web/src/app/oncall/)), with everything below. Members have call and text links but no email, which Tally's API doesn't give. **Change who is on call** there changes any number of people, then saves once.
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a role and change who is in it.
 - **Roles** have a name, an optional description and an optional phone number that reaches whoever is on call, such as a duty phone that diverts to them. The role's call and text buttons use that number.
 - **People:** a role with anyone in it has one **primary**, the first to contact, and any number of **secondaries**. Each shows call, text and email buttons for whatever the contacts database has for them, and the role shows when its people last changed. Anyone in a role, primary included, can be one of the unit's members, one of its own contacts (whose call, text and email buttons come from the contact) or a typed name, such as a neighbouring unit's duty officer (no buttons); see [Choosing people](#choosing-people). Taking out the primary moves the first secondary up; **Make primary** swaps them.
