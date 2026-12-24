@@ -306,6 +306,7 @@ Reservations lets anyone at a unit book one or more pieces of the unit's equipme
 
 The Calendar holds a unit's events: training nights, meetings, open days and so on. It is stored by Tally's API (`api/`) and read through its GraphQL API.
 
+- **On the web:** the Calendar is also in the web app's member area ([`web/src/app/calendar/`](../web/src/app/calendar/)), with everything below. The calendars picked are in the page's address there, rather than remembered.
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, change or delete any event, and manage the unit's calendars.
 - **The screen:** a month at a time, Monday first, with a coloured dot on each day for what's on (up to three colours), and the picked day's events below: all-day ones first, then by start time. **‹ ›** move a month, **Today** comes back, and tapping a day shows it. Pull to refresh. Tap the unit name at the top to switch unit; Tally remembers the last one.
 - **Calendars:** a unit can have named calendars (say Training, Community, Unit admin), each with one of ten colours, and every event is in one of them or in none. Events show in their calendar's colour; events in none show in SES orange. **Calendars** (next to the unit name, and **Manage calendars** in the event form) adds, renames, recolours and deletes them. Deleting a calendar keeps its events, in no calendar.

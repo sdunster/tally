@@ -12,6 +12,12 @@ const TOOLS = [
       "The unit's shared to-do list: add, assign and complete tasks.",
   },
   {
+    path: "calendar",
+    name: "Calendar",
+    description:
+      "Training nights, meetings and open days, with equipment reservations.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:
