@@ -14,13 +14,14 @@ const SETTLE_MS = 2_500;
 
 /**
  * Reads `query` again now and then, and on coming back to the tab, since the whole unit
- * changes its tasks. Returns what to call after a change made here, which is shown from
- * the store until it is safe to read again.
+ * changes it. Returns what to call after a change made here, which is shown from the store
+ * until it is safe to read again; `now` reads straight away too, for a change that the
+ * store doesn't show.
  */
 export function useRefresh<T extends OperationType>(
   query: GraphQLTaggedNode,
   variables: VariablesOf<T>,
-): () => void {
+): (options?: { now?: boolean }) => void {
   const environment = useRelayEnvironment();
   const key = JSON.stringify(variables);
   const changedAt = useRef(0);
@@ -56,12 +57,18 @@ export function useRefresh<T extends OperationType>(
 
   useEffect(() => () => clearTimeout(settle.current), []);
 
-  return () => {
-    changedAt.current = Date.now();
+  return ({ now = false } = {}) => {
+    changedAt.current = now ? 0 : Date.now();
     // Asked for before the change, so it may not have it.
     reading.current?.unsubscribe();
     reading.current = null;
+    if (now) refresh.current();
     clearTimeout(settle.current);
-    settle.current = setTimeout(() => refresh.current(), SETTLE_MS);
+    settle.current = setTimeout(() => {
+      // One still going may have been asked for too soon.
+      reading.current?.unsubscribe();
+      reading.current = null;
+      refresh.current();
+    }, SETTLE_MS);
   };
 }

@@ -7,6 +7,7 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import RelayErrorBoundary from "../components/RelayErrorBoundary";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
+import CalendarPage from "./calendar/CalendarPage";
 import DeletedDocumentsPage from "./documents/DeletedDocumentsPage";
 import DocumentPage from "./documents/DocumentPage";
 import DocumentsPage from "./documents/DocumentsPage";
@@ -67,6 +68,7 @@ export default function AppRoute() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
+          <Route path="u/:unitId/calendar" element={<CalendarPage />} />
           <Route path="u/:unitId/photos" element={<PhotosPage />} />
           <Route path="u/:unitId/tasks" element={<TasksPage />} />
           <Route path="u/:unitId/documents" element={<DocumentsPage />} />

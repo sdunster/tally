@@ -13,7 +13,7 @@ import type {
   ReservationFormQuery$data,
 } from "./__generated__/ReservationFormQuery.graphql";
 import type { ReservationFormUpdateMutation } from "./__generated__/ReservationFormUpdateMutation.graphql";
-import { useMeeting } from "./MeetingContext";
+import { useMeeting, type MeetingTools } from "./MeetingContext";
 import {
   matches,
   partyInput,
@@ -21,7 +21,8 @@ import {
   toggleParty,
   type Party,
 } from "./parties";
-import PartyPicker from "./PartyPicker";
+import { UnitPartyPicker } from "./PartyPicker";
+import type { MeetingSession } from "./session";
 import StatusPill from "./StatusPill";
 import { field, label, outlineButton, primaryButton } from "./styles";
 import { fromInput, nextHour, rangeText, toInput } from "./time";
@@ -30,21 +31,29 @@ interface Props {
   reservationId: string | null;
   onSaved?: (id: string, name: string) => void;
   onClose: () => void;
+  session: Session;
+  run: MeetingTools["run"];
 }
+
+/** What it needs of a meeting, for using it outside one. */
+export type Session = Pick<MeetingSession, "unitId" | "environment" | "mutate">;
 
 /** Reserve equipment, or (with `reservationId`) change a reservation. */
 export default function ReservationForm({
   reservationId = null,
   onSaved,
   onClose,
-}: Omit<Props, "reservationId"> & { reservationId?: string | null }) {
+}: Pick<Props, "onSaved" | "onClose"> & { reservationId?: string | null }) {
+  const { session, run } = useMeeting();
   return (
     <Popover
       keeps
       title={reservationId ? "Edit reservation" : "New reservation"}
       onClose={onClose}
     >
-      <Loader
+      <ReservationEditor
+        session={session}
+        run={run}
         reservationId={reservationId}
         onSaved={onSaved}
         onClose={onClose}
@@ -53,8 +62,8 @@ export default function ReservationForm({
   );
 }
 
-function Loader(props: Props) {
-  const { session } = useMeeting();
+/** The form itself, to put in any dialog. */
+export function ReservationEditor(props: Props) {
   const data = useRetryableLazyLoadQuery<ReservationFormQuery>(
     // The parties' fields are read by the functions in parties.ts.
     /* eslint-disable relay/unused-fields */
@@ -84,7 +93,7 @@ function Loader(props: Props) {
     `,
     /* eslint-enable relay/unused-fields */
     {
-      unitId: session.unitId,
+      unitId: props.session.unitId,
       id: props.reservationId ?? "",
       editing: props.reservationId !== null,
     },
@@ -106,13 +115,14 @@ function Fields({
   equipment,
   onSaved,
   onClose,
+  session,
+  run,
 }: Props & {
   reservation: NonNullable<
     ReservationFormQuery$data["equipmentReservation"]
   > | null;
   equipment: ReservationFormQuery$data["tallyLocation"]["equipment"];
 }) {
-  const { session, run } = useMeeting();
   const [equipmentIds, setEquipmentIds] = useState<readonly string[]>(
     reservation?.equipmentIds ?? [],
   );
@@ -136,6 +146,7 @@ function Fields({
   const startTime = fromInput(start);
   const endTime = fromInput(end);
   const overlaps = useOverlaps(
+    session,
     equipmentIds,
     startTime,
     endTime,
@@ -337,7 +348,8 @@ function Fields({
         </button>
       </div>
       {choosing && (
-        <PartyPicker
+        <UnitPartyPicker
+          unitId={session.unitId}
           selected={parties}
           onPick={(p) => setParties((list) => toggleParty(list, p))}
         />
@@ -372,12 +384,12 @@ type Overlap =
 
 /** The reservations this one would overlap. Allowed, but worth saying. */
 function useOverlaps(
+  session: Session,
   equipmentIds: readonly string[],
   startTime: number | null,
   endTime: number | null,
   excludeId: string | null,
 ): readonly Overlap[] {
-  const { session } = useMeeting();
   const [found, setFound] = useState<{ key: string; list: readonly Overlap[] }>(
     { key: "", list: [] },
   );

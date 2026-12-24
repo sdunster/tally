@@ -18,6 +18,12 @@ const TOOLS = [
       "The unit's vehicles and gear: status, checks and what's stowed where.",
   },
   {
+    path: "calendar",
+    name: "Calendar",
+    description:
+      "Training nights, meetings and open days, with equipment reservations.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:
