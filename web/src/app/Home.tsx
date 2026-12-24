@@ -12,6 +12,12 @@ const TOOLS = [
       "The unit's shared to-do list: add, assign and complete tasks.",
   },
   {
+    path: "equipment",
+    name: "Equipment",
+    description:
+      "The unit's vehicles and gear: status, checks and what's stowed where.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:

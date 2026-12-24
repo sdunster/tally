@@ -8,7 +8,7 @@ import { field, outlineButton, quietButton } from "../meetings/styles";
 import type { TaskLinksQuery } from "./__generated__/TaskLinksQuery.graphql";
 import { documentKind, MAX_ATTACHED, type LinkItem } from "./attachments";
 
-/** The notes and documents a task links, on its form. */
+/** The notes and documents a task or equipment links, on its form. */
 export default function TaskLinks({
   unitId,
   links,
@@ -29,7 +29,7 @@ export default function TaskLinks({
       />
       {full ? (
         <span className="text-sm text-ink-muted">
-          That’s the most notes and documents a task can have.
+          That’s the most notes and documents it can have.
         </span>
       ) : (
         <button

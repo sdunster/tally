@@ -13,7 +13,7 @@ import { MAX_ATTACHED, type PhotoItem } from "./attachments";
 
 type Change = (change: (photos: readonly PhotoItem[]) => PhotoItem[]) => void;
 
-/** The photos on the task's form: from this computer, or the unit's Photos. */
+/** The photos on a task or equipment's form: from this computer, or the unit's Photos. */
 export default function TaskPhotos({
   unitId,
   photos,
@@ -90,7 +90,7 @@ export default function TaskPhotos({
         </div>
       ) : (
         <span className="text-sm text-ink-muted">
-          That’s the most photos a task can have.
+          That’s the most photos it can have.
         </span>
       )}
       {choosing && room > 0 && (
