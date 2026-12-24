@@ -1,0 +1,17 @@
+modules:
+  tally_web:
+    prober: http
+    timeout: 20s
+    http:
+      fail_if_not_ssl: true
+  # Looks up an invitation that doesn't exist, which goes all the way to DynamoDB.
+  # The exporter knows it by its name, TallyProbe, and leaves it out of latency.
+  tally_api:
+    prober: http
+    timeout: 20s
+    http:
+      method: POST
+      fail_if_not_ssl: true
+      headers: { Content-Type: application/json }
+      body: '{"operationName":"TallyProbe","query":"query TallyProbe { tallyInvite(token: \"probe\") { email } }"}'
+      fail_if_body_not_matches_regexp: ['^\{"data":\{"tallyInvite":null\}\}$']

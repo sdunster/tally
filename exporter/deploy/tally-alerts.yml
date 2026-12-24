@@ -1,0 +1,73 @@
+# Tally has a few users a day, so these count failures instead of using rates.
+#
+# increase() can't see a counter that starts at 1, which is how the first failure of a kind
+# appears. So some rules also look for a series that wasn't there before, unless the
+# exporter itself is new and has just counted the last 30 days.
+groups:
+  - name: tally
+    rules:
+      - alert: TallyDown
+        # Two failed probes in a row.
+        expr: max_over_time(probe_success{job="tally-probe"}[11m]) == 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.probe }} probe is failing" }
+      - alert: TallyCertificateExpiring
+        expr: last_over_time(probe_ssl_earliest_cert_expiry{job="tally-probe"}[11m]) - time() < 14 * 86400
+        annotations: { summary: "Certificate expires in {{ $value | humanizeDuration }}" }
+
+      - alert: TallyInternalErrors
+        expr: |
+          (
+            sum by (env, field) (increase(tally_graphql_errors_total{code="INTERNAL"}[15m])) > 0
+            or sum by (env, field) (tally_graphql_errors_total{code="INTERNAL"}) > 0 unless sum by (env, field) (tally_graphql_errors_total{code="INTERNAL"} offset 15m)
+          ) and on () (tally_active_users{window="1d"} offset 15m)
+        annotations: { summary: "Internal error in {{ $labels.field }} ({{ $labels.env }})" }
+      - alert: TallyRequestFailures
+        expr: |
+          (
+            sum by (env, status) (increase(tally_requests_total{status=~"5.."}[15m])) > 0
+            or sum by (env, status) (tally_requests_total{status=~"5.."}) > 0 unless sum by (env, status) (tally_requests_total{status=~"5.."} offset 15m)
+          ) and on () (tally_active_users{window="1d"} offset 15m)
+        annotations: { summary: "HTTP {{ $labels.status }} from the API ({{ $labels.env }})" }
+      - alert: TallyLambdaFailures
+        expr: |
+          (
+            sum by (function, status) (increase(tally_lambda_invocations_total{status!="success"}[15m])) > 0
+            or sum by (function, status) (tally_lambda_invocations_total{status!="success"}) > 0 unless sum by (function, status) (tally_lambda_invocations_total{status!="success"} offset 15m)
+          ) and on () (tally_active_users{window="1d"} offset 15m)
+        annotations: { summary: "{{ $labels.function }}: {{ $labels.status }}" }
+      - alert: TallyLambdaThrottled
+        expr: sum by (function) (increase(tally_lambda_throttles_total[2h])) > 0
+        annotations: { summary: "{{ $labels.function }} was throttled" }
+
+      - alert: TallyPushFailures
+        expr: increase(tally_push_total{outcome="failed"}[1h]) > 0
+        annotations: { summary: "Push notifications failed to send" }
+      - alert: TallyPushBehind
+        expr: tally_push_iterator_age_seconds > 600
+        annotations: { summary: "Push fell {{ $value | humanizeDuration }} behind" }
+      - alert: TallyEmailProblems
+        expr: |
+          (
+            sum by (event) (increase(tally_email_events_total{event=~"complaint.*|reject.*|rendering.*"}[1h])) > 0
+            or sum by (event) (tally_email_events_total{event=~"complaint.*|reject.*|rendering.*"}) > 0 unless sum by (event) (tally_email_events_total{event=~"complaint.*|reject.*|rendering.*"} offset 1h)
+          ) and on () (tally_active_users{window="1d"} offset 1h)
+        annotations: { summary: "Email: {{ $labels.event }}" }
+
+      - alert: TallyBackupFailed
+        expr: sum by (kind) (increase(tally_backup_jobs_total{outcome="failed"}[25h])) > 0
+        annotations: { summary: "A DynamoDB {{ $labels.kind }} job failed" }
+
+      - alert: TallyExporterDown
+        expr: up{job="tally"} == 0 or absent(up{job="tally"})
+        for: 15m
+        annotations: { summary: "tally-exporter isn't answering" }
+      - alert: TallyExporterStale
+        expr: time() - tally_exporter_last_success_timestamp_seconds{source!~"hourly|daily"} > 900
+        annotations: { summary: "tally-exporter can't read {{ $labels.source }}" }
+      - alert: TallyExporterScheduleStale
+        expr: |
+          time() - tally_exporter_last_success_timestamp_seconds{source="hourly"} > 3 * 3600
+          or time() - tally_exporter_last_success_timestamp_seconds{source="daily"} > 30 * 3600
+        annotations: { summary: "tally-exporter's {{ $labels.source }} fetch is failing" }

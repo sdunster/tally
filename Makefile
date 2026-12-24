@@ -145,6 +145,10 @@ check:
 	@cd api && diff -u schema.graphql /tmp/tally-schema.graphql
 	@cd api && cargo clippy --locked --all-targets -- -D warnings
 	@cd api && cargo test --locked --lib
+	@echo "Running exporter checks..."
+	@cd exporter && cargo fmt --check
+	@cd exporter && cargo clippy --locked --all-targets -- -D warnings
+	@cd exporter && cargo test --locked
 	@echo "Running web checks..."
 	@cd web && npx prettier --check .
 	@cd web && npm run lint
@@ -159,6 +163,7 @@ check:
 
 format:
 	@cd api && cargo fmt
+	@cd exporter && cargo fmt
 	@cd web && npx prettier --write .
 	@cd app && npx prettier --write .
 	@cd infra && terraform fmt -recursive

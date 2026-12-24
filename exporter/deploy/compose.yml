@@ -1,0 +1,18 @@
+# Runs both exporters. Put them on the network your Prometheus is on, or publish the ports
+# and use this host's address in prometheus.yml. exporter.env (never commit it) holds:
+#   AWS_ACCESS_KEY_ID=…
+#   AWS_SECRET_ACCESS_KEY=…
+#   EXCLUDE_USERS=…        (your own user ID, so you aren't counted)
+services:
+  tally-exporter:
+    build: ..
+    restart: unless-stopped
+    env_file: exporter.env
+    volumes: ["tally-exporter:/data"]
+  blackbox:
+    image: prom/blackbox-exporter
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox.yml"]
+    volumes: ["./blackbox.yml:/etc/blackbox.yml:ro"]
+volumes:
+  tally-exporter:
