@@ -12,6 +12,12 @@ const TOOLS = [
       "The unit's shared to-do list: add, assign and complete tasks.",
   },
   {
+    path: "oncall",
+    name: "On call",
+    description:
+      "Who holds each of the unit's on-call roles, and how to reach them.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:

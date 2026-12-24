@@ -15,6 +15,7 @@ import Home from "./Home";
 import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
+import OnCallPage from "./oncall/OnCallPage";
 import PhotosPage from "./photos/PhotosPage";
 import PhotoUploadsProvider from "./photos/PhotoUploadsProvider";
 import RequireUnit from "./RequireUnit";
@@ -62,6 +63,7 @@ export default function AppRoute() {
           <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
           <Route path="u/:unitId/photos" element={<PhotosPage />} />
           <Route path="u/:unitId/tasks" element={<TasksPage />} />
+          <Route path="u/:unitId/oncall" element={<OnCallPage />} />
           <Route path="u/:unitId/documents" element={<DocumentsPage />} />
           <Route path="u/:unitId/documents/new" element={<NewNotePage />} />
           <Route
