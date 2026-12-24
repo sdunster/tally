@@ -17,3 +17,26 @@ export class MutationFieldError extends Error {
     this.errors = errors;
   }
 }
+
+/** The API's code for what went wrong (`FORBIDDEN`, `RATE_LIMITED`…), if it gave one. */
+export function errorCode(error: unknown): string | undefined {
+  if (!(error instanceof MutationFieldError)) return undefined;
+  const [first] = error.errors as readonly { extensions?: { code?: string } }[];
+  return first?.extensions?.code;
+}
+
+/** Whether the API refused a change because the record had changed. */
+export function isConflict(error: unknown): boolean {
+  return (
+    error instanceof MutationFieldError &&
+    error.errors.some(
+      (e) =>
+        (e as { extensions?: { code?: string } }).extensions?.code ===
+        "CONFLICT",
+    )
+  );
+}
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong.";
+}

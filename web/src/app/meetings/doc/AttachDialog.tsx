@@ -3,7 +3,7 @@ import { graphql } from "react-relay";
 
 import { Popover } from "../../../components/ui/Dialog";
 import { useRetryableLazyLoadQuery } from "../../../components/useRetryableLazyLoadQuery";
-import { resolveApiUrl } from "../../../lib/api";
+import MediaImage from "../../../components/MediaImage";
 import { cn } from "../../../lib/tw";
 import { byDay, type UpcomingItem } from "../comingUp";
 import EventForm from "../EventForm";
@@ -301,10 +301,9 @@ function Picklist({
                 )}
               >
                 {o.thumb && (
-                  <img
-                    src={resolveApiUrl(o.thumb)}
+                  <MediaImage
+                    src={o.thumb}
                     alt=""
-                    loading="lazy"
                     className="size-full object-cover"
                   />
                 )}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { resolveApiUrl } from "../../../lib/api";
+import MediaImage from "../../../components/MediaImage";
 import { cn } from "../../../lib/tw";
 import { kindInfo, pillAnchor, type Attachment } from "./attachments";
 import { useDoc } from "./DocContext";
@@ -68,8 +68,8 @@ export default function Pill({
         }
       >
         {thumb ? (
-          <img
-            src={resolveApiUrl(thumb)}
+          <MediaImage
+            src={thumb}
             alt={item.name}
             draggable={false}
             className="h-full w-auto min-w-12 object-cover"

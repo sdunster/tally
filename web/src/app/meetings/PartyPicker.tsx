@@ -8,21 +8,29 @@ import { useMeeting } from "./MeetingContext";
 import { hasParty, matches, NOBODY, partyKey, type Party } from "./parties";
 import { field } from "./styles";
 
+interface Props {
+  selected: readonly Party[];
+  nobody?: boolean;
+  onPick: (party: Party) => void;
+}
+
+/** {@link UnitPartyPicker} for the open meeting's unit. */
+export default function PartyPicker(props: Props) {
+  const { session } = useMeeting();
+  return <UnitPartyPicker unitId={session.unitId} {...props} />;
+}
+
 /**
  * The unit's members and contacts to pick from, narrowed by typing; what was typed can
  * be used as it is, for someone in neither. Enter picks the first match. `nobody` offers
  * {@link NOBODY} too.
  */
-export default function PartyPicker({
+export function UnitPartyPicker({
+  unitId,
   selected,
   onPick,
   nobody = false,
-}: {
-  selected: readonly Party[];
-  nobody?: boolean;
-  onPick: (party: Party) => void;
-}) {
-  const { session } = useMeeting();
+}: Props & { unitId: string }) {
   const [query, setQuery] = useState("");
   const { tallyLocation } = useRetryableLazyLoadQuery<PartyPickerQuery>(
     graphql`
@@ -39,7 +47,7 @@ export default function PartyPicker({
         }
       }
     `,
-    { unitId: session.unitId },
+    { unitId },
   );
 
   const known: Party[] = [

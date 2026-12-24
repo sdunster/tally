@@ -7,11 +7,18 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import RelayErrorBoundary from "../components/RelayErrorBoundary";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
+import DeletedDocumentsPage from "./documents/DeletedDocumentsPage";
+import DocumentPage from "./documents/DocumentPage";
+import DocumentsPage from "./documents/DocumentsPage";
+import { EditDocumentPage, NewNotePage } from "./documents/EditorPages";
 import Home from "./Home";
 import MeetingDoc from "./meetings/doc/MeetingDoc";
 import MeetingsPage from "./meetings/MeetingsPage";
 import NotFound from "./NotFound";
+import PhotosPage from "./photos/PhotosPage";
+import PhotoUploadsProvider from "./photos/PhotoUploadsProvider";
 import RequireUnit from "./RequireUnit";
+import TasksPage from "./tasks/TasksPage";
 
 /**
  * The member area, mounted at `/app/*` (paths here are relative to it). Not the
@@ -27,7 +34,9 @@ export default function AppRoute() {
         element={
           <AuthenticatedSession>
             <RequireUnit>
-              <Outlet />
+              <PhotoUploadsProvider>
+                <Outlet />
+              </PhotoUploadsProvider>
             </RequireUnit>
           </AuthenticatedSession>
         }
@@ -51,6 +60,22 @@ export default function AppRoute() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="u/:unitId/meetings" element={<MeetingsPage />} />
+          <Route path="u/:unitId/photos" element={<PhotosPage />} />
+          <Route path="u/:unitId/tasks" element={<TasksPage />} />
+          <Route path="u/:unitId/documents" element={<DocumentsPage />} />
+          <Route path="u/:unitId/documents/new" element={<NewNotePage />} />
+          <Route
+            path="u/:unitId/documents/deleted"
+            element={<DeletedDocumentsPage />}
+          />
+          <Route
+            path="u/:unitId/documents/:documentId"
+            element={<DocumentPage />}
+          />
+          <Route
+            path="u/:unitId/documents/:documentId/edit"
+            element={<EditDocumentPage />}
+          />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

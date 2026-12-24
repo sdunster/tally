@@ -2,13 +2,13 @@ import { useState, type FormEvent } from "react";
 import { graphql, useFragment } from "react-relay";
 
 import { Popover } from "../../components/ui/Dialog";
+import { errorText, isConflict } from "../../lib/relayErrors";
 import type { MeetingForm_meeting$key } from "./__generated__/MeetingForm_meeting.graphql";
 import type {
   MeetingFormUpdateMutation,
   MeetingFormUpdateMutation$variables,
 } from "./__generated__/MeetingFormUpdateMutation.graphql";
 import { useMeeting } from "./MeetingContext";
-import { errorText, isConflict } from "./session";
 import { field, label, primaryButton } from "./styles";
 import { fromInput, toInput } from "./time";
 

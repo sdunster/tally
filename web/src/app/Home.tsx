@@ -6,10 +6,26 @@ import { Muted } from "../components/ui/Muted";
 /** The tools Tally on the web has, per unit. */
 const TOOLS = [
   {
+    path: "tasks",
+    name: "Tasks",
+    description:
+      "The unit's shared to-do list: add, assign and complete tasks.",
+  },
+  {
     path: "meetings",
     name: "Meetings",
     description:
       "Present the meeting agenda, take notes and make changes as you go.",
+  },
+  {
+    path: "photos",
+    name: "Photos",
+    description: "Look through the unit's photos, and add yours from here.",
+  },
+  {
+    path: "documents",
+    name: "Documents (beta)",
+    description: "Read, write and file the unit's notes and PDFs.",
   },
   {
     path: "audit",
