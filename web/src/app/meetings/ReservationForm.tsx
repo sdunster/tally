@@ -1,30 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { fetchQuery, graphql } from "react-relay";
+import { useState, type FormEvent } from "react";
+import { graphql } from "react-relay";
 
 import { Popover } from "../../components/ui/Dialog";
 import { useRetryableLazyLoadQuery } from "../../components/useRetryableLazyLoadQuery";
-import type {
-  ReservationFormConflictsQuery,
-  ReservationFormConflictsQuery$data,
-} from "./__generated__/ReservationFormConflictsQuery.graphql";
 import type { ReservationFormCreateMutation } from "./__generated__/ReservationFormCreateMutation.graphql";
 import type {
   ReservationFormQuery,
   ReservationFormQuery$data,
 } from "./__generated__/ReservationFormQuery.graphql";
 import type { ReservationFormUpdateMutation } from "./__generated__/ReservationFormUpdateMutation.graphql";
+import EquipmentChoice from "./EquipmentChoice";
 import { useMeeting } from "./MeetingContext";
-import {
-  matches,
-  partyInput,
-  partyNames,
-  toggleParty,
-  type Party,
-} from "./parties";
+import { partyInput, partyNames, toggleParty, type Party } from "./parties";
 import PartyPicker from "./PartyPicker";
-import StatusPill from "./StatusPill";
 import { field, label, outlineButton, primaryButton } from "./styles";
 import { fromInput, nextHour, rangeText, toInput } from "./time";
+import { useOverlaps } from "./useOverlaps";
 
 interface Props {
   reservationId: string | null;
@@ -129,13 +120,13 @@ function Fields({
   const [description, setDescription] = useState(
     reservation?.description ?? "",
   );
-  const [query, setQuery] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const startTime = fromInput(start);
   const endTime = fromInput(end);
   const overlaps = useOverlaps(
+    session.unitId,
     equipmentIds,
     startTime,
     endTime,
@@ -244,53 +235,15 @@ function Fields({
     else setBusy(false);
   };
 
-  const shown = equipment.filter((i) => matches(i.name, query));
-
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1 p-0 text-sm text-ink-muted">Equipment</legend>
-        {equipment.length > 8 && (
-          <input
-            className={field}
-            placeholder="Search equipment"
-            aria-label="Search equipment"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-          />
-        )}
-        <div className="flex max-h-52 flex-col overflow-y-auto rounded-lg border border-line-faint p-1">
-          {shown.map((i) => (
-            <label
-              key={i.id}
-              className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-surface-raised"
-            >
-              <input
-                type="checkbox"
-                checked={equipmentIds.includes(i.id)}
-                onChange={(e) =>
-                  setEquipmentIds((ids) =>
-                    e.target.checked
-                      ? [...ids, i.id]
-                      : ids.filter((id) => id !== i.id),
-                  )
-                }
-              />
-              {i.name}
-              {i.status !== "IN_SERVICE" && (
-                <span className="ml-auto">
-                  <StatusPill status={i.status} />
-                </span>
-              )}
-            </label>
-          ))}
-          {shown.length === 0 && (
-            <span className="p-2 text-ink-muted">No equipment found.</span>
-          )}
-        </div>
+        <EquipmentChoice
+          equipment={equipment}
+          selected={equipmentIds}
+          onChange={setEquipmentIds}
+        />
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={label}>
@@ -365,86 +318,4 @@ function Fields({
       </button>
     </form>
   );
-}
-
-type Overlap =
-  ReservationFormConflictsQuery$data["tallyLocation"]["equipmentReservationConflicts"][number];
-
-/** The reservations this one would overlap. Allowed, but worth saying. */
-function useOverlaps(
-  equipmentIds: readonly string[],
-  startTime: number | null,
-  endTime: number | null,
-  excludeId: string | null,
-): readonly Overlap[] {
-  const { session } = useMeeting();
-  const [found, setFound] = useState<{ key: string; list: readonly Overlap[] }>(
-    { key: "", list: [] },
-  );
-  const asking =
-    equipmentIds.length > 0 &&
-    startTime !== null &&
-    endTime !== null &&
-    endTime > startTime;
-  const key = asking ? `${equipmentIds.join()}@${startTime}-${endTime}` : "";
-
-  useEffect(() => {
-    if (!key) return;
-    const [ids, range] = key.split("@");
-    const [from, to] = range.split("-").map(Number);
-    let request: { unsubscribe: () => void } | null = null;
-    const timer = setTimeout(() => {
-      request = fetchQuery<ReservationFormConflictsQuery>(
-        session.environment,
-        graphql`
-          query ReservationFormConflictsQuery(
-            $unitId: ID!
-            $equipmentIds: [ID!]!
-            $startTime: Int!
-            $endTime: Int!
-            $excludeId: ID
-          ) {
-            tallyLocation(id: $unitId) {
-              equipmentReservationConflicts(
-                equipmentIds: $equipmentIds
-                startTime: $startTime
-                endTime: $endTime
-                excludeId: $excludeId
-              ) {
-                id
-                startTime
-                endTime
-                reservedFor
-                equipment {
-                  name
-                }
-              }
-            }
-          }
-        `,
-        {
-          unitId: session.unitId,
-          equipmentIds: ids.split(","),
-          startTime: from,
-          endTime: to,
-          excludeId,
-        },
-        { fetchPolicy: "network-only" },
-      ).subscribe({
-        next: (data) =>
-          setFound({
-            key,
-            list: data.tallyLocation.equipmentReservationConflicts,
-          }),
-        // Only a warning: saving doesn't wait for it.
-        error: () => {},
-      });
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      request?.unsubscribe();
-    };
-  }, [key, excludeId, session]);
-
-  return found.key === key ? found.list : [];
 }

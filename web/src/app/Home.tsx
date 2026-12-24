@@ -18,6 +18,11 @@ const TOOLS = [
       "Present the meeting agenda, take notes and make changes as you go.",
   },
   {
+    path: "reservations",
+    name: "Reservations",
+    description: "Book vehicles and gear for a time, as a list or a timeline.",
+  },
+  {
     path: "photos",
     name: "Photos",
     description: "Look through the unit's photos, and add yours from here.",
