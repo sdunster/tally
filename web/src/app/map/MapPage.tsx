@@ -154,7 +154,11 @@ function UnitMap({ unit }: { unit: { id: string; name: string } }) {
     { fetchPolicy: "store-and-network" },
   );
   const changed = useRefresh<MapPageQuery>(mapQuery, { unitId });
-  useRefresh<MapPageSharesQuery>(sharesQuery, { unitId }, SHARES_POLL_MS);
+  useRefresh<MapPageSharesQuery>(
+    sharesQuery,
+    { unitId },
+    { pollMs: SHARES_POLL_MS },
+  );
 
   const layers = [...tallyLocation.mapLayers].sort(
     (a, b) => byName(a.name, b.name) || (a.id < b.id ? -1 : 1),

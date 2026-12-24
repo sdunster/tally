@@ -9,6 +9,10 @@ import { lazyWithReload } from "../lib/lazyWithReload";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
 import CalendarPage from "./calendar/CalendarPage";
+import ChecklistPage from "./checklists/ChecklistPage";
+import ChecklistsPage from "./checklists/ChecklistsPage";
+import { EditChecklistPage, NewChecklistPage } from "./checklists/EditorPages";
+import RunPage from "./checklists/RunPage";
 import DeletedDocumentsPage from "./documents/DeletedDocumentsPage";
 import DocumentPage from "./documents/DocumentPage";
 import DocumentsPage from "./documents/DocumentsPage";
@@ -108,6 +112,23 @@ export default function AppRoute() {
           <Route
             path="u/:unitId/equipment/:equipmentId/stowage"
             element={<StowagePage />}
+          />
+          <Route path="u/:unitId/checklists" element={<ChecklistsPage />} />
+          <Route
+            path="u/:unitId/checklists/new"
+            element={<NewChecklistPage />}
+          />
+          <Route
+            path="u/:unitId/checklists/runs/:runId"
+            element={<RunPage />}
+          />
+          <Route
+            path="u/:unitId/checklists/:checklistId"
+            element={<ChecklistPage />}
+          />
+          <Route
+            path="u/:unitId/checklists/:checklistId/edit"
+            element={<EditChecklistPage />}
           />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFound />} />

@@ -163,6 +163,7 @@ Tasks is a to-do list shared by everyone at a unit. It is stored by Tally's API 
 
 Checklists are lists of things to check that a unit defines for itself, such as a vehicle pre-start or locking up the shed. They are stored by Tally's API and read through its GraphQL API. Checklists opens from More; it can't be put in the tab bar yet.
 
+- **On the web:** Checklists is also in the web app's member area ([`web/src/app/checklists/`](../web/src/app/checklists/)), with everything below. If someone else saved a checklist while you were editing it, the web lets you keep yours or use theirs.
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a checklist, start one, check items on any run in progress, finish it, and see or delete any result.
 - **A checklist** has a name, an optional description (when to use it) and 1 to 100 items, each one line, in the order to check them.
 - **Editing:** **+** adds a checklist, and **Edit** on a checklist changes it. Type an item and press Return to add it and start the next. Pasting a list adds every line as an item, without its bullets, numbers or tick boxes. The arrows on an item move it up or down. If someone else saved the checklist in the meantime, the API refuses the change and Tally says so.

@@ -12,6 +12,12 @@ const TOOLS = [
       "The unit's shared to-do list: add, assign and complete tasks.",
   },
   {
+    path: "checklists",
+    name: "Checklists",
+    description:
+      "Work through a checklist, such as a vehicle pre-start, and see past results.",
+  },
+  {
     path: "equipment",
     name: "Equipment",
     description:

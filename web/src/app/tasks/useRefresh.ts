@@ -16,12 +16,16 @@ const SETTLE_MS = 2_500;
  * Reads `query` again now and then, and on coming back to the tab, since the whole unit
  * changes it. Returns what to call after a change made here, which is shown from the store
  * until it is safe to read again; `now` reads straight away too, for a change that the
- * store doesn't show.
+ * store doesn't show. `justChanged` says whether a change was made just before coming to
+ * this page, which is then read again soon too.
  */
 export function useRefresh<T extends OperationType>(
   query: GraphQLTaggedNode,
   variables: VariablesOf<T>,
-  pollMs = POLL_MS,
+  {
+    pollMs = POLL_MS,
+    justChanged,
+  }: { pollMs?: number; justChanged?: () => boolean } = {},
 ): (options?: { now?: boolean }) => void {
   const environment = useRelayEnvironment();
   const key = JSON.stringify(variables);
@@ -46,15 +50,17 @@ export function useRefresh<T extends OperationType>(
       });
     };
     refresh.current = read;
+    const soon = justChanged?.() ? setTimeout(read, SETTLE_MS) : undefined;
     const timer = setInterval(read, pollMs);
     document.addEventListener("visibilitychange", read);
     return () => {
+      clearTimeout(soon);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", read);
       reading.current?.unsubscribe();
       reading.current = null;
     };
-  }, [environment, query, key, pollMs]);
+  }, [environment, query, key, pollMs, justChanged]);
 
   useEffect(() => () => clearTimeout(settle.current), []);
 
