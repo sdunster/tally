@@ -16,8 +16,11 @@ export function useMessage(): [string | null, (message: string) => void] {
   return [message?.text ?? null, (text) => setMessage({ text })];
 }
 
-/** People add to the agenda from their phones, so read it again now and then. */
-export function usePolling(session: MeetingSession, enabled: boolean) {
+/** Others change what is open from their phones, so read it again now and then. */
+export function usePolling(
+  session: Pick<MeetingSession, "refresh" | "stopReading">,
+  enabled: boolean,
+) {
   useEffect(() => {
     if (!enabled) return;
     const tick = () => {
