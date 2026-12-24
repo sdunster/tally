@@ -2,7 +2,7 @@ import { Document, Email, Heading, List, Para } from "./Document";
 
 export default function TallyPrivacy() {
   return (
-    <Document title="Privacy policy" updated="15 December 2026">
+    <Document title="Privacy policy" updated="24 December 2026">
       <Para>
         Tally is an app for emergency service volunteers to run their unit:
         tasks, notes, equipment, reservations, a calendar, meetings, a shared
@@ -162,9 +162,10 @@ export default function TallyPrivacy() {
       <Para>
         Tally's data is stored and processed by Amazon Web Services in Sydney,
         Australia, which also sends Tally's emails. Maps are drawn by Apple Maps
-        on iOS and Google Maps on Android, which receive the area of the map
-        you're looking at (not your unit's pins) under their own privacy
-        policies. Directions open in your maps app.
+        on iOS, Google Maps on Android and OpenStreetMap on this website, which
+        receive your IP address and the area of the map you're looking at (not
+        your unit's pins) under their own privacy policies. Directions open in
+        your maps app.
       </Para>
       <Para>
         Tally doesn't otherwise share your information, except where the law

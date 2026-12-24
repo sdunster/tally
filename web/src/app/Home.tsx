@@ -18,6 +18,12 @@ const TOOLS = [
       "Present the meeting agenda, take notes and make changes as you go.",
   },
   {
+    path: "map",
+    name: "Map",
+    description:
+      "The unit's shared pins: hazards, gates, staging areas and more.",
+  },
+  {
     path: "photos",
     name: "Photos",
     description: "Look through the unit's photos, and add yours from here.",

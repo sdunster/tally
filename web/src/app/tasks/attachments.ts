@@ -22,7 +22,7 @@ export interface LinkItem {
   readonly title: string | null;
 }
 
-/** Every link a task stores, in order, titled from the notes and documents it lists. */
+/** Every link a task or map pin stores, in order, titled from the notes and documents it lists. */
 export function linkItems(task: {
   readonly noteIds: readonly string[];
   readonly notes: readonly { readonly id: string; readonly title: string }[];

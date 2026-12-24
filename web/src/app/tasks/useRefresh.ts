@@ -14,12 +14,13 @@ const SETTLE_MS = 2_500;
 
 /**
  * Reads `query` again now and then, and on coming back to the tab, since the whole unit
- * changes its tasks. Returns what to call after a change made here, which is shown from
+ * changes its tasks and map. Returns what to call after a change made here, which is shown from
  * the store until it is safe to read again.
  */
 export function useRefresh<T extends OperationType>(
   query: GraphQLTaggedNode,
   variables: VariablesOf<T>,
+  pollMs = POLL_MS,
 ): () => void {
   const environment = useRelayEnvironment();
   const key = JSON.stringify(variables);
@@ -44,7 +45,7 @@ export function useRefresh<T extends OperationType>(
       });
     };
     refresh.current = read;
-    const timer = setInterval(read, POLL_MS);
+    const timer = setInterval(read, pollMs);
     document.addEventListener("visibilitychange", read);
     return () => {
       clearInterval(timer);
@@ -52,7 +53,7 @@ export function useRefresh<T extends OperationType>(
       reading.current?.unsubscribe();
       reading.current = null;
     };
-  }, [environment, query, key]);
+  }, [environment, query, key, pollMs]);
 
   useEffect(() => () => clearTimeout(settle.current), []);
 
