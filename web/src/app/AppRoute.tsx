@@ -5,6 +5,7 @@ import AuthenticatedSession from "../auth/AuthenticatedSession";
 import SignInCallback from "../auth/SignInCallback";
 import LoadingIndicator from "../components/LoadingIndicator";
 import RelayErrorBoundary from "../components/RelayErrorBoundary";
+import { lazyWithReload } from "../lib/lazyWithReload";
 import AppShell from "./AppShell";
 import AuditLogPage from "./audit/AuditLogPage";
 import CalendarPage from "./calendar/CalendarPage";
@@ -27,6 +28,9 @@ import PhotosPage from "./photos/PhotosPage";
 import PhotoUploadsProvider from "./photos/PhotoUploadsProvider";
 import RequireUnit from "./RequireUnit";
 import TasksPage from "./tasks/TasksPage";
+
+// Its own chunk, as only the map needs Leaflet.
+const MapPage = lazyWithReload("map", () => import("./map/MapPage"));
 
 /**
  * The member area, mounted at `/app/*` (paths here are relative to it). Not the
@@ -71,6 +75,7 @@ export default function AppRoute() {
           <Route path="u/:unitId/calendar" element={<CalendarPage />} />
           <Route path="u/:unitId/photos" element={<PhotosPage />} />
           <Route path="u/:unitId/tasks" element={<TasksPage />} />
+          <Route path="u/:unitId/map" element={<MapPage />} />
           <Route path="u/:unitId/documents" element={<DocumentsPage />} />
           <Route path="u/:unitId/documents/new" element={<NewNotePage />} />
           <Route

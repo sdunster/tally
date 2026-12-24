@@ -9,14 +9,19 @@ import {
 import { fetchGraphQL } from "./graphql";
 
 /**
- * Names of a person or record, not records of their own: their `id` is that of what they
- * name, whose record they would otherwise be mixed up with.
+ * Not records of their own: their `id` is that of the person or record they are about,
+ * whose record they would otherwise be mixed up with.
  */
-const NAMES = new Set(["Party", "ChangePerson", "ChangeReference"]);
+const BORROWED_IDS = new Set([
+  "Party",
+  "ChangePerson",
+  "ChangeReference",
+  "LocationShare",
+]);
 
 /** What the store files a record under. One with no ID goes under what it is on. */
 const getDataID = (value: { [key: string]: unknown }, type: string) =>
-  NAMES.has(type) ? undefined : value.id;
+  BORROWED_IDS.has(type) ? undefined : value.id;
 
 /**
  * The Relay environment for the member area (`/app/*`). Tokens are read per

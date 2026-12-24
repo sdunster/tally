@@ -8,7 +8,7 @@ import { field, outlineButton, quietButton } from "../meetings/styles";
 import type { TaskLinksQuery } from "./__generated__/TaskLinksQuery.graphql";
 import { documentKind, MAX_ATTACHED, type LinkItem } from "./attachments";
 
-/** The notes and documents a task, equipment or event links, on its form. */
+/** The notes and documents a task, equipment, event or map pin links, on its form. */
 export default function TaskLinks({
   unitId,
   links,

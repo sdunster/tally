@@ -13,7 +13,7 @@ import { MAX_ATTACHED, type PhotoItem } from "./attachments";
 
 type Change = (change: (photos: readonly PhotoItem[]) => PhotoItem[]) => void;
 
-/** The photos on a task or equipment's form: from this computer, or the unit's Photos. */
+/** The photos on the form of a task, equipment or map pin: from this computer, or the unit's Photos. */
 export default function TaskPhotos({
   unitId,
   photos,

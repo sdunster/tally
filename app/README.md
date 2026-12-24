@@ -344,6 +344,7 @@ Agendas is for getting organised for a unit's meetings. It is stored by Tally's 
 
 The Map shows places shared by everyone at a unit: staging areas, hazards, sandbag pick-ups and so on. Like Notes, it is stored by Tally's API (`api/`) and read through its GraphQL API.
 
+- **On the web:** the Map is also in the web app's member area ([`web/src/app/map/`](../web/src/app/map/)), drawn with Leaflet and OpenStreetMap's tiles, which need no key. It has the pins, layers and members sharing their location, but not unit HQs, as the unit directory is only in the app.
 - **Who can use it:** anyone who belongs to the unit, Admin or Member. Anyone can add, edit or delete a pin, and manage the unit's layers.
 - **Units and layers:** the bar at the top of the map shows the unit and how many pins are showing; tap it to switch unit, or to narrow the map to one of the unit's layers. Every pin belongs to its unit and shows under **All pins**. A layer, such as Hazards or Resources, is an optional extra way to group pins, and each layer's pins have their own colour. **Manage layers** adds, renames and deletes layers. Deleting a layer doesn't delete its pins. Tally remembers which unit and layer you last looked at. When they change, the map moves to fit their pins. Opened with a `pin` parameter, it starts on that pin instead, with its details showing.
 - **Pins** have a position, a one-line title, an optional address (free text; Tally doesn't look it up) and an optional longer note.

@@ -21,6 +21,7 @@ const SETTLE_MS = 2_500;
 export function useRefresh<T extends OperationType>(
   query: GraphQLTaggedNode,
   variables: VariablesOf<T>,
+  pollMs = POLL_MS,
 ): (options?: { now?: boolean }) => void {
   const environment = useRelayEnvironment();
   const key = JSON.stringify(variables);
@@ -45,7 +46,7 @@ export function useRefresh<T extends OperationType>(
       });
     };
     refresh.current = read;
-    const timer = setInterval(read, POLL_MS);
+    const timer = setInterval(read, pollMs);
     document.addEventListener("visibilitychange", read);
     return () => {
       clearInterval(timer);
@@ -53,7 +54,7 @@ export function useRefresh<T extends OperationType>(
       reading.current?.unsubscribe();
       reading.current = null;
     };
-  }, [environment, query, key]);
+  }, [environment, query, key, pollMs]);
 
   useEffect(() => () => clearTimeout(settle.current), []);
 
