@@ -3,7 +3,7 @@
  * tested: nothing typed is dropped, and what someone else saved is never replaced
  * without the person choosing to. The app's is app/src/agendas/topicText.ts.
  */
-import { parseInline } from "../../lib/markdown";
+import { parseInline } from "@tally/core/markdown";
 
 /** The API's limit on a topic's text. */
 export const MAX_TEXT = 20_000;

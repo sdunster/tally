@@ -1,6 +1,7 @@
+import { toPlainText } from '@tally/core/markdown';
+
 import { dateToDay, dayText, dayTitle, dayToDate, timeText } from '@/calendar/time';
 import { statusLabel } from '@/equipment/types';
-import { toPlainText } from '@/notes/markdown';
 import { personName } from '@/oncall/types';
 import { formatRange } from '@/reservations/time';
 import { formatDay } from '@/tasks/dates';

@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { classifyImage, parseMarkdown, type Block, type InlineNode } from '@tally/core/markdown';
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
-import { classifyImage, parseMarkdown, type Block, type InlineNode } from '@/notes/markdown';
 import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/useTheme';
@@ -164,7 +164,7 @@ function BlockView({ block, selectable, c }: { block: Block; selectable: boolean
   }
 }
 
-// A note's Markdown (see notes/markdown) as native text. `selectable` is off where holding the
+// A note's Markdown (see @tally/core/markdown) as native text. `selectable` is off where holding the
 // text does something else.
 export function NoteContent({ content, selectable = true }: { content: string; selectable?: boolean }) {
   const c = usePalette();

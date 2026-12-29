@@ -39,7 +39,7 @@ npm install
 npx expo run:ios      # build and run a development build in the iOS simulator (needs Xcode)
 ```
 
-Tally uses native modules (secure storage, native tabs) and a custom `tally://` URL scheme for the OAuth redirect, so use a development build, not Expo Go. `expo-device` is native too, so a build from before it was added needs rebuilding. You can also build in the cloud with `npx eas-cli@latest build --profile development --platform ios`.
+Tally uses native modules (secure storage, native tabs) and a custom `tally://` URL scheme for the OAuth redirect, so use a development build, not Expo Go. `expo-device` is native too, so a build from before it was added needs rebuilding. You can also build in the cloud, from the EAS website with `/app` as the base directory, or with `npx eas-cli@latest build --profile development --platform ios`. From a Sapling checkout that command needs `EAS_NO_VCS=1` and `EAS_PROJECT_ROOT` set to the repo's root, or it leaves out `../core`.
 
 ### Signing in
 
@@ -596,6 +596,7 @@ src/tabs/                Tab bar: choosing the middle slots from pins and usage,
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
 src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Checklists, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
+../core/                 @tally/core, the code shared with the web app: Tally's Markdown
 modules/                 Native modules of our own: backup-exclusion (iOS) keeps downloaded files out of backups
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts; graphql-types.mjs checks the GraphQL operations and writes their types
 docs/                    The offline sync feed's contract

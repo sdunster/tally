@@ -10,7 +10,7 @@ import {
   type TextEvent,
   type TextState,
 } from "./textState";
-import { toPlainText } from "../../lib/markdown";
+import { toPlainText } from "@tally/core/markdown";
 
 const after = (start: TextState, ...events: TextEvent[]) =>
   events.reduce(textReducer, start);

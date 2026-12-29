@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { FormatAction } from '@tally/core/markdown';
 import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { FormatAction } from '@/notes/markdown/edit';
 import type { Palette } from '@/theme/colors';
 
 type Icon = ComponentProps<typeof MaterialCommunityIcons>['name'];

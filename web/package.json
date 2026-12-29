@@ -22,6 +22,7 @@
     "@marsidev/react-turnstile": "^1.5.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@tailwindcss/vite": "^4.3.2",
+    "@tally/core": "file:../core",
     "leaflet": "^1.9.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

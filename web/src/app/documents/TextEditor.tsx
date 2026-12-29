@@ -6,7 +6,7 @@ import {
   type Edit,
   type FormatAction,
   type Selection,
-} from "../../lib/markdown";
+} from "@tally/core/markdown";
 import { difference } from "./difference";
 import { MAX_CONTENT } from "./files";
 

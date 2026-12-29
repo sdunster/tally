@@ -6,6 +6,8 @@ on:
     branches: [prod, preprod]
     paths:
       - web/**
+      # Shared with the app
+      - core/**
       - .github/workflows/deploy-web.yml
   workflow_dispatch:
 

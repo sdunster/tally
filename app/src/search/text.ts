@@ -1,9 +1,10 @@
+import { toPlainText } from '@tally/core/markdown';
+
 import type { Checklist } from '@/checklists/types';
 import { phoneForms, squash } from '@/contacts/text';
 import type { Document, DocumentFolder } from '@/documents/types';
 import { statusLabel, typeInfo, type Equipment } from '@/equipment/types';
 import { pinTypeInfo, type MapLayer, type MapPin } from '@/map/types';
-import { toPlainText } from '@/notes/markdown/plainText';
 import type { StoredRecord, SyncType } from '@/offline/types';
 import type { OnCallRole } from '@/oncall/types';
 import type { SharedContact } from '@/sharedcontacts/types';

@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { FormatAction } from '@tally/core/markdown';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
-import type { FormatAction } from '@/notes/markdown';
 import type { Palette } from '@/theme/colors';
 
 function Button({

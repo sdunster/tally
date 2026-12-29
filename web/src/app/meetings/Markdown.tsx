@@ -5,7 +5,7 @@ import {
   parseMarkdown,
   type Block,
   type InlineNode,
-} from "../../lib/markdown";
+} from "@tally/core/markdown";
 
 function inline(nodes: readonly InlineNode[]): ReactNode[] {
   return nodes.map((n, i) => {

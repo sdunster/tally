@@ -1,6 +1,7 @@
+import { toPlainText } from '@tally/core/markdown';
+
 import type { MiniApp } from '@/apps/registry';
 import { findApp } from '@/apps/registry';
-import { toPlainText } from '@/notes/markdown';
 
 import type { SopNote, SopPlace } from './types';
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { toPlainText } from "../../lib/markdown";
+import { toPlainText } from "@tally/core/markdown";
 import DocumentViewer from "../meetings/DocumentViewer";
 
 /** The note the unit has linked to its photos (its rules for them), which it opens. */

@@ -1,12 +1,11 @@
+import { parseMarkdown } from '@tally/core/markdown';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 
-import { parseMarkdown } from '@/notes/markdown';
-
 import { NoteContent } from '../NoteContent';
 
-jest.mock('@/notes/markdown', () => {
-  const actual = jest.requireActual('@/notes/markdown');
+jest.mock('@tally/core/markdown', () => {
+  const actual = jest.requireActual('@tally/core/markdown');
   return { ...actual, parseMarkdown: jest.fn(actual.parseMarkdown) };
 });
 

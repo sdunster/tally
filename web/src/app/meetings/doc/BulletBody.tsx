@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { Popover } from "../../../components/ui/Dialog";
-import { continueList } from "../../../lib/markdown";
+import { continueList } from "@tally/core/markdown";
 import { cn } from "../../../lib/tw";
 import Markdown from "../Markdown";
 import type { Party } from "../parties";

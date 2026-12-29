@@ -1,3 +1,4 @@
+import { applyFormat, continueList, type FormatAction, type Selection } from '@tally/core/markdown';
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,7 +6,6 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { KeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { FormatToolbar, TOOLBAR_HEIGHT } from '@/notes/FormatToolbar';
-import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
 import { useDocumentsContext } from '@/documents/DocumentsContext';
 import { takeDraft } from '@/documents/draft';
 import { formatBytes } from '@/documents/files';

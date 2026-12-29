@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { toPlainText } from '@tally/core/markdown';
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -14,7 +15,6 @@ import {
 
 import { renderKeyboardAwareScrollView } from '@/components/KeyboardAwareScrollView';
 import { useNotesContext } from '@/notes/NotesContext';
-import { toPlainText } from '@/notes/markdown';
 import type { Note } from '@/notes/types';
 import { formatEdited, titleMatches, useNotes } from '@/notes/useNotes';
 import { SopNoteBanner } from '@/sopnotes';

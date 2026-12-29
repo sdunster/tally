@@ -1,7 +1,7 @@
+import { applyFormat, continueList, type FormatAction, type Selection } from '@tally/core/markdown';
 import { useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
-import { applyFormat, continueList, type FormatAction, type Selection } from '@/notes/markdown';
 import type { Palette } from '@/theme/colors';
 
 import { MAX_ITEM_TEXT } from '../logic';

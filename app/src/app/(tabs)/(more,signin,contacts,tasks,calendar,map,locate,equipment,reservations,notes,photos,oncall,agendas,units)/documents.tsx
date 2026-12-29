@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { toPlainText } from '@tally/core/markdown';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -22,7 +23,6 @@ import { DocumentFileError, formatBytes, pickTextFile } from '@/documents/files'
 import type { Document, DocumentUsage } from '@/documents/types';
 import { useAddPdf } from '@/documents/useAddPdf';
 import { useDocuments } from '@/documents/useDocuments';
-import { toPlainText } from '@/notes/markdown';
 import { formatEdited, titleMatches } from '@/notes/useNotes';
 import { showError } from '@/tasks/confirm';
 import type { Palette } from '@/theme/colors';

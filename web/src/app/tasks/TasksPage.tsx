@@ -11,7 +11,7 @@ import {
 import { useViewer } from "../../auth/useViewer";
 import { Muted } from "../../components/ui/Muted";
 import { useRetryableLazyLoadQuery } from "../../components/useRetryableLazyLoadQuery";
-import { toPlainText } from "../../lib/markdown";
+import { toPlainText } from "@tally/core/markdown";
 import { cn } from "../../lib/tw";
 import DocumentViewer from "../meetings/DocumentViewer";
 import Message from "../meetings/Message";

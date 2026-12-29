@@ -10,7 +10,7 @@ export type Document = {
   id: string;
   kind: DocumentKind;
   title: string;
-  // Markdown (the subset in notes/markdown): a note's text, or a PDF's description.
+  // Markdown (the subset in @tally/core/markdown): a note's text, or a PDF's description.
   content: string;
   locationId: string | null;
   folder: { id: string; name: string } | null;

@@ -1,5 +1,5 @@
 /** Wording for the Documents pages. */
-import { toPlainText } from "../../lib/markdown";
+import { toPlainText } from "@tally/core/markdown";
 import { DAY_SECONDS, nowSeconds } from "../meetings/time";
 
 /** The first line of the text that says something, without its Markdown. */
