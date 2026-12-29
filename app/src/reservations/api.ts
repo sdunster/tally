@@ -2,7 +2,7 @@ import type { GraphQLRequest } from '@/api/graphql';
 import { partyInput } from '@/parties/logic';
 import { PARTY_FIELDS } from '@/parties/types';
 
-import type { ReservableEquipment, Reservation, ReservationConflict, ReservationsApi } from './types';
+import type { ReservationsApi } from './types';
 
 const EQUIPMENT = 'id type name status';
 
@@ -20,7 +20,7 @@ const CONFLICT = 'id startTime endTime reservedFor equipment { id name }';
 export function createReservationsApi(request: GraphQLRequest): ReservationsApi {
   return {
     async list(locationId, endingAfter) {
-      const data = await request<{ tallyLocation: { equipmentReservations: Reservation[] } }>(
+      const data = await request(
         `query TallyReservations($locationId: ID!, $endingAfter: Int) {
           tallyLocation(id: $locationId) { equipmentReservations(endingAfter: $endingAfter) { ${RESERVATION} } }
         }`,
@@ -30,7 +30,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async equipment(locationId) {
-      const data = await request<{ tallyLocation: { equipment: ReservableEquipment[] } }>(
+      const data = await request(
         `query TallyReservableEquipment($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT} } } }`,
         { locationId },
       );
@@ -38,7 +38,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async get(id) {
-      const data = await request<{ equipmentReservation: Reservation | null }>(
+      const data = await request(
         `query TallyReservation($id: ID!) { equipmentReservation(id: $id) { ${RESERVATION} } }`,
         { id },
       );
@@ -46,7 +46,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async conflicts(locationId, equipmentIds, startTime, endTime, excludeId) {
-      const data = await request<{ tallyLocation: { equipmentReservationConflicts: ReservationConflict[] } }>(
+      const data = await request(
         `query TallyReservationConflicts(
           $locationId: ID!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!, $excludeId: ID
         ) {
@@ -62,7 +62,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
     },
 
     async create(locationId, input) {
-      const data = await request<{ createEquipmentReservation: Reservation }>(
+      const data = await request(
         `mutation TallyCreateReservation(
           $locationId: ID!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
           $reservedForParties: [PartyInput!], $description: String
@@ -89,7 +89,7 @@ export function createReservationsApi(request: GraphQLRequest): ReservationsApi 
       const keep = reservedForParties === undefined;
       const forVar = keep ? '' : ', $reservedForParties: [PartyInput!]';
       const forArg = keep ? '' : ', reservedForParties: $reservedForParties';
-      const data = await request<{ updateEquipmentReservation: Reservation }>(
+      const data = await request(
         `mutation TallyUpdateReservation(
           $id: ID!, $expectedVersion: Int!, $equipmentIds: [ID!]!, $startTime: Int!, $endTime: Int!,
           $description: String!${forVar}

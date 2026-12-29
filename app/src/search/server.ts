@@ -52,19 +52,11 @@ const QUERY = `query TallySearch($locationIds: [ID!]!, $text: String!, $types: [
   }
 }`;
 
-type Response = {
-  search: {
-    groups: (Omit<ServerGroup, 'results'> & {
-      results: (Omit<ServerResult, 'excerpt'> & { excerpt: { text: string; matched: boolean }[] | null })[];
-    })[];
-  };
-};
-
 // The API's `search`.
 export function createSearchApi(request: GraphQLRequest): SearchApi {
   return {
     async search(locationIds, text, types, limit) {
-      const data = await request<Response>(QUERY, { locationIds, text, types, limit });
+      const data = await request(QUERY, { locationIds, text, types, limit });
       return data.search.groups.map((g) => ({
         ...g,
         results: g.results.map((r) => ({

@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Document, DocumentDownload, DocumentFolder, DocumentInput, DocumentsApi, DocumentUsage } from './types';
+import type { DocumentInput, DocumentsApi } from './types';
 
 export const DOCUMENT_FIELDS = `
   id kind title content locationId version
@@ -15,7 +15,7 @@ export const FOLDER_FIELDS = 'id name locationId';
 export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
   return {
     async folders(locationId) {
-      const data = await request<{ documentFolders: DocumentFolder[] }>(
+      const data = await request(
         `query TallyDocumentFolders($locationId: ID!) { documentFolders(locationId: $locationId) { ${FOLDER_FIELDS} } }`,
         { locationId },
       );
@@ -23,7 +23,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async documents(locationId, folderId) {
-      const data = await request<{ documents: Document[] }>(
+      const data = await request(
         `query TallyDocuments($locationId: ID!, $folderId: ID) {
           documents(locationId: $locationId, folderId: $folderId) { ${DOCUMENT_FIELDS} }
         }`,
@@ -33,7 +33,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async deleted(locationId) {
-      const data = await request<{ deletedDocuments: Document[] }>(
+      const data = await request(
         `query TallyDeletedDocuments($locationId: ID!) { deletedDocuments(locationId: $locationId) { ${DOCUMENT_FIELDS} } }`,
         { locationId },
       );
@@ -41,15 +41,12 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async document(id) {
-      const data = await request<{ document: Document | null }>(
-        `query TallyDocument($id: ID!) { document(id: $id) { ${DOCUMENT_FIELDS} } }`,
-        { id },
-      );
+      const data = await request(`query TallyDocument($id: ID!) { document(id: $id) { ${DOCUMENT_FIELDS} } }`, { id });
       return data.document;
     },
 
     async usage(locationId) {
-      const data = await request<{ documentUsage: DocumentUsage }>(
+      const data = await request(
         `query TallyDocumentUsage($locationId: ID!) { documentUsage(locationId: $locationId) { bytes quotaBytes } }`,
         { locationId },
       );
@@ -57,7 +54,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async download(id) {
-      const data = await request<{ documentDownload: DocumentDownload }>(
+      const data = await request(
         `query TallyDocumentDownload($id: ID!) { documentDownload(id: $id) { url fileName expiresAt } }`,
         { id },
       );
@@ -65,7 +62,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async createNote(locationId, input: DocumentInput) {
-      const data = await request<{ createDocument: Document }>(
+      const data = await request(
         `mutation TallyCreateDocument($locationId: ID!, $title: String!, $content: String, $folderId: ID) {
           createDocument(locationId: $locationId, title: $title, content: $content, folderId: $folderId) { ${DOCUMENT_FIELDS} }
         }`,
@@ -75,7 +72,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async createPdf(locationId, assetId, input) {
-      const data = await request<{ createDocument: Document }>(
+      const data = await request(
         `mutation TallyCreatePdfDocument($locationId: ID!, $assetId: ID!, $title: String, $content: String, $folderId: ID) {
           createDocument(locationId: $locationId, assetId: $assetId, title: $title, content: $content, folderId: $folderId) {
             ${DOCUMENT_FIELDS}
@@ -93,7 +90,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async update(id, expectedVersion, input: DocumentInput) {
-      const data = await request<{ updateDocument: Document }>(
+      const data = await request(
         `mutation TallyUpdateDocument($id: ID!, $expectedVersion: Int!, $title: String!, $content: String, $folderId: ID) {
           updateDocument(id: $id, expectedVersion: $expectedVersion, title: $title, content: $content, folderId: $folderId) {
             ${DOCUMENT_FIELDS}
@@ -105,7 +102,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async replaceFile(id, expectedVersion, assetId) {
-      const data = await request<{ replaceDocumentFile: Document }>(
+      const data = await request(
         `mutation TallyReplaceDocumentFile($id: ID!, $expectedVersion: Int!, $assetId: ID!) {
           replaceDocumentFile(id: $id, expectedVersion: $expectedVersion, assetId: $assetId) { ${DOCUMENT_FIELDS} }
         }`,
@@ -119,7 +116,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async restore(id) {
-      const data = await request<{ restoreDocument: Document }>(
+      const data = await request(
         `mutation TallyRestoreDocument($id: ID!) { restoreDocument(id: $id) { ${DOCUMENT_FIELDS} } }`,
         { id },
       );
@@ -127,7 +124,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async createFolder(locationId, name) {
-      const data = await request<{ createDocumentFolder: DocumentFolder }>(
+      const data = await request(
         `mutation TallyCreateDocumentFolder($locationId: ID!, $name: String!) {
           createDocumentFolder(locationId: $locationId, name: $name) { ${FOLDER_FIELDS} }
         }`,
@@ -137,7 +134,7 @@ export function createDocumentsApi(request: GraphQLRequest): DocumentsApi {
     },
 
     async renameFolder(id, name) {
-      const data = await request<{ renameDocumentFolder: DocumentFolder }>(
+      const data = await request(
         `mutation TallyRenameDocumentFolder($id: ID!, $name: String!) { renameDocumentFolder(id: $id, name: $name) { ${FOLDER_FIELDS} } }`,
         { id, name },
       );

@@ -3,7 +3,7 @@ import { partyInput } from '@/parties/logic';
 import { PARTY_FIELDS } from '@/parties/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { Task, TaskInput, TaskList, TasksApi, TaskView } from './types';
+import type { TaskInput, TasksApi, TaskView } from './types';
 
 const TASK = `
   id title description locationId dueDate showDate overdue overdueFrom open version
@@ -31,7 +31,7 @@ function variables({ assignees, ...rest }: TaskInput) {
 export function createTasksApi(request: GraphQLRequest): TasksApi {
   return {
     async taskLists(locationId) {
-      const data = await request<{ tallyLocation: { taskLists: TaskList[] } }>(
+      const data = await request(
         `query TallyTaskLists($locationId: ID!) { tallyLocation(id: $locationId) { taskLists { ${LIST} } } }`,
         { locationId },
       );
@@ -39,7 +39,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async tasks(locationId, view: TaskView, listId) {
-      const data = await request<{ tallyLocation: { tasks: Task[] } }>(
+      const data = await request(
         `query TallyTasks($locationId: ID!, $view: TaskView!, $listId: ID) {
           tallyLocation(id: $locationId) { tasks(view: $view, listId: $listId) { ${TASK} } }
         }`,
@@ -49,14 +49,14 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async task(id) {
-      const data = await request<{ task: Task | null }>(`query TallyTask($id: ID!) { task(id: $id) { ${TASK} } }`, {
+      const data = await request(`query TallyTask($id: ID!) { task(id: $id) { ${TASK} } }`, {
         id,
       });
       return data.task;
     },
 
     async createTask(locationId, input: TaskInput) {
-      const data = await request<{ createTask: Task }>(
+      const data = await request(
         `mutation TallyCreateTask($locationId: ID!, ${TASK_INPUT_ARGS}) {
           createTask(locationId: $locationId, ${TASK_INPUT_VALUES}) { ${TASK} }
         }`,
@@ -66,7 +66,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async updateTask(id, expectedVersion, input: TaskInput) {
-      const data = await request<{ updateTask: Task }>(
+      const data = await request(
         `mutation TallyUpdateTask($id: ID!, $expectedVersion: Int!, ${TASK_INPUT_ARGS}) {
           updateTask(id: $id, expectedVersion: $expectedVersion, ${TASK_INPUT_VALUES}) { ${TASK} }
         }`,
@@ -76,7 +76,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async completeTask(id, expectedVersion) {
-      const data = await request<{ completeTask: Task }>(
+      const data = await request(
         `mutation TallyCompleteTask($id: ID!, $expectedVersion: Int!) {
           completeTask(id: $id, expectedVersion: $expectedVersion) { ${TASK} }
         }`,
@@ -90,7 +90,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async createTaskList(locationId, name) {
-      const data = await request<{ createTaskList: TaskList }>(
+      const data = await request(
         `mutation TallyCreateTaskList($locationId: ID!, $name: String!) {
           createTaskList(locationId: $locationId, name: $name) { ${LIST} }
         }`,
@@ -100,7 +100,7 @@ export function createTasksApi(request: GraphQLRequest): TasksApi {
     },
 
     async renameTaskList(id, name) {
-      const data = await request<{ renameTaskList: TaskList }>(
+      const data = await request(
         `mutation TallyRenameTaskList($id: ID!, $name: String!) { renameTaskList(id: $id, name: $name) { ${LIST} } }`,
         { id, name },
       );

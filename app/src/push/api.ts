@@ -4,7 +4,7 @@ import type { PushRegistration } from './device';
 
 // `registerPushDevice`: push the signed-in user's notifications to this device.
 export async function registerPushDevice(request: GraphQLRequest, reg: PushRegistration): Promise<void> {
-  await request<{ registerPushDevice: boolean }>(
+  await request(
     `mutation TallyRegisterPushDevice($input: RegisterPushDeviceInput!) {
       registerPushDevice(input: $input)
     }`,
@@ -24,7 +24,7 @@ export async function unregisterPushDevice(
   request: GraphQLRequest,
   reg: Pick<PushRegistration, 'platform' | 'token'>,
 ): Promise<void> {
-  await request<{ unregisterPushDevice: boolean }>(
+  await request(
     `mutation TallyUnregisterPushDevice($platform: PushPlatform!, $token: String!) {
       unregisterPushDevice(platform: $platform, token: $token)
     }`,

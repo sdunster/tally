@@ -15,13 +15,21 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm run lint                # lint
+npm run typecheck           # typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
 Run lint and typecheck before declaring any task done.
+
+## GraphQL operations
+
+Operations are strings passed to a `GraphQLRequest` (`src/api/graphql.ts`), which gets the types of their variables and result from the API's schema by the operation's name. `npm run graphql` checks them all against `../api/schema.graphql` and writes those types to `src/api/__generated__/`, which isn't committed. `npm run lint` and `npm run typecheck` run it first; after changing an operation or the schema, run it yourself for your editor to catch up.
+
+- Don't write a result type by hand. If a record type in a `types.ts` no longer fits the schema, typecheck says so.
+- Give each operation its own name, and start its text with `query Name` or `mutation Name`.
+- Operations sent to SESLogin (`src/signin/api.ts`, `src/wifi/api.ts`) use `UncheckedGraphQLRequest`, as its schema isn't in this repo.
 
 ## Navigation & Routing
 

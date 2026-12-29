@@ -1,7 +1,7 @@
 import { GraphQLRequestError, type GraphQLRequest } from '@/api/graphql';
 
 import { UploadAbortedError, UploadHttpError, UploadNetworkError, UploadRateLimitedError } from './errors';
-import type { Asset, AssetUpload, UploadsApi } from './types';
+import type { UploadsApi } from './types';
 import { resolveApiUrl } from './url';
 
 // The fields of an Asset this app reads; the three `url` aliases are the image variants.
@@ -22,7 +22,7 @@ export function createUploadsApi(request: GraphQLRequest): UploadsApi {
   return {
     async createAssetUpload(input) {
       try {
-        const data = await request<{ createAssetUpload: AssetUpload }>(
+        const data = await request(
           `mutation TallyCreateAssetUpload($input: CreateAssetUploadInput!) {
             createAssetUpload(input: $input) { asset { ${ASSET_FIELDS} } uploadUrl fields { name value } expiresAt }
           }`,
@@ -38,7 +38,7 @@ export function createUploadsApi(request: GraphQLRequest): UploadsApi {
 
     async completeAssetUpload(id) {
       try {
-        const data = await request<{ completeAssetUpload: Asset }>(
+        const data = await request(
           `mutation TallyCompleteAssetUpload($id: ID!) { completeAssetUpload(id: $id) { ${ASSET_FIELDS} } }`,
           { id },
         );

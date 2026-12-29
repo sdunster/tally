@@ -17,19 +17,16 @@ export type AccountApi = {
 export function createAccountApi(request: GraphQLRequest): AccountApi {
   return {
     async deleteAccount() {
-      await request<{ deleteMyAccount: boolean }>('mutation TallyDeleteMyAccount { deleteMyAccount }');
+      await request('mutation TallyDeleteMyAccount { deleteMyAccount }');
     },
     async myMobile() {
-      const data = await request<{ tallyViewer: { mobile: string | null } }>(
-        'query TallyMyMobile { tallyViewer { mobile } }',
-      );
+      const data = await request('query TallyMyMobile { tallyViewer { mobile } }');
       return data.tallyViewer.mobile;
     },
     async setMyMobile(mobile) {
-      await request<{ updateMyMobile: string }>(
-        'mutation TallyUpdateMyMobile($mobile: String) { updateMyMobile(mobile: $mobile) }',
-        { mobile: mobile.trim() || null },
-      );
+      await request('mutation TallyUpdateMyMobile($mobile: String) { updateMyMobile(mobile: $mobile) }', {
+        mobile: mobile.trim() || null,
+      });
     },
   };
 }

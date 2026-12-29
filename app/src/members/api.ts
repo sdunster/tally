@@ -1,15 +1,14 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { JoinCode, Member, MembersApi, MembersData, UnitContact } from './types';
+import type { MembersApi } from './types';
 
 export function createMembersApi(request: GraphQLRequest): MembersApi {
   return {
     async viewerIsAdmin(locationId) {
       try {
-        const data = await request<{ tallyLocation: { viewerIsAdmin: boolean } }>(
-          'query TallyViewerIsAdmin($id: ID!) { tallyLocation(id: $id) { viewerIsAdmin } }',
-          { id: locationId },
-        );
+        const data = await request('query TallyViewerIsAdmin($id: ID!) { tallyLocation(id: $id) { viewerIsAdmin } }', {
+          id: locationId,
+        });
         return data.tallyLocation.viewerIsAdmin;
       } catch {
         // An older server, or SESLogin, doesn't have it: not an admin as far as Tally can tell.
@@ -19,7 +18,7 @@ export function createMembersApi(request: GraphQLRequest): MembersApi {
 
     async requestCount(locationId) {
       try {
-        const data = await request<{ tallyLocation: { joinRequests: { personId: string }[] } }>(
+        const data = await request(
           'query TallyJoinRequestCount($id: ID!) { tallyLocation(id: $id) { joinRequests { personId } } }',
           { id: locationId },
         );
@@ -30,7 +29,7 @@ export function createMembersApi(request: GraphQLRequest): MembersApi {
     },
 
     async pickable(locationId) {
-      const data = await request<{ tallyLocation: { members: Member[]; sharedContacts: UnitContact[] } }>(
+      const data = await request(
         'query TallyPickable($id: ID!) { tallyLocation(id: $id) { members { personId name role } sharedContacts { id name } } }',
         { id: locationId },
       );
@@ -38,13 +37,7 @@ export function createMembersApi(request: GraphQLRequest): MembersApi {
     },
 
     async load(locationId) {
-      const data = await request<{
-        tallyLocation: {
-          members: MembersData['members'];
-          pendingInvites: MembersData['invites'];
-          joinRequests: MembersData['requests'];
-        };
-      }>(
+      const data = await request(
         `query TallyMembers($id: ID!) {
           tallyLocation(id: $id) {
             members { personId name role }
@@ -98,7 +91,7 @@ export function createMembersApi(request: GraphQLRequest): MembersApi {
     },
 
     async createJoinCode(locationId) {
-      const data = await request<{ createLocationJoinCode: JoinCode }>(
+      const data = await request(
         'mutation TallyCreateJoinCode($locationId: ID!) { createLocationJoinCode(locationId: $locationId) { url expiresAt } }',
         { locationId },
       );

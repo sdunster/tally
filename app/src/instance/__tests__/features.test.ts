@@ -3,7 +3,7 @@ import type { GraphQLRequest } from '@/api/graphql';
 import { fetchFeatures, parseFeatures } from '../features';
 
 function respond(data: unknown): GraphQLRequest {
-  return (async () => data) as GraphQLRequest;
+  return (async () => data) as unknown as GraphQLRequest;
 }
 
 describe('fetchFeatures', () => {

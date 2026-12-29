@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Note, NoteFolder, NoteInput, NotesApi } from './types';
+import type { NoteInput, NotesApi } from './types';
 
 const NOTE = `
   id title content locationId version
@@ -17,7 +17,7 @@ const NOTE_INPUT_VALUES = 'title: $title, content: $content, folderId: $folderId
 export function createNotesApi(request: GraphQLRequest): NotesApi {
   return {
     async noteFolders(locationId) {
-      const data = await request<{ tallyLocation: { noteFolders: NoteFolder[] } }>(
+      const data = await request(
         `query TallyNoteFolders($locationId: ID!) { tallyLocation(id: $locationId) { noteFolders { ${FOLDER} } } }`,
         { locationId },
       );
@@ -25,7 +25,7 @@ export function createNotesApi(request: GraphQLRequest): NotesApi {
     },
 
     async notes(locationId, folderId) {
-      const data = await request<{ tallyLocation: { notes: Note[] } }>(
+      const data = await request(
         `query TallyNotes($locationId: ID!, $folderId: ID) {
           tallyLocation(id: $locationId) { notes(folderId: $folderId) { ${NOTE} } }
         }`,
@@ -35,14 +35,14 @@ export function createNotesApi(request: GraphQLRequest): NotesApi {
     },
 
     async note(id) {
-      const data = await request<{ note: Note | null }>(`query TallyNote($id: ID!) { note(id: $id) { ${NOTE} } }`, {
+      const data = await request(`query TallyNote($id: ID!) { note(id: $id) { ${NOTE} } }`, {
         id,
       });
       return data.note;
     },
 
     async createNote(locationId, input: NoteInput) {
-      const data = await request<{ createNote: Note }>(
+      const data = await request(
         `mutation TallyCreateNote($locationId: ID!, ${NOTE_INPUT_ARGS}) {
           createNote(locationId: $locationId, ${NOTE_INPUT_VALUES}) { ${NOTE} }
         }`,
@@ -52,7 +52,7 @@ export function createNotesApi(request: GraphQLRequest): NotesApi {
     },
 
     async updateNote(id, expectedVersion, input: NoteInput) {
-      const data = await request<{ updateNote: Note }>(
+      const data = await request(
         `mutation TallyUpdateNote($id: ID!, $expectedVersion: Int!, ${NOTE_INPUT_ARGS}) {
           updateNote(id: $id, expectedVersion: $expectedVersion, ${NOTE_INPUT_VALUES}) { ${NOTE} }
         }`,
@@ -66,7 +66,7 @@ export function createNotesApi(request: GraphQLRequest): NotesApi {
     },
 
     async createNoteFolder(locationId, name) {
-      const data = await request<{ createNoteFolder: NoteFolder }>(
+      const data = await request(
         `mutation TallyCreateNoteFolder($locationId: ID!, $name: String!) {
           createNoteFolder(locationId: $locationId, name: $name) { ${FOLDER} }
         }`,
@@ -76,7 +76,7 @@ export function createNotesApi(request: GraphQLRequest): NotesApi {
     },
 
     async renameNoteFolder(id, name) {
-      const data = await request<{ renameNoteFolder: NoteFolder }>(
+      const data = await request(
         `mutation TallyRenameNoteFolder($id: ID!, $name: String!) { renameNoteFolder(id: $id, name: $name) { ${FOLDER} } }`,
         { id, name },
       );

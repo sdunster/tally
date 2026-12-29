@@ -53,3 +53,6 @@ coverage/
 
 # scripts/net-telemetry.mjs output
 net-telemetry*.jsonl
+
+# Types of the GraphQL operations, written by `npm run graphql` before lint and typecheck
+src/**/__generated__/

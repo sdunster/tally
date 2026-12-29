@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { AppNotification, NotificationsApi } from './types';
+import type { NotificationsApi } from './types';
 
 const NOTIFICATION = `
   id source kind title body locationId targetType targetId createdAt readAt read
@@ -8,16 +8,11 @@ const NOTIFICATION = `
 
 export const PAGE_SIZE = 50;
 
-type Connection = {
-  edges: { cursor: string; node: AppNotification }[];
-  pageInfo: { hasNextPage: boolean; endCursor: string | null };
-};
-
 // The notifications API (`myNotifications`, `markNotificationsRead`, …).
 export function createNotificationsApi(request: GraphQLRequest): NotificationsApi {
   return {
     async list(after) {
-      const data = await request<{ myNotifications: Connection }>(
+      const data = await request(
         `query TallyNotifications($first: Int, $after: String) {
           myNotifications(first: $first, after: $after) {
             edges { cursor node { ${NOTIFICATION} } }
@@ -35,14 +30,12 @@ export function createNotificationsApi(request: GraphQLRequest): NotificationsAp
     },
 
     async unreadCount() {
-      const data = await request<{ myUnreadNotificationCount: number }>(
-        'query TallyUnreadNotificationCount { myUnreadNotificationCount }',
-      );
+      const data = await request('query TallyUnreadNotificationCount { myUnreadNotificationCount }');
       return data.myUnreadNotificationCount;
     },
 
     async markRead(ids) {
-      const data = await request<{ markNotificationsRead: { unreadCount: number } }>(
+      const data = await request(
         'mutation TallyMarkNotificationsRead($ids: [ID!]!) { markNotificationsRead(ids: $ids) { unreadCount } }',
         { ids },
       );
@@ -50,9 +43,7 @@ export function createNotificationsApi(request: GraphQLRequest): NotificationsAp
     },
 
     async markAllRead() {
-      const data = await request<{ markAllNotificationsRead: { unreadCount: number } }>(
-        'mutation TallyMarkAllNotificationsRead { markAllNotificationsRead { unreadCount } }',
-      );
+      const data = await request('mutation TallyMarkAllNotificationsRead { markAllNotificationsRead { unreadCount } }');
       return data.markAllNotificationsRead.unreadCount;
     },
   };

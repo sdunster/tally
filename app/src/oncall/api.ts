@@ -3,7 +3,7 @@ import type { GraphQLRequest } from '@/api/graphql';
 import { partyInput } from '@/parties/logic';
 import { PARTY_FIELDS } from '@/parties/types';
 
-import type { OnCallApi, OnCallRole, OnCallRoleInput } from './types';
+import type { OnCallApi, OnCallRoleInput } from './types';
 
 export const ROLE_FIELDS = `
   id name description phone locationId
@@ -29,7 +29,7 @@ function variables({ primary, secondaries, ...rest }: OnCallRoleInput) {
 export function createOnCallApi(request: GraphQLRequest): OnCallApi {
   return {
     async roles(locationId) {
-      const data = await request<{ tallyLocation: { onCallRoles: OnCallRole[] } }>(
+      const data = await request(
         `query TallyOnCallRoles($locationId: ID!) { tallyLocation(id: $locationId) { onCallRoles { ${ROLE_FIELDS} } } }`,
         { locationId },
       );
@@ -37,15 +37,12 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
     },
 
     async role(id) {
-      const data = await request<{ onCallRole: OnCallRole | null }>(
-        `query TallyOnCallRole($id: ID!) { onCallRole(id: $id) { ${ROLE_FIELDS} } }`,
-        { id },
-      );
+      const data = await request(`query TallyOnCallRole($id: ID!) { onCallRole(id: $id) { ${ROLE_FIELDS} } }`, { id });
       return data.onCallRole;
     },
 
     async createRole(locationId, input: OnCallRoleInput) {
-      const data = await request<{ createOnCallRole: OnCallRole }>(
+      const data = await request(
         `mutation TallyCreateOnCallRole($locationId: ID!, ${INPUT_ARGS}) {
           createOnCallRole(locationId: $locationId, ${INPUT_VALUES}) { ${ROLE_FIELDS} }
         }`,
@@ -55,7 +52,7 @@ export function createOnCallApi(request: GraphQLRequest): OnCallApi {
     },
 
     async updateRole(id, expectedVersion, input: OnCallRoleInput) {
-      const data = await request<{ updateOnCallRole: OnCallRole }>(
+      const data = await request(
         `mutation TallyUpdateOnCallRole($id: ID!, $expectedVersion: Int!, ${INPUT_ARGS}) {
           updateOnCallRole(id: $id, expectedVersion: $expectedVersion, ${INPUT_VALUES}) { ${ROLE_FIELDS} }
         }`,

@@ -1,9 +1,9 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { ChangeEvent, HistoryApi, HistoryEntityType } from './types';
+import type { HistoryApi, HistoryEntityType } from './types';
 
 // The query field that reads one record of each kind.
-const ROOT_FIELDS: Record<HistoryEntityType, string> = {
+const ROOT_FIELDS = {
   task: 'task',
   note: 'note',
   document: 'document',
@@ -16,7 +16,7 @@ const ROOT_FIELDS: Record<HistoryEntityType, string> = {
   checklist: 'checklist',
   on_call_role: 'onCallRole',
   shared_contact: 'sharedContact',
-};
+} as const satisfies Record<HistoryEntityType, string>;
 
 const EVENT = `
   id at entityType action label comment actorName isSystem via
@@ -30,7 +30,7 @@ export function createHistoryApi(request: GraphQLRequest): HistoryApi {
   return {
     async get(entityType, id) {
       const field = ROOT_FIELDS[entityType];
-      const data = await request<Record<string, { history: ChangeEvent[] } | null>>(
+      const data = await request(
         `query TallyHistory($id: ID!) { record: ${field}(id: $id) { history { ${EVENT} } } }`,
         { id },
       );

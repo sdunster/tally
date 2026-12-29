@@ -1,4 +1,4 @@
-import { GraphQLRequestError, type GraphQLRequest } from '@/api/graphql';
+import { GraphQLRequestError, type GraphQLRequest, type UncheckedGraphQLRequest } from '@/api/graphql';
 
 import { REGISTRY } from './registry';
 import {
@@ -29,7 +29,7 @@ export function recordsQuery(types: SyncType[]): string {
   }`;
 }
 
-export function createFetchRecords(request: GraphQLRequest): FetchRecords {
+export function createFetchRecords(request: UncheckedGraphQLRequest): FetchRecords {
   return async ({ scope, types, cursor, limit }) => {
     let data: { syncRecords: PageResponse };
     try {
@@ -64,9 +64,9 @@ export type FetchScopes = () => Promise<ScopeInfo[]>;
 
 export function createFetchScopes(request: GraphQLRequest): FetchScopes {
   return async () => {
-    const data = await request<{
-      tallyViewer: { locations: { id: string; name: string; instanceId: string }[]; memberLocationIds: string[] };
-    }>('query TallyOfflineScopes { tallyViewer { locations { id name instanceId } memberLocationIds } }');
+    const data = await request(
+      'query TallyOfflineScopes { tallyViewer { locations { id name instanceId } memberLocationIds } }',
+    );
     const member = new Set(data.tallyViewer.memberLocationIds);
     const units = data.tallyViewer.locations.filter((l) => member.has(l.id));
     const scopes: ScopeInfo[] = units.map((u) => ({ scope: u.id, name: u.name }));

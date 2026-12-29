@@ -4,7 +4,6 @@ import type { SesLoginTarget } from '@/auth/seslogintarget';
 // Refresh this long before the token expires, so a request never goes out with one about to lapse.
 const EXPIRY_MARGIN = 60;
 
-type Assertion = { assertion: string; tokenUrl: string; graphqlUrl: string; expiresAt: number };
 type Token = { accessToken: string; expiresAt: number; graphqlUrl: string };
 
 export type SesLoginToken = {
@@ -30,9 +29,7 @@ export function createSesLoginToken(request: GraphQLRequest, target: SesLoginTar
 
   async function exchange(): Promise<Token> {
     const { sesLoginAssertion: a } =
-      target === 'PROD'
-        ? await request<{ sesLoginAssertion: Assertion }>(PROD_QUERY)
-        : await request<{ sesLoginAssertion: Assertion }>(TARGET_QUERY, { target });
+      target === 'PROD' ? await request(PROD_QUERY) : await request(TARGET_QUERY, { target });
     const body = new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion: a.assertion,

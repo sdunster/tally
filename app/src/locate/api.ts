@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { LocateApi, LocationShare, SharedPosition } from './types';
+import type { LocateApi, SharedPosition } from './types';
 
 const SHARE = `
   id name isMine locationId location { id name }
@@ -14,7 +14,7 @@ const POSITION_TYPE = 'LocationSharePositionInput!';
 export function createLocateApi(request: GraphQLRequest): LocateApi {
   return {
     async locationShares(locationId) {
-      const data = await request<{ tallyLocation: { locationShares: LocationShare[] } }>(
+      const data = await request(
         `query TallyLocationShares($locationId: ID!) { tallyLocation(id: $locationId) { locationShares { ${SHARE} } } }`,
         { locationId },
       );
@@ -22,14 +22,12 @@ export function createLocateApi(request: GraphQLRequest): LocateApi {
     },
 
     async myLocationShare() {
-      const data = await request<{ myLocationShare: LocationShare | null }>(
-        `query TallyMyLocationShare { myLocationShare { ${SHARE} } }`,
-      );
+      const data = await request(`query TallyMyLocationShare { myLocationShare { ${SHARE} } }`);
       return data.myLocationShare;
     },
 
     async startLocationShare(locationId, durationMinutes, intervalSeconds, position: SharedPosition) {
-      const data = await request<{ startLocationShare: LocationShare }>(
+      const data = await request(
         `mutation TallyStartLocationShare($locationId: ID!, $durationMinutes: Int!, $intervalSeconds: Int!, $position: ${POSITION_TYPE}) {
           startLocationShare(locationId: $locationId, durationMinutes: $durationMinutes, intervalSeconds: $intervalSeconds, position: $position) { ${SHARE} }
         }`,
@@ -39,7 +37,7 @@ export function createLocateApi(request: GraphQLRequest): LocateApi {
     },
 
     async updateLocationShare(position: SharedPosition) {
-      const data = await request<{ updateLocationShare: LocationShare }>(
+      const data = await request(
         `mutation TallyUpdateLocationShare($position: ${POSITION_TYPE}) { updateLocationShare(position: $position) { ${SHARE} } }`,
         { position },
       );
@@ -47,9 +45,7 @@ export function createLocateApi(request: GraphQLRequest): LocateApi {
     },
 
     async stopLocationShare() {
-      const data = await request<{ stopLocationShare: boolean }>(
-        'mutation TallyStopLocationShare { stopLocationShare }',
-      );
+      const data = await request('mutation TallyStopLocationShare { stopLocationShare }');
       return data.stopLocationShare;
     },
   };

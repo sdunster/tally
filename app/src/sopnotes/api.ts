@@ -1,6 +1,7 @@
+import type { SopPlace } from '@/api/__generated__/operations';
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { SopNote, SopNotesApi } from './types';
+import type { SopNotesApi } from './types';
 
 const SOP_NOTES = 'sopNotes { place noteId note { id title content } }';
 
@@ -9,7 +10,7 @@ const SOP_NOTES = 'sopNotes { place noteId note { id title content } }';
 export function createSopNotesApi(request: GraphQLRequest): SopNotesApi {
   return {
     async list(locationId) {
-      const data = await request<{ tallyLocation: { sopNotes: SopNote[] } }>(
+      const data = await request(
         `query TallySopNotes($locationId: ID!) { tallyLocation(id: $locationId) { ${SOP_NOTES} } }`,
         { locationId },
       );
@@ -17,11 +18,12 @@ export function createSopNotesApi(request: GraphQLRequest): SopNotesApi {
     },
 
     async set(locationId, place, noteId) {
-      const data = await request<{ setSopNote: { sopNotes: SopNote[] } }>(
+      const data = await request(
         `mutation TallySetSopNote($locationId: ID!, $place: SopPlace!, $noteId: ID) {
           setSopNote(locationId: $locationId, place: $place, noteId: $noteId) { ${SOP_NOTES} }
         }`,
-        { locationId, place, noteId },
+        // The app's own type also allows places it doesn't know, which it never offers to set.
+        { locationId, place: place as SopPlace, noteId },
       );
       return data.setSopNote.sopNotes;
     },

@@ -3,15 +3,7 @@ import { partyInput } from '@/parties/logic';
 import { PARTY_FIELDS } from '@/parties/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type {
-  AgendaItem,
-  AgendaItemInput,
-  AgendaItemPatch,
-  Meeting,
-  MeetingDetail,
-  MeetingMinutes,
-  MeetingsApi,
-} from './types';
+import type { AgendaItemInput, AgendaItemPatch, MeetingsApi } from './types';
 
 const PARTY = PARTY_FIELDS;
 
@@ -66,7 +58,7 @@ function variables<T extends Partial<AgendaItemInput>>({ presenter, ...rest }: T
 export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
   // Fields and link lists left out are kept.
   const patch = async (id: string, expectedVersion: number, fields: AgendaItemPatch) => {
-    const data = await request<{ updateAgendaItem: AgendaItem }>(UPDATE_ITEM, {
+    const data = await request(UPDATE_ITEM, {
       id,
       expectedVersion,
       ...variables(fields),
@@ -76,7 +68,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
 
   return {
     async list(locationId, { startsAfter, startsBefore, newestFirst = false, limit }) {
-      const data = await request<{ tallyLocation: { meetings: Meeting[] } }>(
+      const data = await request(
         `query TallyMeetings($locationId: ID!, $startsAfter: Int, $startsBefore: Int, $newestFirst: Boolean!, $limit: Int!) {
           tallyLocation(id: $locationId) {
             meetings(startsAfter: $startsAfter, startsBefore: $startsBefore, newestFirst: $newestFirst, limit: $limit) {
@@ -90,15 +82,12 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async get(id) {
-      const data = await request<{ meeting: MeetingDetail | null }>(
-        `query TallyMeeting($id: ID!) { meeting(id: $id) { ${MEETING_DETAIL} } }`,
-        { id },
-      );
+      const data = await request(`query TallyMeeting($id: ID!) { meeting(id: $id) { ${MEETING_DETAIL} } }`, { id });
       return data.meeting;
     },
 
     async minutes(id) {
-      const data = await request<{ meeting: MeetingMinutes | null }>(
+      const data = await request(
         'query TallyMeetingMinutes($id: ID!) { meeting(id: $id) { id locationId title startsAt status minutes } }',
         { id },
       );
@@ -106,7 +95,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async create(locationId, input) {
-      const data = await request<{ createMeeting: Meeting }>(
+      const data = await request(
         `mutation TallyCreateMeeting($locationId: ID!, $title: String!, $description: String, $startsAt: Int!) {
           createMeeting(locationId: $locationId, title: $title, description: $description, startsAt: $startsAt) {
             ${MEETING}
@@ -119,7 +108,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
 
     async update(id, expectedVersion, input) {
       // An empty description clears it.
-      const data = await request<{ updateMeeting: Meeting }>(
+      const data = await request(
         `mutation TallyUpdateMeeting($id: ID!, $expectedVersion: Int!, $title: String, $description: String, $startsAt: Int, $startedAt: Int, $finishedAt: Int) {
           updateMeeting(id: $id, expectedVersion: $expectedVersion, title: $title, description: $description, startsAt: $startsAt, startedAt: $startedAt, finishedAt: $finishedAt) {
             ${MEETING}
@@ -135,7 +124,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async start(id, expectedVersion) {
-      const data = await request<{ startMeeting: MeetingDetail }>(
+      const data = await request(
         `mutation TallyStartMeeting($id: ID!, $expectedVersion: Int!) {
           startMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING_DETAIL} }
         }`,
@@ -145,7 +134,7 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async finish(id, expectedVersion) {
-      const data = await request<{ finishMeeting: MeetingDetail }>(
+      const data = await request(
         `mutation TallyFinishMeeting($id: ID!, $expectedVersion: Int!) {
           finishMeeting(id: $id, expectedVersion: $expectedVersion) { ${MEETING_DETAIL} }
         }`,
@@ -155,16 +144,13 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async getItem(id) {
-      const data = await request<{ agendaItem: AgendaItem | null }>(
-        `query TallyAgendaItem($id: ID!) { agendaItem(id: $id) { ${ITEM} } }`,
-        { id },
-      );
+      const data = await request(`query TallyAgendaItem($id: ID!) { agendaItem(id: $id) { ${ITEM} } }`, { id });
       return data.agendaItem;
     },
 
     async createItem(meetingId, input) {
       // A presenter left out means the caller; link lists left out mean none.
-      const data = await request<{ createAgendaItem: AgendaItem }>(
+      const data = await request(
         `mutation TallyCreateAgendaItem($meetingId: ID!, $text: String!, $presenterParty: PartyInput, $noPresenter: Boolean, ${LINK_ARGS}) {
           createAgendaItem(meetingId: $meetingId, text: $text, presenterParty: $presenterParty, noPresenter: $noPresenter, ${LINK_VALUES}) {
             ${ITEM}

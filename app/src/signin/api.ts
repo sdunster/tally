@@ -1,4 +1,4 @@
-import type { GraphQLRequest } from '@/api/graphql';
+import type { UncheckedGraphQLRequest } from '@/api/graphql';
 
 import type { Unit } from '@/units/types';
 
@@ -8,7 +8,7 @@ const CATEGORY = 'id name enabled groupName shortName icon';
 const PERIOD = 'id version startTime endTime';
 
 // SESLogin's self sign-in API (`selfSignInStatus`, `selfSignIn`, `selfSignOut`).
-export function createSignInApi(request: GraphQLRequest): SignInApi {
+export function createSignInApi(request: UncheckedGraphQLRequest): SignInApi {
   return {
     async status(locationId) {
       const data = await request<{ selfSignInStatus: SignInStatus | null }>(

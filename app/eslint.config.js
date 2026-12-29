@@ -8,6 +8,6 @@ module.exports = defineConfig([
   // Runs Prettier as a lint rule, so unformatted code fails `npm run lint` (and CI).
   eslintPluginPrettierRecommended,
   {
-    ignores: ['dist/*', 'coverage/*'],
+    ignores: ['dist/*', 'coverage/*', 'src/**/__generated__/*'],
   },
 ]);

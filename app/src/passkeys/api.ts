@@ -6,7 +6,7 @@ import { redirectUri, useAuth } from '@/auth/AuthContext';
 import { authConfig, mockAuth } from '@/auth/config';
 import { mockPasskeysApi } from '@/mocks/passkeys';
 
-import { addPasskeyUrl, type Passkey, type PasskeysApi } from './types';
+import { addPasskeyUrl, type PasskeysApi } from './types';
 
 const PASSKEY = 'id name createdAt lastUsedAt signsInToSeslogin';
 
@@ -15,14 +15,12 @@ const PASSKEY = 'id name createdAt lastUsedAt signsInToSeslogin';
 export function createPasskeysApi(request: GraphQLRequest): PasskeysApi {
   return {
     async list() {
-      const data = await request<{ tallyViewer: { passkeys: Passkey[] } }>(
-        `query TallyPasskeys { tallyViewer { passkeys { ${PASSKEY} } } }`,
-      );
+      const data = await request(`query TallyPasskeys { tallyViewer { passkeys { ${PASSKEY} } } }`);
       return data.tallyViewer.passkeys;
     },
 
     async rename(id, name) {
-      const data = await request<{ renameTallyPasskey: Passkey }>(
+      const data = await request(
         `mutation TallyRenamePasskey($id: ID!, $name: String!) {
           renameTallyPasskey(id: $id, name: $name) { ${PASSKEY} }
         }`,
@@ -36,9 +34,7 @@ export function createPasskeysApi(request: GraphQLRequest): PasskeysApi {
     },
 
     async add() {
-      const data = await request<{ startTallyPasskeySetup: string }>(
-        'mutation TallyStartPasskeySetup { startTallyPasskeySetup }',
-      );
+      const data = await request('mutation TallyStartPasskeySetup { startTallyPasskeySetup }');
       const result = await WebBrowser.openAuthSessionAsync(
         addPasskeyUrl(authConfig.issuer, data.startTallyPasskeySetup),
         redirectUri,

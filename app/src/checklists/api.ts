@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { Checklist, ChecklistInput, ChecklistRun, ChecklistRunSummary, ChecklistsApi } from './types';
+import type { ChecklistInput, ChecklistsApi } from './types';
 
 export const CHECKLIST_FIELDS = 'id name description locationId items version createdBy updatedAt updatedBy';
 
@@ -13,7 +13,7 @@ const RUN = `${RUN_SUMMARY} items { index text checked checkedAt checkedBy }`;
 export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
   return {
     async checklists(locationId) {
-      const data = await request<{ tallyLocation: { checklists: Checklist[] } }>(
+      const data = await request(
         `query TallyChecklists($locationId: ID!) { tallyLocation(id: $locationId) { checklists { ${CHECKLIST_FIELDS} } } }`,
         { locationId },
       );
@@ -21,15 +21,14 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async checklist(id) {
-      const data = await request<{ checklist: Checklist | null }>(
-        `query TallyChecklist($id: ID!) { checklist(id: $id) { ${CHECKLIST_FIELDS} } }`,
-        { id },
-      );
+      const data = await request(`query TallyChecklist($id: ID!) { checklist(id: $id) { ${CHECKLIST_FIELDS} } }`, {
+        id,
+      });
       return data.checklist;
     },
 
     async createChecklist(locationId, input: ChecklistInput) {
-      const data = await request<{ createChecklist: Checklist }>(
+      const data = await request(
         `mutation TallyCreateChecklist($locationId: ID!, $name: String!, $description: String, $items: [String!]!) {
           createChecklist(locationId: $locationId, name: $name, description: $description, items: $items) { ${CHECKLIST_FIELDS} }
         }`,
@@ -39,7 +38,7 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async updateChecklist(id, expectedVersion, input: ChecklistInput) {
-      const data = await request<{ updateChecklist: Checklist }>(
+      const data = await request(
         `mutation TallyUpdateChecklist($id: ID!, $expectedVersion: Int!, $name: String!, $description: String, $items: [String!]!) {
           updateChecklist(id: $id, expectedVersion: $expectedVersion, name: $name, description: $description, items: $items) { ${CHECKLIST_FIELDS} }
         }`,
@@ -53,7 +52,7 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async runs(locationId, state, filter = {}) {
-      const data = await request<{ tallyLocation: { checklistRuns: ChecklistRunSummary[] } }>(
+      const data = await request(
         `query TallyChecklistRuns($locationId: ID!, $state: ChecklistRunState!, $checklistId: ID, $startedBefore: Int, $limit: Int!) {
           tallyLocation(id: $locationId) {
             checklistRuns(state: $state, checklistId: $checklistId, startedBefore: $startedBefore, limit: $limit) { ${RUN_SUMMARY} }
@@ -65,15 +64,12 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async run(id) {
-      const data = await request<{ checklistRun: ChecklistRun | null }>(
-        `query TallyChecklistRun($id: ID!) { checklistRun(id: $id) { ${RUN} } }`,
-        { id },
-      );
+      const data = await request(`query TallyChecklistRun($id: ID!) { checklistRun(id: $id) { ${RUN} } }`, { id });
       return data.checklistRun;
     },
 
     async startChecklist(checklistId) {
-      const data = await request<{ startChecklist: ChecklistRun }>(
+      const data = await request(
         `mutation TallyStartChecklist($checklistId: ID!) { startChecklist(checklistId: $checklistId) { ${RUN} } }`,
         { checklistId },
       );
@@ -81,7 +77,7 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async setRunItem(id, index, checked) {
-      const data = await request<{ setChecklistRunItem: ChecklistRun }>(
+      const data = await request(
         `mutation TallySetChecklistRunItem($id: ID!, $index: Int!, $checked: Boolean!) {
           setChecklistRunItem(id: $id, index: $index, checked: $checked) { ${RUN} }
         }`,
@@ -91,7 +87,7 @@ export function createChecklistsApi(request: GraphQLRequest): ChecklistsApi {
     },
 
     async finishRun(id) {
-      const data = await request<{ finishChecklistRun: ChecklistRun }>(
+      const data = await request(
         `mutation TallyFinishChecklistRun($id: ID!) { finishChecklistRun(id: $id) { ${RUN} } }`,
         { id },
       );

@@ -33,15 +33,12 @@ export type FileLinks = {
 export function createFileLinks(request: GraphQLRequest): FileLinks {
   return {
     async pdf(id) {
-      const data = await request<{ documentDownload: { url: string } }>(
-        'query TallyOfflinePdf($id: ID!) { documentDownload(id: $id) { url } }',
-        { id },
-      );
+      const data = await request('query TallyOfflinePdf($id: ID!) { documentDownload(id: $id) { url } }', { id });
       return data.documentDownload.url;
     },
     async photos(type, id) {
       const field = type === 'MAP_PIN' ? 'mapPin' : 'equipment';
-      const data = await request<{ record: { photos: { id: string; url: string | null }[] } | null }>(
+      const data = await request(
         `query TallyOfflinePhotos($id: ID!) { record: ${field}(id: $id) { photos { id url(variant: DISPLAY) } } }`,
         { id },
       );

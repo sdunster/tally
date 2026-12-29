@@ -1,13 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type {
-  Calendar,
-  CalendarApi,
-  CalendarEvent,
-  CalendarOccurrence,
-  CalendarReservation,
-  EventInput,
-} from './types';
+import type { CalendarApi, EventInput } from './types';
 
 const EVENT = `
   id locationId title description allDay startTime endTime startDate endDate repeat repeatUntil
@@ -53,7 +46,7 @@ const EVENT_ARGS = `
 export function createCalendarApi(request: GraphQLRequest): CalendarApi {
   return {
     async calendars(locationId) {
-      const data = await request<{ tallyLocation: { calendars: Calendar[] } }>(
+      const data = await request(
         `query TallyCalendars($locationId: ID!) { tallyLocation(id: $locationId) { calendars { ${CALENDAR} } } }`,
         { locationId },
       );
@@ -61,7 +54,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
     },
 
     async occurrences(locationId, from, to) {
-      const data = await request<{ tallyLocation: { calendarEvents: CalendarOccurrence[] } }>(
+      const data = await request(
         `query TallyCalendarEvents($locationId: ID!, $from: Int!, $to: Int!) {
           tallyLocation(id: $locationId) {
             calendarEvents(from: $from, to: $to) { startTime endTime startDate endDate event { ${EVENT} } }
@@ -73,7 +66,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
     },
 
     async reservations(locationId, from, to) {
-      const data = await request<{ tallyLocation: { equipmentReservations: CalendarReservation[] } }>(
+      const data = await request(
         `query TallyCalendarReservations($locationId: ID!, $from: Int!) {
           tallyLocation(id: $locationId) {
             equipmentReservations(endingAfter: $from) {
@@ -88,15 +81,12 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
     },
 
     async get(id) {
-      const data = await request<{ calendarEvent: CalendarEvent | null }>(
-        `query TallyCalendarEvent($id: ID!) { calendarEvent(id: $id) { ${EVENT} } }`,
-        { id },
-      );
+      const data = await request(`query TallyCalendarEvent($id: ID!) { calendarEvent(id: $id) { ${EVENT} } }`, { id });
       return data.calendarEvent;
     },
 
     async create(locationId, input) {
-      const data = await request<{ createCalendarEvent: CalendarEvent }>(
+      const data = await request(
         `mutation TallyCreateCalendarEvent($locationId: ID!, ${EVENT_VARS}) {
           createCalendarEvent(locationId: $locationId, ${EVENT_ARGS}) { ${EVENT} }
         }`,
@@ -107,7 +97,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
 
     async update(id, expectedVersion, input) {
       // Every field is sent, nulls included: a null calendar, repeat or end date clears it.
-      const data = await request<{ updateCalendarEvent: CalendarEvent }>(
+      const data = await request(
         `mutation TallyUpdateCalendarEvent($id: ID!, $expectedVersion: Int!, ${EVENT_VARS}) {
           updateCalendarEvent(id: $id, expectedVersion: $expectedVersion, ${EVENT_ARGS}) { ${EVENT} }
         }`,
@@ -121,7 +111,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
     },
 
     async createCalendar(locationId, name, color) {
-      const data = await request<{ createCalendar: Calendar }>(
+      const data = await request(
         `mutation TallyCreateCalendar($locationId: ID!, $name: String!, $color: CalendarColor!) {
           createCalendar(locationId: $locationId, name: $name, color: $color) { ${CALENDAR} }
         }`,
@@ -131,7 +121,7 @@ export function createCalendarApi(request: GraphQLRequest): CalendarApi {
     },
 
     async updateCalendar(id, name, color) {
-      const data = await request<{ updateCalendar: Calendar }>(
+      const data = await request(
         `mutation TallyUpdateCalendar($id: ID!, $name: String!, $color: CalendarColor!) {
           updateCalendar(id: $id, name: $name, color: $color) { ${CALENDAR} }
         }`,

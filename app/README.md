@@ -597,7 +597,7 @@ src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileBu
 src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Checklists, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
 modules/                 Native modules of our own: backup-exclusion (iOS) keeps downloaded files out of backups
-scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts
+scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts; graphql-types.mjs checks the GraphQL operations and writes their types
 docs/                    The offline sync feed's contract
 .github/workflows/       CI
 ```
@@ -607,6 +607,7 @@ docs/                    The offline sync feed's contract
 ```bash
 npm run format        # format everything with Prettier (format:check only checks)
 npm run lint          # ESLint (Expo's config), which also fails on unformatted code; lint:fix fixes what it can
+npm run graphql       # check the GraphQL operations against ../api/schema.graphql and write their types; lint and typecheck run it first
 npm run typecheck
 npm test              # Jest (jest-expo); test:watch reruns on change
 ```

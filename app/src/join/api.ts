@@ -1,6 +1,6 @@
 import type { GraphQLRequest } from '@/api/graphql';
 
-import type { InstanceLocation, JoinApi, JoinCodePreview, JoinRequest, OnboardingInstance } from './types';
+import type { JoinApi } from './types';
 
 const REQUEST = 'locationId locationName createdAt';
 
@@ -10,7 +10,7 @@ const REQUEST = 'locationId locationName createdAt';
 export function createJoinApi(request: GraphQLRequest): JoinApi {
   return {
     async onboarding() {
-      const data = await request<{ tallyViewer: { onboarding: OnboardingInstance[] } }>(
+      const data = await request(
         `query TallyOnboarding {
           tallyViewer {
             onboarding {
@@ -25,7 +25,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async createPerson(instanceId, name) {
-      const data = await request<{ createMyPerson: { id: string; name: string } }>(
+      const data = await request(
         'mutation TallyCreateMyPerson($instanceId: ID!, $name: String!) { createMyPerson(instanceId: $instanceId, name: $name) { id name } }',
         { instanceId, name },
       );
@@ -33,7 +33,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async createLocation(instanceId, name) {
-      const data = await request<{ createMyLocation: { id: string; name: string } }>(
+      const data = await request(
         'mutation TallyCreateMyLocation($instanceId: ID!, $name: String!) { createMyLocation(instanceId: $instanceId, name: $name) { id name } }',
         { instanceId, name },
       );
@@ -41,7 +41,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async instanceLocations(instanceId) {
-      const data = await request<{ instanceLocations: InstanceLocation[] }>(
+      const data = await request(
         'query TallyInstanceLocations($instanceId: ID!) { instanceLocations(instanceId: $instanceId) { id name viewerIsMember viewerHasRequested } }',
         { instanceId },
       );
@@ -49,7 +49,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async requestToJoin(locationId) {
-      const data = await request<{ requestToJoinLocation: JoinRequest }>(
+      const data = await request(
         `mutation TallyRequestToJoin($locationId: ID!) { requestToJoinLocation(locationId: $locationId) { ${REQUEST} } }`,
         { locationId },
       );
@@ -66,7 +66,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async joinCodePreview(token) {
-      const data = await request<{ locationJoinCode: JoinCodePreview | null }>(
+      const data = await request(
         'query TallyJoinCode($token: String!) { locationJoinCode(token: $token) { locationName instanceName joinInstructions expiresAt } }',
         { token },
       );
@@ -74,7 +74,7 @@ export function createJoinApi(request: GraphQLRequest): JoinApi {
     },
 
     async joinWithCode(token) {
-      const data = await request<{ joinLocationWithCode: { id: string; name: string } }>(
+      const data = await request(
         'mutation TallyJoinWithCode($token: String!) { joinLocationWithCode(token: $token) { id name } }',
         { token },
       );

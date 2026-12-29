@@ -1,7 +1,7 @@
 import type { GraphQLRequest } from '@/api/graphql';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { MapApi, MapLayer, MapPin, MapPinInput } from './types';
+import type { MapApi, MapPinInput } from './types';
 
 export const PIN_FIELDS = `
   id type title latitude longitude address note locationId version
@@ -22,7 +22,7 @@ const PIN_INPUT_VALUES =
 export function createMapApi(request: GraphQLRequest): MapApi {
   return {
     async mapLayers(locationId) {
-      const data = await request<{ tallyLocation: { mapLayers: MapLayer[] } }>(
+      const data = await request(
         `query TallyMapLayers($locationId: ID!) { tallyLocation(id: $locationId) { mapLayers { ${LAYER_FIELDS} } } }`,
         { locationId },
       );
@@ -30,7 +30,7 @@ export function createMapApi(request: GraphQLRequest): MapApi {
     },
 
     async mapPins(locationId, layerId) {
-      const data = await request<{ tallyLocation: { mapPins: MapPin[] } }>(
+      const data = await request(
         `query TallyMapPins($locationId: ID!, $layerId: ID) {
           tallyLocation(id: $locationId) { mapPins(layerId: $layerId) { ${PIN_FIELDS} } }
         }`,
@@ -40,15 +40,12 @@ export function createMapApi(request: GraphQLRequest): MapApi {
     },
 
     async mapPin(id) {
-      const data = await request<{ mapPin: MapPin | null }>(
-        `query TallyMapPin($id: ID!) { mapPin(id: $id) { ${PIN_FIELDS} } }`,
-        { id },
-      );
+      const data = await request(`query TallyMapPin($id: ID!) { mapPin(id: $id) { ${PIN_FIELDS} } }`, { id });
       return data.mapPin;
     },
 
     async createMapPin(locationId, input: MapPinInput) {
-      const data = await request<{ createMapPin: MapPin }>(
+      const data = await request(
         `mutation TallyCreateMapPin($locationId: ID!, ${PIN_INPUT_ARGS}) {
           createMapPin(locationId: $locationId, ${PIN_INPUT_VALUES}) { ${PIN_FIELDS} }
         }`,
@@ -58,7 +55,7 @@ export function createMapApi(request: GraphQLRequest): MapApi {
     },
 
     async updateMapPin(id, expectedVersion, input: MapPinInput) {
-      const data = await request<{ updateMapPin: MapPin }>(
+      const data = await request(
         `mutation TallyUpdateMapPin($id: ID!, $expectedVersion: Int!, ${PIN_INPUT_ARGS}) {
           updateMapPin(id: $id, expectedVersion: $expectedVersion, ${PIN_INPUT_VALUES}) { ${PIN_FIELDS} }
         }`,
@@ -72,7 +69,7 @@ export function createMapApi(request: GraphQLRequest): MapApi {
     },
 
     async createMapLayer(locationId, name) {
-      const data = await request<{ createMapLayer: MapLayer }>(
+      const data = await request(
         `mutation TallyCreateMapLayer($locationId: ID!, $name: String!) {
           createMapLayer(locationId: $locationId, name: $name) { ${LAYER_FIELDS} }
         }`,
@@ -82,7 +79,7 @@ export function createMapApi(request: GraphQLRequest): MapApi {
     },
 
     async renameMapLayer(id, name) {
-      const data = await request<{ renameMapLayer: MapLayer }>(
+      const data = await request(
         `mutation TallyRenameMapLayer($id: ID!, $name: String!) { renameMapLayer(id: $id, name: $name) { ${LAYER_FIELDS} } }`,
         { id, name },
       );

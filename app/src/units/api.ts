@@ -2,19 +2,10 @@ import type { GraphQLRequest } from '@/api/graphql';
 
 import type { UnitsApi } from './types';
 
-type Location = { id: string; name: string; viewerIsAdmin: boolean };
-
 export function createUnitsApi(request: GraphQLRequest): UnitsApi {
   return {
     async units() {
-      const data = await request<{
-        tallyViewer: {
-          locations: Location[];
-          memberLocationIds: string[];
-          primaryLocationId: string;
-          isSuper: boolean;
-        };
-      }>(
+      const data = await request(
         'query TallyUnits { tallyViewer { locations { id name viewerIsAdmin } memberLocationIds primaryLocationId isSuper } }',
       );
       const locations = [...data.tallyViewer.locations].sort((a, b) => a.name.localeCompare(b.name));

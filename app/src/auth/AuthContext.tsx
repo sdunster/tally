@@ -13,7 +13,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { apiConfig } from '@/api/config';
-import { createGraphQLRequest } from '@/api/graphql';
+import { createGraphQLRequest, type OperationResult } from '@/api/graphql';
 import { forgetHike } from '@/hike/store';
 import { createJoinApi } from '@/join/api';
 import type { OnboardingInstance } from '@/join/types';
@@ -175,12 +175,8 @@ async function loadUser(tokens: TokenResponse): Promise<User> {
     }),
   });
   if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
-  const body = (await res.json()) as {
-    data?: {
-      // `member` is null for someone with no person yet (see `onboarding`).
-      tallyViewer: { name: string; userEmail: string | null; member: { id: string; firstName: string } | null };
-    } | null;
-  };
+  // `member` is null for someone with no person yet (see `onboarding`).
+  const body = (await res.json()) as { data?: OperationResult<'TallyViewerName'> | null };
   const viewer = body.data?.tallyViewer;
   if (!viewer) throw new Error('Could not load your member details');
   return {
@@ -216,7 +212,7 @@ async function loadIsDev(tokens: TokenResponse): Promise<boolean | null> {
       body: JSON.stringify({ query: 'query TallyViewerIsDev { tallyViewer { isDev } }' }),
     });
     if (!res.ok) return null;
-    const body = (await res.json()) as { data?: { tallyViewer: { isDev: boolean } | null } | null };
+    const body = (await res.json()) as { data?: OperationResult<'TallyViewerIsDev'> | null };
     return body.data?.tallyViewer?.isDev ?? null;
   } catch {
     return null;

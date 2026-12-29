@@ -1,9 +1,8 @@
 import type { GraphQLRequest } from '@/api/graphql';
 import { STOWED_ITEM_FIELDS } from '@/stowage/api';
-import type { StowedItem, Vehicle } from '@/stowage/types';
 import { ASSET_FIELDS } from '@/uploads/api';
 
-import type { Equipment, EquipmentApi, EquipmentWithLog } from './types';
+import type { EquipmentApi } from './types';
 
 export const EQUIPMENT_FIELDS = `
   id type name description status statusChangedAt lastCheckedAt locationId version
@@ -18,7 +17,7 @@ const WITH_LOG = `${EQUIPMENT_FIELDS} log { id kind previousStatus status commen
 export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
   return {
     async list(locationId) {
-      const data = await request<{ tallyLocation: { equipment: Equipment[] } }>(
+      const data = await request(
         `query TallyEquipmentList($locationId: ID!) { tallyLocation(id: $locationId) { equipment { ${EQUIPMENT_FIELDS} } } }`,
         { locationId },
       );
@@ -26,15 +25,12 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async get(id) {
-      const data = await request<{ equipment: EquipmentWithLog | null }>(
-        `query TallyEquipment($id: ID!) { equipment(id: $id) { ${WITH_LOG} } }`,
-        { id },
-      );
+      const data = await request(`query TallyEquipment($id: ID!) { equipment(id: $id) { ${WITH_LOG} } }`, { id });
       return data.equipment;
     },
 
     async create(locationId, input, status, comment) {
-      const data = await request<{ createEquipment: Equipment }>(
+      const data = await request(
         `mutation TallyCreateEquipment(
           $locationId: ID!, $type: EquipmentType!, $name: String!, $description: String,
           $status: EquipmentStatus!, $comment: String, $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]
@@ -50,7 +46,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async update(id, expectedVersion, input) {
-      const data = await request<{ updateEquipment: Equipment }>(
+      const data = await request(
         `mutation TallyUpdateEquipment(
           $id: ID!, $expectedVersion: Int!, $type: EquipmentType!, $name: String!, $description: String!,
           $photoAssetIds: [ID!], $noteIds: [ID!], $documentIds: [ID!]
@@ -70,7 +66,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async changeStatus(id, status, comment) {
-      const data = await request<{ changeEquipmentStatus: EquipmentWithLog }>(
+      const data = await request(
         `mutation TallyChangeEquipmentStatus($id: ID!, $status: EquipmentStatus!, $comment: String!) {
           changeEquipmentStatus(id: $id, status: $status, comment: $comment) { ${WITH_LOG} }
         }`,
@@ -80,7 +76,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async check(id, comment) {
-      const data = await request<{ checkEquipment: EquipmentWithLog }>(
+      const data = await request(
         `mutation TallyCheckEquipment($id: ID!, $comment: String) {
           checkEquipment(id: $id, comment: $comment) { ${WITH_LOG} }
         }`,
@@ -90,7 +86,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async stowedOn({ id }) {
-      const data = await request<{ equipment: { stowedItems: StowedItem[] } | null }>(
+      const data = await request(
         `query TallyStowedItems($id: ID!) { equipment(id: $id) { stowedItems { ${STOWED_ITEM_FIELDS} } } }`,
         { id },
       );
@@ -98,7 +94,7 @@ export function createEquipmentApi(request: GraphQLRequest): EquipmentApi {
     },
 
     async stowedIn({ id }) {
-      const data = await request<{ equipment: { stowedIn: (StowedItem & { vehicle: Vehicle | null }) | null } | null }>(
+      const data = await request(
         `query TallyStowedIn($id: ID!) {
           equipment(id: $id) { stowedIn { ${STOWED_ITEM_FIELDS} vehicle { id name } } }
         }`,
