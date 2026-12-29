@@ -1,3 +1,5 @@
+import { isRetryableCode } from '@tally/core/meetings';
+
 import { GraphQLRequestError } from '@/api/graphql';
 
 import { UploadAbortedError, UploadHttpError, UploadNetworkError } from './errors';
@@ -21,7 +23,7 @@ export function isRetryable(e: unknown): boolean {
   if (e instanceof UploadNetworkError) return true;
   if (e instanceof UploadHttpError) return e.status >= 500;
   if (e instanceof GraphQLRequestError) {
-    if (e.code) return e.code === 'INTERNAL_SERVER_ERROR' || e.code === 'INTERNAL';
+    if (e.code) return isRetryableCode(e.code);
     // The client's own "Request failed (HTTP 5xx)".
     return /\(HTTP 5\d\d\)/.test(e.message);
   }

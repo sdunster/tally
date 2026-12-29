@@ -109,19 +109,12 @@ export function timesProblem(
 
 // Agenda topics.
 
-// The API's limit on a topic's text; the Markdown counts toward it.
-export const MAX_ITEM_TEXT = 20000;
-
 // How much of a topic's first line names it where there is little room (the API's rule too).
 const TITLE_CHARS = 100;
 
 // A meeting's topics in agenda order: by position, then when they were added.
 export function orderItems<T extends Pick<AgendaItemSummary, 'id' | 'position' | 'createdAt'>>(items: T[]): T[] {
   return [...items].sort((a, b) => a.position - b.position || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-}
-
-export function sameOrder(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
 // "1 topic", "4 topics"; null for none.

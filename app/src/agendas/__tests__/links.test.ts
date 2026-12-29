@@ -1,3 +1,5 @@
+import { MAX_LINKS } from '@tally/core/meetings';
+
 import type { Asset } from '@/uploads/types';
 
 import {
@@ -10,7 +12,6 @@ import {
   eventRow,
   reservationRow,
   shortName,
-  MAX_LINKS,
   photoRow,
   remainingFor,
   shownRows,

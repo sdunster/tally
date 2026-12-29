@@ -1,10 +1,9 @@
 import { applyFormat, continueList, type FormatAction, type Selection } from '@tally/core/markdown';
+import { MAX_TEXT } from '@tally/core/meetings';
 import { useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
 import type { Palette } from '@/theme/colors';
-
-import { MAX_ITEM_TEXT } from '../logic';
 
 // What the bar above the keyboard does to the item being written.
 export type Editor = { format: (action: FormatAction) => void; newLine: () => void; focus: () => void };
@@ -46,7 +45,7 @@ export function WriteField({
   }, [forced]);
 
   const apply = (edit: { text: string; selection: Selection }) => {
-    if (edit.text.length > MAX_ITEM_TEXT) return;
+    if (edit.text.length > MAX_TEXT) return;
     onText(edit.text);
     selection.current = edit.selection;
     setForced(edit.selection);
@@ -83,7 +82,7 @@ export function WriteField({
       autoFocus
       multiline
       scrollEnabled={false}
-      maxLength={MAX_ITEM_TEXT}
+      maxLength={MAX_TEXT}
       placeholder={placeholder}
       placeholderTextColor={c.textMuted}
       accessibilityLabel="Agenda item"

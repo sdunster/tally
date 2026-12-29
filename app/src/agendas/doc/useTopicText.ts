@@ -1,13 +1,10 @@
+import { canSave, initialText, isDirty, RETRY_MS, SAVE_DELAY_MS, textReducer } from '@tally/core/meetings';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { isRetryable } from '@/uploads/upload';
 
-import { canSave, initialText, isDirty, SAVE_DELAY_MS, textReducer } from '../topicText';
 import type { AgendaItem } from '../types';
 import { TextConflict, type MeetingSession } from './session';
-
-// How long until text that couldn't be saved (no signal, say) is tried again.
-const RETRY_MS = 10_000;
 
 // An item's text as the member is writing it. It saves a moment after typing stops and when
 // `save` is called on leaving. It never replaces what was typed: a newer version from the
@@ -16,15 +13,16 @@ const RETRY_MS = 10_000;
 // saved: an item with nothing in it can't be.
 export function useTopicText(session: MeetingSession, item: AgendaItem, keep: (text: string) => boolean) {
   const { id, text, version } = item;
-  const [state, dispatch] = useReducer(textReducer, undefined, () => initialText(text, version));
+  const [state, dispatch] = useReducer(textReducer, undefined, () => initialText(text));
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
   const latest = useRef({ state, keep });
   useEffect(() => {
     latest.current = { state, keep };
   });
 
+  // Again for each version: one that came while there was unsaved text was passed over.
   useEffect(() => {
-    dispatch({ type: 'remote', text, version });
+    dispatch({ type: 'remote', text });
   }, [text, version]);
 
   const save = useCallback(async () => {
@@ -32,14 +30,14 @@ export function useTopicText(session: MeetingSession, item: AgendaItem, keep: (t
     if (!canSave(s) || !may(s.text)) return;
     // Marked under way at once, so leaving the field and the timer can't both send it.
     latest.current = { state: { ...s, sending: s.text }, keep: may };
-    dispatch({ type: 'saveStarted' });
+    dispatch({ type: 'sending' });
     setError(null);
     try {
-      const saved = await session.saveText(id, s.text, s.saved);
-      dispatch({ type: 'saved', version: saved.version });
+      await session.saveText(id, s.text, s.saved);
+      dispatch({ type: 'saved' });
     } catch (e) {
       if (e instanceof TextConflict) {
-        dispatch({ type: 'conflicted', text: e.item.text, version: e.item.version });
+        dispatch({ type: 'conflicted', text: e.item.text });
         return;
       }
       setError({ message: e instanceof Error ? e.message : 'Something went wrong.', retry: isRetryable(e) });
@@ -68,7 +66,7 @@ export function useTopicText(session: MeetingSession, item: AgendaItem, keep: (t
     edit: useCallback((next: string) => dispatch({ type: 'edit', text: next }), []),
     save,
     conflict: state.conflict,
-    useTheirs: useCallback(() => dispatch({ type: 'discard' }), []),
+    useTheirs: useCallback(() => dispatch({ type: 'useTheirs' }), []),
     keepMine,
     // Not saved, and not about to be without help or a connection.
     failed: state.failed && isDirty(state) ? (error?.message ?? 'Something went wrong.') : null,

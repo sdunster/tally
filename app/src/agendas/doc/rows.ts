@@ -49,16 +49,6 @@ export function docRows<T extends { id: string }>(
   return rows;
 }
 
-// `ids` with `id` put just after `after`, or first when that is null. One that isn't listed
-// (deleted meanwhile) counts as the end.
-export function placed(ids: string[], id: string, after: string | null): string[] {
-  if (after === id) return ids;
-  const next = ids.filter((i) => i !== id);
-  const at = after === null ? 0 : next.indexOf(after) + 1;
-  next.splice(after !== null && at === 0 ? next.length : at, 0, id);
-  return next;
-}
-
 // Which gap between rows a row dragged to `y` (its middle) falls in: 0 is before the first.
 export function gapAt(rows: { y: number; height: number }[], y: number): number {
   const at = rows.findIndex((r) => y < r.y + r.height / 2);

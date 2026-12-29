@@ -1,5 +1,5 @@
 import { outlineButton } from "./styles";
-import type { TextEvent } from "./textState";
+import type { TextEvent } from "@tally/core/meetings";
 
 /** Someone else changed the text under this edit: which to keep. */
 export default function TextConflict({

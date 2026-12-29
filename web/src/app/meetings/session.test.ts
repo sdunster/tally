@@ -1,8 +1,8 @@
+import { addLinks, LINK_FIELDS } from "@tally/core/meetings";
 import { Environment, Network, RecordSource, Store } from "relay-runtime";
 import { describe, expect, it, vi } from "vitest";
 
 import { MutationFieldError } from "../../lib/relayErrors";
-import { LINK_FIELDS } from "./links";
 import { moved } from "./order";
 import { MeetingSession, TextConflictError } from "./session";
 
@@ -97,6 +97,16 @@ describe("MeetingSession", () => {
     expect(topic.text).toBe("Theirs");
   });
 
+  it("counts notes and documents against one limit", async () => {
+    const { session } = setUp();
+    const ids = Array.from({ length: 9 }, (_, i) => `n${i}`);
+    await expect(
+      session.updateTopic("t1", (topic) =>
+        addLinks(topic, { noteIds: ids, documentIds: ["d1", "d2"] }),
+      ),
+    ).rejects.toThrow("at most 10 notes and documents");
+  });
+
   it("goes on after a change that failed", async () => {
     const { session, topic } = setUp();
     const tooMany = Array.from({ length: 10 }, (_, i) => `n${i}`);
@@ -177,6 +187,20 @@ describe("the order of topics", () => {
     await session.addTopic("New", {}, { after: "a" });
     expect(order).toEqual(["a", "new", "b"]);
     expect(session.topicIds()).toEqual(["a", "new", "b"]);
+  });
+
+  it("is worked out again as often as someone else adds one, up to three tries", async () => {
+    const { session, order } = setUpMeeting();
+    await session.reload();
+    const reload = session.reload.bind(session);
+    let late = 2;
+    session.reload = async () => {
+      await reload();
+      if (--late > 0) order.push("late");
+    };
+    order.push("theirs");
+    await session.arrange((ids) => moved(ids, 0, 1));
+    expect(order).toEqual(["b", "a", "theirs", "late"]);
   });
 
   it("is worked out again when someone else has added a topic", async () => {

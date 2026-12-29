@@ -1,7 +1,9 @@
+import { MAX_LINKS } from '@tally/core/meetings';
+
 import type { Photo } from '@/photos/types';
 
 import { buildRows, onAgendaKeys, sectionHint, toggleRow, type SheetSection } from '../addItems';
-import { emptyLinkIds, MAX_LINKS, rowKey, type LinkKind, type LinkRow } from '../links';
+import { emptyLinkIds, rowKey, type LinkKind, type LinkRow } from '../links';
 import type { PickOption } from '../pickers';
 
 const row = (kind: LinkKind, id: string, title = id): LinkRow => ({ kind, id, title, detail: null, asset: null });

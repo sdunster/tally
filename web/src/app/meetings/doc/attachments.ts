@@ -1,6 +1,6 @@
 /** What a bullet can hold, and what a bullet made from some of them is called. */
-import type { LinkField, LinkIds } from "../links";
-import { escapeMarkdown } from "../textState";
+import type { LinkField, LinkLists } from "@tally/core/meetings";
+import { escapeMarkdown } from "@tally/core/markdown";
 
 /** In the order the picker offers them. `command` is what is typed after a slash. */
 export const KINDS = [
@@ -94,7 +94,9 @@ export const textFor = (attachments: readonly Attachment[]): string =>
   escapeMarkdown(nameFor(attachments));
 
 /** Their IDs by the field each is linked in. */
-export function linkIds(attachments: readonly Attachment[]): Partial<LinkIds> {
+export function linkIds(
+  attachments: readonly Attachment[],
+): Partial<LinkLists> {
   const ids: Partial<Record<LinkField, string[]>> = {};
   for (const { field, id } of attachments) {
     const list = (ids[field] ??= []);

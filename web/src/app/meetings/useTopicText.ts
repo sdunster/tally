@@ -7,9 +7,10 @@ import {
   initialText,
   isDirty,
   MAX_TEXT,
+  RETRY_MS,
   SAVE_DELAY_MS,
   textReducer,
-} from "./textState";
+} from "@tally/core/meetings";
 
 /**
  * A topic's text as it is written: it saves as you type, and what is typed is kept,
@@ -72,10 +73,9 @@ export function useTopicText(
 
   useEffect(() => {
     if (!canSave(state) || (state.failed && !retry)) return;
-    // After a failure, wait longer: it is probably the network.
     const timer = setTimeout(
       () => void save(),
-      state.failed ? 8 * SAVE_DELAY_MS : SAVE_DELAY_MS,
+      state.failed ? RETRY_MS : SAVE_DELAY_MS,
     );
     return () => clearTimeout(timer);
   }, [state, retry, save]);

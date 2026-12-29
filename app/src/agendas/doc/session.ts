@@ -1,14 +1,15 @@
+import { ATTEMPTS, judgeText, limitMessage, placedAfter, sameOrder } from '@tally/core/meetings';
+
 import { GraphQLRequestError } from '@/api/graphql';
 import type { Party } from '@/parties/types';
 
 import {
   changedLinks,
-  limitNoun,
   linkCount,
+  linkField,
   linkedIds,
   linkIdsOf,
   linkState,
-  MAX_LINKS,
   remainingFor,
   shownRows,
   textForRows,
@@ -17,20 +18,13 @@ import {
   type LinkRow,
   type LinkState,
 } from '../links';
-import { orderItems, sameOrder } from '../logic';
+import { orderItems } from '../logic';
 import { mergeMeeting, nobodysByDefault, withItem } from '../run';
 import type { AgendaItem, AgendaItemInput, AgendaItemPatch, MeetingDetail, MeetingsApi } from '../types';
-import { placed } from './rows';
-
-// How often a change is tried against a newer version of the item before giving up.
-const ATTEMPTS = 3;
 
 // The API reads a meeting's items from an index that can be a moment behind: for this long
 // after adding or deleting an item, a read may still say otherwise.
 const LAG_MS = 5000;
-
-// The API keeps text as written, except that nothing but spaces is no text.
-const kept = (text: string) => (text.trim() ? text : '');
 
 const isConflict = (e: unknown) => e instanceof GraphQLRequestError && e.code === 'CONFLICT';
 
@@ -153,10 +147,10 @@ export class MeetingSession {
   saveText(id: string, text: string, base: string): Promise<AgendaItem> {
     return this.enqueue(() =>
       this.patch(id, (item) => {
-        if (item.text === kept(text)) return null;
+        const verdict = judgeText(item.text, text, base);
+        if (verdict === 'same') return null;
         // A name it was given here while this was being written isn't anyone's text to keep.
-        const named = this.autoNames.get(id) === item.text;
-        if (item.text.trim() !== base.trim() && !named) throw new TextConflict(item);
+        if (verdict === 'conflict' && this.autoNames.get(id) !== item.text) throw new TextConflict(item);
         return { text };
       }),
     );
@@ -184,7 +178,7 @@ export class MeetingSession {
     let next = state;
     for (const row of rows) {
       if (!linkedIds(next, row.kind).includes(row.id) && remainingFor(next, row.kind) === 0) {
-        throw new Error(`An item can hold at most ${MAX_LINKS} ${limitNoun(row.kind)}.`);
+        throw new Error(limitMessage(linkField(row.kind)));
       }
       next = withRows(next, [row]);
     }
@@ -286,7 +280,8 @@ export class MeetingSession {
     const found = await this.api.get(this.id);
     const others = new Set([...sent.before, ...this.became.values()]);
     const links = (of: AgendaItemInput) => JSON.stringify(linkIdsOf({ ...NOTHING, ...of }));
-    const same = (i: AgendaItem) => i.text === kept(sent.input.text) && links({ ...i }) === links(sent.input);
+    const same = (i: AgendaItem) =>
+      judgeText(i.text, sent.input.text, '') === 'same' && links({ ...i }) === links(sent.input);
     const item = found?.items.find((i) => !others.has(i.id) && same(i));
     if (!found || !item) return null;
     this.show(this.merged(found));
@@ -303,7 +298,7 @@ export class MeetingSession {
       const before = this.meeting;
       const items = before?.items ?? [];
       const ids = items.map((i) => i.id);
-      const order = placed(ids, id, after);
+      const order = placedAfter(ids, id, after);
       if (sameOrder(ids, order)) return;
       // Shown where it is going at once.
       if (this.meeting) {

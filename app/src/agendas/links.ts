@@ -1,4 +1,5 @@
-import { toPlainText } from '@tally/core/markdown';
+import { escapeMarkdown } from '@tally/core/markdown';
+import { roomFor } from '@tally/core/meetings';
 
 import { dateToDay, dayText, dayTitle, dayToDate, timeText } from '@/calendar/time';
 import { statusLabel } from '@/equipment/types';
@@ -9,10 +10,6 @@ import type { Asset } from '@/uploads/types';
 
 import { MAX_TITLE } from './logic';
 import type { AgendaItem, LinkedEvent, LinkedReservation, LinkIds } from './types';
-
-// What a topic can link to: the API allows at most 10 of each, each once; notes and
-// documents share their 10.
-export const MAX_LINKS = 10;
 
 export type LinkKind = 'event' | 'reservation' | 'task' | 'role' | 'equipment' | 'document' | 'note' | 'photo';
 
@@ -29,12 +26,6 @@ export const LINK_KINDS: { kind: LinkKind; label: string; plural: string; field:
 ];
 
 export const kindLabel = (kind: LinkKind): string => LINK_KINDS.find((k) => k.kind === kind)!.label;
-
-// What an item holds at most MAX_LINKS of: notes and documents count together.
-export const limitNoun = (kind: LinkKind): string =>
-  kind === 'note' || kind === 'document'
-    ? 'notes and documents'
-    : LINK_KINDS.find((k) => k.kind === kind)!.plural.toLowerCase();
 
 export const linkField = (kind: LinkKind): keyof LinkIds => LINK_KINDS.find((k) => k.kind === kind)!.field;
 
@@ -253,24 +244,10 @@ export function nameFor(rows: LinkRow[]): string {
 }
 
 // `nameFor` as a topic's text, which is Markdown: a name like "*Draft* roster" shows as typed.
-export function textForRows(rows: LinkRow[]): string {
-  const name = nameFor(rows);
-  return toPlainText(name) === name && !/^\s*(#|>|[-*] |\d+\. |```)/.test(name)
-    ? name
-    : name.replace(/[*_`~[\]#>\-\\]/g, '\\$&');
-}
+export const textForRows = (rows: LinkRow[]): string => escapeMarkdown(nameFor(rows));
 
 // How many more of `kind` may be linked. Links to deleted items count: the API counts them.
-export function remainingFor(state: LinkState, kind: LinkKind): number {
-  return Math.max(0, MAX_LINKS - countFor(state.ids, kind));
-}
-
-// How many links count towards `kind`'s limit: notes and documents count together.
-function countFor(ids: LinkIds, kind: LinkKind): number {
-  return kind === 'note' || kind === 'document'
-    ? ids.noteIds.length + ids.documentIds.length
-    : ids[linkField(kind)].length;
-}
+export const remainingFor = (state: LinkState, kind: LinkKind): number => roomFor(state.ids, linkField(kind));
 
 // The IDs of `kind` linked already, deleted items' included.
 export const linkedIds = (state: LinkState, kind: LinkKind): string[] => state.ids[linkField(kind)];
@@ -280,7 +257,7 @@ export function withRows(state: LinkState, add: LinkRow[]): LinkState {
   let next = state;
   for (const row of add) {
     const field = linkField(row.kind);
-    if (next.ids[field].includes(row.id) || countFor(next.ids, row.kind) >= MAX_LINKS) continue;
+    if (next.ids[field].includes(row.id) || roomFor(next.ids, field) === 0) continue;
     next = {
       ids: { ...next.ids, [field]: [...next.ids[field], row.id] },
       rows: { ...next.rows, [rowKey(row.kind, row.id)]: row },

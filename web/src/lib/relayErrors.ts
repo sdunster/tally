@@ -1,3 +1,5 @@
+import { isRetryableCode } from "@tally/core/meetings";
+
 /**
  * Thrown by `fetchGraphQL` when a **mutation** response comes back with a
  * populated `errors` array. Unlike a query (which returns its partial `data`
@@ -43,9 +45,7 @@ export function isConflict(error: unknown): boolean {
  */
 export function isRetryable(error: unknown): boolean {
   if (error instanceof MutationFieldError)
-    return ["INTERNAL", "INTERNAL_SERVER_ERROR", "CONFLICT"].includes(
-      errorCode(error) ?? "",
-    );
+    return isRetryableCode(errorCode(error));
   // `fetch` failing, or `fetchGraphQL` saying that it did.
   return (
     error instanceof TypeError ||

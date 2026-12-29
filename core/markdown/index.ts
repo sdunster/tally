@@ -1,3 +1,4 @@
+export { escapeMarkdown } from './escape';
 export { parseInline } from './inline';
 export { classifyImage, parseMarkdown } from './parse';
 export type { ImageTarget } from './parse';

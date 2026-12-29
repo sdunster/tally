@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { LinkField } from "./links";
+import type { LinkField } from "@tally/core/meetings";
 import { useMeeting } from "./MeetingContext";
 import { quietButton } from "./styles";
 

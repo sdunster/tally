@@ -1,8 +1,8 @@
 import { createContext, useContext } from "react";
 
-import type { LinkField } from "./links";
+import type { LinkField } from "@tally/core/meetings";
 import type { MeetingSession } from "./session";
-import { escapeMarkdown } from "./textState";
+import { escapeMarkdown } from "@tally/core/markdown";
 
 export interface MeetingTools {
   session: MeetingSession;

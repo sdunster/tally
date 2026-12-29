@@ -1,6 +1,8 @@
+import { limitMessage } from '@tally/core/meetings';
+
 import type { Photo } from '@/photos/types';
 
-import { limitNoun, LINK_KINDS, MAX_LINKS, rowKey, type LinkKind, type LinkRow } from './links';
+import { linkField, LINK_KINDS, rowKey, type LinkKind, type LinkRow } from './links';
 import { matchingOptions, type PickOption } from './pickers';
 import type { LinkIds } from './types';
 
@@ -52,9 +54,9 @@ export const kindIsFull = (selected: LinkRow[], kind: LinkKind, remaining: (kind
 // The line under a section's title once a limit matters: that no more can be chosen, or how
 // many are. Null while nothing is chosen and room remains.
 export function sectionHint(kind: LinkKind, chosen: number, remaining: number): string | null {
-  const noun = limitNoun(kind);
-  if (remaining <= 0) return `An item can hold at most ${MAX_LINKS} ${noun}.`;
-  if (chosen >= remaining) return `${chosen} chosen. An item can hold at most ${MAX_LINKS} ${noun}.`;
+  const full = limitMessage(linkField(kind));
+  if (remaining <= 0) return full;
+  if (chosen >= remaining) return `${chosen} chosen. ${full}`;
   return chosen > 0 ? `${chosen} chosen` : null;
 }
 

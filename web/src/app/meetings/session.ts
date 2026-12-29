@@ -7,6 +7,16 @@
  *   is when its turn comes, and tried again on a conflict;
  * - a re-read never lands on top of a change made after it was asked for.
  */
+import {
+  addLinks,
+  ATTEMPTS,
+  judgeText,
+  LINK_FIELDS,
+  placedAfter,
+  sameOrder,
+  type LinkField,
+  type LinkLists,
+} from "@tally/core/meetings";
 import { fetchQuery, graphql } from "react-relay";
 import type {
   Environment,
@@ -27,8 +37,6 @@ import type {
   sessionUpdateTopicMutation,
   sessionUpdateTopicMutation$variables,
 } from "./__generated__/sessionUpdateTopicMutation.graphql";
-import { LINK_FIELDS, MAX_LINKS, type LinkField, type LinkIds } from "./links";
-import { placed } from "./order";
 import type { presenterInput } from "./parties";
 
 // Spread for the components that show what is read: the session only fetches it.
@@ -139,7 +147,7 @@ const reorder = graphql`
 `;
 
 /** A topic's fields that changes are worked out from, as the store has them. */
-export type StoredTopic = { version: number; text: string } & LinkIds;
+export type StoredTopic = { version: number; text: string } & LinkLists;
 
 export type TopicPatch = Omit<
   sessionUpdateTopicMutation$variables,
@@ -235,7 +243,7 @@ export class MeetingSession {
     if (!record || typeof record.version !== "number") return null;
     const ids = Object.fromEntries(
       LINK_FIELDS.map((f) => [f, (record[f] as string[] | undefined) ?? []]),
-    ) as unknown as LinkIds;
+    ) as unknown as LinkLists;
     return { version: record.version, text: String(record.text ?? ""), ...ids };
   }
 
@@ -265,7 +273,7 @@ export class MeetingSession {
           });
           return;
         } catch (error) {
-          if (!isConflict(error) || attempt === 3) throw error;
+          if (!isConflict(error) || attempt === ATTEMPTS) throw error;
           await fetchQuery<sessionTopicQuery>(
             this.environment,
             topicQuery,
@@ -283,20 +291,16 @@ export class MeetingSession {
   /** Save `text` over `base`, the text it was typed over. */
   saveText(id: string, base: string, text: string): Promise<void> {
     return this.updateTopic(id, (topic) => {
-      if (topic.text === text) return null;
-      if (topic.text !== base) throw new TextConflictError(topic.text);
-      return { text };
+      const verdict = judgeText(topic.text, text, base);
+      if (verdict === "conflict") throw new TextConflictError(topic.text);
+      return verdict === "save" ? { text } : null;
     });
   }
 
   link(id: string, field: LinkField, ids: readonly string[]): Promise<void> {
     return this.updateTopic(id, (topic) => {
-      const added = ids.filter((i) => !topic[field].includes(i));
-      if (added.length === 0) return null;
-      const next = [...topic[field], ...added];
-      if (next.length > MAX_LINKS)
-        throw new Error(`A topic can have at most ${MAX_LINKS} of each thing.`);
-      return { [field]: next };
+      const patch = addLinks(topic, { [field]: ids });
+      return Object.keys(patch).length > 0 ? patch : null;
     });
   }
 
@@ -321,7 +325,7 @@ export class MeetingSession {
    */
   async addTopic(
     text: string,
-    links: Partial<LinkIds> = {},
+    links: Partial<LinkLists> = {},
     {
       after = null,
       presenter = {},
@@ -351,7 +355,7 @@ export class MeetingSession {
     // The API added it at the end. It is added whatever comes of this; at worst it
     // stays there.
     if (after !== null)
-      await this.arrange((ids) => placed(ids, id, after, 1), true).catch(() =>
+      await this.arrange((ids) => placedAfter(ids, id, after), true).catch(() =>
         this.reload().catch(() => {}),
       );
     return id;
@@ -393,18 +397,17 @@ export class MeetingSession {
     change: (ids: string[]) => string[],
     always = false,
   ): Promise<void> {
-    const attempt = async () => {
+    for (let attempt = 1; ; attempt++) {
       const ids = this.topicIds();
       const next = change(ids);
-      if (always || next.some((id, i) => id !== ids[i]))
-        await this.reorder(next);
-    };
-    try {
-      await attempt();
-    } catch (error) {
-      if (!(error instanceof MutationFieldError)) throw error;
-      await this.reload();
-      await attempt();
+      if (!always && sameOrder(ids, next)) return;
+      try {
+        return await this.reorder(next);
+      } catch (error) {
+        if (!(error instanceof MutationFieldError) || attempt === ATTEMPTS)
+          throw error;
+        await this.reload();
+      }
     }
   }
 

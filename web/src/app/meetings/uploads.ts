@@ -7,7 +7,7 @@ import type { Environment } from "relay-runtime";
 
 import { toJpeg, uploadAsset } from "../assetUpload";
 import type { uploadsDocumentMutation } from "./__generated__/uploadsDocumentMutation.graphql";
-import type { LinkField } from "./links";
+import type { LinkField } from "@tally/core/meetings";
 import type { MeetingSession } from "./session";
 
 /** What a file input offers. */

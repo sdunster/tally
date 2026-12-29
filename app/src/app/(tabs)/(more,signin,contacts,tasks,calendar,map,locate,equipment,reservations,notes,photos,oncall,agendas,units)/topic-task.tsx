@@ -1,10 +1,11 @@
+import { MAX_LINKS } from '@tally/core/meetings';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useAgendas } from '@/agendas/AgendasContext';
 import { MeetingSession } from '@/agendas/doc/session';
-import { MAX_LINKS, taskRow } from '@/agendas/links';
+import { taskRow } from '@/agendas/links';
 import { itemTitle } from '@/agendas/logic';
 import { useTasksApi } from '@/agendas/useTasksApi';
 import { useAuth } from '@/auth/AuthContext';

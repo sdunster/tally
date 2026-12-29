@@ -1,4 +1,4 @@
-import { docRows, gapAt, placed, type Draft } from '../rows';
+import { docRows, gapAt, type Draft } from '../rows';
 
 const draft = (key: string, after: string | null): Draft => ({
   key,
@@ -30,16 +30,6 @@ describe('docRows', () => {
     expect(keys(drafts, { 'draft:1': 'a' })).toEqual(['a', 'draft:2', 'b']);
     // Added, but not in the list yet.
     expect(keys([draft('draft:1', null)], { 'draft:1': 'new' })).toEqual(['a', 'b', 'draft:1']);
-  });
-});
-
-describe('placed', () => {
-  it('moves an ID after another, or first', () => {
-    expect(placed(['a', 'b', 'c'], 'c', 'a')).toEqual(['a', 'c', 'b']);
-    expect(placed(['a', 'b', 'c'], 'a', 'c')).toEqual(['b', 'c', 'a']);
-    expect(placed(['a', 'b', 'c'], 'c', null)).toEqual(['c', 'a', 'b']);
-    expect(placed(['a', 'b', 'c'], 'b', 'b')).toEqual(['a', 'b', 'c']);
-    expect(placed(['a', 'b', 'c'], 'a', 'gone')).toEqual(['b', 'c', 'a']);
   });
 });
 

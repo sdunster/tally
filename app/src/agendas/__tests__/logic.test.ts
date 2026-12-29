@@ -7,7 +7,6 @@ import {
   orderItems,
   presenterName,
   rowWhen,
-  sameOrder,
   shortWhen,
   splitMeetings,
   startOfDay,
@@ -178,12 +177,6 @@ describe('topics', () => {
     const items = [topic('c', 2, { createdAt: 5 }), topic('b', 2, { createdAt: 3 }), topic('a', 1)];
     expect(orderItems(items).map((i) => i.id)).toEqual(['a', 'b', 'c']);
     expect(items.map((i) => i.id)).toEqual(['c', 'b', 'a']);
-  });
-
-  it('compares orders', () => {
-    expect(sameOrder(['a', 'b'], ['a', 'b'])).toBe(true);
-    expect(sameOrder(['a', 'b'], ['b', 'a'])).toBe(false);
-    expect(sameOrder(['a'], ['a', 'b'])).toBe(false);
   });
 
   it('counts topics', () => {

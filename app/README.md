@@ -596,7 +596,7 @@ src/tabs/                Tab bar: choosing the middle slots from pins and usage,
 src/components/          Shared UI (Avatar, ContactActions, TallyLogo, ProfileButton, NotificationsButton, KeyboardAwareScrollView)
 src/mocks/               Mock feed, a mock sync server (contacts and units) and mock Tasks, Checklists, Notes, SOP notes, Photos, Notifications, On Call, shared contacts, Equipment, Reservations, Calendar, Map, Locate, WiFi, unit directory, units, passkeys, signed-in devices and sign-in APIs
 src/theme/               Light/dark palettes
-../core/                 @tally/core, the code shared with the web app: Tally's Markdown
+../core/                 @tally/core, the code shared with the web app: Tally's Markdown and the rules for changing a meeting's agenda
 modules/                 Native modules of our own: backup-exclusion (iOS) keeps downloaded files out of backups
 scripts/                 import-category-icons.mjs regenerates src/signin/icons.ts; graphql-types.mjs checks the GraphQL operations and writes their types
 docs/                    The offline sync feed's contract

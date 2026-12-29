@@ -1,3 +1,4 @@
+import { MAX_LINKS } from '@tally/core/meetings';
 import { GraphQLRequestError } from '@/api/graphql';
 import type {
   AgendaItem,
@@ -11,7 +12,7 @@ import type {
   MeetingInput,
   MeetingsApi,
 } from '@/agendas/types';
-import { eventWhen, MAX_LINKS, reservationRow } from '@/agendas/links';
+import { eventWhen, reservationRow } from '@/agendas/links';
 import { timesProblem } from '@/agendas/logic';
 import type { OnCallPerson } from '@/oncall/types';
 

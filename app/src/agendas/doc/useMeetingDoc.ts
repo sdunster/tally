@@ -1,3 +1,4 @@
+import { RETRY_MS } from '@tally/core/meetings';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -12,9 +13,6 @@ import type { MeetingDetail, MeetingsApi } from '../types';
 import { usePolling } from '../usePolling';
 import { draftKey, isDraftKey, type Draft } from './rows';
 import { MeetingSession } from './session';
-
-// How long until items that couldn't be added are tried again.
-const RETRY_MS = 10_000;
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 

@@ -1,5 +1,7 @@
 // Mirrors the API's Agendas GraphQL types (`Meeting`, `TallyLocation.meetings`, …). Timestamps are Unix seconds.
 
+import type { LinkField } from '@tally/core/meetings';
+
 import type { LinkedDocument } from '@/linkeddocuments/types';
 import type { LinkedNote } from '@/linkednotes/types';
 import type { EquipmentStatus } from '@/equipment/types';
@@ -14,16 +16,7 @@ export type MeetingStatus = 'PLANNED' | 'IN_PROGRESS' | 'FINISHED';
 // (asset IDs), notes, documents, calendar events and reservations of the meeting's unit, at most 10 of each (notes and
 // documents together). The API lets an ID stay
 // after what it names is deleted, so these can name more than the topic's objects list.
-export type LinkIds = {
-  taskIds: string[];
-  equipmentIds: string[];
-  onCallRoleIds: string[];
-  photoAssetIds: string[];
-  noteIds: string[];
-  documentIds: string[];
-  calendarEventIds: string[];
-  reservationIds: string[];
-};
+export type LinkIds = Record<LinkField, string[]>;
 
 // A topic on a meeting's agenda, as the list of meetings has it. The meeting's own screen
 // loads the whole `AgendaItem`.

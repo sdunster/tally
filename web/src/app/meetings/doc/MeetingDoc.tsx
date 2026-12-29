@@ -1,3 +1,4 @@
+import { addLinks, placedAfter, placedBefore } from "@tally/core/meetings";
 import { useEffect, useRef, useState } from "react";
 import { graphql, useFragment, useRelayEnvironment } from "react-relay";
 import { useParams } from "react-router";
@@ -7,11 +8,10 @@ import { useRetryableLazyLoadQuery } from "../../../components/useRetryableLazyL
 import { errorText } from "../../../lib/relayErrors";
 import NotFound from "../../NotFound";
 import type { sessionMeetingQuery } from "../__generated__/sessionMeetingQuery.graphql";
-import { MAX_LINKS, type LinkField } from "../links";
 import { MeetingContext, type MeetingTools } from "../MeetingContext";
 import { BackBubble, MeetingControls } from "../MeetingHeader";
 import Message from "../Message";
-import { moved, placed } from "../order";
+import { moved } from "../order";
 import { presenterInput, type Party } from "../parties";
 import { PhotoStream } from "../PhotoViewer";
 import {
@@ -236,19 +236,7 @@ function Doc({
     added: readonly Attachment[],
   ) =>
     session.updateTopic(id, (topic) => {
-      const patch: Partial<Record<LinkField, string[]>> = {};
-      for (const [field, ids] of Object.entries(linkIds(added)) as [
-        LinkField,
-        string[],
-      ][]) {
-        const extra = ids.filter((i) => !topic[field].includes(i));
-        if (extra.length === 0) continue;
-        patch[field] = [...topic[field], ...extra];
-        if (patch[field].length > MAX_LINKS)
-          throw new Error(
-            `An item can have at most ${MAX_LINKS} of each thing.`,
-          );
-      }
+      const patch = addLinks(topic, linkIds(added));
       if (Object.keys(patch).length === 0) return null;
       const had = new Set(all.map(attachmentKey));
       const now = [...all, ...added.filter((a) => !had.has(attachmentKey(a)))];
@@ -368,7 +356,9 @@ function Doc({
         session.arrange((order) =>
           place === NEW
             ? [...order.filter((i) => i !== id), id]
-            : placed(order, id, place, edge === "after" ? 1 : 0),
+            : edge === "after"
+              ? placedAfter(order, id, place)
+              : placedBefore(order, id, place),
         ),
       );
     },

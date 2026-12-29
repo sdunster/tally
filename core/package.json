@@ -5,6 +5,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    "./markdown": "./markdown/index.ts"
+    "./markdown": "./markdown/index.ts",
+    "./meetings": "./meetings/index.ts"
   }
 }
