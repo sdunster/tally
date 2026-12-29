@@ -11,6 +11,19 @@ pub struct LoginCode {
     pub last_sent_at: u64,
 }
 
+/// What [`AuthStore::count_login_code_attempt`] found.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LoginCodeAttempt {
+    /// The attempt is counted, and is in this code's `attempts`. Compare the guess with
+    /// this code only.
+    Counted(LoginCode),
+    /// The email has no code.
+    NoCode,
+    Expired(LoginCode),
+    /// Every attempt this code allows has been made.
+    TooManyAttempts,
+}
+
 /// One authorized OAuth client for a user (MCP and, later, other audiences). Holds
 /// both the current access and refresh token hashes — a grant is the unit of
 /// revocation, so rotating either token rewrites the same row rather than creating a
@@ -103,22 +116,39 @@ pub struct WebauthnState {
     pub expires_at: u64,
 }
 
+/// Each login code method checks and writes in one step, so the limits hold however many
+/// requests arrive together. There is deliberately no plain read, delete or increment to
+/// build a check out of. To redeem a code: count the attempt, compare the hash, then take
+/// the code.
 pub trait AuthStore: Sync {
+    /// Store a code sent at `now`, with no attempts made, unless the email's last one was
+    /// sent less than `min_interval` seconds ago. True if it was stored: only then email it.
     fn put_login_code(
         &self,
         email: &str,
         code_hash: &str,
         expires_at: u64,
-        last_sent_at: u64,
-    ) -> impl Future<Output = Result<()>> + Send;
+        now: u64,
+        min_interval: u64,
+    ) -> impl Future<Output = Result<bool>> + Send;
 
-    fn get_login_code(&self, email: &str)
-    -> impl Future<Output = Result<Option<LoginCode>>> + Send;
+    /// Count an attempt at the email's code, if it is live at `now` and has had fewer than
+    /// `max_attempts`. A code that can't be tried is left in place, so that the wait before
+    /// the next one still applies.
+    fn count_login_code_attempt(
+        &self,
+        email: &str,
+        now: u64,
+        max_attempts: u64,
+    ) -> impl Future<Output = Result<LoginCodeAttempt>> + Send;
 
-    fn delete_login_code(&self, email: &str) -> impl Future<Output = Result<()>> + Send;
-
-    fn increment_login_code_attempts(&self, email: &str)
-    -> impl Future<Output = Result<()>> + Send;
+    /// Use up the email's code if it is still the one with `code_hash`. True for exactly one
+    /// caller, and only that one may sign in.
+    fn take_login_code(
+        &self,
+        email: &str,
+        code_hash: &str,
+    ) -> impl Future<Output = Result<bool>> + Send;
 
     /// Caller supplies the id (and every other field), as with `create_user_token`.
     fn create_oauth_grant(&self, grant: &OAuthGrant) -> impl Future<Output = Result<()>> + Send;

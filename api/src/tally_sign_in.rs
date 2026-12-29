@@ -31,7 +31,7 @@ use tracing::{info, warn};
 
 use crate::app::{App, HasDb, HasMail};
 use crate::auth::hash_token;
-use crate::db::{self, AuthStore, EphemeralStore};
+use crate::db::{self, AuthStore, EphemeralStore, LoginCodeAttempt};
 use crate::graphql::error::ApiError;
 use crate::mail::Handler as _;
 use crate::oauth::DEFAULT_SCOPE;
@@ -42,7 +42,7 @@ use crate::oauth_http::{AuthCodePayload, OAUTH_CODE_STATE_KIND, OAUTH_CODE_TTL_S
 pub const CODE_TTL_S: u64 = 10 * 60;
 /// At most one code per email per this many seconds.
 const RESEND_AFTER_S: u64 = 30;
-/// Wrong guesses allowed before a code is thrown away.
+/// How many times a code can be tried, right or wrong.
 const MAX_ATTEMPTS: u64 = 5;
 /// `<email>:<6 digits>`: that email is always sent that code. Unset or blank on every
 /// environment but test.
@@ -213,24 +213,27 @@ pub async fn find_or_create_user<H: db::Handler>(db: &H, email: &str) -> Result<
 pub async fn deliver_code<A: HasDb + HasMail>(app: &A, email: &str) -> Result<()> {
     let key = db::email_key(email);
     let now = crate::clock::now_sec();
-    let existing = app.db().get_login_code(&key).await?;
-    if let Some(existing) = &existing
-        && now < existing.last_sent_at + RESEND_AFTER_S
-    {
-        info!(email = %key, "tally sign-in: rate limit hit, not resending");
-        return Ok(());
-    }
-
     let review = std::env::var(REVIEW_SIGN_IN_VAR).unwrap_or_default();
     let fixed = review_code(&review, email);
     let is_review = fixed.is_some();
     let code = fixed.unwrap_or_else(|| crate::nonce::generate_code(6));
+    let stored = app
+        .db()
+        .put_login_code(
+            &key,
+            &code_hash(&code),
+            now + CODE_TTL_S,
+            now,
+            RESEND_AFTER_S,
+        )
+        .await?;
+    if !stored {
+        info!(email = %key, "tally sign-in: rate limit hit, not resending");
+        return Ok(());
+    }
     // Only in debug builds, so codes never reach production logs.
     #[cfg(debug_assertions)]
     info!("Tally sign-in code for email={key}: {code}");
-    app.db()
-        .put_login_code(&key, &code_hash(&code), now + CODE_TTL_S, now)
-        .await?;
     // The reviewers already have the fixed code, and nobody reads the review inbox.
     if is_review {
         info!(email = %key, "tally sign-in: review account's fixed code set, not emailing it");
@@ -251,37 +254,43 @@ pub async fn deliver_code<A: HasDb + HasMail>(app: &A, email: &str) -> Result<()
     Ok(())
 }
 
-/// Check `code` for `email`: true for the right code, which is used up; false for a
-/// wrong, expired or used-up one. A wrong code counts towards [`MAX_ATTEMPTS`].
+/// Check `code` for `email`: true for the right code, which is used up, so only one
+/// request gets true for it; false for a wrong, expired or used-up one. Every try counts
+/// towards [`MAX_ATTEMPTS`]. A code that can't be tried any more is kept until it is
+/// replaced or its TTL removes it, so [`RESEND_AFTER_S`] still applies.
 pub async fn check_code<H: db::Handler>(db: &H, email: &str, code: &str) -> Result<bool> {
     let key = db::email_key(email);
-    let Some(record) = db.get_login_code(&key).await? else {
-        info!(email = %key, "tally sign-in: code refused, none is outstanding for this email");
-        return Ok(false);
-    };
     let now = crate::clock::now_sec();
-    if now >= record.expires_at {
+    let record = match db.count_login_code_attempt(&key, now, MAX_ATTEMPTS).await? {
+        LoginCodeAttempt::Counted(record) => record,
+        LoginCodeAttempt::NoCode => {
+            info!(email = %key, "tally sign-in: code refused, none is outstanding for this email");
+            return Ok(false);
+        }
+        LoginCodeAttempt::Expired(record) => {
+            info!(
+                email = %key, expired_secs_ago = now - record.expires_at,
+                "tally sign-in: code refused, it has expired"
+            );
+            return Ok(false);
+        }
+        LoginCodeAttempt::TooManyAttempts => {
+            info!(email = %key, "tally sign-in: code refused, too many wrong attempts");
+            return Ok(false);
+        }
+    };
+    let hash = code_hash(code);
+    if record.code_hash != hash {
         info!(
-            email = %key, expired_secs_ago = now - record.expires_at,
-            "tally sign-in: code refused, it has expired"
-        );
-        db.delete_login_code(&key).await?;
-        return Ok(false);
-    }
-    if record.attempts >= MAX_ATTEMPTS {
-        info!(email = %key, "tally sign-in: code refused, too many wrong attempts");
-        db.delete_login_code(&key).await?;
-        return Ok(false);
-    }
-    db.increment_login_code_attempts(&key).await?;
-    if record.code_hash != code_hash(code) {
-        info!(
-            email = %key, attempt = record.attempts + 1, max_attempts = MAX_ATTEMPTS,
+            email = %key, attempt = record.attempts, max_attempts = MAX_ATTEMPTS,
             "tally sign-in: code refused, it is wrong"
         );
         return Ok(false);
     }
-    db.delete_login_code(&key).await?;
+    if !db.take_login_code(&key, &hash).await? {
+        info!(email = %key, "tally sign-in: code refused, it has already been used");
+        return Ok(false);
+    }
     Ok(true)
 }
 

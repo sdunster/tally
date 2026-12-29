@@ -1,7 +1,8 @@
 //! [`db::AuthStore`] on DynamoDB.
 
 use super::*;
-use crate::db::EphemeralStore as _;
+use crate::db::{EphemeralStore as _, LoginCodeAttempt};
+use aws_sdk_dynamodb::types::ReturnValuesOnConditionCheckFailure;
 
 impl TryInto<LoginCode> for Item {
     type Error = HydrationError;
@@ -119,70 +120,121 @@ impl db::AuthStore for Handler {
         email: &str,
         code_hash: &str,
         expires_at: u64,
-        last_sent_at: u64,
-    ) -> db::Result<()> {
+        now: u64,
+        min_interval: u64,
+    ) -> db::Result<bool> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
-        self.client
+        let result = self
+            .client
             .put_item()
             .table_name(self.table_name("login_code"))
             .item("email", AttributeValue::S(email.to_string()))
             .item("code_hash", AttributeValue::S(code_hash.to_string()))
             .item("expires_at", AttributeValue::N(expires_at.to_string()))
             .item("attempts", AttributeValue::N("0".to_string()))
-            .item("last_sent_at", AttributeValue::N(last_sent_at.to_string()))
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        Ok(())
-    }
-
-    async fn get_login_code(&self, email: &str) -> db::Result<Option<LoginCode>> {
-        let resp = self
-            .client
-            .get_item()
-            .table_name(self.table_name("login_code"))
-            .key("email", AttributeValue::S(email.to_string()))
+            .item("last_sent_at", AttributeValue::N(now.to_string()))
+            .condition_expression("attribute_not_exists(last_sent_at) OR last_sent_at <= :cutoff")
+            .expression_attribute_values(
+                ":cutoff",
+                AttributeValue::N(now.saturating_sub(min_interval).to_string()),
+            )
             .return_consumed_capacity(ReturnConsumedCapacity::Total)
             .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        record_capacity("get_login_code", resp.consumed_capacity(), CapKind::Read);
-        match resp.item {
-            Some(item) => Ok(Some(Item(item).try_into()?)),
-            None => Ok(None),
+            .await;
+        match result {
+            Ok(resp) => {
+                record_capacity("put_login_code", resp.consumed_capacity(), CapKind::Write);
+                Ok(true)
+            }
+            Err(SdkError::ServiceError(se)) if se.err().is_conditional_check_failed_exception() => {
+                Ok(false)
+            }
+            Err(e) => Err(Error::Infrastructure(sdk_err_msg(e))),
         }
     }
 
-    async fn delete_login_code(&self, email: &str) -> db::Result<()> {
+    async fn count_login_code_attempt(
+        &self,
+        email: &str,
+        now: u64,
+        max_attempts: u64,
+    ) -> db::Result<LoginCodeAttempt> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
-        self.client
-            .delete_item()
-            .table_name(self.table_name("login_code"))
-            .key("email", AttributeValue::S(email.to_string()))
-            .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        Ok(())
-    }
-
-    async fn increment_login_code_attempts(&self, email: &str) -> db::Result<()> {
-        if self.read_only {
-            return Err(db::Error::MutationDisabled);
-        }
-        self.client
+        let result = self
+            .client
             .update_item()
             .table_name(self.table_name("login_code"))
             .key("email", AttributeValue::S(email.to_string()))
             .update_expression("ADD attempts :one")
+            // False when there is no row, so this never creates one.
+            .condition_expression("expires_at > :now AND attempts < :max")
             .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
+            .expression_attribute_values(":now", AttributeValue::N(now.to_string()))
+            .expression_attribute_values(":max", AttributeValue::N(max_attempts.to_string()))
+            .return_values(ReturnValue::AllNew)
+            .return_values_on_condition_check_failure(ReturnValuesOnConditionCheckFailure::AllOld)
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
             .send()
-            .await
-            .map_err(|e| Error::Infrastructure(sdk_err_msg(e)))?;
-        Ok(())
+            .await;
+        match result {
+            Ok(resp) => {
+                record_capacity(
+                    "count_login_code_attempt",
+                    resp.consumed_capacity(),
+                    CapKind::Write,
+                );
+                let item = resp.attributes.ok_or_else(|| {
+                    Error::Infrastructure("count_login_code_attempt returned no code".into())
+                })?;
+                Ok(LoginCodeAttempt::Counted(Item(item).try_into()?))
+            }
+            Err(SdkError::ServiceError(ref se))
+                if let UpdateItemError::ConditionalCheckFailedException(failed) = se.err() =>
+            {
+                // The version before this one could leave a row holding only `attempts`, by
+                // counting one just after the code was used up. That is no code either.
+                let Some(item) = failed.item().filter(|i| i.contains_key("code_hash")) else {
+                    return Ok(LoginCodeAttempt::NoCode);
+                };
+                let code: LoginCode = Item(item.clone()).try_into()?;
+                Ok(if now >= code.expires_at {
+                    LoginCodeAttempt::Expired(code)
+                } else {
+                    LoginCodeAttempt::TooManyAttempts
+                })
+            }
+            Err(e) => Err(Error::Infrastructure(sdk_err_msg(e))),
+        }
+    }
+
+    async fn take_login_code(&self, email: &str, code_hash: &str) -> db::Result<bool> {
+        if self.read_only {
+            return Err(db::Error::MutationDisabled);
+        }
+        let result = self
+            .client
+            .delete_item()
+            .table_name(self.table_name("login_code"))
+            .key("email", AttributeValue::S(email.to_string()))
+            .condition_expression("code_hash = :hash")
+            .expression_attribute_values(":hash", AttributeValue::S(code_hash.to_string()))
+            .return_consumed_capacity(ReturnConsumedCapacity::Total)
+            .send()
+            .await;
+        match result {
+            Ok(resp) => {
+                record_capacity("take_login_code", resp.consumed_capacity(), CapKind::Write);
+                Ok(true)
+            }
+            Err(SdkError::ServiceError(se)) if se.err().is_conditional_check_failed_exception() => {
+                Ok(false)
+            }
+            Err(e) => Err(Error::Infrastructure(sdk_err_msg(e))),
+        }
     }
 
     async fn create_oauth_grant(&self, grant: &OAuthGrant) -> db::Result<()> {
@@ -581,6 +633,8 @@ mod tests {
     use super::*;
     use crate::db::{AuthStore, PushDevice, PushDeviceStore, PushPlatform};
     use crate::oauth::{mint_grant, rotate_grant};
+    use crate::tally_sign_in::{check_code, deliver_code};
+    use futures_util::future::join_all;
 
     /// A stored grant of the `tally` client with a push device, and its tokens.
     async fn signed_in(db: &Handler, user_id: &str) -> (OAuthGrant, String, String) {
@@ -655,5 +709,176 @@ mod tests {
 
         db.delete_oauth_grant(&kept.id).await.unwrap();
         db.delete_push_device(&devices[0].id).await.unwrap();
+    }
+
+    /// An email no other run of these tests has used.
+    fn new_email() -> String {
+        format!("code-{}@example.com", new_id()).to_lowercase()
+    }
+
+    async fn login_code_row(db: &Handler, email: &str) -> Option<HashMap<String, AttributeValue>> {
+        db.client
+            .get_item()
+            .table_name(db.table_name("login_code"))
+            .key("email", AttributeValue::S(email.to_string()))
+            .consistent_read(true)
+            .send()
+            .await
+            .unwrap()
+            .item
+    }
+
+    /// Tidy up: use up whatever code the email has.
+    async fn clear_login_code(db: &Handler, email: &str) {
+        if let Some(row) = login_code_row(db, email).await {
+            let hash = row["code_hash"].as_s().unwrap();
+            assert!(db.take_login_code(email, hash).await.unwrap());
+        }
+    }
+
+    /// The row the previous version could leave, by counting an attempt at a code just
+    /// after it was used up.
+    async fn put_attempts_only_row(db: &Handler, email: &str) {
+        db.client
+            .update_item()
+            .table_name(db.table_name("login_code"))
+            .key("email", AttributeValue::S(email.to_string()))
+            .update_expression("ADD attempts :one")
+            .expression_attribute_values(":one", AttributeValue::N("1".to_string()))
+            .send()
+            .await
+            .unwrap();
+    }
+
+    fn attempts(row: &Option<HashMap<String, AttributeValue>>) -> &str {
+        row.as_ref().unwrap()["attempts"].as_n().unwrap()
+    }
+
+    #[tokio::test]
+    async fn local_attempts_at_a_code_stop_at_the_limit() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let email = new_email();
+        let now = crate::clock::now_sec();
+        assert!(
+            db.put_login_code(&email, "one", now + 600, now, 30)
+                .await
+                .unwrap()
+        );
+
+        // All at once: five are counted, each with its own number.
+        let tried = join_all((0..40).map(|_| db.count_login_code_attempt(&email, now, 5))).await;
+        let mut counted = Vec::new();
+        for attempt in tried {
+            match attempt.unwrap() {
+                LoginCodeAttempt::Counted(code) => counted.push(code.attempts),
+                other => assert_eq!(other, LoginCodeAttempt::TooManyAttempts),
+            }
+        }
+        counted.sort();
+        assert_eq!(counted, [1, 2, 3, 4, 5]);
+
+        // The used-up code still holds back the next one, which starts afresh.
+        assert!(
+            !db.put_login_code(&email, "two", now + 629, now + 29, 30)
+                .await
+                .unwrap()
+        );
+        assert_eq!(attempts(&login_code_row(&db, &email).await), "5");
+        assert!(
+            db.put_login_code(&email, "two", now + 630, now + 30, 30)
+                .await
+                .unwrap()
+        );
+        assert_eq!(attempts(&login_code_row(&db, &email).await), "0");
+
+        // A request that was checking the first code can't use up the second.
+        assert!(!db.take_login_code(&email, "one").await.unwrap());
+        assert!(db.take_login_code(&email, "two").await.unwrap());
+        assert!(!db.take_login_code(&email, "two").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn local_a_missing_or_expired_code_counts_no_attempt() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let email = new_email();
+        let now = crate::clock::now_sec();
+        let count = || db.count_login_code_attempt(&email, now, 5);
+        assert_eq!(count().await.unwrap(), LoginCodeAttempt::NoCode);
+        assert!(login_code_row(&db, &email).await.is_none());
+
+        // It expires at `expires_at`, not after it.
+        db.put_login_code(&email, "one", now, now - 600, 30)
+            .await
+            .unwrap();
+        assert!(matches!(
+            count().await.unwrap(),
+            LoginCodeAttempt::Expired(code) if code.attempts == 0
+        ));
+        assert_eq!(attempts(&login_code_row(&db, &email).await), "0");
+        clear_login_code(&db, &email).await;
+
+        // A row with no code in it is no code, and is replaced.
+        put_attempts_only_row(&db, &email).await;
+        assert_eq!(count().await.unwrap(), LoginCodeAttempt::NoCode);
+        assert!(
+            db.put_login_code(&email, "two", now + 600, now, 30)
+                .await
+                .unwrap()
+        );
+        clear_login_code(&db, &email).await;
+    }
+
+    #[tokio::test]
+    async fn local_requests_sent_together_get_one_email_and_one_sign_in() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let mail = crate::mockmail::Handler::new();
+        let app = crate::app::new(
+            db,
+            crate::server_secret::ServerSecret::new("test-secret"),
+            0,
+            mail.clone(),
+            crate::mockstorage::Handler::in_memory(),
+            None,
+        );
+        let db = &app.db;
+        let email = new_email();
+
+        for sent in join_all((0..5).map(|_| deliver_code(&app, &email))).await {
+            sent.unwrap();
+        }
+        let emails = mail.sent();
+        assert_eq!(emails.len(), 1);
+        let code = emails[0]
+            .body
+            .split("code is: ")
+            .nth(1)
+            .and_then(|rest| rest.get(..6))
+            .unwrap();
+
+        // The emailed code is the stored one, and works once.
+        let used = join_all((0..5).map(|_| check_code(db, &email, code))).await;
+        assert_eq!(used.into_iter().filter(|r| *r.as_ref().unwrap()).count(), 1);
+        assert!(!check_code(db, &email, code).await.unwrap());
+        assert!(login_code_row(db, &email).await.is_none());
+
+        // Forty wrong guesses use up a new code, so the right one is refused, and asking
+        // again straight away sends nothing.
+        deliver_code(&app, &email).await.unwrap();
+        let emails = mail.sent();
+        assert_eq!(emails.len(), 2);
+        let code = &emails[1].body.split("code is: ").nth(1).unwrap()[..6];
+        let guesses = join_all((0..40).map(|_| check_code(db, &email, "wrong"))).await;
+        assert!(guesses.into_iter().all(|r| !r.unwrap()));
+        assert_eq!(attempts(&login_code_row(db, &email).await), "5");
+        assert!(!check_code(db, &email, code).await.unwrap());
+        deliver_code(&app, &email).await.unwrap();
+        assert_eq!(mail.sent().len(), 2);
+        clear_login_code(db, &email).await;
     }
 }
