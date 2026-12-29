@@ -22,7 +22,7 @@ use aws_sdk_dynamodb::types::{
     TransactWriteItem, WriteRequest,
 };
 use aws_sdk_dynamodb::{Client, types::AttributeValue};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod agendas;
 mod assets;
@@ -575,16 +575,25 @@ impl Handler {
         }
     }
 
+    /// The rows of one table with these IDs, each in its ID's place, or `None` where there
+    /// is no row. DynamoDB refuses a whole request that has an empty key or the same one
+    /// twice, so neither is sent: an empty ID is answered `None`, and a repeated one with
+    /// the same row each time.
     async fn get_records<R, T>(&self, name: &str, ids: &[T]) -> db::Result<Vec<Option<R>>>
     where
         T: AsRef<str> + Sync,
-        R: HasID + 'static,
+        R: HasID + Clone + 'static,
         Item: TryInto<R, Error = HydrationError>,
     {
-        let ids = ids.iter().map(|id| id.as_ref()).collect::<Vec<&str>>();
+        let mut seen = HashSet::new();
+        let wanted: Vec<&str> = ids
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|id| !id.is_empty() && seen.insert(*id))
+            .collect();
         let mut results: HashMap<String, R> = HashMap::new();
 
-        for chunk in ids.chunks(100) {
+        for chunk in wanted.chunks(100) {
             let keys = chunk
                 .iter()
                 .map(|id| HashMap::from([("id".to_string(), AttributeValue::S(id.to_string()))]))
@@ -596,9 +605,8 @@ impl Handler {
         }
 
         Ok(ids
-            .clone()
-            .into_iter()
-            .map(|id| results.remove(id))
+            .iter()
+            .map(|id| results.get(id.as_ref()).cloned())
             .collect())
     }
 

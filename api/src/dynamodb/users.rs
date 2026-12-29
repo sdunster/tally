@@ -532,4 +532,56 @@ mod tests {
         assert_eq!(erased.mobile, None);
         assert!(erased.deleted.is_some());
     }
+
+    /// DynamoDB refuses a batch read with an empty or repeated key, and one of more than
+    /// 100 is sent in parts.
+    #[tokio::test]
+    async fn local_batch_reads_take_empty_and_repeated_ids() {
+        let Some(db) = super::super::audit::local_handler().await else {
+            return;
+        };
+        let mut users = Vec::new();
+        for _ in 0..2 {
+            let email = format!("{}@example.com", new_id());
+            users.push(db.create_user(&email, false).await.unwrap());
+        }
+        let (a, b) = (users[0].id.as_str(), users[1].id.as_str());
+        let read = async |ids: &[&str]| -> Vec<Option<String>> {
+            let found = db.get_users(ids).await.unwrap();
+            found.into_iter().map(|u| u.map(|u| u.id)).collect()
+        };
+        let (some_a, some_b) = (Some(a.to_string()), Some(b.to_string()));
+
+        assert_eq!(
+            read(&[a, "", b, "test-missing", a, "", a]).await,
+            [
+                some_a.clone(),
+                None,
+                some_b.clone(),
+                None,
+                some_a.clone(),
+                None,
+                some_a.clone(),
+            ]
+        );
+        assert_eq!(read(&["", ""]).await, [None, None]);
+        assert!(read(&[]).await.is_empty());
+
+        // `a` at both ends, far enough apart to be in different parts.
+        let missing: Vec<String> = (0..150).map(|i| format!("test-missing-{i}")).collect();
+        let mut ids = vec![a];
+        ids.extend(missing.iter().map(String::as_str));
+        ids.extend([b, a]);
+        let found = read(&ids).await;
+        assert_eq!(found.len(), 153);
+        assert_eq!(
+            (&found[0], &found[151], &found[152]),
+            (&some_a, &some_b, &some_a)
+        );
+        assert!(found[1..151].iter().all(Option::is_none));
+
+        for user in &users {
+            db.delete_user(user).await.unwrap();
+        }
+    }
 }
