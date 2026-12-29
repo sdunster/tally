@@ -233,7 +233,8 @@ function liveItem(id: string): ItemRow {
 
 // An item needs some text or at least one link, as the API requires.
 function checkItem(input: AgendaItemInput, links: LinkIds) {
-  const text = input.text.trim();
+  // Kept as written, but for one with nothing in it.
+  const text = input.text.trim() ? input.text : '';
   const linked = Object.values(links).some((ids) => ids.length > 0);
   if (!text && !linked) throw new GraphQLRequestError('A topic needs some text or a link', 'BAD_REQUEST');
   if (text.length > 20000) throw new GraphQLRequestError('The text is too long', 'BAD_REQUEST');
@@ -559,5 +560,6 @@ export const mockMeetingsApi: MeetingsApi = {
       const row = items.find((i) => i.id === id)!;
       if (row.position !== index + 1) Object.assign(row, { position: index + 1, version: row.version + 1 });
     });
+    return Promise.all(itemIds.map((id) => present(liveItem(id))));
   },
 };

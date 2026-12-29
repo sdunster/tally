@@ -172,12 +172,13 @@ export function createMeetingsApi(request: GraphQLRequest): MeetingsApi {
     },
 
     async reorderItems(meetingId, itemIds) {
-      await request(
+      const data = await request(
         `mutation TallyReorderAgendaItems($meetingId: ID!, $itemIds: [ID!]!) {
-          reorderAgendaItems(meetingId: $meetingId, itemIds: $itemIds) { id }
+          reorderAgendaItems(meetingId: $meetingId, itemIds: $itemIds) { ${ITEM} }
         }`,
         { meetingId, itemIds },
       );
+      return data.reorderAgendaItems;
     },
   };
 }

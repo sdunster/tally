@@ -170,6 +170,7 @@ export type MeetingsApi = {
   // characters) replaces the old; an empty string clears it (if the topic keeps a link).
   patchItem(id: string, expectedVersion: number, patch: AgendaItemPatch): Promise<AgendaItem>;
   removeItem(id: string): Promise<void>;
-  // Sets the order: `itemIds` must be every one of the meeting's topics.
-  reorderItems(meetingId: string, itemIds: string[]): Promise<void>;
+  // Sets the order: `itemIds` must be every one of the meeting's topics. Returns them as they
+  // now are, in that order.
+  reorderItems(meetingId: string, itemIds: string[]): Promise<AgendaItem[]>;
 };

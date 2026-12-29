@@ -19,11 +19,18 @@ import {
 } from '../links';
 import { orderItems, sameOrder } from '../logic';
 import { mergeMeeting, nobodysByDefault, withItem } from '../run';
-import type { AgendaItem, AgendaItemPatch, MeetingDetail, MeetingsApi } from '../types';
+import type { AgendaItem, AgendaItemInput, AgendaItemPatch, MeetingDetail, MeetingsApi } from '../types';
 import { placed } from './rows';
 
 // How often a change is tried against a newer version of the item before giving up.
 const ATTEMPTS = 3;
+
+// The API reads a meeting's items from an index that can be a moment behind: for this long
+// after adding or deleting an item, a read may still say otherwise.
+const LAG_MS = 5000;
+
+// The API keeps text as written, except that nothing but spaces is no text.
+const kept = (text: string) => (text.trim() ? text : '');
 
 const isConflict = (e: unknown) => e instanceof GraphQLRequestError && e.code === 'CONFLICT';
 
@@ -49,6 +56,11 @@ export class MeetingSession {
   private became = new Map<string, string>();
   // The text given to items named after what was put on them, until a member changes it.
   private autoNames = new Map<string, string>();
+  // When each item was added or deleted here.
+  private recent = new Map<string, number>();
+  // What was sent for each draft that hasn't been added as far as we know, and the items there
+  // were before: it may have been, and only the answer lost.
+  private sent = new Map<string, { input: AgendaItemInput; before: Set<string> }>();
 
   constructor(
     private readonly api: MeetingsApi,
@@ -59,6 +71,20 @@ export class MeetingSession {
   private show(meeting: MeetingDetail | null) {
     this.meeting = meeting && { ...meeting, items: orderItems(meeting.items) };
     this.onChange(this.meeting);
+  }
+
+  // The meeting as just read, without going back on what was changed here a moment ago.
+  private merged(found: MeetingDetail): MeetingDetail {
+    const mine = this.meeting?.items ?? [];
+    const isRecent = (id: string) => Date.now() - (this.recent.get(id) ?? -Infinity) < LAG_MS;
+    const { items, ...meeting } = mergeMeeting(this.meeting, found);
+    return {
+      ...meeting,
+      items: [
+        ...items.filter((i) => !isRecent(i.id) || mine.some((m) => m.id === i.id)),
+        ...mine.filter((m) => isRecent(m.id) && !items.some((i) => i.id === m.id)),
+      ],
+    };
   }
 
   private enqueue<T>(change: () => Promise<T>): Promise<T> {
@@ -86,7 +112,7 @@ export class MeetingSession {
     const found = await this.api.get(this.id);
     if (this.pending > 0) this.stale = true;
     else if (changes !== this.changes) return this.load();
-    else this.show(found && mergeMeeting(this.meeting, found));
+    else this.show(found && this.merged(found));
     return this.meeting;
   }
 
@@ -127,9 +153,10 @@ export class MeetingSession {
   saveText(id: string, text: string, base: string): Promise<AgendaItem> {
     return this.enqueue(() =>
       this.patch(id, (item) => {
-        // The API trims the text, so what it has may be short of a space typed at the end.
-        if (item.text.trim() === text.trim()) return null;
-        if (item.text.trim() !== base.trim()) throw new TextConflict(item);
+        if (item.text === kept(text)) return null;
+        // A name it was given here while this was being written isn't anyone's text to keep.
+        const named = this.autoNames.get(id) === item.text;
+        if (item.text.trim() !== base.trim() && !named) throw new TextConflict(item);
         return { text };
       }),
     );
@@ -224,16 +251,46 @@ export class MeetingSession {
     const nobodys = this.meeting !== null && nobodysByDefault(this.meeting.status);
     const presenter = owner === undefined && nobodys ? null : owner;
     const input = { text: named ? textForRows(rows) : text, presenter, ...withRows(empty, rows).ids };
-    const item = await this.api.createItem(this.id, input);
+    const item = (key && (await this.arrived(key, input))) || (await this.send(input, key));
     if (named) this.autoNames.set(item.id, item.text);
-    if (key) this.became.set(key, item.id);
-    if (this.meeting) this.show({ ...this.meeting, items: [...this.meeting.items, item] });
+    if (key) {
+      this.became.set(key, item.id);
+      this.sent.delete(key);
+    }
+    this.recent.set(item.id, Date.now());
+    if (this.meeting) {
+      const others = this.meeting.items.filter((i) => i.id !== item.id);
+      this.show({ ...this.meeting, items: [...others, item] });
+    }
     const beside = after === null ? null : (this.became.get(after) ?? after);
     if (beside !== null && this.meeting?.items.some((i) => i.id === beside)) {
       // The API adds at the end. The item is there whether or not it can then be moved.
       await this.reorder(item.id, beside).catch(() => {});
     }
     return item;
+  }
+
+  private send(input: AgendaItemInput, key?: string): Promise<AgendaItem> {
+    if (key) {
+      const before = this.sent.get(key)?.before ?? new Set(this.meeting?.items.map((i) => i.id));
+      this.sent.set(key, { input, before });
+    }
+    return this.api.createItem(this.id, input);
+  }
+
+  // The item a draft became when it was sent before, if it did after all: sending it again
+  // would add it twice. Brought up to date if the draft has been changed since.
+  private async arrived(key: string, input: AgendaItemInput): Promise<AgendaItem | null> {
+    const sent = this.sent.get(key);
+    if (!sent) return null;
+    const found = await this.api.get(this.id);
+    const others = new Set([...sent.before, ...this.became.values()]);
+    const links = (of: AgendaItemInput) => JSON.stringify(linkIdsOf({ ...NOTHING, ...of }));
+    const same = (i: AgendaItem) => i.text === kept(sent.input.text) && links({ ...i }) === links(sent.input);
+    const item = found?.items.find((i) => !others.has(i.id) && same(i));
+    if (!found || !item) return null;
+    this.show(this.merged(found));
+    return JSON.stringify(input) === JSON.stringify(sent.input) ? item : this.patch(item.id, () => input);
   }
 
   // Moves an item to just after another, or first (null).
@@ -243,7 +300,8 @@ export class MeetingSession {
 
   private async reorder(id: string, after: string | null): Promise<void> {
     for (let attempt = 1; ; attempt++) {
-      const items = this.meeting?.items ?? [];
+      const before = this.meeting;
+      const items = before?.items ?? [];
       const ids = items.map((i) => i.id);
       const order = placed(ids, id, after);
       if (sameOrder(ids, order)) return;
@@ -251,21 +309,19 @@ export class MeetingSession {
       if (this.meeting) {
         this.show({ ...this.meeting, items: items.map((i) => ({ ...i, position: order.indexOf(i.id) + 1 })) });
       }
-      let failure: unknown = null;
       try {
-        await this.api.reorderItems(this.id, order);
+        // Moving an item makes a new version of it.
+        const moved = await this.api.reorderItems(this.id, order);
+        if (this.meeting) this.show(moved.reduce(withItem, this.meeting));
+        return;
       } catch (e) {
-        failure = e;
+        // If it was refused, someone else has added, deleted or moved one, and the order to
+        // work from is what the meeting has now.
+        const found = await this.api.get(this.id).catch(() => null);
+        this.meeting = before;
+        this.show(found ? this.merged(found) : before);
+        if (!found || !(e instanceof GraphQLRequestError) || attempt >= ATTEMPTS) throw e;
       }
-      // Moving an item makes a new version of it; and if it was refused, someone else has
-      // added, deleted or moved one, and this is the order to work from.
-      const found = await this.api.get(this.id).catch((e: unknown) => {
-        failure ??= e;
-        return null;
-      });
-      if (found) this.show(found);
-      if (!failure) return;
-      if (!found || !(failure instanceof GraphQLRequestError) || attempt >= ATTEMPTS) throw failure;
     }
   }
 
@@ -275,6 +331,7 @@ export class MeetingSession {
 
   private async drop(id: string): Promise<void> {
     await this.api.removeItem(id);
+    this.recent.set(id, Date.now());
     if (this.meeting) this.show({ ...this.meeting, items: this.meeting.items.filter((i) => i.id !== id) });
   }
 

@@ -63,6 +63,47 @@ describe('adding items', () => {
   });
 });
 
+describe('adding again after the answer was lost', () => {
+  // The first add gets there, but fails as far as the phone knows.
+  async function losing(texts: string[] = []) {
+    let lose = true;
+    return open(texts, {
+      createItem: async (id, input) => {
+        const item = await mockMeetingsApi.createItem(id, input);
+        if (!lose) return item;
+        lose = false;
+        throw new TypeError('Network request failed');
+      },
+    });
+  }
+
+  it('doesn’t add it twice', async () => {
+    const { session, stored, idOf } = await losing(['One', 'Two']);
+    const one = idOf('One');
+    await expect(session.add({ text: 'New' }, one, 'draft:1')).rejects.toThrow('Network');
+    // Seen by the meeting's refresh before it is tried again.
+    await session.load();
+    const item = await session.add({ text: 'New' }, one, 'draft:1');
+    expect(await stored()).toEqual(['One', 'New', 'Two']);
+    expect(session.itemFor('draft:1')).toBe(item.id);
+  });
+
+  it('gives it what was written since', async () => {
+    const { session, stored } = await losing();
+    await expect(session.add({ text: 'New' }, null, 'draft:1')).rejects.toThrow('Network');
+    await session.add({ text: 'New, and more' }, null, 'draft:1');
+    expect(await stored()).toEqual(['New, and more']);
+  });
+
+  it('doesn’t take another item that says the same for it', async () => {
+    const { session, stored } = await losing(['Same']);
+    await expect(session.add({ text: 'Same' }, null, 'draft:1')).rejects.toThrow('Network');
+    await session.add({ text: 'Same' }, null, 'draft:2');
+    await session.add({ text: 'Same' }, null, 'draft:1');
+    expect(await stored()).toEqual(['Same', 'Same', 'Same']);
+  });
+});
+
 describe('whose an item is', () => {
   const owners = (session: MeetingSession) => session.meeting!.items.map((i) => i.presenter?.name ?? null);
 
@@ -117,12 +158,23 @@ describe('text', () => {
     expect(await stored()).toEqual(['Mine']);
   });
 
-  it('isn’t a conflict when the API has only trimmed it', async () => {
-    const { session, stored, idOf } = await open(['One']);
-    const id = idOf('One');
-    await session.saveText(id, 'One and ', 'One');
-    await session.saveText(id, 'One and two', 'One and ');
-    expect(await stored()).toEqual(['One and two']);
+  it('keeps the spaces at its ends, which indent a list', async () => {
+    const { session, stored, idOf } = await open(['- One']);
+    const id = idOf('- One');
+    await session.saveText(id, '  - One', '- One');
+    expect(await stored()).toEqual(['  - One']);
+    await session.saveText(id, '  - One and ', '  - One');
+    await session.saveText(id, '  - One and two', '  - One and ');
+    expect(await stored()).toEqual(['  - One and two']);
+  });
+
+  it('is saved over a name the item was given while it was being written', async () => {
+    const { session, stored } = await open([]);
+    const item = await session.add({ text: '', rows: [PHOTO] }, null);
+    await session.attach(item.id, [photoRow({ id: 'mock-asset-seed-mock-photo-2', ready: true } as never)]);
+    expect(await stored()).toEqual(['Photos']);
+    await session.saveText(item.id, 'The new trailer', item.text);
+    expect(await stored()).toEqual(['The new trailer']);
   });
 
   it('gives up, rather than trying for ever, when each try is refused', async () => {
@@ -148,6 +200,18 @@ describe('moving', () => {
     await mockMeetingsApi.createItem(id, { text: 'Theirs' });
     await session.move(idOf('Two'), null);
     expect(await stored()).toEqual(['Two', 'One', 'Theirs']);
+  });
+
+  it('is shown back where it was if it can’t be moved', async () => {
+    let offline = false;
+    const fail = () => Promise.reject(new TypeError('Network request failed'));
+    const { session, shown, idOf } = await open(['One', 'Two'], {
+      reorderItems: fail,
+      get: (id) => (offline ? fail() : mockMeetingsApi.get(id)),
+    });
+    offline = true;
+    await expect(session.move(idOf('Two'), null)).rejects.toThrow('Network');
+    expect(shown()).toEqual(['One', 'Two']);
   });
 
   it('can write in an item after moving it', async () => {
@@ -200,6 +264,46 @@ describe('reading', () => {
     release();
     await read;
     expect(shown()).toEqual(['One', 'Two']);
+  });
+
+  // Reads answer with the meeting as it was when `freeze` was called, as the API's index can.
+  async function lagging(texts: string[]) {
+    let old: MeetingDetail | null = null;
+    const get = async (id: string) => structuredClone(old ?? (await mockMeetingsApi.get(id)));
+    const opened = await open(texts, { get });
+    return { ...opened, freeze: async () => void (old = structuredClone(await mockMeetingsApi.get(opened.id))) };
+  }
+
+  it('keeps what was just added and deleted when a read is behind', async () => {
+    const { session, shown, freeze, idOf } = await lagging(['One', 'Two']);
+    await freeze();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+    await session.add({ text: 'Three' }, null);
+    await session.remove(idOf('One'));
+    await session.load();
+    clock.mockRestore();
+    expect(shown()).toEqual(['Two', 'Three']);
+  });
+
+  it('believes a read that still differs a while later', async () => {
+    const { session, shown, idOf } = await open(['One']);
+    await session.add({ text: 'Two' }, null);
+    await mockMeetingsApi.removeItem(idOf('Two'));
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+    await session.load();
+    clock.mockRestore();
+    expect(shown()).toEqual(['One']);
+  });
+
+  it('doesn’t take the member’s own text for someone else’s after moving an item', async () => {
+    const { session, stored, freeze, idOf } = await lagging(['One', 'Two']);
+    const one = idOf('One');
+    await freeze();
+    await session.saveText(one, 'One!', 'One');
+    await session.move(one, idOf('Two'));
+    await session.saveText(one, 'One!!', 'One!');
+    expect(await stored()).toEqual(['Two', 'One!!']);
   });
 
   it('says when the meeting has been deleted', async () => {
