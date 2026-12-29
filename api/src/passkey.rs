@@ -16,9 +16,11 @@ pub const LOGIN_STATE_KIND: &str = "auth";
 /// Check `credential_json` (the browser's assertion) against the challenge
 /// `challenge_id` names, and return the stored passkey that signed it.
 ///
-/// `Ok(None)` is a challenge that has expired, or a passkey this server doesn't
-/// know (deleted, or registered somewhere else on the same relying party). A
-/// malformed assertion, or one whose signature doesn't verify, is an error.
+/// `Ok(None)` is a refusal, logged with its reason: a challenge that is unknown, used
+/// or expired, a passkey this server doesn't know (deleted, or registered somewhere
+/// else on the same relying party), or an assertion that is malformed or doesn't
+/// verify. An error is a fault of ours, such as a failed database read, and says
+/// nothing about the passkey.
 ///
 /// The challenge is used up whatever the outcome, so an assertion can't be
 /// replayed. A verified passkey has its `last_used_at` (and, when the
@@ -29,38 +31,50 @@ pub async fn verify_login<H: db::Handler>(
     challenge_id: &str,
     credential_json: &str,
 ) -> Result<Option<db::WebauthnCredential>> {
-    let state = db
-        .get_webauthn_state(challenge_id)
-        .await?
-        .ok_or_else(|| anyhow!("Login challenge not found or expired"))?;
+    let Some(state) = db.get_webauthn_state(challenge_id).await? else {
+        info!("passkey login: refused, challenge not found");
+        return Ok(None);
+    };
     if state.kind != LOGIN_STATE_KIND {
-        return Err(anyhow!("Invalid challenge kind"));
+        info!("passkey login: refused, not a login challenge");
+        return Ok(None);
     }
     let _ = db.delete_webauthn_state(challenge_id).await;
     if crate::clock::now_sec() >= state.expires_at {
+        info!("passkey login: refused, challenge expired");
         return Ok(None);
     }
 
     let auth_state: DiscoverableAuthentication = serde_json::from_str(&state.state_json)
         .map_err(|e| anyhow!("Failed to deserialize auth state: {e}"))?;
-    let assertion: PublicKeyCredential =
-        serde_json::from_str(credential_json).map_err(|_| anyhow!("Failed to parse credential"))?;
+    let Ok(assertion) = serde_json::from_str::<PublicKeyCredential>(credential_json) else {
+        info!("passkey login: refused, malformed assertion");
+        return Ok(None);
+    };
 
-    let (_user_handle, cred_id_bytes) =
-        webauthn
-            .identify_discoverable_authentication(&assertion)
-            .map_err(|e| anyhow!("Failed to identify credential: {e}"))?;
+    let cred_id_bytes = match webauthn.identify_discoverable_authentication(&assertion) {
+        Ok((_user_handle, cred_id_bytes)) => cred_id_bytes,
+        Err(e) => {
+            info!("passkey login: refused, can't identify the credential: {e}");
+            return Ok(None);
+        }
+    };
     let cred_id = URL_SAFE_NO_PAD.encode(cred_id_bytes);
     let Some(stored) = db.get_webauthn_credential(&cred_id).await? else {
-        info!("passkey login: unknown credential {cred_id}");
+        info!("passkey login: refused, unknown credential {cred_id}");
         return Ok(None);
     };
 
     let mut passkey: Passkey = serde_json::from_str(&stored.passkey_json)
         .map_err(|e| anyhow!("Failed to deserialize stored passkey: {e}"))?;
-    let result = webauthn
-        .finish_discoverable_authentication_v2(&assertion, auth_state, &passkey)
-        .map_err(|e| anyhow!("Passkey authentication failed: {e}"))?;
+    let result =
+        match webauthn.finish_discoverable_authentication_v2(&assertion, auth_state, &passkey) {
+            Ok(result) => result,
+            Err(e) => {
+                info!("passkey login: refused, credential {cred_id} doesn't verify: {e}");
+                return Ok(None);
+            }
+        };
 
     // Always record last_used_at on a successful login. The counter bump is
     // conditional (needs_update() only fires when the signature counter advanced),
@@ -290,6 +304,195 @@ mod tests {
         *data.last_mut().unwrap() += 1;
         tampered["response"]["authenticatorData"] = URL_SAFE_NO_PAD.encode(data).into();
         assert!(sign_in(&tampered.to_string()).is_err());
+    }
+
+    /// Sign in to the `tally` app with `assertion`, against DynamoDB Local's tables under
+    /// `prefix`, or `None` if that isn't being tested. `stored` is the passkey the
+    /// database has, and `kind` and `state` the challenge's (no `kind` for no challenge).
+    async fn complete_with(
+        prefix: &str,
+        kind: &str,
+        state: &str,
+        expires_in: u64,
+        stored: Option<&str>,
+        assertion: &str,
+    ) -> Option<Result<String>> {
+        use crate::db::AuthStore;
+
+        if std::env::var("TALLY_LOCAL_DDB").as_deref() != Ok("1") {
+            return None;
+        }
+        crate::local_dev::require_local_dynamodb_endpoint().unwrap();
+        let db = crate::dynamodb::Handler::new("tally_local", false).await;
+        let id = serde_json::from_str::<serde_json::Value>(ASSERTION).unwrap()["id"].clone();
+        let id = id.as_str().unwrap();
+        db.delete_webauthn_credential(id).await.unwrap();
+        if let Some(stored) = stored {
+            // No such user, so a passkey that verifies gets as far as its owner.
+            let owner = db::PasskeyOwner::User("test-no-such-user".into());
+            db.create_webauthn_credential(id, &owner, "Test", stored)
+                .await
+                .unwrap();
+        }
+        let challenge = format!("test-{}", nanoid::nanoid!(16));
+        let expires_at = crate::clock::now_sec() + expires_in;
+        if !kind.is_empty() {
+            db.put_webauthn_state(&challenge, kind, None, state, expires_at)
+                .await
+                .unwrap();
+        }
+
+        let app = crate::app::new(
+            crate::dynamodb::Handler::new(prefix, false).await,
+            crate::server_secret::ServerSecret::new("test-secret"),
+            0,
+            crate::mockmail::Handler::new(),
+            crate::mockstorage::Handler::in_memory(),
+            None,
+        );
+        let request = crate::tally_sign_in::AuthorizationRequest {
+            client_id: "tally".into(),
+            redirect_uri: "tally://oauth/callback".into(),
+            code_challenge: "a".repeat(43),
+            code_challenge_method: "S256".into(),
+            scope: None,
+            resource: None,
+            state: None,
+        };
+        let result = crate::tally_sign_in::complete_with_passkey(
+            &app,
+            &webauthn(),
+            &challenge,
+            assertion,
+            request,
+        )
+        .await;
+        db.delete_webauthn_state(&challenge).await.unwrap();
+        db.delete_webauthn_credential(id).await.unwrap();
+        Some(result)
+    }
+
+    #[tokio::test]
+    async fn local_only_a_refused_passkey_is_called_unrecognised() {
+        use crate::graphql::error::ApiError;
+        use crate::tally_sign_in::{PASSKEY_NO_MEMBER, PASSKEY_NOT_RECOGNISED};
+
+        const DB: &str = "tally_local";
+        const KIND: &str = LOGIN_STATE_KIND;
+        let ok = Some(PASSKEY);
+        let refused = Some(PASSKEY_NOT_RECOGNISED);
+        let mut forged: serde_json::Value = serde_json::from_str(ASSERTION).unwrap();
+        forged["response"]["signature"] = URL_SAFE_NO_PAD.encode([0; 70]).into();
+        let forged = forged.to_string();
+        let mut no_handle: serde_json::Value = serde_json::from_str(ASSERTION).unwrap();
+        no_handle["response"]["userHandle"] = serde_json::Value::Null;
+        let no_handle = no_handle.to_string();
+
+        // The last column is what the page is told; `None` is a fault, whose own message
+        // the page doesn't show.
+        for (case, prefix, kind, state, expires_in, stored, assertion, told) in [
+            (
+                "verifies",
+                DB,
+                KIND,
+                LOGIN_STATE,
+                300,
+                ok,
+                ASSERTION,
+                Some(PASSKEY_NO_MEMBER),
+            ),
+            (
+                "no challenge",
+                DB,
+                "",
+                LOGIN_STATE,
+                300,
+                ok,
+                ASSERTION,
+                refused,
+            ),
+            (
+                "wrong kind",
+                DB,
+                "reg",
+                LOGIN_STATE,
+                300,
+                ok,
+                ASSERTION,
+                refused,
+            ),
+            ("expired", DB, KIND, LOGIN_STATE, 0, ok, ASSERTION, refused),
+            ("malformed", DB, KIND, LOGIN_STATE, 300, ok, "{}", refused),
+            (
+                "no user handle",
+                DB,
+                KIND,
+                LOGIN_STATE,
+                300,
+                ok,
+                no_handle.as_str(),
+                refused,
+            ),
+            (
+                "unknown passkey",
+                DB,
+                KIND,
+                LOGIN_STATE,
+                300,
+                None,
+                ASSERTION,
+                refused,
+            ),
+            (
+                "bad signature",
+                DB,
+                KIND,
+                LOGIN_STATE,
+                300,
+                ok,
+                forged.as_str(),
+                refused,
+            ),
+            (
+                "no tables",
+                "tally_missing",
+                KIND,
+                LOGIN_STATE,
+                300,
+                ok,
+                ASSERTION,
+                None,
+            ),
+            (
+                "unreadable challenge",
+                DB,
+                KIND,
+                "{}",
+                300,
+                ok,
+                ASSERTION,
+                None,
+            ),
+            (
+                "unreadable passkey",
+                DB,
+                KIND,
+                LOGIN_STATE,
+                300,
+                Some("{}"),
+                ASSERTION,
+                None,
+            ),
+        ] {
+            let Some(result) =
+                complete_with(prefix, kind, state, expires_in, stored, assertion).await
+            else {
+                return;
+            };
+            let err = result.unwrap_err();
+            let message = err.downcast_ref::<ApiError>().map(|e| e.message.as_str());
+            assert_eq!(message, told, "{case}: {err:#}");
+        }
     }
 
     #[test]

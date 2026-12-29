@@ -439,8 +439,9 @@ fn log_refused_request(email: &str, e: &anyhow::Error) {
     info!(email = %db::email_key(email), "tally sign-in: request refused: {e:#}");
 }
 
-/// `completeTallyPasskeySignIn`'s answer to a passkey this server doesn't know, or
-/// whose challenge has expired.
+/// `completeTallyPasskeySignIn`'s answer to a passkey that was refused
+/// ([`crate::passkey::verify_login`]). A fault of ours is an error without an
+/// [`ApiError`], for which the page says that signing in failed and to try again.
 pub const PASSKEY_NOT_RECOGNISED: &str =
     "That passkey wasn't recognised. Try again, or sign in with your email.";
 /// Its answer to a passkey whose owner signs in to Tally as nobody: a disabled or
@@ -462,15 +463,8 @@ pub async fn complete_with_passkey<A: App + HasDb>(
     let checked = check_request(app, &request)?;
     let credential =
         crate::passkey::verify_login(app.db(), webauthn, challenge_id, credential_json)
-            .await
-            .map_err(|e| {
-                info!("tally sign-in: passkey refused: {e:#}");
-                ApiError::bad_request(PASSKEY_NOT_RECOGNISED)
-            })?
-            .ok_or_else(|| {
-                info!("tally sign-in: passkey refused, unknown or its challenge expired");
-                ApiError::bad_request(PASSKEY_NOT_RECOGNISED)
-            })?;
+            .await?
+            .ok_or_else(|| ApiError::bad_request(PASSKEY_NOT_RECOGNISED))?;
     let identity = identify_passkey_owner(app.db(), &credential.owner)
         .await?
         .ok_or_else(|| {
