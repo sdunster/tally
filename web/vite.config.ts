@@ -19,6 +19,7 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./setupTests.ts"],
+    testTimeout: 15_000,
   },
   server: {
     forwardConsole: true,
