@@ -37,6 +37,23 @@ export function isConflict(error: unknown): boolean {
   );
 }
 
+/**
+ * Whether trying the same thing again may work: the request never got through, the
+ * server failed, or the record kept changing. Any other refusal would be repeated.
+ */
+export function isRetryable(error: unknown): boolean {
+  if (error instanceof MutationFieldError)
+    return ["INTERNAL", "INTERNAL_SERVER_ERROR", "CONFLICT"].includes(
+      errorCode(error) ?? "",
+    );
+  // `fetch` failing, or `fetchGraphQL` saying that it did.
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error &&
+      (error.cause instanceof TypeError || /HTTP 5\d\d/.test(error.message)))
+  );
+}
+
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong.";
 }

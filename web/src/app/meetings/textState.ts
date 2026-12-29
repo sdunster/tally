@@ -35,11 +35,16 @@ export type TextEvent =
   | { type: "keepMine" }
   | { type: "useTheirs" };
 
-export const initialText = (saved: string, draft = saved): TextState => ({
+/** `base` is the text the draft was typed over, or null if that was in conflict. */
+export const initialText = (
+  saved: string,
+  draft = saved,
+  base: string | null = saved,
+): TextState => ({
   text: draft,
   saved,
   sending: null,
-  conflict: false,
+  conflict: draft !== saved && base !== saved,
   failed: false,
 });
 

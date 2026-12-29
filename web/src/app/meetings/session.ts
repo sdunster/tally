@@ -164,6 +164,11 @@ export class MeetingSession {
   readonly unitId: string;
   /** Text typed and not yet saved, by topic. Outlives the topic being on screen. */
   readonly drafts = new Map<string, string>();
+  /**
+   * What each topic's draft was typed over: the API's text then, or null while it is
+   * still to be decided whether to keep the draft or someone else's text.
+   */
+  readonly draftBases = new Map<string, string | null>();
   private readonly queues = new Map<string, Promise<unknown>>();
   /** Topics deleted here: changes to them still waiting are dropped. */
   private readonly deleted = new Set<string>();
@@ -376,6 +381,7 @@ export class MeetingSession {
       throw error;
     }
     this.drafts.delete(id);
+    this.draftBases.delete(id);
   }
 
   /**
