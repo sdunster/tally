@@ -1,7 +1,12 @@
 name: Setup Rust
 description: >
-  Install the toolchain pinned in api/rust-toolchain.toml, make it the default,
-  and restore the cargo cache.
+  Install the toolchain pinned in the workspace's rust-toolchain.toml, make it the
+  default, and restore its cargo cache.
+
+inputs:
+  workspace:
+    description: The directory with the Cargo.toml and rust-toolchain.toml to use.
+    default: api
 
 runs:
   using: composite
@@ -10,8 +15,10 @@ runs:
     # one-line change there.
     - name: Install pinned Rust toolchain
       shell: bash
+      env:
+        WORKSPACE: ${{ inputs.workspace }}
       run: |
-        channel=$(sed -nE 's/^channel *= *"(.*)"/\1/p' api/rust-toolchain.toml)
+        channel=$(sed -nE 's/^channel *= *"(.*)"/\1/p' "$WORKSPACE/rust-toolchain.toml")
         rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
         rustup default "$channel"
         rustc --version
@@ -19,4 +26,4 @@ runs:
     - name: Cache Rust dependencies
       uses: Swatinem/rust-cache@v2
       with:
-        workspaces: api
+        workspaces: ${{ inputs.workspace }}

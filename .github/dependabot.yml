@@ -2,9 +2,7 @@
 # major npm or Cargo update gets a PR of its own, so one that needs work doesn't hold up
 # the rest. The cooldown skips releases less than a week old, which is when a bad or
 # hijacked one is usually found. Terraform providers are left out, as CI doesn't plan
-# against them. CI doesn't run the API's, exporter's or web's checks on PRs, so run
-# `make check` on those updates before merging: see "Upgrading dependencies" in AGENTS.md,
-# which also says why some updates are ignored here.
+# against them. "Not yet" in AGENTS.md says why some updates are ignored here.
 version: 2
 updates:
   - package-ecosystem: cargo

@@ -5,7 +5,7 @@ What isn't obvious from the code. Start with [`README.md`](README.md) for what e
 ## Checks and deploys
 
 - `make check` runs the checks for every part, except the app's tests: run `npm test` in `app/` for those.
-- **CI on `main` only checks `app/`** (`ci.yml`). The API's and web's checks run only as part of their deploys, so run theirs locally before pushing.
+- **CI (`ci.yml`) checks the app, API, exporter and web** on PRs and on `main`. It doesn't run `make test-local-db` or infra's format check, so run those locally. A push to `preprod` or `prod` runs only the deployed part's own checks.
 - **A new, renamed or removed GraphQL operation in `app/` or `web/`** needs the same change in `exporter/src/operations.txt`, which says what feature it uses. The exporter's tests, part of `make check`, fail otherwise.
 - `rust-advisories.yml` runs `cargo audit` on the API and exporter every Monday, and on PRs that change their crates. It fails on known vulnerabilities, not on crates that are only unmaintained or unsound.
 - **`core/` is shared by the app and web,** so a change there needs both parts' checks. It also deploys web.
@@ -15,7 +15,7 @@ What isn't obvious from the code. Start with [`README.md`](README.md) for what e
 
 ## Upgrading dependencies
 
-- **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for the API, exporter, web and GitHub Actions, with minor and patch updates grouped. For the app it's set to security updates only. CI doesn't run the API's, exporter's or web's checks on PRs, so **a green PR there doesn't mean the update works**: run `make check` on it first. When something under "Not yet" can move, remove its `ignore` too.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for the API, exporter, web and GitHub Actions, with minor and patch updates grouped. For the app it's set to security updates only. CI checks them, but still follow the advice below for crypto, stored formats and the app. When something under "Not yet" can move, remove its `ignore` too.
 - One commit per upgrade when doing them by hand. Check the latest versions and release notes first, as what's below dates quickly.
 - **App:** use `npx expo install --check` and stay on the versions it expects, including React Native, React, Reanimated and Screens. A change to native code needs new builds and a test on real devices, as CI only builds the JavaScript.
 - **App, local iOS builds:** `ios/` and `android/` are generated. If `pod install` complains about changed versions, delete `ios/Pods` and `ios/Podfile.lock`, or do a clean `npx expo prebuild`.
