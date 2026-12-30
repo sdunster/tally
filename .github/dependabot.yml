@@ -1,0 +1,95 @@
+# Weekly dependency update PRs. Minor and patch updates come as one PR per directory. Each
+# major npm or Cargo update gets a PR of its own, so one that needs work doesn't hold up
+# the rest. The cooldown skips releases less than a week old, which is when a bad or
+# hijacked one is usually found. Terraform providers are left out, as CI doesn't plan
+# against them. CI doesn't run the API's, exporter's or web's checks on PRs, so run
+# `make check` on those updates before merging: see "Upgrading dependencies" in AGENTS.md,
+# which also says why some updates are ignored here.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /api
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Australia/Sydney
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      api:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  - package-ecosystem: cargo
+    directory: /exporter
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Australia/Sydney
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      exporter:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Australia/Sydney
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      web:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=7']
+      - dependency-name: '@babel/core'
+        versions: ['>=8']
+      - dependency-name: '@rolldown/plugin-babel'
+        versions: ['>=0.3']
+
+  # Security updates only: a limit of 0 turns off the rest. Expo decides the app's versions,
+  # so ordinary updates are done with `npx expo install --check`.
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Australia/Sydney
+    open-pull-requests-limit: 0
+    ignore:
+      # Expo and react-native-svg need the older majors.
+      - dependency-name: glob
+        versions: ['>=14']
+      - dependency-name: minimatch
+        versions: ['>=11']
+      - dependency-name: css-what
+        versions: ['>=7']
+
+  # Actions are pinned to major versions, so a major update is the only kind there is.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Australia/Sydney
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

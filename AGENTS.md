@@ -15,7 +15,8 @@ What isn't obvious from the code. Start with [`README.md`](README.md) for what e
 
 ## Upgrading dependencies
 
-- One commit per upgrade. Check the latest versions and release notes first, as what's below dates quickly.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for the API, exporter, web and GitHub Actions, with minor and patch updates grouped. For the app it's set to security updates only. CI doesn't run the API's, exporter's or web's checks on PRs, so **a green PR there doesn't mean the update works**: run `make check` on it first. When something under "Not yet" can move, remove its `ignore` too.
+- One commit per upgrade when doing them by hand. Check the latest versions and release notes first, as what's below dates quickly.
 - **App:** use `npx expo install --check` and stay on the versions it expects, including React Native, React, Reanimated and Screens. A change to native code needs new builds and a test on real devices, as CI only builds the JavaScript.
 - **App, local iOS builds:** `ios/` and `android/` are generated. If `pod install` complains about changed versions, delete `ios/Pods` and `ios/Podfile.lock`, or do a clean `npx expo prebuild`.
 - **Web:** update packages by name. A bare `npm update` moves `zod-validation-error` to 3.x, which crashes ESLint.
