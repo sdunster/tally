@@ -7,6 +7,7 @@ What isn't obvious from the code. Start with [`README.md`](README.md) for what e
 - `make check` runs the checks for every part, except the app's tests: run `npm test` in `app/` for those.
 - **CI on `main` only checks `app/`** (`ci.yml`). The API's and web's checks run only as part of their deploys, so run theirs locally before pushing.
 - **A new, renamed or removed GraphQL operation in `app/` or `web/`** needs the same change in `exporter/src/operations.txt`, which says what feature it uses. The exporter's tests, part of `make check`, fail otherwise.
+- `rust-advisories.yml` runs `cargo audit` on the API and exporter every Monday, and on PRs that change their crates. It fails on known vulnerabilities, not on crates that are only unmaintained or unsound.
 - **`core/` is shared by the app and web,** so a change there needs both parts' checks. It also deploys web.
 - Pushing to `preprod` or `prod` deploys there. A deploy runs only when that part's files changed.
 - **Preprod uses prod's data:** the same tables, files, secrets and passkeys. Anything stored must be readable by the version still on prod, and by the version you'd roll back to.
