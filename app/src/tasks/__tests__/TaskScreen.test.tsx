@@ -109,7 +109,7 @@ describe('task screen', () => {
   it('shows a completed task without anything to change', async () => {
     // Noon UTC on 10 Dec 2026, so 10 Dec in Sydney too.
     await open({ open: false, completedAt: 1_796_904_000, completedBy: 'Sam Lee' });
-    expect(screen.getByText(/^Completed .*10 Dec by Sam Lee\. It can’t be changed\.$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Completed .*10 Dec( 2026)? by Sam Lee\. It can’t be changed\.$/)).toBeOnTheScreen();
     expect(screen.getByText('Replace the flood boat bung')).toBeOnTheScreen();
     expect(screen.getByText('The old one was cracked.')).toBeOnTheScreen();
     expect(screen.getByText('Vehicles')).toBeOnTheScreen();

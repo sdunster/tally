@@ -249,7 +249,7 @@ describe('<SearchScreen />', () => {
     const headers = screen.getAllByRole('header').map((h) => h.props.children);
     expect(headers.slice(-2)).toEqual(['Tasks', 'Agenda topics']);
     // Matched after runs of spaces become one.
-    expect(screen.getByText(/^Completed .*7 Dec · Vehicles · Kiama$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Completed .*7 Dec( 2026)? · Vehicles · Kiama$/)).toBeOnTheScreen();
     expect(screen.getByText('flood')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Clean the flood boat'));
