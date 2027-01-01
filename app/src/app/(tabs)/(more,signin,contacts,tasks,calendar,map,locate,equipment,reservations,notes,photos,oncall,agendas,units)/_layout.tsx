@@ -81,6 +81,12 @@ export default function AppsLayout() {
         name="checklists-select"
         options={{ presentation: 'modal', headerLargeTitle: false, title: 'Show checklists for' }}
       />
+      <Stack.Screen name="readiness" options={{ ...MAIN_SCREEN, title: 'Readiness' }} />
+      <Stack.Screen name="readiness-class" options={{ headerLargeTitle: false, title: 'Readiness' }} />
+      <Stack.Screen
+        name="readiness-check"
+        options={{ headerLargeTitle: false, title: 'Readiness', headerBackButtonDisplayMode: 'minimal' }}
+      />
       <Stack.Screen name="search" options={{ ...MAIN_SCREEN, title: 'Search' }} />
       <Stack.Screen name="notes" options={{ ...MAIN_SCREEN, title: 'Notes' }} />
       <Stack.Screen name="note-item" options={{ headerLargeTitle: false, title: 'Note' }} />

@@ -14,12 +14,20 @@ use chrono_tz::Australia::Sydney;
 /// PDFs are documents' files.
 pub const ALLOWED_CONTENT_TYPES: [&str; 3] = ["image/jpeg", "image/webp", PDF];
 
+/// What a phone records. Accepted only for Readiness ([`validate_readiness_media`]).
+pub const VIDEO_CONTENT_TYPES: [&str; 2] = ["video/mp4", "video/quicktime"];
+
+/// 100 MiB: a minute or so of video.
+pub const MAX_VIDEO_BYTES: u64 = 104_857_600;
+
 pub const PDF: &str = "application/pdf";
 
 /// What an asset of this (allowed) content type is.
 pub fn kind_of(content_type: &str) -> crate::db::AssetKind {
     if content_type == PDF {
         crate::db::AssetKind::File
+    } else if VIDEO_CONTENT_TYPES.contains(&content_type) {
+        crate::db::AssetKind::Video
     } else {
         crate::db::AssetKind::Image
     }
@@ -64,6 +72,44 @@ pub fn validate_byte_size(byte_size: i64) -> Result<u64, String> {
         )),
         Ok(n) => Ok(n),
     }
+}
+
+/// The type and size of a photo or video for Readiness, if it can be uploaded.
+pub fn validate_readiness_media(
+    content_type: &str,
+    byte_size: i64,
+) -> Result<(&'static str, u64), String> {
+    if let Some(video) = VIDEO_CONTENT_TYPES.into_iter().find(|t| *t == content_type) {
+        return match u64::try_from(byte_size) {
+            Ok(0) | Err(_) => Err("The file is empty".to_string()),
+            Ok(n) if n > MAX_VIDEO_BYTES => Err(format!(
+                "The video is too large (the most allowed is {} MB)",
+                MAX_VIDEO_BYTES / (1024 * 1024)
+            )),
+            Ok(n) => Ok((video, n)),
+        };
+    }
+    match validate_content_type(content_type) {
+        Ok(image) if image != PDF => Ok((image, validate_byte_size(byte_size)?)),
+        _ => Err(
+            "Only JPEG and WebP photos, and MP4 and QuickTime videos, can be uploaded".to_string(),
+        ),
+    }
+}
+
+/// Whether a file starting with `head` can be the `content_type` it was described as.
+/// MP4 and QuickTime are one container (`????ftyp`) whose label varies by phone, so either
+/// passes as the other; HEIC and AVIF photos share it and don't.
+pub fn head_matches(head: &[u8], content_type: &str) -> bool {
+    if VIDEO_CONTENT_TYPES.contains(&content_type) {
+        return head.len() >= 12
+            && &head[4..8] == b"ftyp"
+            && !matches!(
+                &head[8..12],
+                b"heic" | b"heix" | b"hevc" | b"mif1" | b"msf1" | b"avif" | b"avis"
+            );
+    }
+    sniff(head) == Some(content_type)
 }
 
 /// The content type a file's first bytes announce, if it is one we accept: JPEG
@@ -196,6 +242,33 @@ mod tests {
         assert_eq!(sniff(b"%PD"), None);
         assert_eq!(kind_of(PDF), crate::db::AssetKind::File);
         assert_eq!(kind_of("image/jpeg"), crate::db::AssetKind::Image);
+    }
+
+    #[test]
+    fn readiness_takes_photos_and_bigger_videos_but_no_pdfs() {
+        let max = MAX_VIDEO_BYTES as i64;
+        assert_eq!(
+            validate_readiness_media("video/mp4", max),
+            Ok(("video/mp4", MAX_VIDEO_BYTES))
+        );
+        assert!(validate_readiness_media("video/mp4", max + 1).is_err());
+        assert!(validate_readiness_media("video/mp4", 0).is_err());
+        assert!(validate_readiness_media("image/jpeg", 10).is_ok());
+        assert!(validate_readiness_media("image/jpeg", max).is_err());
+        assert!(validate_readiness_media(PDF, 10).is_err());
+        assert!(validate_content_type("video/mp4").is_err());
+        assert_eq!(kind_of("video/quicktime"), crate::db::AssetKind::Video);
+    }
+
+    #[test]
+    fn a_video_is_told_by_its_container() {
+        let mp4 = b"\0\0\0\x18ftypmp42\0\0\0\0";
+        assert!(head_matches(mp4, "video/mp4"));
+        assert!(head_matches(mp4, "video/quicktime"));
+        assert!(!head_matches(mp4, "image/jpeg"));
+        assert!(!head_matches(b"\0\0\0\x18ftypheic\0\0\0\0", "video/mp4"));
+        assert!(!head_matches(b"\0\0\0", "video/mp4"));
+        assert!(head_matches(&[0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg"));
     }
 
     #[test]

@@ -37,6 +37,8 @@ interface AuthorizationRequest {
   scope: string | null;
   resource: string | null;
   state: string | null;
+  /** Whether the person agreed to connect this app, which a connected one needs. */
+  approved: boolean;
 }
 
 function readRequest(search: string): AuthorizationRequest | null {
@@ -56,6 +58,7 @@ function readRequest(search: string): AuthorizationRequest | null {
     scope: params.get("scope"),
     resource: params.get("resource"),
     state: params.get("state"),
+    approved: false,
   };
 }
 
@@ -156,7 +159,10 @@ async function canSavePasskey(email: string): Promise<boolean> {
  */
 export default function TallySignIn() {
   const { search } = useLocation();
-  const [request] = useState(() => readRequest(search));
+  const [request, setRequest] = useState(() => readRequest(search));
+  // Where a connected app (an AI assistant) sends people back to, when it is one: its
+  // name is only what it called itself.
+  const [connectedHost, setConnectedHost] = useState<string | null>(null);
   const [clientName, setClientName] = useState<string | null>(null);
   const [isDevBuild, setIsDevBuild] = useState(false);
   const [linkOk, setLinkOk] = useState<boolean | null>(request ? null : false);
@@ -171,21 +177,28 @@ export default function TallySignIn() {
   const passkeySupported = browserSupportsWebAuthn();
   const autofillStarted = useRef(false);
 
+  const clientId = request?.clientId;
+  const redirectUri = request?.redirectUri;
   useEffect(() => {
-    if (!request) return;
+    if (!clientId || !redirectUri) return;
     let cancelled = false;
     graphql<{
-      tallySignInRequest: { clientName: string; isDevelopmentBuild: boolean };
+      tallySignInRequest: {
+        clientName: string;
+        isDevelopmentBuild: boolean;
+        connectedAppHost: string | null;
+      };
     }>(
       `
         query TallySignInRequest($clientId: String!, $redirectUri: String!) {
           tallySignInRequest(clientId: $clientId, redirectUri: $redirectUri) {
             clientName
             isDevelopmentBuild
+            connectedAppHost
           }
         }
       `,
-      { clientId: request.clientId, redirectUri: request.redirectUri },
+      { clientId, redirectUri },
     )
       .then((reply) => {
         if (cancelled) return;
@@ -193,6 +206,7 @@ export default function TallySignIn() {
         if (info) {
           setClientName(info.clientName);
           setIsDevBuild(info.isDevelopmentBuild);
+          setConnectedHost(info.connectedAppHost);
         }
         setLinkOk(!!info);
       })
@@ -202,21 +216,58 @@ export default function TallySignIn() {
     return () => {
       cancelled = true;
     };
-  }, [request]);
+  }, [clientId, redirectUri]);
+
+  const needsApproval = connectedHost !== null && !request?.approved;
 
   // Offer saved passkeys on the email field (the keyboard's suggestions), once
   // the link checks out. Silent if they pick none.
   useEffect(() => {
-    if (!linkOk || !request || autofillStarted.current) return;
+    if (!linkOk || !request || needsApproval || autofillStarted.current) return;
     autofillStarted.current = true;
     void (async () => {
       if (!(await browserSupportsWebAuthnAutofill())) return;
       await signInWithPasskey(request, true);
     })();
-  }, [linkOk, request]);
+  }, [linkOk, request, needsApproval]);
 
   if (linkOk === false || !request) return <LinkProblem />;
   if (linkOk === null) return <LoadingIndicator />;
+
+  if (needsApproval) {
+    return (
+      <Panel>
+        <PanelBox>
+          <PanelTitle>Connect an app to Tally?</PanelTitle>
+          <PanelIntro>
+            An app calling itself <strong>{clientName}</strong> wants to connect
+            to your Tally account. It will go back to{" "}
+            <strong>{connectedHost}</strong>.
+          </PanelIntro>
+          <PanelIntro>
+            It could see your name, email address and organisations, and your
+            organisation's readiness checks. If you're a super user, it could
+            also change those checks, and read the ones people have submitted.
+          </PanelIntro>
+          <PanelMessage variant="warning">
+            Only go on if you started this yourself, just now, from an app you
+            trust. Tally hasn't checked who made it. You can disconnect it in
+            the Tally app, in Profile › Signed-in Devices.
+          </PanelMessage>
+          <Button
+            size="panel"
+            className="w-full"
+            onClick={() => setRequest({ ...request, approved: true })}
+          >
+            Continue
+          </Button>
+          <Muted className="mt-4">
+            If you didn't start this, close this page.
+          </Muted>
+        </PanelBox>
+      </Panel>
+    );
+  }
 
   async function handleSendCode(e: React.FormEvent) {
     e.preventDefault();

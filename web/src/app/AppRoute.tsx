@@ -31,6 +31,13 @@ import NotFound from "./NotFound";
 import OnCallPage from "./oncall/OnCallPage";
 import PhotosPage from "./photos/PhotosPage";
 import PhotoUploadsProvider from "./photos/PhotoUploadsProvider";
+import CheckPage from "./readiness/CheckPage";
+import LibraryPage from "./readiness/LibraryPage";
+import MediaPage from "./readiness/MediaPage";
+import QrCodesPage from "./readiness/QrCodesPage";
+import RequireSuper from "./readiness/RequireSuper";
+import SubmissionPage from "./readiness/SubmissionPage";
+import SubmissionsPage from "./readiness/SubmissionsPage";
 import RequireUnit from "./RequireUnit";
 import ReservationsPage from "./reservations/ReservationsPage";
 import TasksPage from "./tasks/TasksPage";
@@ -133,6 +140,19 @@ export default function AppRoute() {
             element={<EditChecklistPage />}
           />
           <Route path="u/:unitId/audit" element={<AuditLogPage />} />
+          {/* Readiness belongs to an instance, not a unit. Emails and printed links
+              lead here, so keep these paths. */}
+          <Route path="readiness" element={<RequireSuper />}>
+            <Route index element={<LibraryPage />} />
+            <Route path="checks/:checkId" element={<CheckPage />} />
+            <Route path="qr" element={<QrCodesPage />} />
+            <Route path="media" element={<MediaPage />} />
+            <Route path="submissions" element={<SubmissionsPage />} />
+            <Route
+              path="submissions/:submissionId"
+              element={<SubmissionPage />}
+            />
+          </Route>
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>

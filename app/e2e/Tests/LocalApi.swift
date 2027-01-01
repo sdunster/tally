@@ -109,6 +109,16 @@ struct UnitAdmin {
       ["l": unitId, "p": person], token: token)
   }
 
+  /// What the QR code on a vehicle opens, for the one type of equipment the database starts with.
+  func readinessLink(callSign: String) async throws -> String {
+    let data = try await LocalApi.graphql(
+      "{ readinessClasses(instanceId: \"nsw-ses\") { id } }", token: token)
+    guard let id = (data["readinessClasses"] as? [[String: Any]])?.first?["id"] as? String else {
+      throw LocalApi.Failure(description: "No readiness checks: \(data)")
+    }
+    return "tally://readiness/\(id)?id=\(callSign)"
+  }
+
   private static func signIn(_ email: String) async throws -> String {
     let verifier = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "")
     let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()

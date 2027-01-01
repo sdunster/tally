@@ -165,6 +165,18 @@ mutation  TallyHidePhoto                           photos        hide
 mutation  usePhotoStreamHideMutation               photos        hide
 query     PhotosPageQuery                          photos        view
 query     TallyPhotos                              photos        view
+mutation  uploadReadinessMutation                  readiness     upload
+mutation  TallyCreateReadinessUpload               readiness     upload
+mutation  TallySubmitReadinessCheck                readiness     submit
+query     CheckPageQuery                           readiness     view
+query     LibraryPageQuery                         readiness     view
+query     MediaPageQuery                           readiness     view
+query     QrCodesPageQuery                         readiness     view
+query     SubmissionPageQuery                      readiness     view
+query     SubmissionsPageQuery                     readiness     view
+query     TallyReadinessCheck                      readiness     view
+query     TallyReadinessClass                      readiness     view
+query     TallyReadinessClasses                    readiness     view
 mutation  ReservationEditorCreateMutation          reservations  create
 mutation  ReservationFormCreateMutation            reservations  create
 mutation  TallyCreateReservation                   reservations  create
@@ -320,3 +332,4 @@ query     useOverlapsQuery                         -             -
 query     usePhotoStreamQuery                      -             -
 mutation  VerifyTallyPasskeySetupCode              -             -
 query     ViewerProviderQuery                      -             -
+query     TallyReadinessInstance                   -             -

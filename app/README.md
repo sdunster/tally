@@ -98,6 +98,7 @@ The bypass only works when `__DEV__` is true, so it can never ship in a release 
 - `testCreateAUnit`: creates a unit.
 - `testScanAJoinCode`: joins with a code another person makes. A simulator has no camera, so the code is opened as a link while the scanner shows; reading a QR code has to be checked on a phone.
 - `testRequestToJoin`: asks to join, and is approved by another person while Tally is in the background.
+- `testCheckAVehicle`: does a readiness check from a vehicle's link: location, a problem with a photo, closing Tally part way, and submitting.
 
 The other person is the test itself, using the API. Every test is recorded, to `e2e/output/<test>.mp4`, and runs a Release build from a fresh install, so the animations are the ones people get. `--watch` shows the simulator and pauses after each step, `--slow <seconds>` sets the pause, and `--no-build` reuses the last build; a test's name runs just that one. Stop `make dev-local` first, as it uses the same ports. The database is its own, in memory. CI doesn't run these.
 
@@ -171,6 +172,15 @@ Checklists are lists of things to check that a unit defines for itself, such as 
 - **Finishing:** **Finish** asks first, and says how many items aren't checked if any are. A finished run can't be changed, only deleted.
 - **Results:** finished runs are listed under **Results**, newest first, on the Checklists screen (the whole unit's) and on each checklist (its own), 20 at a time with **Show earlier**. A result shows every item, who checked it and when, and which weren't checked. A run copies the checklist's name and items when it starts, so editing or deleting the checklist later doesn't change earlier results.
 - **Units:** tap the unit name at the top to switch unit. Tally remembers which unit you last looked at.
+
+## Readiness
+
+Checks of vehicles and other equipment, for the whole organisation rather than a unit, shown when the instance has `READINESS` on. It opens from More, or from the QR code on a vehicle (`https://tally.sdunster.com/readiness/<type>?id=<call sign>`, `src/app/readiness/[classId].tsx`), which fills in both. A code scanned while signed out is remembered until they've signed in (`src/readiness/link.ts`).
+
+- **The check in progress** is kept in `tally.db`'s `sync_state` (`src/readiness/store.ts`), one at a time, until it's submitted or discarded. It holds the whole check, so a change made meanwhile doesn't alter it, and the submission names the version shown. Logging out deletes it.
+- **Photos and videos of problems** start uploading when added. Submitting waits for them and tries the failed ones again. On iOS videos are shrunk to 720p; Android can't, so it films for 40 seconds at most rather than 60.
+- **Location** waits for one position good to 50 m (`src/readiness/fix.ts`), and gives up after a minute.
+- It needs a connection to start and to submit. Nothing is lost when submitting fails.
 
 ## Notes
 
@@ -567,6 +577,7 @@ src/contacts/            Local contacts and units database, search and the offli
 src/api/                 Minimal typed GraphQL client for the API
 src/signin/              Sign in: API operations, category rules, times, bundled category icons, date and time field
 src/tasks/               Tasks: API operations, selected unit/list, date rules, form fields
+src/readiness/           Readiness: API operations, the check in progress, its questions, problems and uploads, and the QR code link
 src/checklists/          Checklists: API operations, selected unit and its checklists, the rules for editing items, runs and their lists, progress and time text
 src/search/              Search: what each type is found by, its index, the query and the screen
 src/notes/               Notes: API operations, selected unit/folder, title search

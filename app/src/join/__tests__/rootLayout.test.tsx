@@ -7,7 +7,9 @@ import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 import Join from '@/app/join';
 import OnboardingLayout from '@/app/onboarding/_layout';
+import ReadinessLinkScreen from '@/app/readiness/[classId]';
 import Stuck from '@/app/stuck';
+import { pendingReadiness } from '@/readiness/link';
 
 import { useRefreshWhileVisible } from '../hooks';
 import { AddingUnitContext, useLeaveOnboarding } from '../navigation';
@@ -92,6 +94,7 @@ async function open(session: Session, initialUrl = '/') {
       '(tabs)/_layout': { default: jest.requireActual('expo-router').Slot },
       '(tabs)/feed': page('App'),
       '(tabs)/(more)/more': page('App'),
+      '(tabs)/(more)/readiness-class': page('Checks'),
       'profile/_layout': { default: jest.requireActual('expo-router').Slot },
       'profile/index': page('Profile'),
       'unit-welcome': page('Welcome'),
@@ -103,6 +106,7 @@ async function open(session: Session, initialUrl = '/') {
       'onboarding/scan': page('Scan'),
       'sign-in': page('Sign in'),
       join: Join,
+      'readiness/[classId]': ReadinessLinkScreen,
       stuck: Stuck,
     },
     { initialUrl },
@@ -127,6 +131,7 @@ const stack = () => {
 
 beforeEach(() => {
   pendingJoin.set(null);
+  pendingReadiness.set(null);
   refresh.mockClear();
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -213,6 +218,26 @@ describe('the root layout', () => {
     await set({ status: 'signedIn', units: UNIT });
     await go(() => onboarding.leave('Kiama'));
     expect(stack()).toEqual(['(tabs)']);
+  });
+
+  it('opens a vehicle’s QR code on its checks', async () => {
+    await open({ status: 'signedIn', units: UNIT }, '/readiness/hcv?id=SES59S');
+    expect(screen.getByText('Checks')).toBeTruthy();
+    expect(app.getSearchParams()).toMatchObject({ classId: 'hcv', id: 'SES59S' });
+  });
+
+  it.each([
+    ['has units', UNIT],
+    ['has none', []],
+  ])('remembers a vehicle’s QR code while someone who %s signs in', async (_, units) => {
+    await open({ status: 'signedOut', units: null }, '/readiness/hcv?id=SES59S');
+    expect(stack()).toEqual(['sign-in']);
+
+    await set({ status: 'signedIn', units });
+    if (units.length === 0) expect(stack()).toEqual(['onboarding']);
+    await set({ status: 'signedIn', units: UNIT });
+    expect(screen.getByText('Checks')).toBeTruthy();
+    expect(app.getSearchParams()).toMatchObject({ classId: 'hcv', id: 'SES59S' });
   });
 
   it('opens a join link over the app', async () => {

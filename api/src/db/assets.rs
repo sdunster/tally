@@ -30,6 +30,8 @@ pub enum AssetKind {
     Image,
     /// A document's file (a PDF), served as uploaded.
     File,
+    /// A Readiness video, served as uploaded.
+    Video,
 }
 
 impl AssetKind {
@@ -38,6 +40,7 @@ impl AssetKind {
         match self {
             Self::Image => "image",
             Self::File => "file",
+            Self::Video => "video",
         }
     }
 
@@ -46,6 +49,7 @@ impl AssetKind {
         match s {
             "image" => Some(Self::Image),
             "file" => Some(Self::File),
+            "video" => Some(Self::Video),
             _ => None,
         }
     }
@@ -81,7 +85,8 @@ impl AssetStatus {
     }
 }
 
-/// An uploaded file, scoped to a location. See SCHEMA.md's `asset` section.
+/// An uploaded file, scoped to a location, or to an instance (Readiness), whose assets
+/// have its [`instance_scope`] as their `location_id`. See SCHEMA.md's `asset` section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asset {
     pub id: String,
@@ -259,13 +264,14 @@ pub trait AssetStore: Sync {
     -> impl Future<Output = Result<Vec<AssetRef>>> + Send;
 
     /// Record that `owner` (see [`asset_owner`]) uses the asset, atomically checking the
-    /// asset is `Ready` and at `location_id`. Fails with [`Error::NotFound`] when it is
+    /// asset is `Ready`, of `kind` and at `location_id`. Fails with [`Error::NotFound`] when it is
     /// not. Writing a reference that already exists is not an error.
     fn put_asset_ref(
         &self,
         asset_id: &str,
         owner: &str,
         location_id: &str,
+        kind: AssetKind,
     ) -> impl Future<Output = Result<()>> + Send;
 
     /// Remove an owner's reference. One that is already gone is not an error.

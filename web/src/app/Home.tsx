@@ -69,32 +69,64 @@ const TOOLS = [
   },
 ];
 
+function ToolCard({
+  to,
+  name,
+  description,
+}: {
+  to: string;
+  name: string;
+  description: string;
+}) {
+  return (
+    <li>
+      <Link
+        to={to}
+        className="block h-full rounded-2xl border border-black/10 bg-surface-panel p-5 text-ink no-underline shadow-sm hover:border-navy/40 dark:border-white/10"
+      >
+        <span className="block text-lg font-semibold text-navy">{name}</span>
+        <Muted className="mt-1 mb-0 text-sm">{description}</Muted>
+      </Link>
+    </li>
+  );
+}
+
 /** The member area's home page: each of the member's units and its tools. */
 export default function Home() {
-  const { name, locations } = useViewer();
+  const { name, locations, instances, isSuper } = useViewer();
   const units = [...locations].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="m-0 font-title text-3xl text-navy">Welcome, {name}</h1>
       <div className="mt-8 flex flex-col gap-8">
+        {isSuper &&
+          instances
+            .filter((i) => i.features.includes("READINESS"))
+            .map((instance) => (
+              <section key={instance.id}>
+                <h2 className="m-0 mb-3 text-xl font-semibold">
+                  All of {instance.name}
+                </h2>
+                <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+                  <ToolCard
+                    to={`/app/readiness?instance=${encodeURIComponent(instance.id)}`}
+                    name="Readiness"
+                    description="Equipment checks: the library, QR codes and what people have submitted. For super users."
+                  />
+                </ul>
+              </section>
+            ))}
         {units.map((unit) => (
           <section key={unit.id}>
             <h2 className="m-0 mb-3 text-xl font-semibold">{unit.name}</h2>
             <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {TOOLS.map((tool) => (
-                <li key={tool.path}>
-                  <Link
-                    to={`/app/u/${unit.id}/${tool.path}`}
-                    className="block h-full rounded-2xl border border-black/10 bg-surface-panel p-5 text-ink no-underline shadow-sm hover:border-navy/40 dark:border-white/10"
-                  >
-                    <span className="block text-lg font-semibold text-navy">
-                      {tool.name}
-                    </span>
-                    <Muted className="mt-1 mb-0 text-sm">
-                      {tool.description}
-                    </Muted>
-                  </Link>
-                </li>
+                <ToolCard
+                  key={tool.path}
+                  to={`/app/u/${unit.id}/${tool.path}`}
+                  name={tool.name}
+                  description={tool.description}
+                />
               ))}
             </ul>
           </section>

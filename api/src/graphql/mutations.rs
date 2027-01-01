@@ -28,6 +28,10 @@ use super::parties::PartyInput;
 use super::photos::{self, Photo};
 use super::push_devices::{self, PushPlatform, RegisterPushDeviceInput};
 use super::query::Person;
+use super::readiness::{
+    self, CreateReadinessUploadInput, ReadinessCheck, ReadinessClass, ReadinessStepInput,
+    ReadinessSubmission, SubmitReadinessCheckInput,
+};
 use super::reservations::{self, EquipmentReservation};
 use super::seslogin_assertion::{self, SesLoginAssertion, SesLoginTarget};
 use super::shared_contacts::{self, SharedContact};
@@ -1905,6 +1909,135 @@ impl<A: App + HasDb + HasMail + HasStorage + HasSesLoginAssertions + Send + Sync
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn delete_shared_contact(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
         shared_contacts::delete_shared_contact(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a type of equipment to an instance's readiness library. Super users only, as
+    /// are all changes to the library.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn create_readiness_class(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+        name: String,
+        description: Option<String>,
+    ) -> Result<ReadinessClass<A>> {
+        let description = description.unwrap_or_default();
+        readiness::create_class(ctx, self.app.as_ref(), &instance_id, &name, &description).await
+    }
+
+    /// Change a type of equipment. Omitted arguments are left as they are. `CONFLICT` if
+    /// it is no longer at `expectedVersion`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn update_readiness_class(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i64,
+        name: Option<String>,
+        description: Option<String>,
+    ) -> Result<ReadinessClass<A>> {
+        readiness::update_class(
+            ctx,
+            self.app.as_ref(),
+            &id,
+            expected_version,
+            name,
+            description,
+        )
+        .await
+    }
+
+    /// Delete a type of equipment that has no checks. Returns its ID. Submissions stay.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn delete_readiness_class(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        readiness::delete_class(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Add a check to a type of equipment, after its others unless `position` says.
+    #[allow(clippy::too_many_arguments)]
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn create_readiness_check(
+        &self,
+        ctx: &Context<'_>,
+        class_id: ID,
+        name: String,
+        description: Option<String>,
+        position: Option<i64>,
+        steps: Vec<ReadinessStepInput>,
+    ) -> Result<ReadinessCheck<A>> {
+        readiness::create_check(
+            ctx,
+            self.app.as_ref(),
+            &class_id,
+            readiness::CheckArgs {
+                name: Some(name),
+                description,
+                position,
+                steps: Some(steps),
+            },
+        )
+        .await
+    }
+
+    /// Save a new version of a check, live at once. Omitted arguments are left as they
+    /// are; `steps` replaces them all, and a step keeps its identity by its `id`. Earlier
+    /// versions are kept for the submissions made with them. `CONFLICT` if the check is no
+    /// longer at `expectedVersion`.
+    #[allow(clippy::too_many_arguments)]
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn update_readiness_check(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        expected_version: i64,
+        name: Option<String>,
+        description: Option<String>,
+        position: Option<i64>,
+        steps: Option<Vec<ReadinessStepInput>>,
+    ) -> Result<ReadinessCheck<A>> {
+        readiness::update_check(
+            ctx,
+            self.app.as_ref(),
+            &id,
+            expected_version,
+            readiness::CheckArgs {
+                name,
+                description,
+                position,
+                steps,
+            },
+        )
+        .await
+    }
+
+    /// Delete a check. Returns its ID. Submissions of it stay, and still show its steps.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn delete_readiness_check(&self, ctx: &Context<'_>, id: ID) -> Result<ID> {
+        readiness::delete_check(ctx, self.app.as_ref(), &id).await
+    }
+
+    /// Start uploading a photo or video for Readiness, like `createAssetUpload`: post the
+    /// file, then call `completeAssetUpload`. Anyone with a unit in the instance may, for a
+    /// problem they report; only super users with `library: true`.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn create_readiness_upload(
+        &self,
+        ctx: &Context<'_>,
+        input: CreateReadinessUploadInput,
+    ) -> Result<AssetUpload<A>> {
+        readiness::create_upload(ctx, self.app.as_ref(), input).await
+    }
+
+    /// Submit a completed readiness check. Anyone with a unit in the instance may.
+    /// Submitting again with the same `key` returns the first submission. `BAD_REQUEST`,
+    /// with a message fit to show, if something is missing.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn submit_readiness_check(
+        &self,
+        ctx: &Context<'_>,
+        input: SubmitReadinessCheckInput,
+    ) -> Result<ReadinessSubmission<A>> {
+        readiness::submit(ctx, self.app.as_ref(), input).await
     }
 
     /// Start a discoverable passkey login (no username required).

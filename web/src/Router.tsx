@@ -11,6 +11,7 @@ import TallySignIn from "./tally/TallySignIn";
 import TallyInvite from "./tally/TallyInvite";
 import TallyJoin from "./tally/TallyJoin";
 import TallyPrivacy from "./tally/TallyPrivacy";
+import TallyReadiness from "./tally/TallyReadiness";
 import TallySupport from "./tally/TallySupport";
 import Landing from "./landing/Landing";
 
@@ -35,6 +36,9 @@ export default function Router() {
             {/* What a unit's join QR code opens in a browser; the token is in the fragment
             (see api/src/join.rs). */}
             <Route path="/join" element={<TallyJoin />} />
+            {/* What a QR code on a vehicle opens in a browser; with the app, it opens
+            that vehicle's readiness checks there. */}
+            <Route path="/readiness/:classId" element={<TallyReadiness />} />
             {/* The marketing site (see web/MARKETING.md). */}
             <Route path="/" element={<Landing />} />
             {/* Linked from the app and its store listings. */}

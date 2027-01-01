@@ -54,6 +54,16 @@ export const apps: MiniApp[] = [
   },
   // Opens from More only: it isn't in the tab route group's name.
   { id: 'checklists', name: 'Checklists', icon: 'checkmark-done', color: '#66A80F', screen: 'checklists' },
+  // Belongs to the instance, not a unit. Opens from More, or from the QR code on a vehicle.
+  {
+    id: 'readiness',
+    name: 'Readiness',
+    icon: 'shield-checkmark',
+    color: '#C92A2A',
+    screen: 'readiness',
+    feature: 'READINESS',
+    beta: true,
+  },
   { id: 'search', name: 'Search', icon: 'search', color: '#1098AD', screen: 'search' },
   { id: 'quals', name: 'Qualifications', icon: 'ribbon', color: '#E0A100' },
   { id: 'chat', name: 'Unit Chat', icon: 'chatbubbles', color: '#F47B20' },

@@ -42,6 +42,7 @@ mod notes;
 mod notifications;
 mod on_call;
 mod push_devices;
+mod readiness;
 mod reservations;
 mod shared_contacts;
 mod stowage;

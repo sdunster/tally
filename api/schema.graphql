@@ -139,7 +139,7 @@ enum ApnsEnvironment {
 type Asset {
 	id: ID!
 	"""
-	`"image"`.
+	`"image"`, `"file"` or `"video"`.
 	"""
 	kind: String!
 	contentType: String!
@@ -161,7 +161,7 @@ type Asset {
 	ready: Boolean!
 	"""
 	A relative `/media/...` URL for the image at `variant` (a normalised WebP), valid
-	for at least a day; null until the asset is ready.
+	for at least a day; null until the asset is ready, and for a video.
 	"""
 	url(variant: ImageVariant!): String
 }
@@ -565,6 +565,26 @@ input CreateAssetUploadInput {
 	cameraModel: String
 }
 
+input CreateReadinessUploadInput {
+	instanceId: ID!
+	"""
+	For use in checks rather than on a problem. Super users only.
+	"""
+	library: Boolean! = false
+	"""
+	`image/jpeg`, `image/webp`, `video/mp4` or `video/quicktime`.
+	"""
+	contentType: String!
+	"""
+	Exactly the size of the file to be posted, in bytes (at most 30 MiB for a photo
+	and 100 MiB for a video).
+	"""
+	byteSize: Int!
+	filename: String
+	width: Int
+	height: Int
+}
+
 type Document {
 	id: ID!
 	kind: DocumentKind!
@@ -963,6 +983,10 @@ enum InstanceFeature {
 	Downloading the member and unit directories into Contacts and Units.
 	"""
 	CONTACT_SYNC
+	"""
+	Readiness checks (the Readiness app).
+	"""
+	READINESS
 }
 
 """
@@ -1982,6 +2006,47 @@ type MutationRoot {
 	"""
 	deleteSharedContact(id: ID!): ID!
 	"""
+	Add a type of equipment to an instance's readiness library. Super users only, as
+	are all changes to the library.
+	"""
+	createReadinessClass(instanceId: ID!, name: String!, description: String): ReadinessClass!
+	"""
+	Change a type of equipment. Omitted arguments are left as they are. `CONFLICT` if
+	it is no longer at `expectedVersion`.
+	"""
+	updateReadinessClass(id: ID!, expectedVersion: Int!, name: String, description: String): ReadinessClass!
+	"""
+	Delete a type of equipment that has no checks. Returns its ID. Submissions stay.
+	"""
+	deleteReadinessClass(id: ID!): ID!
+	"""
+	Add a check to a type of equipment, after its others unless `position` says.
+	"""
+	createReadinessCheck(classId: ID!, name: String!, description: String, position: Int, steps: [ReadinessStepInput!]!): ReadinessCheck!
+	"""
+	Save a new version of a check, live at once. Omitted arguments are left as they
+	are; `steps` replaces them all, and a step keeps its identity by its `id`. Earlier
+	versions are kept for the submissions made with them. `CONFLICT` if the check is no
+	longer at `expectedVersion`.
+	"""
+	updateReadinessCheck(id: ID!, expectedVersion: Int!, name: String, description: String, position: Int, steps: [ReadinessStepInput!]): ReadinessCheck!
+	"""
+	Delete a check. Returns its ID. Submissions of it stay, and still show its steps.
+	"""
+	deleteReadinessCheck(id: ID!): ID!
+	"""
+	Start uploading a photo or video for Readiness, like `createAssetUpload`: post the
+	file, then call `completeAssetUpload`. Anyone with a unit in the instance may, for a
+	problem they report; only super users with `library: true`.
+	"""
+	createReadinessUpload(input: CreateReadinessUploadInput!): AssetUpload!
+	"""
+	Submit a completed readiness check. Anyone with a unit in the instance may.
+	Submitting again with the same `key` returns the first submission. `BAD_REQUEST`,
+	with a message fit to show, if something is missing.
+	"""
+	submitReadinessCheck(input: SubmitReadinessCheckInput!): ReadinessSubmission!
+	"""
 	Start a discoverable passkey login (no username required).
 	Returns a JSON challenge to pass to the browser's WebAuthn API.
 	"""
@@ -2495,10 +2560,286 @@ type QueryRoot {
 	"""
 	sharedContact(id: ID!): SharedContact
 	"""
+	The types of equipment with readiness checks in an instance, by name.
+	"""
+	readinessClasses(instanceId: ID!): [ReadinessClass!]!
+	"""
+	One type of equipment; null if it does not exist or was deleted.
+	"""
+	readinessClass(id: ID!): ReadinessClass
+	"""
+	One readiness check as last saved; null if it does not exist or was deleted.
+	"""
+	readinessCheck(id: ID!): ReadinessCheck
+	"""
+	An instance's submitted readiness checks, newest first. Super users only.
+	`equipmentIdentifier` ignores case; `withProblems: true` leaves out those without.
+	"""
+	readinessSubmissions(		instanceId: ID!,		classId: ID,		equipmentIdentifier: String,		withProblems: Boolean,
+		"""
+		How many, at most 200; 50 if omitted.
+		"""
+		first: Int,		after: String
+	): ReadinessSubmissionPage!
+	"""
+	One submitted readiness check. Super users only.
+	"""
+	readinessSubmission(id: ID!): ReadinessSubmission
+	"""
+	Photos and videos uploaded for use in an instance's checks, newest first. Super
+	users only.
+	"""
+	readinessMedia(		instanceId: ID!,
+		"""
+		How many, at most 100; 50 if omitted.
+		"""
+		first: Int
+	): [ReadinessMedia!]!
+	"""
 	Check the link the Tally sign-in page was opened with: a member sign-in client
 	and one of its redirects. Needs no sign-in.
 	"""
 	tallySignInRequest(clientId: String!, redirectUri: String!): TallySignInRequest!
+}
+
+"""
+The answer to a step's question. Only the fields for its `kind` are set.
+"""
+type ReadinessAnswer {
+	stepId: ID!
+	kind: ReadinessInputKind!
+	fuelLevel: ReadinessFuelLevel
+	locationText: String
+	position: ReadinessPosition
+	passengers: [String!]
+	yes: Boolean
+}
+
+"""
+The answer to a step's question: set the one field for its kind (for a location,
+`locationText`, `position` or both).
+"""
+input ReadinessAnswerInput {
+	stepId: ID!
+	fuelLevel: ReadinessFuelLevel
+	locationText: String
+	position: ReadinessPositionInput
+	passengers: [String!]
+	yes: Boolean
+}
+
+type ReadinessCheck {
+	id: ID!
+	classId: ID!
+	name: String!
+	description: String!
+	"""
+	Orders a class's checks, lowest first.
+	"""
+	position: Int!
+	"""
+	Goes up by one each save. Submit with the version that was shown.
+	"""
+	version: Int!
+	"""
+	Unix seconds.
+	"""
+	updatedAt: Int!
+	steps: [ReadinessStep!]!
+	stepCount: Int!
+}
+
+type ReadinessClass {
+	id: ID!
+	instanceId: ID!
+	name: String!
+	description: String!
+	version: Int!
+	"""
+	Its checks, in the order they are offered.
+	"""
+	checks: [ReadinessCheck!]!
+}
+
+enum ReadinessFuelLevel {
+	FULL
+	THREE_QUARTERS
+	HALF
+	"""
+	A quarter or below.
+	"""
+	QUARTER
+}
+
+enum ReadinessInputKind {
+	"""
+	How full the tank is. The app urges refuelling at half or less.
+	"""
+	FUEL
+	"""
+	Where the equipment is: typed, or the phone's position.
+	"""
+	LOCATION
+	"""
+	Who is on board, by name.
+	"""
+	PASSENGERS
+	YES_NO
+}
+
+type ReadinessMedia {
+	"""
+	The asset's ID.
+	"""
+	id: ID!
+	isVideo: Boolean!
+	contentType: String!
+	byteSize: Int!
+	"""
+	The file's name as it was picked.
+	"""
+	fileName: String
+	width: Int
+	height: Int
+	"""
+	Unix seconds.
+	"""
+	createdAt: Int!
+	"""
+	A relative `/media/...` URL for a photo at `variant`; null for a video.
+	"""
+	imageUrl(variant: ImageVariant!): String
+	"""
+	A link to play or download a video, good for an hour; null for a photo. May be
+	relative: resolve it against the API origin.
+	"""
+	videoUrl: String
+}
+
+type ReadinessPosition {
+	latitude: Float!
+	longitude: Float!
+	"""
+	Metres.
+	"""
+	accuracy: Float
+}
+
+input ReadinessPositionInput {
+	latitude: Float!
+	longitude: Float!
+	"""
+	Metres.
+	"""
+	accuracy: Float
+}
+
+type ReadinessProblem {
+	stepId: ID!
+	description: String!
+	media: [ReadinessMedia!]!
+}
+
+input ReadinessProblemInput {
+	stepId: ID!
+	description: String!
+	"""
+	Photos and videos the caller uploaded with `createReadinessUpload`.
+	"""
+	mediaIds: [ID!]! = []
+}
+
+type ReadinessStep {
+	"""
+	Unique within its check, and kept across versions.
+	"""
+	id: ID!
+	title: String!
+	"""
+	Plain text with line breaks; empty when there is none.
+	"""
+	body: String!
+	"""
+	Photos and videos showing how, in order.
+	"""
+	media: [ReadinessMedia!]!
+	question: ReadinessStepQuestion
+	"""
+	Whether the step offers "Report a problem".
+	"""
+	reportProblem: Boolean!
+}
+
+input ReadinessStepInput {
+	"""
+	The step's ID when it is already in the check; omit for a new one.
+	"""
+	id: ID
+	title: String!
+	body: String
+	"""
+	IDs of uploaded photos and videos, in order.
+	"""
+	mediaIds: [ID!]! = []
+	question: ReadinessStepQuestionInput
+	reportProblem: Boolean! = true
+}
+
+"""
+Something a step asks for.
+"""
+type ReadinessStepQuestion {
+	kind: ReadinessInputKind!
+	"""
+	The question, where the step's title doesn't already ask it.
+	"""
+	prompt: String
+	required: Boolean!
+}
+
+input ReadinessStepQuestionInput {
+	kind: ReadinessInputKind!
+	prompt: String
+	required: Boolean! = true
+}
+
+type ReadinessSubmission {
+	id: ID!
+	instanceId: ID!
+	classId: ID!
+	className: String!
+	checkId: ID!
+	checkName: String!
+	checkVersion: Int!
+	"""
+	The call sign, or whatever else names the equipment.
+	"""
+	equipmentIdentifier: String!
+	personName: String!
+	personEmail: String!
+	"""
+	Unix seconds.
+	"""
+	createdAt: Int!
+	"""
+	Whether the equipment can stay in use; null when no problems were found.
+	"""
+	staysOnline: Boolean
+	problemCount: Int!
+	answers: [ReadinessAnswer!]!
+	problems: [ReadinessProblem!]!
+	"""
+	The steps as the person saw them.
+	"""
+	steps: [ReadinessStep!]!
+}
+
+type ReadinessSubmissionPage {
+	submissions: [ReadinessSubmission!]!
+	"""
+	Pass as `after` for the next page; null when this is the last.
+	"""
+	nextCursor: String
 }
 
 type RecordSyncPage {
@@ -2855,6 +3196,26 @@ type StowedPlace {
 	quantity: Int
 }
 
+input SubmitReadinessCheckInput {
+	"""
+	Made up once per run of a check, so that sending it again after a lost reply
+	returns the first submission.
+	"""
+	key: String!
+	checkId: ID!
+	"""
+	The version that was shown.
+	"""
+	checkVersion: Int!
+	equipmentIdentifier: String!
+	answers: [ReadinessAnswerInput!]! = []
+	problems: [ReadinessProblemInput!]! = []
+	"""
+	Required when there are problems.
+	"""
+	staysOnline: Boolean
+}
+
 """
 One person in one unit, as the offline copy holds them.
 """
@@ -2910,6 +3271,11 @@ input TallyAuthorizationInput {
 	scope: String
 	resource: String
 	state: String
+	"""
+	Whether the person agreed to connect this app, which a dynamically registered
+	client needs: nobody vouches for its name. Missing from a ticket saved before this.
+	"""
+	approved: Boolean! = false
 }
 
 type TallyInstance {
@@ -3161,6 +3527,12 @@ type TallySignInRequest {
 	Only a developer account can finish signing in to one.
 	"""
 	isDevelopmentBuild: Boolean!
+	"""
+	Set for a connected app (an AI assistant using MCP), which registered itself, so its
+	name can't be trusted: the site signing in leads to. The page must ask before it lets
+	anyone sign in, and send `approved: true`.
+	"""
+	connectedAppHost: String
 }
 
 """

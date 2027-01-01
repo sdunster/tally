@@ -44,6 +44,7 @@ pub mod parties;
 pub mod photos;
 pub mod push_devices;
 pub mod query;
+pub mod readiness;
 pub mod record_sync;
 pub mod reservations;
 pub mod search;

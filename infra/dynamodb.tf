@@ -207,6 +207,28 @@ locals {
     }
     document_ref   = { hash = "document_id", range = "owner", attrs = { document_id = "S", owner = "S" } }
     document_usage = { hash = "scope", attrs = { scope = "S" } }
+    # Readiness: an instance's equipment checks and their submissions. See SCHEMA.md.
+    readiness_class = {
+      hash  = "id"
+      attrs = { id = "S", scope = "S" }
+      gsis  = [{ name = "scope-index", hash = "scope" }]
+    }
+    readiness_check = {
+      hash  = "id"
+      attrs = { id = "S", class_id = "S" }
+      gsis  = [{ name = "class_id-index", hash = "class_id" }]
+    }
+    readiness_check_version = { hash = "id", attrs = { id = "S" } }
+    readiness_submission = {
+      hash  = "id"
+      attrs = { id = "S", scope = "S", created_at = "N" }
+      gsis  = [{ name = "scope-created_at-index", hash = "scope", range = "created_at" }]
+    }
+    readiness_media = {
+      hash  = "id"
+      attrs = { id = "S", scope = "S", created_at = "N" }
+      gsis  = [{ name = "scope-created_at-index", hash = "scope", range = "created_at" }]
+    }
     # The change history; see SCHEMA.md. Kept forever.
     audit_event = {
       hash  = "id"

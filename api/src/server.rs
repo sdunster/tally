@@ -307,6 +307,54 @@ async fn redirect_to_web(req: &poem::Request) -> poem::Response {
     .into_response()
 }
 
+/// See [`crate::oauth_http::protected_resource_metadata`].
+#[handler]
+async fn oauth_protected_resource(headers: &HeaderMap) -> impl IntoResponse {
+    oauth_response(crate::oauth_http::protected_resource_metadata(host_header(
+        headers,
+    )))
+}
+
+#[handler]
+async fn oauth_register<H, M, S>(app: Data<&SharedApp<H, M, S>>, body: Vec<u8>) -> impl IntoResponse
+where
+    H: db::Handler + Send + Sync + 'static,
+    M: mail::Handler + Send + Sync + 'static,
+    S: storage::Handler + Send + Sync + 'static,
+{
+    oauth_response(crate::oauth_http::register(&***app, &body))
+}
+
+#[handler]
+async fn mcp_post<H, M, S>(
+    app: Data<&SharedApp<H, M, S>>,
+    schema: Data<&Schema<H, M, S>>,
+    headers: &HeaderMap,
+    body: Vec<u8>,
+) -> impl IntoResponse
+where
+    H: db::Handler + Send + Sync + 'static,
+    M: mail::Handler + Send + Sync + 'static,
+    S: storage::Handler + Send + Sync + 'static,
+{
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let reply = crate::mcp::handle_post(
+        *app,
+        *schema,
+        host_header(headers),
+        header("Authorization"),
+        graphql::ClientIp::from_forwarded_for(header("x-forwarded-for")),
+        &body,
+    )
+    .await;
+    oauth_response(reply)
+}
+
+#[handler]
+async fn mcp_method_not_allowed() -> impl IntoResponse {
+    oauth_response(crate::mcp::method_not_allowed())
+}
+
 #[handler]
 async fn oauth_token<H, M, S>(
     app: Data<&SharedApp<H, M, S>>,
@@ -455,6 +503,28 @@ where
         )
         .at(crate::universal_links::ANDROID_PATH, get(asset_links))
         .at("/tally/sign-in", get(redirect_to_web))
+        .at(
+            "/.well-known/oauth-protected-resource",
+            get(oauth_protected_resource),
+        )
+        .at(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(oauth_protected_resource),
+        )
+        .at(
+            "/oauth/register",
+            post(oauth_register::<H, M, S> {
+                ..Default::default()
+            }),
+        )
+        .at(
+            crate::base_url::MCP_RESOURCE_PATH,
+            get(mcp_method_not_allowed)
+                .delete(mcp_method_not_allowed)
+                .post(mcp_post::<H, M, S> {
+                    ..Default::default()
+                }),
+        )
         .at(
             "/oauth/token",
             post(oauth_token::<H, M, S> {

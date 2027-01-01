@@ -358,6 +358,7 @@ mod tests {
             scope: None,
             resource: None,
             state: None,
+            approved: false,
         };
         let result = crate::tally_sign_in::complete_with_passkey(
             &app,

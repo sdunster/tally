@@ -31,6 +31,9 @@ export type AssetUpload = {
   expiresAt: number;
 };
 
+// What sending the file needs of one.
+export type UploadTarget = Pick<AssetUpload, 'uploadUrl' | 'fields'> & { asset: Pick<Asset, 'id'> };
+
 export type CreateAssetUploadInput = {
   locationId: string;
   contentType: string;
@@ -55,7 +58,7 @@ export type PostUploadOptions = {
 export type UploadsApi = {
   createAssetUpload(input: CreateAssetUploadInput): Promise<AssetUpload>;
   // POSTs the file to the presigned `uploadUrl` with its `fields`. Resolves on any 2xx.
-  postUpload(upload: AssetUpload, file: UploadFile, options?: PostUploadOptions): Promise<void>;
+  postUpload(upload: UploadTarget, file: UploadFile, options?: PostUploadOptions): Promise<void>;
   completeAssetUpload(id: string): Promise<Asset>;
 };
 

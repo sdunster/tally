@@ -126,7 +126,11 @@ where
 {
     let owner = db::asset_owner(owner_type, owner_id);
     for asset_id in asset_ids {
-        match app.db().put_asset_ref(asset_id, &owner, location_id).await {
+        match app
+            .db()
+            .put_asset_ref(asset_id, &owner, location_id, db::AssetKind::Image)
+            .await
+        {
             Ok(()) => {}
             Err(db::Error::NotFound(_)) => return Err(ApiError::bad_request(UNAVAILABLE).into()),
             Err(e) => return Err(e.into()),

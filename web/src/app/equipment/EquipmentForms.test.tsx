@@ -61,6 +61,7 @@ async function show(children: ReactNode) {
             userEmail: "alex@example.com",
             isDev: false,
             isSuper: false,
+            instances: [],
             locations: [],
           }}
         >

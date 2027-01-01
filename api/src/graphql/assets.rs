@@ -9,7 +9,8 @@
 //! asset ready. Members only ever get derived images, via [`Asset::url`].
 //!
 //! Access is [`require_asset_access`] on the asset's location throughout: any member who
-//! can use the unit in Tally. A failed storage call is `INTERNAL`; storage that is not
+//! can use the unit in Tally. Readiness uploads (`createReadinessUpload`) belong to an
+//! instance instead, and only whoever started one can complete it. A failed storage call is `INTERNAL`; storage that is not
 //! configured on this environment is `BAD_REQUEST` ("Uploads are not available on this
 //! environment"), like member sync without its queue.
 
@@ -22,6 +23,7 @@ use super::auth::require_asset_access;
 use super::error::{ApiError, ErrorCode};
 use crate::app::{App, HasDb, HasStorage};
 use crate::assets;
+use crate::auth::AuthInfo;
 use crate::clock;
 use crate::db::{self, AssetStore, LocationStore};
 use crate::media::{self, ImageVariant};
@@ -44,6 +46,10 @@ impl<A: App + Send + Sync + 'static> Asset<A> {
             rec,
         }
     }
+
+    pub(super) fn id_str(&self) -> &str {
+        &self.rec.id
+    }
 }
 
 #[async_graphql::Object]
@@ -52,7 +58,7 @@ impl<A: App + Send + Sync + 'static> Asset<A> {
         ID(self.rec.id.clone())
     }
 
-    /// `"image"`.
+    /// `"image"`, `"file"` or `"video"`.
     async fn kind(&self) -> &'static str {
         self.rec.kind.as_str()
     }
@@ -93,9 +99,9 @@ impl<A: App + Send + Sync + 'static> Asset<A> {
     }
 
     /// A relative `/media/...` URL for the image at `variant` (a normalised WebP), valid
-    /// for at least a day; null until the asset is ready.
+    /// for at least a day; null until the asset is ready, and for a video.
     async fn url(&self, ctx: &Context<'_>, variant: ImageVariant) -> Option<String> {
-        if self.rec.status != db::AssetStatus::Ready {
+        if self.rec.status != db::AssetStatus::Ready || self.rec.kind == db::AssetKind::Video {
             return None;
         }
         let app = ctx.data_unchecked::<Arc<A>>();
@@ -166,7 +172,7 @@ fn bad_request(message: impl Into<String>) -> anyhow::Error {
 }
 
 /// How a failed storage call reaches the client.
-fn storage_error(e: storage::Error) -> anyhow::Error {
+pub(super) fn storage_error(e: storage::Error) -> anyhow::Error {
     match e {
         storage::Error::Unavailable => bad_request(NOT_AVAILABLE),
         storage::Error::NotFound(_) => bad_request(NOT_ARRIVED),
@@ -199,24 +205,6 @@ where
     let byte_size = assets::validate_byte_size(input.byte_size).map_err(bad_request)?;
 
     let now = clock::now_sec();
-    // Counted before anything is created, so an abusive client costs a counter write.
-    // A failure after this wastes one of the member's uploads, which is harmless.
-    let counted = app
-        .db()
-        .increment_daily_counter(
-            &assets::upload_counter_id(person_id, now),
-            assets::UPLOADS_PER_MEMBER_PER_DAY,
-            assets::counter_expires_at(now),
-        )
-        .await?;
-    if counted.is_none() {
-        return Err(ApiError::new(
-            ErrorCode::RateLimited,
-            "You've uploaded the most files allowed today",
-        )
-        .into());
-    }
-
     let filename = input
         .filename
         .as_deref()
@@ -229,9 +217,9 @@ where
         .camera_model
         .as_deref()
         .and_then(assets::clean_camera_text);
-    let rec = app
-        .db()
-        .create_asset(db::NewAsset {
+    start_upload(
+        app,
+        db::NewAsset {
             location_id: &input.location_id,
             kind: assets::kind_of(content_type),
             content_type,
@@ -243,9 +231,41 @@ where
             camera_make: camera_make.as_deref(),
             camera_model: camera_model.as_deref(),
             created_by: person_id,
-        })
-        .await?;
+        },
+    )
+    .await
+}
 
+/// Count the upload against its uploader's day, create its pending asset and make the form
+/// to post it with. The caller has checked access and the file's type and size.
+pub(super) async fn start_upload<A>(app: &A, asset: db::NewAsset<'_>) -> Result<AssetUpload<A>>
+where
+    A: App + HasDb + HasStorage + Send + Sync + 'static,
+{
+    if !app.storage().is_enabled() {
+        return Err(bad_request(NOT_AVAILABLE));
+    }
+    let now = clock::now_sec();
+    // Counted before anything is created, so an abusive client costs a counter write.
+    // A failure after this wastes one of the member's uploads, which is harmless.
+    let counted = app
+        .db()
+        .increment_daily_counter(
+            &assets::upload_counter_id(asset.created_by, now),
+            assets::UPLOADS_PER_MEMBER_PER_DAY,
+            assets::counter_expires_at(now),
+        )
+        .await?;
+    if counted.is_none() {
+        return Err(ApiError::new(
+            ErrorCode::RateLimited,
+            "You've uploaded the most files allowed today",
+        )
+        .into());
+    }
+
+    let (content_type, byte_size) = (asset.content_type, asset.byte_size);
+    let rec = app.db().create_asset(asset).await?;
     let post = app
         .storage()
         .presign_post(
@@ -277,7 +297,18 @@ where
     A: App + HasDb + HasStorage + Send + Sync + 'static,
 {
     let rec = load(app, id).await?;
-    require_asset_access(ctx, &rec.location_id)?;
+    match db::scope_instance(&rec.location_id) {
+        // Readiness: whoever started it.
+        Some(instance_id) => {
+            let person_id = ctx
+                .data_opt::<AuthInfo>()
+                .and_then(|auth| auth.person_in_instance(instance_id));
+            if person_id != Some(rec.created_by.as_str()) {
+                return Err(ApiError::forbidden("Not your upload").into());
+            }
+        }
+        None => require_asset_access(ctx, &rec.location_id)?,
+    }
     if rec.status == db::AssetStatus::Ready {
         return Ok(Asset::new(rec));
     }
@@ -301,7 +332,7 @@ where
         Err(storage::Error::NotFound(_)) => return Err(bad_request(NOT_ARRIVED)),
         Err(e) => return Err(storage_error(e)),
     };
-    if object.size != rec.byte_size || assets::sniff(&head) != Some(rec.content_type.as_str()) {
+    if object.size != rec.byte_size || !assets::head_matches(&head, &rec.content_type) {
         if let Err(e) = storage.delete(&pending).await {
             warn!("Failed to delete rejected upload {pending}: {e}");
         }

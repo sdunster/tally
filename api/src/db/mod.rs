@@ -29,6 +29,7 @@ mod notes;
 mod notifications;
 mod on_call;
 mod push_devices;
+mod readiness;
 mod reservations;
 mod shared_contacts;
 mod stowage;
@@ -53,6 +54,7 @@ pub use notes::*;
 pub use notifications::*;
 pub use on_call::*;
 pub use push_devices::*;
+pub use readiness::*;
 pub use reservations::*;
 pub use shared_contacts::*;
 pub use stowage::*;
@@ -193,6 +195,7 @@ pub trait Handler:
     + AgendaStore
     + SharedContactStore
     + StowageStore
+    + ReadinessStore
     + LocateStore
     + NotificationStore
     + PushDeviceStore
@@ -220,6 +223,7 @@ impl<T> Handler for T where
         + AgendaStore
         + SharedContactStore
         + StowageStore
+        + ReadinessStore
         + LocateStore
         + NotificationStore
         + PushDeviceStore

@@ -2,9 +2,9 @@ import type { GraphQLRequest } from '@/api/graphql';
 
 // The optional parts of Tally an instance turns on (`InstanceFeature` in the API). Off
 // unless the user's instance lists them.
-export type InstanceFeature = 'SIGN_IN' | 'WIFI' | 'CONTACT_SYNC';
+export type InstanceFeature = 'SIGN_IN' | 'WIFI' | 'CONTACT_SYNC' | 'READINESS';
 
-export const ALL_FEATURES: InstanceFeature[] = ['SIGN_IN', 'WIFI', 'CONTACT_SYNC'];
+export const ALL_FEATURES: InstanceFeature[] = ['SIGN_IN', 'WIFI', 'CONTACT_SYNC', 'READINESS'];
 
 // The features of the instance the user is in.
 export async function fetchFeatures(request: GraphQLRequest): Promise<InstanceFeature[]> {

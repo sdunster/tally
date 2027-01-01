@@ -18,6 +18,10 @@ use super::membership::{self, InstanceLocation, JoinCodePreview, TallyInstance, 
 use super::notes::{self, Note};
 use super::notifications::{self, NotificationConnection};
 use super::on_call::{self, OnCallRole};
+use super::readiness::{
+    self, ReadinessCheck, ReadinessClass, ReadinessMedia, ReadinessSubmission,
+    ReadinessSubmissionPage,
+};
 use super::reservations::{self, EquipmentReservation};
 use super::shared_contacts::{self, SharedContact};
 use super::tally::{self, TallyViewer};
@@ -402,6 +406,86 @@ impl<A: App + HasDb + HasStorage + Send + Sync + 'static> QueryRoot<A> {
     #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
     async fn shared_contact(&self, ctx: &Context<'_>, id: ID) -> Result<Option<SharedContact<A>>> {
         shared_contacts::shared_contact(ctx, &id).await
+    }
+
+    /// The types of equipment with readiness checks in an instance, by name.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn readiness_classes(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+    ) -> Result<Vec<ReadinessClass<A>>> {
+        readiness::classes(ctx, &instance_id).await
+    }
+
+    /// One type of equipment; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn readiness_class(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+    ) -> Result<Option<ReadinessClass<A>>> {
+        readiness::class(ctx, &id).await
+    }
+
+    /// One readiness check as last saved; null if it does not exist or was deleted.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::Member)")]
+    async fn readiness_check(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+    ) -> Result<Option<ReadinessCheck<A>>> {
+        readiness::check(ctx, &id).await
+    }
+
+    /// An instance's submitted readiness checks, newest first. Super users only.
+    /// `equipmentIdentifier` ignores case; `withProblems: true` leaves out those without.
+    #[allow(clippy::too_many_arguments)]
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn readiness_submissions(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+        class_id: Option<ID>,
+        equipment_identifier: Option<String>,
+        with_problems: Option<bool>,
+        #[graphql(desc = "How many, at most 200; 50 if omitted.")] first: Option<i32>,
+        after: Option<String>,
+    ) -> Result<ReadinessSubmissionPage<A>> {
+        readiness::submissions(
+            ctx,
+            &instance_id,
+            readiness::SubmissionsArgs {
+                class_id,
+                equipment_identifier,
+                with_problems,
+                first,
+                after,
+            },
+        )
+        .await
+    }
+
+    /// One submitted readiness check. Super users only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn readiness_submission(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+    ) -> Result<Option<ReadinessSubmission<A>>> {
+        readiness::submission(ctx, &id).await
+    }
+
+    /// Photos and videos uploaded for use in an instance's checks, newest first. Super
+    /// users only.
+    #[graphql(guard = "AuthGuard::new(AuthRequirement::SuperUser)")]
+    async fn readiness_media(
+        &self,
+        ctx: &Context<'_>,
+        instance_id: ID,
+        #[graphql(desc = "How many, at most 100; 50 if omitted.")] first: Option<i32>,
+    ) -> Result<Vec<ReadinessMedia<A>>> {
+        readiness::library_media(ctx, &instance_id, first).await
     }
 
     /// Check the link the Tally sign-in page was opened with: a member sign-in client

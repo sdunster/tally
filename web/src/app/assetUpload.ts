@@ -94,11 +94,29 @@ export async function uploadAsset(
       },
     },
   );
+  return sendFile(environment, createAssetUpload, blob, filename, onProgress);
+}
+
+/** What an upload mutation answers with. */
+interface SignedUpload {
+  readonly uploadUrl: string;
+  readonly fields: readonly { readonly name: string; readonly value: string }[];
+  readonly asset: { readonly id: string };
+}
+
+/** Sends the file with the form the API signed for it. Resolves to the asset's ID. */
+export async function sendFile(
+  environment: Environment,
+  { uploadUrl, fields, asset }: SignedUpload,
+  blob: Blob,
+  filename: string,
+  onProgress?: (fraction: number) => void,
+): Promise<string> {
   const form = new FormData();
-  for (const f of createAssetUpload.fields) form.append(f.name, f.value);
+  for (const f of fields) form.append(f.name, f.value);
   // Storage ignores anything after the file.
   form.append("file", blob, filename);
-  const url = resolveApiUrl(createAssetUpload.uploadUrl);
+  const url = resolveApiUrl(uploadUrl);
   for (let attempt = 0; ; attempt++) {
     const status = await post(url, form, onProgress);
     if (status >= 200 && status < 300) break;
@@ -108,7 +126,7 @@ export async function uploadAsset(
       throw new UploadError(`“${filename}” couldn't be uploaded.`, true);
     await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
   }
-  const { id } = createAssetUpload.asset;
+  const { id } = asset;
   await commit<assetUploadCompleteMutation>(
     environment,
     graphql`

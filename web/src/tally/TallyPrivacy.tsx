@@ -88,9 +88,23 @@ export default function TallyPrivacy() {
         unit, what you added stays with the unit.
       </Para>
 
+      <Heading>Readiness checks</Heading>
+      <Para>
+        If your organisation uses Readiness, a check you submit is sent to the
+        organisation rather than your unit. Tally keeps your name and email
+        address with it, what you checked and when, your answers (such as where
+        it was and who was on board), and any problems you reported with their
+        photos and videos. The organisation's Tally administrators can read it.
+      </Para>
+      <Para>
+        It is a safety record, so it can't be changed after you submit it, and
+        it is kept permanently, with your name and email address, even if you
+        later delete your account.
+      </Para>
+
       <Heading>Your location</Heading>
       <Para>
-        Tally only uses your location in two ways, and only after you allow it
+        Tally only uses your location in three ways, and only after you allow it
         on your device:
       </Para>
       <List>
@@ -107,16 +121,22 @@ export default function TallyPrivacy() {
           and removes it as soon as you stop, or 7 minutes after your last
           update. Starting and stopping a share are recorded; positions aren't.
         </li>
+        <li>
+          <strong>In a readiness check</strong>, when you choose to share where
+          the equipment is. One position is sent, with its accuracy, and is kept
+          with the check.
+        </li>
       </List>
 
       <Heading>Camera, photos and notifications</Heading>
       <List>
         <li>
-          The camera is used when you take a photo to add or scan a unit's join
-          QR code, and the photo library when you choose a photo to add. Nothing
-          is recorded from the camera when you scan. Saving a photo to your
-          library asks for add-only access, so Tally can't read the rest of your
-          library.
+          The camera is used when you take a photo or video to add or scan a
+          unit's join QR code, and the photo library when you choose a photo or
+          video to add. The microphone is used only while you film a video of a
+          problem in a readiness check, which records sound. Nothing is recorded
+          from the camera when you scan. Saving a photo to your library asks for
+          add-only access, so Tally can't read the rest of your library.
         </li>
         <li>
           Notifications are used to tell you when a location share has stopped.
@@ -181,7 +201,8 @@ export default function TallyPrivacy() {
         mobile number, unit memberships, passkeys, devices and any shared
         location are removed straight away (and from backups within 35 days);
         what you added to a unit, and its history, stay with the unit, shown as
-        by a former member, unless you ask for it to be removed.
+        by a former member, unless you ask for it to be removed. Readiness
+        checks you submitted keep your name and email address, as above.
       </Para>
 
       <Heading>Your choices</Heading>

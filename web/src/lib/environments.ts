@@ -10,13 +10,17 @@ import { fetchGraphQL } from "./graphql";
 
 /**
  * Not records of their own: their `id` is that of the person or record they are about,
- * whose record they would otherwise be mixed up with.
+ * whose record they would otherwise be mixed up with, or is only unique within it.
  */
 const BORROWED_IDS = new Set([
   "Party",
   "ChangePerson",
   "ChangeReference",
   "LocationShare",
+  // Unique only within its check, and the same in every version of it.
+  "ReadinessStep",
+  // Has its asset's ID.
+  "ReadinessMedia",
 ]);
 
 /** What the store files a record under. One with no ID goes under what it is on. */

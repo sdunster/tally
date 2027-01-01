@@ -20,6 +20,7 @@ pub const FEATURES: &[&str] = &[
     "notifications",
     "on_call",
     "photos",
+    "readiness",
     "reservations",
     "search",
     "tasks",

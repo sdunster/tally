@@ -46,6 +46,8 @@ pub enum InstanceFeature {
     Wifi,
     /// Downloading the member and unit directories into Contacts and Units.
     ContactSync,
+    /// Readiness checks (the Readiness app).
+    Readiness,
 }
 
 impl From<InstanceFeature> for db::InstanceFeature {
@@ -54,6 +56,7 @@ impl From<InstanceFeature> for db::InstanceFeature {
             InstanceFeature::SignIn => db::InstanceFeature::SignIn,
             InstanceFeature::Wifi => db::InstanceFeature::Wifi,
             InstanceFeature::ContactSync => db::InstanceFeature::ContactSync,
+            InstanceFeature::Readiness => db::InstanceFeature::Readiness,
         }
     }
 }
@@ -64,6 +67,7 @@ impl From<db::InstanceFeature> for InstanceFeature {
             db::InstanceFeature::SignIn => InstanceFeature::SignIn,
             db::InstanceFeature::Wifi => InstanceFeature::Wifi,
             db::InstanceFeature::ContactSync => InstanceFeature::ContactSync,
+            db::InstanceFeature::Readiness => InstanceFeature::Readiness,
         }
     }
 }

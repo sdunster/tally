@@ -34,6 +34,16 @@ New passkeys can be ES384, ES256 or RS256 (`KEY_TYPES`). webauthn-rs 0.5 can't v
 
 What's stowed on a vehicle (`stowed_item`) is only imported, with `import-stowage` in `api/src/bin/cli.rs`; nothing edits it yet. The app downloads it through `syncRecords`, and an API that doesn't know `STOWED_ITEM` refuses the app's whole sync. So the table and then the API have to be on prod before an app that asks for it is released, and after that **don't roll the API back to a version without it**.
 
+## Readiness
+
+Checks of vehicles and other equipment, for a whole instance (`READINESS` in its features). `api/SCHEMA.md` has the tables.
+
+- **All editing is through MCP** (`/mcp`, `api/src/mcp/`), by super users; the website only shows checks, and takes uploads. Each tool runs a fixed GraphQL document as the signed-in user, so a new field needs adding there too. A test checks the documents against the schema.
+- **MCP clients register themselves** (`/oauth/register`), and can name themselves anything. The sign-in page asks the person first, and the API refuses a sign-in that wasn't `approved`. Their tokens work on `/mcp` and nowhere else.
+- **Printed QR codes** hold `https://tally.sdunster.com/readiness/<class id>?id=<call sign>`, and submissions are at `/app/readiness/submissions/<id>`. Neither path can change, and deleting a class breaks the codes already printed for it.
+- **To start an instance:** `cli import-readiness <instance> readiness/hcv-gen-2.json`, then turn on `READINESS` with `cli set-instance-features`, which replaces the whole list. The import is refused once the instance has that class.
+- The tables have to exist before the API that uses them, and that API has to be on prod before the app that asks for it is released.
+
 ## State of things (16 December 2026)
 
 Dependencies were brought up to date on 12 and 14 December 2026, apart from what's listed below. Those upgrades are on prod, and were checked there and in the app.

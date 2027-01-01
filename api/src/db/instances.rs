@@ -40,6 +40,8 @@ pub enum InstanceFeature {
     Wifi,
     /// Downloading the member and unit directories into Contacts and Units.
     ContactSync,
+    /// Readiness checks (the Readiness app). Unlike the others, this API serves it.
+    Readiness,
 }
 
 impl InstanceFeature {
@@ -48,6 +50,7 @@ impl InstanceFeature {
             InstanceFeature::SignIn => "SIGN_IN",
             InstanceFeature::Wifi => "WIFI",
             InstanceFeature::ContactSync => "CONTACT_SYNC",
+            InstanceFeature::Readiness => "READINESS",
         }
     }
 
@@ -56,6 +59,7 @@ impl InstanceFeature {
             "SIGN_IN" => Some(InstanceFeature::SignIn),
             "WIFI" => Some(InstanceFeature::Wifi),
             "CONTACT_SYNC" => Some(InstanceFeature::ContactSync),
+            "READINESS" => Some(InstanceFeature::Readiness),
             _ => None,
         }
     }

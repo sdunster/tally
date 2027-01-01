@@ -30,6 +30,10 @@ pub struct TallySignInRequest {
     /// A development build, redirecting to the Expo server on a developer's machine.
     /// Only a developer account can finish signing in to one.
     pub is_development_build: bool,
+    /// Set for a connected app (an AI assistant using MCP), which registered itself, so its
+    /// name can't be trusted: the site signing in leads to. The page must ask before it lets
+    /// anyone sign in, and send `approved: true`.
+    pub connected_app_host: Option<String>,
 }
 
 pub(super) fn sign_in_request<A: App>(
@@ -38,7 +42,14 @@ pub(super) fn sign_in_request<A: App>(
     redirect_uri: &str,
 ) -> Result<TallySignInRequest> {
     let checked = tally_sign_in::check_client(app, client_id, redirect_uri)?;
+    let connected_app_host = (!checked.client.is_first_party()).then(|| {
+        url::Url::parse(redirect_uri)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .unwrap_or_else(|| redirect_uri.to_string())
+    });
     Ok(TallySignInRequest {
+        connected_app_host,
         client_name: checked.client.client_name,
         is_development_build: checked.is_development_build,
     })

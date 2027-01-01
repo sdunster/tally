@@ -1,0 +1,157 @@
+{
+  "name": "HCV Gen 2",
+  "description": "High clearance vehicle, generation 2",
+  "checks": [
+    {
+      "name": "Operational Readiness Check",
+      "description": "",
+      "steps": [
+        {
+          "id": "location",
+          "title": "Where is the vehicle?",
+          "body": "Enter the unit or place, or share your phone's location.",
+          "input": {
+            "kind": "location",
+            "required": true
+          },
+          "report_problem": false
+        },
+        {
+          "id": "safe-place",
+          "title": "Park somewhere safe",
+          "body": "Make sure the vehicle is in a safe place to do the checks. If it isn't, move it before you go on.\n\nStart at the front left corner and work clockwise around the vehicle.",
+          "report_problem": true
+        },
+        {
+          "id": "clean",
+          "title": "Clean and free of damage",
+          "body": "Look over the whole vehicle for dirt and damage.\n\nAfter a job, take extra care with cleaning. Parts fail early if the vehicle isn't cleaned regularly and thoroughly.",
+          "report_problem": true
+        },
+        {
+          "id": "lights-outside",
+          "title": "Outside lights",
+          "body": "Check that each light works and isn't damaged:\n• Headlights, high and low beam\n• Parking lights\n• Indicators and hazard lights\n• Tail lights\n• Reversing lights\n• Number plate light",
+          "report_problem": true
+        },
+        {
+          "id": "lights-inside",
+          "title": "Inside lights and instruments",
+          "body": "Check that these work:\n• Inside lights\n• Instrument panel\n• Gauges and displays",
+          "report_problem": true
+        },
+        {
+          "id": "fuel-system",
+          "title": "Fuel system",
+          "body": "Check the fuel tank, cap and lines for damage and leaks.",
+          "report_problem": true
+        },
+        {
+          "id": "fuel-level",
+          "title": "Fuel level",
+          "body": "Read the gauge with the ignition on. Refuel if it's at half or less.",
+          "input": {
+            "kind": "fuel",
+            "required": true
+          },
+          "report_problem": true
+        },
+        {
+          "id": "engine-condition",
+          "title": "Engine and transmission: condition",
+          "body": "Check for:\n• Damage and dirt\n• Leaks\n• Loose or worn engine and transmission mounts\n• Damaged or loose hoses and fittings",
+          "report_problem": true
+        },
+        {
+          "id": "engine-levels",
+          "title": "Engine and transmission: fluid levels",
+          "body": "Check the level of each:\n• Clutch master cylinder fluid\n• Transmission oil\n• Power steering fluid\n• Brake fluid",
+          "report_problem": true
+        },
+        {
+          "id": "air-cleaner",
+          "title": "Air cleaner",
+          "body": "Check:\n• Inlet hoses and ducting\n• Air filter",
+          "report_problem": true
+        },
+        {
+          "id": "batteries",
+          "title": "Batteries",
+          "body": "Check:\n• Damage and dirt\n• The battery carriage is secure\n• Electrolyte levels, if the batteries have them\n• The isolation switch works",
+          "report_problem": true
+        },
+        {
+          "id": "exterior",
+          "title": "Outside of the vehicle",
+          "body": "Check for damage, dirt and leaks, and that these are sound and secure:\n• Mud flaps and guards\n• Body fittings\n• Mirrors\n• Reflectors\n• Paint",
+          "report_problem": true
+        },
+        {
+          "id": "undercarriage",
+          "title": "Undercarriage",
+          "body": "Check for damage, dirt and leaks, then check:\n• Drive train: clean, lubricated and adjusted\n• Front and rear suspension: fitted securely\n• Towing pintle",
+          "report_problem": true
+        },
+        {
+          "id": "winch",
+          "title": "Winch",
+          "body": "If a winch is fitted, check that it works and that its cable is secure and undamaged.\n\nIf there's no winch, go on.",
+          "report_problem": true
+        },
+        {
+          "id": "tyres",
+          "title": "Wheels and tyres",
+          "body": "Check each wheel:\n• Tread is in serviceable condition\n• Rim has no cracks or damage\n• Tyre pressure is correct\n• Wheel nut indicators line up",
+          "report_problem": true
+        },
+        {
+          "id": "brakes",
+          "title": "Brakes",
+          "body": "Check for damage and dirt, then check that these work:\n• Handles and pedals\n• Front and rear brakes\n• Trailer brakes, if a trailer is fitted",
+          "report_problem": true
+        },
+        {
+          "id": "extinguisher",
+          "title": "Fire extinguisher",
+          "body": "Check that it's secure and in date. Replace it if it isn't.",
+          "report_problem": true
+        },
+        {
+          "id": "stowage",
+          "title": "Stowage",
+          "body": "Check for damage and dirt, then check:\n• Cargo and lashings are secure\n• Storage lockers are in good condition and close securely",
+          "report_problem": true
+        },
+        {
+          "id": "documents",
+          "title": "Documents and labels",
+          "body": "Check that the vehicle has:\n• Its documents, ready for future jobs\n• Log books with room left in them. Replace any that are full\n• Labels that are in place and readable",
+          "report_problem": true
+        },
+        {
+          "id": "equipment",
+          "title": "Vehicle equipment",
+          "body": "Check that the vehicle's equipment is on board and usable.",
+          "report_problem": true
+        },
+        {
+          "id": "comms",
+          "title": "Radios, emergency lights and sirens",
+          "body": "Check that the radios, emergency lights and sirens all work.",
+          "report_problem": true
+        },
+        {
+          "id": "test-drive",
+          "title": "Test drive",
+          "body": "If you can, take the vehicle for a short drive and check that it handles and brakes normally.",
+          "input": {
+            "kind": "yes_no",
+            "prompt": "Did you do a test drive?",
+            "required": true
+          },
+          "report_problem": true
+        }
+      ]
+    }
+  ]
+}

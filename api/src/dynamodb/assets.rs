@@ -377,13 +377,14 @@ impl db::AssetStore for Handler {
         asset_id: &str,
         owner: &str,
         location_id: &str,
+        kind: db::AssetKind,
     ) -> db::Result<()> {
         if self.read_only {
             return Err(db::Error::MutationDisabled);
         }
         let build_err =
             |e: aws_sdk_dynamodb::error::BuildError| Error::Infrastructure(e.to_string());
-        let check = self.asset_ready_check(asset_id, location_id, db::AssetKind::Image)?;
+        let check = self.asset_ready_check(asset_id, location_id, kind)?;
         let put = aws_sdk_dynamodb::types::Put::builder()
             .table_name(self.table_name("asset_ref"))
             .set_item(Some(asset_ref_item(&db::AssetRef {

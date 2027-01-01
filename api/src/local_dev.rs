@@ -156,8 +156,10 @@ struct DownloadQuery {
 
 /// The mock storage download endpoint: what an S3 presigned GET is for the real thing.
 /// 400 for a bad or expired link or a missing object, never 403 or 404 (see below).
+/// Like S3 it serves part of a file when asked, which iOS needs to play a video.
 #[handler]
 async fn storage_download(
+    request: &poem::Request,
     storage: Data<&crate::mockstorage::Handler>,
     Query(query): Query<DownloadQuery>,
 ) -> poem::Response {
@@ -165,17 +167,42 @@ async fn storage_download(
         .serve_download(&query.t, crate::clock::now_sec())
         .await
     {
-        Ok(served) => poem::Response::builder()
-            .status(StatusCode::OK)
-            .content_type(served.content_type)
-            .header("Content-Disposition", served.disposition)
-            .header("Cache-Control", "private, no-store")
-            .body(served.bytes),
+        Ok(served) => {
+            let response = poem::Response::builder()
+                .content_type(served.content_type)
+                .header("Content-Disposition", served.disposition)
+                .header("Cache-Control", "private, no-store")
+                .header("Accept-Ranges", "bytes");
+            let size = served.bytes.len();
+            match request
+                .header("Range")
+                .and_then(|range| byte_range(range, size))
+            {
+                Some((first, last)) => response
+                    .status(StatusCode::PARTIAL_CONTENT)
+                    .header("Content-Range", format!("bytes {first}-{last}/{size}"))
+                    .body(served.bytes[first..=last].to_vec()),
+                None => response.status(StatusCode::OK).body(served.bytes),
+            }
+        }
         Err(message) => poem::Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .content_type("text/plain; charset=utf-8")
             .body(message),
     }
+}
+
+/// The first and last byte a `Range` header asks for of a file of `size` bytes. `None`, for
+/// the whole file, if it asks for anything but one range that is there.
+fn byte_range(range: &str, size: usize) -> Option<(usize, usize)> {
+    let (first, last) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let end = size.checked_sub(1)?;
+    let (first, last) = match (first, last) {
+        ("", suffix) => (size.saturating_sub(suffix.parse().ok()?), end),
+        (first, "") => (first.parse().ok()?, end),
+        (first, last) => (first.parse().ok()?, last.parse::<usize>().ok()?.min(end)),
+    };
+    (first <= last).then_some((first, last))
 }
 
 /// The mock storage upload endpoint: what an S3 presigned POST is for the real thing.
@@ -299,4 +326,21 @@ async fn status(mail: Data<&crate::mockmail::Handler>) -> Json<DevStatus> {
         last_mail: (mail.sent().last())
             .map(|m| format!("To: {}\nSubject: {}\n\n{}", m.to, m.subject, m.body)),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::byte_range;
+
+    #[test]
+    fn ranges_stay_inside_the_file() {
+        assert_eq!(byte_range("bytes=0-1", 10), Some((0, 1)));
+        assert_eq!(byte_range("bytes=4-", 10), Some((4, 9)));
+        assert_eq!(byte_range("bytes=4-99", 10), Some((4, 9)));
+        assert_eq!(byte_range("bytes=-3", 10), Some((7, 9)));
+        for none in ["bytes=10-", "bytes=5-2", "bytes=0-1,4-5", "items=0-1"] {
+            assert_eq!(byte_range(none, 10), None, "{none}");
+        }
+        assert_eq!(byte_range("bytes=0-", 0), None);
+    }
 }

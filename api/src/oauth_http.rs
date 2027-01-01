@@ -7,10 +7,8 @@
 //! (raw `lambda_http`) can wrap it in a couple of lines each without either one
 //! needing to depend on the other's HTTP types.
 //!
-//! The consent step (deciding whether a user grants an authorization request) is
-//! *not* here — that's `oauthAuthorizationRequest`/`approveOauthAuthorization` in
-//! `graphql/query.rs`/`graphql/mutations.rs`, reachable only with a user's own
-//! GraphQL auth. This module only ever sees an already-issued authorization code
+//! Signing in, and agreeing to a connected app, is *not* here — that's
+//! [`crate::tally_sign_in`]. This module only ever sees an already-issued authorization code
 //! or refresh token; it has no notion of "who is logged in".
 
 use std::collections::HashMap;
@@ -20,7 +18,7 @@ use tracing::{info, warn};
 
 use crate::app::{App, HasDb};
 use crate::auth::{AuthError, hash_token};
-use crate::base_url::api_base_url;
+use crate::base_url::{MCP_RESOURCE_PATH, api_base_url};
 use crate::clock::now_sec;
 use crate::db::{self, AuthStore, EphemeralStore};
 use crate::oauth::{self, ACCESS_TOKEN_LIFETIME_S, DEFAULT_SCOPE};
@@ -152,7 +150,135 @@ pub fn metadata(host: Option<&str>) -> HttpReply {
 
 // ── RFC 9728: protected resource metadata ───────────────────────────────────
 
+#[derive(Serialize)]
+struct ProtectedResourceMetadata {
+    resource: String,
+    authorization_servers: Vec<String>,
+    scopes_supported: Vec<&'static str>,
+    bearer_methods_supported: Vec<&'static str>,
+}
+
+/// `GET /.well-known/oauth-protected-resource/mcp` (and, for clients that
+/// don't append the protected path, the bare `/.well-known/oauth-protected-resource`
+/// — both describe the same, only, protected resource this server has today).
+/// Points at `<api base>/mcp` as the resource and `<api base>` as the sole
+/// authorization server, matching [`metadata`]'s `issuer`.
+pub fn protected_resource_metadata(host: Option<&str>) -> HttpReply {
+    let api_base = api_base_url(host);
+    HttpReply::json(
+        200,
+        &ProtectedResourceMetadata {
+            resource: format!("{api_base}{MCP_RESOURCE_PATH}"),
+            authorization_servers: vec![api_base],
+            scopes_supported: vec![DEFAULT_SCOPE],
+            bearer_methods_supported: vec!["header"],
+        },
+    )
+}
+
 // ── RFC 7591: dynamic client registration ───────────────────────────────────
+
+/// Longest `client_name` accepted at registration. Bounds the size of the
+/// (otherwise unbounded, since nothing is stored server-side) stateless
+/// `client_id`.
+const MAX_CLIENT_NAME_LEN: usize = 100;
+const MAX_REDIRECT_URIS: usize = 10;
+const MAX_REDIRECT_URI_LEN: usize = 2000;
+const DEFAULT_CLIENT_NAME: &str = "Unnamed client";
+
+#[derive(Deserialize)]
+struct RegisterRequest {
+    #[serde(default)]
+    client_name: Option<String>,
+    #[serde(default)]
+    redirect_uris: Vec<String>,
+    /// Public clients only — anything other than absent/`"none"` is rejected.
+    #[serde(default)]
+    token_endpoint_auth_method: Option<String>,
+}
+
+#[derive(Serialize)]
+struct RegisterResponse {
+    client_id: String,
+    client_name: String,
+    redirect_uris: Vec<String>,
+    grant_types: Vec<&'static str>,
+    response_types: Vec<&'static str>,
+    token_endpoint_auth_method: &'static str,
+    client_id_issued_at: u64,
+}
+
+/// `POST /oauth/register`. `app` is only used for its server-secret-derived client-id
+/// signing key, so this stays sync and DB-free — nothing about registration is
+/// stored (see [`oauth::encode_client_id`]).
+pub fn register<A: App>(app: &A, body: &[u8]) -> HttpReply {
+    let req: RegisterRequest = match serde_json::from_slice(body) {
+        Ok(req) => req,
+        Err(_) => return error_reply(400, "invalid_client_metadata", "Malformed JSON body"),
+    };
+
+    if let Some(method) = &req.token_endpoint_auth_method
+        && method != "none"
+    {
+        return error_reply(
+            400,
+            "invalid_client_metadata",
+            "Only public clients (token_endpoint_auth_method \"none\") are supported",
+        );
+    }
+
+    if req.redirect_uris.is_empty() {
+        return error_reply(
+            400,
+            "invalid_client_metadata",
+            "At least one redirect_uri is required",
+        );
+    }
+    if req.redirect_uris.len() > MAX_REDIRECT_URIS {
+        return error_reply(400, "invalid_client_metadata", "Too many redirect_uris");
+    }
+    for uri in &req.redirect_uris {
+        if uri.len() > MAX_REDIRECT_URI_LEN {
+            return error_reply(400, "invalid_client_metadata", "redirect_uri is too long");
+        }
+        if let Err(msg) = oauth::validate_redirect_uri(uri) {
+            return error_reply(400, "invalid_redirect_uri", msg);
+        }
+    }
+
+    let client_name = req
+        .client_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_CLIENT_NAME)
+        .to_string();
+    if client_name.chars().count() > MAX_CLIENT_NAME_LEN {
+        return error_reply(400, "invalid_client_metadata", "client_name is too long");
+    }
+
+    let now = now_sec();
+    let registration = oauth::ClientRegistration {
+        client_name: client_name.clone(),
+        redirect_uris: req.redirect_uris.clone(),
+        iat: now,
+    };
+    let client_id =
+        oauth::encode_client_id(&app.server_secret().oauth_client_id_key(), &registration);
+
+    HttpReply::json(
+        201,
+        &RegisterResponse {
+            client_id,
+            client_name,
+            redirect_uris: req.redirect_uris,
+            grant_types: vec!["authorization_code", "refresh_token"],
+            response_types: vec!["code"],
+            token_endpoint_auth_method: "none",
+            client_id_issued_at: now,
+        },
+    )
+}
 
 // ── Authorization codes (shared with the `approveOauthAuthorization` mutation) ──
 

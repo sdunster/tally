@@ -16,6 +16,11 @@ const viewerProviderQuery = graphql`
       userEmail
       isSuper
       isDev
+      instances {
+        id
+        name
+        features
+      }
       locations {
         id
         name

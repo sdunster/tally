@@ -733,7 +733,7 @@ impl<S: storage::Handler> Seed<S> {
         let owner = db::asset_owner(owner_type, owner_id);
         for id in &ids {
             self.db
-                .put_asset_ref(id, &owner, &made.location().id)
+                .put_asset_ref(id, &owner, &made.location().id, db::AssetKind::Image)
                 .await?;
         }
         Ok(ids)

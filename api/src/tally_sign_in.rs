@@ -348,6 +348,11 @@ pub struct AuthorizationRequest {
     pub scope: Option<String>,
     pub resource: Option<String>,
     pub state: Option<String>,
+    /// Whether the person agreed to connect this app, which a dynamically registered
+    /// client needs: nobody vouches for its name. Missing from a ticket saved before this.
+    #[serde(default)]
+    #[graphql(default)]
+    pub approved: bool,
 }
 
 /// A checked request's client, and whether its redirect is an Expo Go development
@@ -357,16 +362,16 @@ pub struct CheckedRequest {
     pub is_development_build: bool,
 }
 
-/// Check the parts of a request that don't depend on who signs in: a member sign-in
-/// client, one of its redirects, and the client's own resource. The same checks
-/// `approveOauthAuthorization` makes, minus who may approve a development build.
+/// Check the parts of a request that don't depend on who signs in: a client people sign in
+/// to (a member sign-in client, or a dynamically registered one connecting to MCP), and one
+/// of its redirects.
 pub fn check_client<A: App>(
     app: &A,
     client_id: &str,
     redirect_uri: &str,
 ) -> Result<CheckedRequest> {
     let client = resolve_client(&app.server_secret().oauth_client_id_key(), client_id)
-        .filter(|c| c.member_sign_in)
+        .filter(|c| c.member_sign_in || !c.is_first_party())
         .ok_or_else(|| ApiError::bad_request("Unknown client"))?;
     let is_development_build = if client.allows_redirect_uri(redirect_uri) {
         false
@@ -385,6 +390,9 @@ pub fn check_client<A: App>(
 /// client and redirect ([`check_client`]), the resource, PKCE and scope.
 fn check_request<A: App>(app: &A, request: &AuthorizationRequest) -> Result<CheckedRequest> {
     let checked = check_client(app, &request.client_id, &request.redirect_uri)?;
+    if !checked.client.is_first_party() && !request.approved {
+        return Err(ApiError::bad_request("This app needs your approval to connect").into());
+    }
     if let Some(resource) = &request.resource
         && !checked.client.allows_resource_path(resource)
     {

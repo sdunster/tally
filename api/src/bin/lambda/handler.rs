@@ -90,6 +90,36 @@ impl<
             (Method::GET, tally_api::universal_links::ANDROID_PATH) => {
                 return oauth_reply_response(tally_api::universal_links::android_reply());
             }
+            (
+                Method::GET,
+                "/.well-known/oauth-protected-resource"
+                | "/.well-known/oauth-protected-resource/mcp",
+            ) => {
+                return oauth_reply_response(tally_api::oauth_http::protected_resource_metadata(
+                    host,
+                ));
+            }
+            (Method::POST, "/oauth/register") => {
+                let body = body_bytes(request);
+                return oauth_reply_response(tally_api::oauth_http::register(&*self.app, &body));
+            }
+            (Method::GET | Method::DELETE, tally_api::base_url::MCP_RESOURCE_PATH) => {
+                return oauth_reply_response(tally_api::mcp::method_not_allowed());
+            }
+            (Method::POST, tally_api::base_url::MCP_RESOURCE_PATH) => {
+                let authorization = headers.get("authorization").and_then(|v| v.to_str().ok());
+                let body = body_bytes(request);
+                let reply = tally_api::mcp::handle_post(
+                    &self.app,
+                    &self.schema,
+                    host,
+                    authorization,
+                    client_ip,
+                    &body,
+                )
+                .await;
+                return oauth_reply_response(reply);
+            }
             (Method::POST, "/oauth/token") => {
                 let body = body_bytes(request);
                 let reply = tally_api::oauth_http::token(&*self.app, host, &body).await;

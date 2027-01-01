@@ -24,6 +24,7 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS"
       ],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "adaptiveIcon": {
         "backgroundColor": "#F47B20",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -39,6 +40,11 @@
               "scheme": "https",
               "host": "tally.sdunster.com",
               "pathPrefix": "/join"
+            },
+            {
+              "scheme": "https",
+              "host": "tally.sdunster.com",
+              "pathPrefix": "/readiness"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
@@ -73,8 +79,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Tally shows where you are on your unit’s map, and shares it with your unit’s members when you choose to in Locate.",
-          "locationAlwaysAndWhenInUsePermission": "Tally shows where you are on your unit’s map, and shares it with your unit’s members when you choose to in Locate.",
+          "locationWhenInUsePermission": "Tally shows where you are on your unit’s map, shares it with your unit’s members when you choose to in Locate, and adds it to a readiness check when you choose to.",
+          "locationAlwaysAndWhenInUsePermission": "Tally shows where you are on your unit’s map, shares it with your unit’s members when you choose to in Locate, and adds it to a readiness check when you choose to.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true
@@ -83,9 +89,9 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Tally uses your camera to take photos to share with your unit.",
-          "photosPermission": "Tally uses your photo library to choose photos to share with your unit.",
-          "microphonePermission": false
+          "cameraPermission": "Tally uses your camera to take photos to share with your unit, and photos and videos of problems in readiness checks. It also scans a unit’s join QR code.",
+          "photosPermission": "Tally uses your photo library to choose photos to share with your unit, and photos and videos for readiness checks.",
+          "microphonePermission": "Tally records sound when you film a video of a problem in a readiness check."
         }
       ],
       [
@@ -99,12 +105,13 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Tally uses the camera to scan a unit's join QR code.",
-          "microphonePermission": false,
+          "cameraPermission": "Tally uses your camera to take photos to share with your unit, and photos and videos of problems in readiness checks. It also scans a unit’s join QR code.",
+          "microphonePermission": "Tally records sound when you film a video of a problem in a readiness check.",
           "recordAudioAndroid": false
         }
       ],
       "expo-task-manager",
+      "expo-video",
       [
         "expo-notifications",
         {

@@ -1,7 +1,7 @@
 // First, so it sees every request. Does nothing unless EXPO_PUBLIC_NET_TELEMETRY_URL is set.
 import '@/dev/netTelemetry';
 
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -24,6 +24,7 @@ import { OfflineProvider } from '@/offline/OfflineContext';
 import '@/push/handler';
 import { PushProvider } from '@/push/PushContext';
 import { SopNotesProvider } from '@/sopnotes/SopNotesContext';
+import { pendingReadiness, readinessHref } from '@/readiness/link';
 import { homeHref } from '@/tabs/home';
 import { TabBarProvider, useTabBar } from '@/tabs/TabBarContext';
 import { dark, light } from '@/theme/colors';
@@ -62,7 +63,12 @@ function RootStack() {
   const wasOnboarding = useRef(onboarding);
   const hasUnit = signedIn && units !== null && units.length > 0;
   useEffect(() => {
-    if (wasOnboarding.current && hasUnit) enterApp(homeHref(tabs));
+    if (wasOnboarding.current && hasUnit) {
+      enterApp(homeHref(tabs));
+      // A vehicle's code they scanned before they could use it opens over the app.
+      const vehicle = pendingReadiness.get();
+      if (vehicle) router.push(readinessHref(vehicle));
+    }
     wasOnboarding.current = onboarding;
   }, [onboarding, hasUnit, tabs]);
 
@@ -98,6 +104,8 @@ function RootStack() {
       </Stack.Protected>
       {/* A join link, signed in or out: signed out it remembers the code and goes to sign-in. */}
       <Stack.Screen name="join" />
+      {/* A vehicle's readiness QR code, signed in or out, which goes on to its checks. */}
+      <Stack.Screen name="readiness/[classId]" />
       {/* Where a wrong turn ends up: explains, and offers a way out. */}
       <Stack.Screen name="stuck" />
     </Stack>

@@ -1315,6 +1315,22 @@ const NOT_RECORDED: &[(&str, &str, &str)] = &[
         "update_checklist_run",
         "a run is its own record",
     ),
+    // Readiness: a submission is its own record, and the rest support other writes.
+    (
+        "readiness.rs",
+        "create_readiness_submission",
+        "a submission is its own record, and never changes",
+    ),
+    (
+        "readiness.rs",
+        "readiness_version_put",
+        "part of an audited check write",
+    ),
+    (
+        "readiness.rs",
+        "put_readiness_media",
+        "lists an upload; the check that uses it records that",
+    ),
     // Operator-level configuration, outside any one location.
     ("instances.rs", "create_instance", "operator configuration"),
     (

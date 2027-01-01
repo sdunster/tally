@@ -5,7 +5,8 @@ use anyhow::{Result, anyhow};
 use clap::{Parser, Subcommand};
 
 use tally_api::db::{
-    self, EquipmentStore, InstanceStore, LocationStore, PushDeviceStore, StowageStore, UserStore,
+    self, EquipmentStore, InstanceStore, LocationStore, PushDeviceStore, ReadinessStore,
+    StowageStore, UserStore,
 };
 use tally_api::dynamodb;
 use tally_api::seslogin_assertion::NSW_SES_INSTANCE_ID;
@@ -25,7 +26,7 @@ enum Command {
     SeedNswSes,
     /// Create an instance with a generated ID.
     CreateInstance { name: String },
-    /// Replace an instance's features (SIGN_IN, WIFI, CONTACT_SYNC); none turns them all
+    /// Replace an instance's features (SIGN_IN, WIFI, CONTACT_SYNC, READINESS); none turns them all
     /// off.
     SetInstanceFeatures {
         instance_id: String,
@@ -86,6 +87,13 @@ enum Command {
         /// Also replace items someone has changed since the last import.
         #[arg(long)]
         force: bool,
+    },
+    /// Add a type of equipment and its readiness checks to an instance from a JSON file, like
+    /// `readiness/hcv-gen-2.json`. Refused if the instance has one by that name: after this,
+    /// checks are edited through MCP.
+    ImportReadiness {
+        instance_id: String,
+        json: std::path::PathBuf,
     },
     /// List a unit's equipment with its IDs, for `import-stowage`.
     ListEquipment { location_id: String },
@@ -281,6 +289,9 @@ async fn main() -> Result<()> {
             apply,
             force,
         } => import_stowage(&db, &vehicle_id, &csv, apply, force).await?,
+        Command::ImportReadiness { instance_id, json } => {
+            import_readiness(&db, &instance_id, &json).await?
+        }
         Command::ListEquipment { location_id } => {
             let mut equipment = db.list_equipment(&location_id).await?;
             equipment.sort_by(|a, b| a.name.cmp(&b.name));
@@ -441,5 +452,55 @@ async fn import_stowage(
         .await?;
     }
     println!("Done.");
+    Ok(())
+}
+
+async fn import_readiness(
+    db: &dynamodb::Handler,
+    instance_id: &str,
+    json: &std::path::Path,
+) -> Result<()> {
+    use tally_api::readiness;
+
+    db.get_instances(&[instance_id])
+        .await?
+        .pop()
+        .flatten()
+        .ok_or_else(|| anyhow!("No instance {instance_id}"))?;
+    let library: readiness::ImportedClass = serde_json::from_str(&std::fs::read_to_string(json)?)?;
+    let bad = |e: String| anyhow!(e);
+    let name = readiness::validate_name(&library.name).map_err(bad)?;
+    let description = readiness::validate_description(&library.description).map_err(bad)?;
+    let mut checks = Vec::new();
+    for check in library.checks {
+        if check.steps.iter().any(|s| !s.media.is_empty()) {
+            return Err(anyhow!("Add photos and videos through MCP, not here"));
+        }
+        checks.push((
+            readiness::validate_name(&check.name).map_err(bad)?,
+            readiness::validate_description(&check.description).map_err(bad)?,
+            readiness::validate_steps(check.steps, db::new_id).map_err(bad)?,
+        ));
+    }
+    let existing = db.list_readiness_classes(instance_id).await?;
+    if existing.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
+        return Err(anyhow!("{instance_id} already has {name}"));
+    }
+    let class = db
+        .create_readiness_class(instance_id, &name, &description, None)
+        .await?;
+    println!("{} {name}", class.id);
+    for (position, (name, description, steps)) in checks.iter().enumerate() {
+        let fields = db::ReadinessCheckFields {
+            name,
+            description,
+            position: position as i64,
+            steps,
+        };
+        let check = db
+            .create_readiness_check(&db::new_id(), &class, fields, None)
+            .await?;
+        println!("  {} {name} ({} steps)", check.id, steps.len());
+    }
     Ok(())
 }

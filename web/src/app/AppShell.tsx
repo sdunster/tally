@@ -14,7 +14,7 @@ export default function AppShell() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface text-ink">
-      <header className="flex items-center gap-4 bg-brand px-4 py-3 text-white sm:px-6">
+      <header className="flex items-center gap-4 bg-brand px-4 py-3 text-white sm:px-6 print:hidden">
         <Link to="/app" className="font-title text-2xl font-bold no-underline">
           Tally
         </Link>

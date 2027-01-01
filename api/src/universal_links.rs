@@ -1,12 +1,13 @@
-//! The files that let a join link (`https://tally.sdunster.com/join#...`) open the app
-//! instead of the browser: Apple's `apple-app-site-association` and Android's
-//! `assetlinks.json`, both under `/.well-known/`.
+//! The files that let a join link (`https://tally.sdunster.com/join#...`) or a vehicle's
+//! readiness QR code (`.../readiness/<class>?id=...`) open the app instead of the browser:
+//! Apple's `apple-app-site-association` and Android's `assetlinks.json`, both under
+//! `/.well-known/`.
 //!
 //! The API serves them rather than the web app's bucket: CloudFront turns a 403 or 404
 //! from the bucket into the SPA's `index.html`, and S3 would give the extensionless Apple
 //! file the wrong content type. What goes in them is the app's identity, so it comes from
 //! the environment ([`APPLE_APP_IDS_VAR`], [`ANDROID_APP_CERT_VAR`]). With a variable
-//! unset the file is a 404, and the join link simply opens in the browser.
+//! unset the file is a 404, and the link simply opens in the browser.
 
 use serde_json::json;
 
@@ -20,8 +21,8 @@ pub const ANDROID_APP_CERT_VAR: &str = "ANDROID_APP_CERT_SHA256";
 pub const ANDROID_PACKAGE: &str = "com.sdunster.tally";
 pub const APPLE_PATH: &str = "/.well-known/apple-app-site-association";
 pub const ANDROID_PATH: &str = "/.well-known/assetlinks.json";
-/// The paths the app opens: the join page.
-const APP_PATH_COMPONENT: &str = "/join*";
+/// The paths the app opens. Android's are in the app itself (`app/app.json`).
+const APP_PATHS: [&str; 2] = ["/join*", "/readiness/*"];
 
 /// The non-blank, trimmed items of a comma-separated list.
 fn split_list(value: &str) -> Vec<String> {
@@ -40,12 +41,13 @@ pub fn apple_app_site_association(app_ids: &str) -> Option<String> {
     if ids.is_empty() {
         return None;
     }
+    let components = APP_PATHS.map(|path| json!({ "/": path }));
     Some(
         json!({
             "applinks": {
                 "details": [{
                     "appIDs": ids,
-                    "components": [{ "/": APP_PATH_COMPONENT }],
+                    "components": components,
                 }],
             },
         })
@@ -116,7 +118,7 @@ mod tests {
             value,
             json!({"applinks": {"details": [{
                 "appIDs": ["ABCDE.com.sdunster.tally", "FGHIJ.com.sdunster.tally"],
-                "components": [{"/": "/join*"}],
+                "components": [{"/": "/join*"}, {"/": "/readiness/*"}],
             }]}})
         );
     }

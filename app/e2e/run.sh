@@ -108,6 +108,8 @@ target/debug/local-tables >"$OUT/seed.log"
 target/debug/cli seed-nsw-ses >>"$OUT/seed.log"
 # Anyone with one of these addresses may sign up without an invitation.
 target/debug/cli set-instance-signup-domains nsw-ses example.com >>"$OUT/seed.log"
+target/debug/cli set-instance-features nsw-ses READINESS >>"$OUT/seed.log"
+target/debug/cli import-readiness nsw-ses readiness/hcv-gen-2.json >>"$OUT/seed.log"
 RUST_LOG=info target/debug/poem-local --enable-mutations >"$OUT/api.log" 2>&1 &
 pids+=($!)
 cd "$ROOT/web"
@@ -135,6 +137,8 @@ for name in "${tests[@]}"; do
   xcrun simctl keychain "$sim" reset
   xcrun simctl install "$sim" "$APP"
   xcrun simctl privacy "$sim" grant camera "$BUNDLE_ID"
+  xcrun simctl privacy "$sim" grant location "$BUNDLE_ID"
+  xcrun simctl location "$sim" set -34.6710,150.8540
 
   say "$name"
   TEST_RUNNER_E2E_PAUSE=$pause xcodebuild -project "$E2E/TallyE2E.xcodeproj" -scheme TallyE2E \

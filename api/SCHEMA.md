@@ -158,6 +158,30 @@ One time through a checklist: which items were checked, by whom and when. `name`
 
 `id` (PK), `location_id` (GSI `location_id-created_at-index`, SK `created_at`), `open_location_id` (the location again, only while the run is in progress; GSI `open_location_id-index`), `checklist_id`, `name`, `items`, `checks` (a map from an item's index in `items`, as a string, to `{at, by}`; always present, empty when nothing is checked), `created_by` (who started it), `finished_at`, `finished_by`, `deleted`, `created_at` (when it started), `updated_at`.
 
+## Readiness
+
+Checks of equipment such as vehicles, for a whole instance rather than a location. The rules are in `src/readiness.rs`. Super users change the library, through MCP (`src/mcp/`); anyone with a location in the instance can submit. Every `scope` here is `instance#<id>`. `instance_id` comes from it.
+
+### `readiness_class`
+
+A type of equipment, such as "HCV Gen 2". Key `id`; `scope-index` lists an instance's. `name`, `description`, `version`, `deleted` (a time, when deleted). There is no list of the equipment itself: people type its call sign, or the QR code on it carries it.
+
+### `readiness_check`
+
+A check of a class, as it is now. Key `id`; `class_id-index` lists a class's. `name`, `description`, `position` (orders them), `steps` (JSON), `version` (up by one each save) and `deleted`. A step's `id` stays the same across versions.
+
+### `readiness_check_version`
+
+Every version of every check, written in the same transaction as the check and never changed or deleted. Key `id` = `<check id>#<version>`. A submission names the version the person saw, so what they were shown can always be read.
+
+### `readiness_submission`
+
+One completed check. Key `id`, made from the person and the app's key for that run, so sending it twice stores it once; `scope-created_at-index` lists an instance's, newest first. The class and check names, `check_version`, `equipment_identifier`, `answers` and `problems` (JSON), and `stays_online` (absent when there were no problems). `person_name` and `person_email` are copies, **kept when the person deletes their account**: it is an audit record. Nothing edits or deletes one.
+
+### `readiness_media`
+
+Lists the photos and videos uploaded for checks (not those of problems), newest first. Key `id` is the asset's; `scope-created_at-index`. The `asset` rows of both hold `instance#<id>` as their `location_id`, and have `kind` `image` or `video`. Videos (MP4 or QuickTime, 100 MiB at most) are served straight from S3 by a link good for an hour. Media is never deleted, since old versions and submissions show it.
+
 ## Sign-in state
 
 `login_code`, `webauthn_credential` (owner is always `user_id`), `ephemeral_state` and `oauth_grant` (`user_id`, GSI `user_id-index`) with the same shapes as in SESLogin.
